@@ -10738,6 +10738,7 @@ function DetailModal({
   })();
   const correctDiscountNum = Math.min(Number(correctDiscount.replace(/\D/g, "")) || 0, correctMonto);
   const correctFinalTotal = Math.max(0, correctMonto - correctDiscountNum);
+  const correctTipNum = Number(correctTip.replace(/\D/g, "")) || 0;
 
   async function openCorrectForm() {
     setCorrectDiscount(String(Math.round(discountAmount)));
@@ -10848,7 +10849,7 @@ function DetailModal({
     // El total sale del Monto (según el medio) menos el Descuento: no se edita directo.
     const newTotal = correctFinalTotal;
     const newDiscount = correctDiscountNum;
-    const newTip = Number(correctTip.replace(/\D/g, "")) || 0;
+    const newTip = correctTipNum;
     const oldTotal = Number(payment.total ?? payment.amount ?? 0);
     // Comisión con la MISMA regla que al cobrar (computeCommissionAmount):
     // la base de cada servicio es el MENOR entre su precio en efectivo y lo
@@ -11419,9 +11420,23 @@ function DetailModal({
                       </select>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
-                    <span className="text-muted-foreground">Total a cobrar</span>
-                    <span className="text-sm font-bold text-emerald-300">${Math.round(correctFinalTotal).toLocaleString("es-AR")}</span>
+                  <div className="rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
+                    {correctTipNum > 0 && (
+                      <div className="mb-1.5 space-y-1 border-b border-white/10 pb-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">Servicio</span>
+                          <span className="tabular-nums text-white/80">${Math.round(correctFinalTotal).toLocaleString("es-AR")}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">Propina</span>
+                          <span className="tabular-nums text-white/80">+${correctTipNum.toLocaleString("es-AR")}</span>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Total a cobrar</span>
+                      <span className="text-sm font-bold tabular-nums text-emerald-300">${Math.round(correctFinalTotal + correctTipNum).toLocaleString("es-AR")}</span>
+                    </div>
                   </div>
                   <p className="text-[10px] text-muted-foreground/60">
                     El monto no se edita: cambia según el medio de pago. Para cobrar menos, usá el descuento.
