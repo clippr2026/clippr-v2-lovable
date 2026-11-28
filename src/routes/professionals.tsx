@@ -3392,6 +3392,9 @@ function LiquidacionesPanelView({
             services={movimientoDetailServices}
             loadingServices={loadingMovimientoDetailServices}
             commissionsMap={employeeCommissionsMap}
+            saldoAdelantosAnterior={Number(
+              runs.find((r) => r.id === movimientoDetailRun.previous_settlement_run_id)?.advance_balance_carried ?? 0,
+            )}
           />
         )}
         {movimientoDetailKind === "adelanto" && movimientoDetailAdvance && (

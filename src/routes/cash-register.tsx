@@ -6380,6 +6380,9 @@ function ProfesionalesTab({
                               services={historialDetailServices}
                               loadingServices={loadingHistorialDetail}
                               commissionsMap={data.employeeCommissions}
+                              saldoAdelantosAnterior={Number(
+                                runById.get(historialDetailRun.previous_settlement_run_id)?.advance_balance_carried ?? 0,
+                              )}
                             />
                           ) : null
                         }

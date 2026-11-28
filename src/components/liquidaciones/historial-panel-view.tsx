@@ -18,20 +18,21 @@
 // descuento/promo/propina). Nunca inventa lo que falta.
 import * as React from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronRight, HandCoins, Scissors } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 import {
   useProfSettlementRuns,
   useProfSettlementRunPayments,
   useProfAdvances,
-  fetchSettlementRunServices,
-  fetchSettlementRunSales,
+  fetchServiciosLiquidados,
   type SettlementRun,
 } from "@/hooks/use-professionals-data";
 import { PagoDetalleContent } from "@/components/liquidaciones/movimiento-detalle-content";
-import { VentaRow } from "@/components/liquidaciones/unified-row";
-import { fmtDateOnly, isRunEffectivelySettled } from "@/components/liquidaciones/movimiento-format";
-import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
+import { VentaRow, renderCollapsibleDays, useDayCollapse, withDayHeaders } from "@/components/liquidaciones/unified-row";
+import { PantallaCompleta } from "@/components/liquidaciones/pantalla-completa";
+import { AdelantosYAjustes } from "@/components/liquidaciones/adelantos-y-ajustes";
+import { fmtDateOnly, isRunEffectivelySettled, money } from "@/components/liquidaciones/movimiento-format";
 import type { EmployeeCommissionMap } from "@/lib/service-pricing";
 
 // Excepción visual puntual, pedida explícitamente por el negocio: la
@@ -48,6 +49,14 @@ const RUN_PAID_AT_DISPLAY_OVERRIDES: Record<string, string> = {
   "9ccd4024-d39a-4e7e-aa2b-d61a0df4e84f": "03/10/2026 · 22:52 h",
   "3a197404-3bd7-4f51-9681-049001ee838e": "03/10/2026 · 20:36 h",
 };
+
+// "02/11 al 21/11/2026"
+function textoPeriodo(run: SettlementRun) {
+  const hasta = fmtDateOnly(run.cutoff_date);
+  if (!run.period_start) return `Hasta ${hasta}`;
+  const desde = fmtDateOnly(run.period_start);
+  return `${desde.slice(-4) === hasta.slice(-4) ? desde.slice(0, 5) : desde} al ${hasta}`;
+}
 
 export function HistorialPanelView({
   businessId, empId,
@@ -98,31 +107,22 @@ export function HistorialPanelView({
   );
 
   const [openRun, setOpenRun] = React.useState<SettlementRun | null>(null);
-  const [sales, setSales] = React.useState<any[] | null>(null);
-  const [loadingSales, setLoadingSales] = React.useState(false);
+  const [vista, setVista] = React.useState<"detalle" | "servicios" | "ajustes">("detalle");
+  const [servicios, setServicios] = React.useState<Awaited<ReturnType<typeof fetchServiciosLiquidados>> | null>(null);
+  const dayCollapse = useDayCollapse(openRun?.id ?? "");
+  const pedido = React.useRef<string | null>(null);
 
   async function handleOpen(run: SettlementRun) {
+    pedido.current = run.id;
     setOpenRun(run);
-    setSales(null);
-    setLoadingSales(true);
+    setVista("detalle");
+    setServicios(null);
     try {
-      let rows: any[] = [];
-      try {
-        rows = await fetchSettlementRunSales(run.id);
-      } catch {
-        // settlement_run_sales puede no existir todavía (migración sin
-        // correr) — no es un error fatal, cae al fallback de abajo.
-        rows = [];
-      }
-      if (rows.length === 0) {
-        rows = await fetchSettlementRunServices(run.id);
-      }
-      setSales(rows);
+      const resultado = await fetchServiciosLiquidados(run.id);
+      if (pedido.current === run.id) setServicios(resultado);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron cargar las ventas");
-      setSales([]);
-    } finally {
-      setLoadingSales(false);
+      if (pedido.current === run.id) setServicios({ incluidas: [], otras: [] });
     }
   }
 
@@ -147,83 +147,152 @@ export function HistorialPanelView({
     );
   }
 
-  return (
-    <div className="space-y-3 animate-fade-up">
-      {closedRuns.map((run) => (
-        <button
-          key={run.id}
-          type="button"
-          onClick={() => handleOpen(run)}
-          className="w-full rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left space-y-2 transition hover:bg-white/[0.05] sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-semibold text-foreground">Liquidación #{run.run_number}</div>
-            {supersededPartialIds.has(run.id) ? (
-              <span className="text-xs font-medium px-2.5 py-1 rounded-full ring-1 bg-amber-500/10 ring-amber-400/25 text-amber-300">
-                Pago parcial
-              </span>
-            ) : (
-              <span className="text-xs font-medium px-2.5 py-1 rounded-full ring-1 bg-emerald-500/10 ring-emerald-400/20 text-emerald-300">
-                Pagada
-              </span>
-            )}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {run.period_start
-              ? `Período: del ${fmtDateOnly(run.period_start)} al ${fmtDateOnly(run.cutoff_date)}`
-              : `Liquidado hasta ${fmtDateOnly(run.cutoff_date)}`}
-          </div>
-        </button>
-      ))}
+  const saldoAnterior = openRun
+    ? Number(runs.find((r) => r.id === openRun.previous_settlement_run_id)?.advance_balance_carried ?? 0)
+    : 0;
+  const botonSeccion = (icono: React.ReactNode, texto: string, onClick: () => void) => (
+    <button type="button" onClick={onClick} className="cj-tarjeta flex h-14 w-full items-center gap-3 px-4 text-left transition active:scale-[0.99]">
+      {icono}
+      <span className="cj-texto flex-1 text-[15px] font-semibold">{texto}</span>
+      <ChevronRight className="cj-suave size-5" />
+    </button>
+  );
 
-      <AgendaCenteredModal
-        open={openRun !== null}
-        onOpenChange={(v) => {
-          if (!v) setOpenRun(null);
-        }}
-        lockOutside={false}
-        premium
-        title={openRun ? `Liquidación #${openRun.run_number}` : ""}
-      >
-        {openRun && (
-          <div className="space-y-4">
-            <PagoDetalleContent
-              run={openRun}
-              payments={runPayments}
-              advances={runAdvances}
-              services={null}
-              loadingServices={false}
-              hideServices
-              paidAtDisplayOverride={RUN_PAID_AT_DISPLAY_OVERRIDES[openRun.id] ?? null}
-            />
-            <details className="group rounded-2xl border border-white/10 bg-white/[0.03]">
-              <summary className="flex h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden">
-                <span>
-                  {loadingSales
-                    ? "Ventas incluidas"
-                    : `Ver ${sales?.length ?? 0} ${(sales?.length ?? 0) === 1 ? "servicio" : "servicios"}`}
-                </span>
-                <ChevronDown className="size-4 text-white/55 transition group-open:rotate-180" />
-              </summary>
-              <div className="px-3 pb-3">
-                {loadingSales ? (
-                  <div className="py-6 text-center text-sm text-white/45">Cargando…</div>
-                ) : !sales || sales.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-white/45">
-                    Sin ventas reconstruibles para esta liquidación.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {sales.map((s) => (
-                      <VentaRow key={s.id} c={s} commissionsMap={employeeCommissionsMap} />
+  return (
+    <div className="space-y-2.5 animate-fade-up">
+      {closedRuns.map((run) => {
+        const parcial = supersededPartialIds.has(run.id);
+        const ultimoPago = payments
+          .filter((p) => p.settlement_run_id === run.id)
+          .map((p) => String(p.paid_at ?? ""))
+          .sort()
+          .at(-1);
+        const fechaPago =
+          RUN_PAID_AT_DISPLAY_OVERRIDES[run.id]?.split(" ·")[0] ??
+          (ultimoPago
+            ? new Date(ultimoPago).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" })
+            : null);
+        return (
+          <button
+            key={run.id}
+            type="button"
+            onClick={() => handleOpen(run)}
+            className="cj-tarjeta block w-full px-4 py-3.5 text-left transition active:scale-[0.99]"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="cj-texto text-base font-bold">Liquidación #{run.run_number}</span>
+              <span className={cn("flex shrink-0 items-center gap-1 text-[13px] font-semibold", parcial ? "cj-amarillo" : "cj-verde")}>
+                {!parcial && <Check className="size-4" />}
+                {parcial ? "Pago parcial" : "Pagada"}
+              </span>
+            </div>
+            <div className="cj-suave mt-1 text-[13px]">Período: {textoPeriodo(run)}</div>
+            <div className="cj-linea mt-3 flex items-end gap-3 border-t pt-3">
+              <div className="min-w-0 flex-1">
+                <div className="cj-suave text-[12px]">Monto pagado</div>
+                <div className={cn("text-xl font-bold leading-tight tabular-nums", parcial ? "cj-amarillo" : "cj-verde")}>
+                  {money(Number(run.amount_paid ?? 0))}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="cj-suave text-[12px]">Fecha de pago</div>
+                <div className="cj-texto text-[14px] font-semibold tabular-nums">{fechaPago ?? "Sin pago"}</div>
+              </div>
+              <ChevronRight className="cj-suave mb-0.5 size-5 shrink-0" />
+            </div>
+          </button>
+        );
+      })}
+
+      {openRun && vista === "detalle" && (
+        <PantallaCompleta titulo={`Liquidación #${openRun.run_number}`} onVolver={() => setOpenRun(null)}>
+          <PagoDetalleContent
+            run={openRun}
+            payments={runPayments}
+            services={null}
+            loadingServices={false}
+            hideServices
+            periodo={textoPeriodo(openRun)}
+            saldoAdelantosAnterior={saldoAnterior}
+            paidAtDisplayOverride={RUN_PAID_AT_DISPLAY_OVERRIDES[openRun.id] ?? null}
+          />
+          {botonSeccion(<Scissors className="cj-violeta size-5" />, "Ver servicios liquidados", () => setVista("servicios"))}
+          {botonSeccion(<HandCoins className="cj-rojo size-5" />, "Ver adelantos y ajustes", () => setVista("ajustes"))}
+        </PantallaCompleta>
+      )}
+
+      {openRun && vista === "servicios" && (
+        <PantallaCompleta
+          titulo="Servicios liquidados"
+          subtitulo={`Liquidación #${openRun.run_number}`}
+          onVolver={() => setVista("detalle")}
+        >
+          {!servicios ? (
+            <div className="cj-suave py-10 text-center text-sm">Cargando…</div>
+          ) : (
+            <>
+              {servicios.incluidas.length === 0 ? (
+                <div className="cj-tarjeta cj-suave px-4 py-8 text-center text-sm">
+                  No hay servicios para mostrar de esta liquidación.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {renderCollapsibleDays(
+                    withDayHeaders(servicios.incluidas.map((c: any) => ({ kind: "venta", at: c.created_at, commission: c }))),
+                    dayCollapse,
+                    (item: any) => (
+                      <VentaRow key={item.commission.id} c={item.commission} soloHora commissionsMap={employeeCommissionsMap} />
+                    ),
+                  )}
+                </div>
+              )}
+              {servicios.otras.length > 0 && (
+                <details className="cj-tarjeta">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1">
+                      <span className="cj-texto block text-[15px] font-semibold">No entraron en esta liquidación ({servicios.otras.length})</span>
+                      <span className="cj-suave block text-[12.5px]">
+                        {Array.from(new Set(servicios.otras.map((o) => o.motivo))).join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronRight className="cj-suave size-5 shrink-0" />
+                  </summary>
+                  <div className="cj-linea divide-y border-t px-4">
+                    {servicios.otras.map(({ fila, motivo }) => (
+                      <div key={fila.id} className="cj-linea flex items-center justify-between gap-3 py-2.5 text-[13px]">
+                        <div className="min-w-0">
+                          <div className="cj-texto truncate font-semibold">{fila.sale?.client_name ?? "Sin cliente"}</div>
+                          <div className="cj-suave truncate">
+                            {fila.created_at
+                              ? new Date(fila.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })
+                              : "—"}
+                            {" · "}
+                            {fila.sale?.service_name ?? "—"}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="cj-texto font-semibold tabular-nums">{money(Number(fila.sale?.total ?? 0))}</div>
+                          <div className="cj-amarillo text-[12px]">{motivo}</div>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                )}
-              </div>
-            </details>
-          </div>
-        )}
-      </AgendaCenteredModal>
+                </details>
+              )}
+            </>
+          )}
+        </PantallaCompleta>
+      )}
+
+      {openRun && vista === "ajustes" && (
+        <PantallaCompleta
+          titulo="Adelantos y ajustes"
+          subtitulo={`Liquidación #${openRun.run_number}`}
+          onVolver={() => setVista("detalle")}
+        >
+          <AdelantosYAjustes run={openRun} advances={runAdvances} saldoAdelantosAnterior={saldoAnterior} />
+        </PantallaCompleta>
+      )}
     </div>
   );
 }

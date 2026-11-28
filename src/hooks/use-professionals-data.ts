@@ -1,3 +1,4 @@
+import { clasificarServiciosLiquidados } from "@/lib/liquidacion-detalle";
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -510,6 +511,11 @@ export type SettlementRun = {
   professional_confirmed_at: string | null;
   professional_observation: string | null;
   professional_observed_at: string | null;
+  recovered_commissions?: number | null;
+  recovered_tips?: number | null;
+  presentismo_adjustment?: number | null;
+  presentismo_items?: Array<{ date: string; status: string; late_minutes?: number | null; discount_amount_applied: number }> | null;
+  advance_balance_carried?: number | null;
 };
 
 export function useProfSettlementRuns(businessId: string | null, empId: string | null) {
@@ -521,7 +527,7 @@ export function useProfSettlementRuns(businessId: string | null, empId: string |
       const { data, error } = await supabase
         .from("settlement_runs" as any)
         .select(
-          "id,run_number,professional_name,cutoff_date,period_start,period_start_at,previous_settlement_run_id,previous_balance,new_commissions,new_tips,adjustments,deductions,adjustment_items,deduction_items,adjustment_movement_number,deduction_movement_number,advances,advance_balance_carried,total_to_settle,amount_paid,service_count,status,prepared_by_name,prepared_at,professional_confirmed_at,professional_observation,professional_observed_at",
+          "id,run_number,professional_name,cutoff_date,period_start,period_start_at,previous_settlement_run_id,previous_balance,new_commissions,new_tips,adjustments,deductions,adjustment_items,deduction_items,adjustment_movement_number,deduction_movement_number,advances,advance_balance_carried,recovered_commissions,recovered_tips,presentismo_adjustment,presentismo_items,total_to_settle,amount_paid,service_count,status,prepared_by_name,prepared_at,professional_confirmed_at,professional_observation,professional_observed_at",
         )
         .eq("business_id", businessId!)
         .eq("professional_id", empId!)
@@ -1119,12 +1125,13 @@ export async function fetchSettlementRunSales(settlementRunId: string) {
   if (saleIds.length > 0) {
     const { data: pays } = await supabase
       .from("payments" as any)
-      .select("id,items")
+      .select("id,items,status,collected_amount")
       .in("id", saleIds);
-    itemsBySaleId = Object.fromEntries((pays ?? []).map((p: any) => [p.id, p.items]));
+    itemsBySaleId = Object.fromEntries((pays ?? []).map((p: any) => [p.id, p]));
   }
   return rows.map((row) => ({
     id: row.id,
+    sale_id: row.sale_id as string | null,
     professional_id: row.professional_id,
     created_at: row.occurred_at,
     amount: row.commission_amount,
@@ -1140,7 +1147,9 @@ export async function fetchSettlementRunSales(settlementRunId: string) {
       promotion_name: row.promotion_name,
       tip_amount: row.tip_amount,
       observations: row.observations,
-      items: itemsBySaleId[row.sale_id] ?? null,
+      items: itemsBySaleId[row.sale_id]?.items ?? null,
+      status: itemsBySaleId[row.sale_id]?.status ?? null,
+      collected_amount: itemsBySaleId[row.sale_id]?.collected_amount ?? null,
     },
   }));
 }
@@ -1380,4 +1389,66 @@ export function useObserveSettlementRun(businessId: string | null, empId: string
       qc.invalidateQueries({ queryKey: ["prof-settlement-runs", businessId, empId] });
     },
   });
+}
+
+// Servicios de una liquidación ya hecha: los que de verdad entraron y, aparte, las demás ventas del
+// período (sin comisión, sin cobrar o anuladas) con su motivo.
+export async function fetchServiciosLiquidados(settlementRunId: string) {
+  let ventas: any[] = [];
+  try {
+    ventas = await fetchSettlementRunSales(settlementRunId);
+  } catch {
+    // settlement_run_sales puede no existir todavía: cae al listado por comisiones.
+    ventas = [];
+  }
+  if (ventas.length === 0) {
+    const filas = await fetchSettlementRunServices(settlementRunId);
+    // El saldo pendiente de estas filas ya está en cero: se muestra la comisión de la venta.
+    const incluidas = filas.filter((f: any) => Number(f.amount ?? 0) > 0).reverse().map(({ pending_amount: _, ...f }: any) => f);
+    return { incluidas: incluidas as any[], otras: [] as Array<{ fila: any; motivo: string }> };
+  }
+  const [comisiones, propinas, eventos, eventosPropina] = await Promise.all([
+    supabase.from("commission_records" as any).select("sale_id,amount,status").eq("settlement_run_id", settlementRunId),
+    supabase.from("tip_records" as any).select("sale_id,amount,status").eq("settlement_run_id", settlementRunId),
+    supabase
+      .from("commission_collection_events" as any)
+      .select("id,amount,collected_at,commission_records!inner(sale_id)")
+      .eq("settlement_run_id", settlementRunId),
+    supabase
+      .from("tip_collection_events" as any)
+      .select("id,amount,collected_at,tip_records!inner(sale_id)")
+      .eq("settlement_run_id", settlementRunId),
+  ]);
+  for (const r of [comisiones, propinas, eventos, eventosPropina]) if (r.error) throw new Error(r.error.message);
+  const cobros = [
+    ...((eventos.data ?? []) as any[]).map((e) => ({ id: `c-${e.id}`, sale_id: e.commission_records?.sale_id ?? null, amount: e.amount, collected_at: e.collected_at })),
+    ...((eventosPropina.data ?? []) as any[]).map((e) => ({ id: `p-${e.id}`, sale_id: e.tip_records?.sale_id ?? null, amount: e.amount, collected_at: e.collected_at })),
+  ];
+  // Un cobro puede ser de una venta anterior al período: se trae aparte.
+  const conocidas = new Set(ventas.map((v) => String(v.sale_id)));
+  const faltan = Array.from(new Set(cobros.map((c) => String(c.sale_id)).filter((id) => !conocidas.has(id))));
+  let anteriores: any[] = [];
+  if (faltan.length > 0) {
+    const { data, error } = await supabase
+      .from("payments" as any)
+      .select("id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,observations,status,collected_amount")
+      .in("id", faltan);
+    if (error) throw new Error(error.message);
+    anteriores = (data ?? []) as any[];
+  }
+  const resultado = clasificarServiciosLiquidados({
+    ventas,
+    comisiones: (comisiones.data ?? []) as any[],
+    propinas: (propinas.data ?? []) as any[],
+    cobros,
+  });
+  const professionalId = ventas[0]?.professional_id ?? null;
+  return {
+    otras: resultado.otras,
+    incluidas: resultado.incluidas.map((f) => ({
+      ...f,
+      professional_id: f.professional_id ?? professionalId,
+      sale: f.sale ?? anteriores.find((p) => p.id === f.sale_id) ?? null,
+    })),
+  };
 }

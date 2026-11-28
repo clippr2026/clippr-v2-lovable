@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { PAY_METHOD_LABEL, type PayMethod } from "@/components/cash-register/register-payment";
 import { displayResponsable, fmtDetalleDateTime, isInternalNote, money } from "./movimiento-format";
 import { VentaRow } from "./unified-row";
+import { desgloseLiquidacion } from "@/lib/liquidacion-detalle";
 import type { EmployeeCommissionMap } from "@/lib/service-pricing";
 
 // Portal a document.body: este popover suele vivir dentro de modales con
@@ -118,6 +119,10 @@ export type PagoDetalleRun = {
   period_start_at: string | null;
   prepared_at: string;
   service_count?: number | null;
+  recovered_commissions?: number | null;
+  recovered_tips?: number | null;
+  presentismo_adjustment?: number | null;
+  advance_balance_carried?: number | null;
 };
 
 export type PagoDetallePayment = {
@@ -153,16 +158,20 @@ export type PagoDetalleService = {
 export function PagoDetalleContent({
   run,
   payments,
-  advances,
   services,
   loadingServices,
   hideServices = false,
   paidAtDisplayOverride = null,
   commissionsMap = null,
+  saldoAdelantosAnterior = 0,
+  periodo = null,
 }: {
+  // Adelantos que la liquidación anterior no alcanzó a descontar y se restaron en esta.
+  saldoAdelantosAnterior?: number;
+  periodo?: string | null;
   run: PagoDetalleRun;
   payments: PagoDetallePayment[];
-  advances: PagoDetalleAdvance[];
+  advances?: PagoDetalleAdvance[];
   services: PagoDetalleService[] | null;
   loadingServices: boolean;
   // Panel del profesional > Historial ya muestra sus propias "Ventas
@@ -187,226 +196,105 @@ export function PagoDetalleContent({
   const isFullyPaid = remaining < 1;
   const sortedPayments = [...payments].sort((a, b) => String(a.paid_at ?? "").localeCompare(String(b.paid_at ?? "")));
   const firstPayment = sortedPayments[0] ?? null;
-  const sortedAdvances = [...advances].sort((a, b) => String(a.advanced_at ?? "").localeCompare(String(b.advanced_at ?? "")));
   const realServices = (services ?? []).filter((s) => Number(s.amount ?? 0) > 0);
-  const hasPreviousBalance = Number(run.previous_balance ?? 0) > 0;
-  const isFirstRun = !run.period_start_at;
-  const hasAdjustments = Number(run.adjustments ?? 0) > 0;
-  const hasDeductions = Number(run.deductions ?? 0) > 0;
-  const hasAdvancesAmount = Number(run.advances ?? 0) > 0;
-  const hasTips = Number(run.new_tips ?? 0) > 0;
+  const lineas = desgloseLiquidacion(run, saldoAdelantosAnterior);
+  const sinPago = sortedPayments.length === 0;
+  const fila = (etiqueta: React.ReactNode, valor: React.ReactNode, clase = "cj-texto") => (
+    <div className="flex items-start justify-between gap-3">
+      <span className="cj-suave">{etiqueta}</span>
+      <span className={cn("min-w-0 text-right font-semibold tabular-nums", clase)}>{valor}</span>
+    </div>
+  );
+  const metodo = (m: string | null) => PAY_METHOD_LABEL[m as PayMethod] ?? m ?? "—";
+  const detalleItems = (items: { amount: number; reason: string }[] | null | undefined) =>
+    Array.isArray(items) && items.length > 0 ? (
+      <InfoPopover
+        text={
+          <div className="space-y-1.5">
+            {items.map((item, i) => (
+              <div key={i} className="flex items-center justify-between gap-2">
+                <span className="text-white/70">{item.reason}</span>
+                <span className="shrink-0 font-semibold text-white">{money(Number(item.amount))}</span>
+              </div>
+            ))}
+          </div>
+        }
+      />
+    ) : null;
 
   return (
-    <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-blue-300/25 bg-[linear-gradient(135deg,rgba(37,99,235,0.14),rgba(8,11,20,0.96),rgba(2,4,12,0.98))] text-sm shadow-[0_0_40px_rgba(96,165,250,0.12),0_18px_55px_-34px_rgba(0,0,0,1)]">
-        <div className="px-3.5 pb-1.5 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-200/55">Resumen</div>
-        <div className="divide-y divide-blue-300/10">
-          <div className="flex items-center justify-between px-3.5 py-2.5">
-            <span className="text-white/50">Profesional</span>
-            <span className="font-semibold text-white">{run.professional_name || "—"}</span>
-          </div>
-
-          {hasPreviousBalance && (
-            <div className="flex items-end justify-between px-3.5 py-2.5">
-              <div>
-                <div className="text-white/70">Comisiones pendientes</div>
-                <div className="text-[10px] uppercase tracking-wider text-white/35">Período anterior</div>
-              </div>
-              <span className="font-semibold text-white">{money(Number(run.previous_balance ?? 0))}</span>
-            </div>
-          )}
-
-          <div className="flex items-end justify-between px-3.5 py-2.5">
-            <div>
-              <div className="text-white/70">Comisiones generadas</div>
-              {!isFirstRun && <div className="text-[10px] uppercase tracking-wider text-white/35">Período actual</div>}
-            </div>
-            <span className="font-semibold text-white">{money(Number(run.new_commissions ?? 0))}</span>
-          </div>
-
-          {hasTips && (
-            <div className="flex items-end justify-between px-3.5 py-2.5">
-              <div className="text-white/70">Propinas</div>
-              <span className="font-semibold text-white">{money(Number(run.new_tips ?? 0))}</span>
-            </div>
-          )}
-
-          {run.service_count != null && (
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-white/50">Cantidad de servicios</span>
-              <span className="font-semibold tabular-nums text-white">{run.service_count}</span>
-            </div>
-          )}
-
-          {hasAdjustments && (
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="flex items-center text-white/50">
-                Adicionales
-                {Array.isArray(run.adjustment_items) && run.adjustment_items.length > 0 && (
-                  <InfoPopover
-                    text={
-                      <div className="space-y-1.5">
-                        {run.adjustment_items.map((item, i) => (
-                          <div key={i} className="flex items-center justify-between gap-2">
-                            <span className="text-white/70">{item.reason}</span>
-                            <span className="shrink-0 font-semibold text-white">+{money(Number(item.amount))}</span>
-                          </div>
-                        ))}
-                      </div>
-                    }
-                  />
-                )}
-              </span>
-              <span className="font-semibold text-white">+{money(Number(run.adjustments ?? 0))}</span>
-            </div>
-          )}
-          {hasDeductions && (
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="flex items-center text-white/50">
-                Deducciones
-                {Array.isArray(run.deduction_items) && run.deduction_items.length > 0 && (
-                  <InfoPopover
-                    text={
-                      <div className="space-y-1.5">
-                        {run.deduction_items.map((item, i) => (
-                          <div key={i} className="flex items-center justify-between gap-2">
-                            <span className="text-white/70">{item.reason}</span>
-                            <span className="shrink-0 font-semibold text-rose-300">−{money(Number(item.amount))}</span>
-                          </div>
-                        ))}
-                      </div>
-                    }
-                  />
-                )}
-              </span>
-              <span className="font-semibold text-rose-300">−{money(Number(run.deductions ?? 0))}</span>
-            </div>
-          )}
-          {hasAdvancesAmount && (
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="flex items-center text-white/50">
-                Adelantos
-                {sortedAdvances.length > 0 && (
-                  <InfoPopover
-                    text={
-                      <div className="space-y-1.5">
-                        {sortedAdvances.map((advance) => (
-                          <div key={advance.id} className="space-y-0.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-white/70">
-                                {advance.advanced_at ? fmtDetalleDateTime(advance.advanced_at) : "—"}
-                              </span>
-                              <span className="shrink-0 font-semibold text-rose-300">
-                                −{money(Number(advance.amount ?? 0))}
-                              </span>
-                            </div>
-                            {advance.note && <div className="text-white/45">{advance.note}</div>}
-                          </div>
-                        ))}
-                      </div>
-                    }
-                  />
-                )}
-              </span>
-              <span className="font-semibold text-rose-300">−{money(Number(run.advances ?? 0))}</span>
-            </div>
-          )}
+    <div className="space-y-3">
+      <div className="cj-tarjeta px-4 py-5 text-center">
+        <div className="cj-suave text-[13px] font-medium">Monto pagado</div>
+        <div className={cn("mt-1 text-[34px] font-bold leading-none tabular-nums", isFullyPaid ? "cj-verde" : "cj-amarillo")}>
+          {money(Number(run.amount_paid))}
         </div>
-
-        {/* Sección fija, siempre visible, separada del bloque de arriba por
-            un borde marcado + un poco de aire extra — Total final / Monto
-            pagado / Saldo pendiente son el cierre del Resumen, no una fila
-            condicional más. */}
-        <div className="mt-1.5 divide-y divide-blue-300/10 border-t border-blue-300/20 pt-1.5">
-          <div className="flex items-center justify-between bg-blue-400/[0.09] px-3.5 py-3">
-            <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-white/80">Total final</span>
-            <span className="text-xl font-bold tracking-tight text-white">{money(Number(run.total_to_settle))}</span>
-          </div>
-          <div className="flex items-center justify-between px-3.5 py-2.5">
-            <span className="text-white/50">Monto pagado</span>
-            <span className="font-semibold text-emerald-300">{money(Number(run.amount_paid))}</span>
-          </div>
-          <div className="flex items-center justify-between px-3.5 py-2.5">
-            <span className="text-white/50">Saldo pendiente</span>
-            <span className={cn("font-semibold", remaining > 0 ? "text-amber-300" : "text-emerald-300")}>
-              {money(remaining)}
-            </span>
-          </div>
+        <div className={cn("mt-2 text-sm font-semibold", isFullyPaid ? "cj-verde" : "cj-amarillo")}>
+          {!isFullyPaid ? "Pago parcial" : sinPago ? "Cerrada sin pago" : "Liquidación completa"}
         </div>
       </div>
 
-      {sortedPayments.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border border-emerald-300/25 bg-[linear-gradient(135deg,rgba(16,185,129,0.14),rgba(8,11,20,0.96),rgba(2,4,12,0.98))] text-sm shadow-[0_0_40px_rgba(16,185,129,0.12),0_18px_55px_-34px_rgba(0,0,0,1)]">
-          <div className="flex items-center justify-between gap-2 px-3.5 pb-1.5 pt-3">
-            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/55">
-              Datos del pago
-            </span>
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1",
-                isFullyPaid
-                  ? "bg-emerald-400/10 text-emerald-300 ring-emerald-400/25"
-                  : "bg-amber-400/10 text-amber-300 ring-amber-400/25",
+      <div className="cj-tarjeta px-4 py-4 text-sm">
+        <div className="cj-texto text-base font-bold">Resumen de liquidación</div>
+        <div className="cj-linea mt-3 space-y-2.5 border-t pt-3">
+          {fila("Profesional", run.professional_name || "—")}
+          {periodo && fila("Período", periodo)}
+          {run.service_count != null && fila("Servicios", run.service_count)}
+          {lineas.map((l) => (
+            <React.Fragment key={l.clave}>
+              {fila(
+                <span className="inline-flex items-center gap-1">
+                  {l.etiqueta}
+                  {l.clave === "adicionales" && detalleItems(run.adjustment_items)}
+                  {l.clave === "deducciones" && detalleItems(run.deduction_items)}
+                </span>,
+                `${l.importe < 0 ? "−" : ""}${money(Math.abs(l.importe))}`,
+                l.clave === "diferencia" ? "cj-amarillo" : l.importe < 0 ? "cj-rojo" : "cj-texto",
               )}
-            >
-              {isFullyPaid ? "Pago total" : "Pago parcial"}
-            </span>
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="cj-linea mt-3 space-y-2.5 border-t pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="cj-texto text-[15px] font-bold">Total final registrado</span>
+            <span className="cj-texto text-lg font-bold tabular-nums">{money(Number(run.total_to_settle))}</span>
           </div>
-          <div className="divide-y divide-emerald-300/10">
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-white/50">Fecha y hora</span>
-              <span className="font-semibold text-white">
-                {paidAtDisplayOverride ?? (firstPayment?.paid_at ? fmtDetalleDateTime(firstPayment.paid_at) : "—")}
-              </span>
-            </div>
-            {/* Un solo método o varios, misma fila para cada uno: el nombre
-                del medio de pago a la izquierda, el importe a la derecha —
-                sin numerar ("Método 1/2") ni separar en dos filas
-                (Método/Monto), ni con uno solo. */}
-            {sortedPayments.map((payment, idx) => (
-              <div key={payment.id ?? idx} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                <span className="font-semibold capitalize text-white">
-                  {PAY_METHOD_LABEL[payment.payment_method as PayMethod] ?? payment.payment_method ?? "—"}
-                </span>
-                <span className="font-semibold text-white">{money(Number(payment.amount ?? 0))}</span>
-              </div>
-            ))}
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-white/50">Registrado por</span>
-              <span className="font-semibold text-white">{displayResponsable(firstPayment?.paid_by_name)}</span>
-            </div>
-            {firstPayment?.note && !isInternalNote(firstPayment.note) && (
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                <span className="text-white/50">Nota</span>
-                <span className="truncate font-semibold text-white">{firstPayment.note}</span>
-              </div>
-            )}
+          {fila("Saldo pendiente", money(remaining), isFullyPaid ? "cj-verde" : "cj-amarillo")}
+        </div>
+      </div>
+
+      {firstPayment && (
+        <div className="cj-tarjeta px-4 py-4 text-sm">
+          <div className="cj-texto text-base font-bold">Datos del pago</div>
+          <div className="cj-linea mt-3 space-y-2.5 border-t pt-3">
+            {fila("Fecha y hora", paidAtDisplayOverride ?? (firstPayment.paid_at ? fmtDetalleDateTime(firstPayment.paid_at) : "—"))}
+            {sortedPayments.length === 1
+              ? fila("Medio de pago", metodo(firstPayment.payment_method))
+              : sortedPayments.map((p, i) => (
+                  <React.Fragment key={p.id ?? i}>{fila(metodo(p.payment_method), money(Number(p.amount ?? 0)))}</React.Fragment>
+                ))}
+            {fila("Registrado por", displayResponsable(firstPayment.paid_by_name))}
+            {firstPayment.note && !isInternalNote(firstPayment.note) && fila("Nota", firstPayment.note)}
           </div>
         </div>
       )}
 
       {!hideServices && (
-      <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/38">Servicios incluidos</div>
-        {loadingServices ? (
-          <div className="py-6 text-center text-sm text-white/45">Cargando…</div>
-        ) : realServices.length === 0 ? (
-          <div className="py-6 text-center text-sm text-white/45">Sin servicios en esta liquidación.</div>
-        ) : (
-          // VentaRow (unified-row.tsx) — MISMA fila que usa Caja > Movimientos,
-          // Profesionales > Movimientos e Historial de liquidaciones: única
-          // lógica de "Descuento Promo X / Descuento manual / Descuento en
-          // efectivo" en todo el código, nunca reimplementada acá. Antes esta
-          // sección tenía su propio JSX simplificado (sin discount/promotion_*),
-          // así que una venta con promo perdía la etiqueta en este panel aunque
-          // el payment SÍ tuviera la promo bien guardada.
-          <div className="space-y-2">
-            {realServices.map((c) => (
-              <VentaRow key={c.id} c={c} commissionsMap={commissionsMap} />
-            ))}
-          </div>
-        )}
-      </div>
+        <div>
+          <div className="cj-suave mb-2 text-[13px] font-semibold">Servicios incluidos</div>
+          {loadingServices ? (
+            <div className="cj-suave py-6 text-center text-sm">Cargando…</div>
+          ) : realServices.length === 0 ? (
+            <div className="cj-suave py-6 text-center text-sm">Sin servicios en esta liquidación.</div>
+          ) : (
+            // VentaRow (unified-row.tsx): la misma fila de Movimientos, con la misma lógica de descuentos y promos.
+            <div className="space-y-2">
+              {realServices.map((c) => (
+                <VentaRow key={c.id} c={c} commissionsMap={commissionsMap} />
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
