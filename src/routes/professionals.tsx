@@ -3456,8 +3456,7 @@ function LiquidacionesPanelView({
                       <span className="font-semibold text-emerald-300 tabular-nums">${Number(row.amount).toLocaleString("es-AR")}</span>
                     </div>
                     <div className="text-muted-foreground">
-                      {row.sale_date} · {row.sale?.service_name ?? "—"} · {row.commission_pct}% com.
-                    </div>
+                      {row.sale_date} · {row.sale?.service_name ?? "—"}                    </div>
                   </div>
                 ))
               )}

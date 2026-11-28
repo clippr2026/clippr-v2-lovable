@@ -482,12 +482,6 @@ export function VentaAnuladaDetalleContent({ data }: { data: import("@/lib/histo
           <span className="font-semibold capitalize text-white">{metodoLabel}</span>
         </div>
         <div className="flex items-center justify-between px-3.5 py-2.5">
-          <span className="text-white/50">% de comisión original</span>
-          <span className="font-semibold text-white">
-            {data.commissionPct != null ? `${data.commissionPct}%` : "—"}
-          </span>
-        </div>
-        <div className="flex items-center justify-between px-3.5 py-2.5">
           <span className="text-white/50">{isCredito ? "Crédito a favor del profesional" : "Comisión ya pagada"}</span>
           <span className={cn("font-semibold", isCredito ? "text-emerald-300" : "text-violet-300")}>
             {isCredito ? "+" : ""}

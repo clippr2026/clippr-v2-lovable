@@ -11212,14 +11212,7 @@ function DetailModal({
             {commissionRecord && (
               <Row
                 label={isPendingOrParcial ? "Comisión potencial (venta completa)" : "Comisión profesional"}
-                value={
-                  <>
-                    ${Math.round(commissionRecord.amount).toLocaleString("es-AR")}
-                    {commissionRecord.commission_pct != null && (
-                      <span className="text-muted-foreground"> ({commissionRecord.commission_pct}%)</span>
-                    )}
-                  </>
-                }
+                value={`$${Math.round(commissionRecord.amount).toLocaleString("es-AR")}`}
               />
             )}
             {isPendingOrParcial && commissionRecord && (
