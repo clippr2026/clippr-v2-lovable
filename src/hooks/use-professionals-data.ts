@@ -1289,7 +1289,7 @@ export async function fetchPendingVentasForProfessional(businessId: string, prof
   const mergedRows: PendingSaleRow[] = [
     ...mergePendingSaleIds(
       normalCommissionRows as PendingSaleRow[],
-      normalTipRows.map((t: any) => ({ ...t, commission_pct: null })) as PendingSaleRow[],
+      normalTipRows.map((t: any) => ({ ...t, commission_pct: null, __soloPropina: true })) as PendingSaleRow[],
     ),
     ...(syntheticCommissionRows as unknown as PendingSaleRow[]),
     ...(syntheticTipRows as unknown as PendingSaleRow[]),

@@ -8,7 +8,8 @@
 // se aplica en un solo lugar y se ve igual en ambas.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Info, Loader2, MoreHorizontal, Trash2, X } from "lucide-react";
+import { ChevronDown, Clock, Info, Loader2, MoreHorizontal, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { resumenDelDia } from "@/lib/resumen-dia";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -322,8 +323,11 @@ export function VentaRow({
   c,
   commissionsMap,
   presentismoDescuento,
+  soloHora = false,
 }: {
   c: any;
+  // En las listas agrupadas por día la fecha ya está arriba: en el celular se muestra solo la hora.
+  soloHora?: boolean;
   commissionsMap?: EmployeeCommissionMap | null;
   // Parte de este servicio del descuento de presentismo del día, cuando la
   // regla es por porcentaje (positivo = descuento, negativo = a favor).
@@ -417,11 +421,7 @@ export function VentaRow({
   const cashReduction = isCashSale && hasReduction && !promoLabel && !manualDiscountLabel;
   const showReduction = Boolean(promoLabel) || Boolean(manualDiscountLabel) || cashReduction;
   const conceptSubtitle = promoLabel ?? manualDiscountLabel ?? (cashReduction ? "Descuento en efectivo" : null);
-  const conceptSubtitleClass = promoLabel
-    ? "text-sky-300"
-    : manualDiscountLabel
-      ? "text-amber-300"
-      : "text-emerald-300/80";
+  const conceptSubtitleClass = promoLabel || manualDiscountLabel ? "cj-promo" : "cj-suave";
   const tipText = hasTip ? `+ ${money(Number(sale.tip_amount))}` : "—";
   // "Pago parcial" mientras la venta sigue debiendo saldo; "Pago pendiente
   // recuperado" cuando ESTE cobro fue el que terminó de saldarla — nunca
@@ -445,8 +445,18 @@ export function VentaRow({
   const MobileTag = hasExpandableContent ? "button" : "div";
 
   const anulada = Boolean(c.__anulada);
+  const horaTexto = saleDate
+    ? saleDate.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
+    : "—";
+  const sinSaldar = sale.status === "pendiente" || sale.status === "parcial";
+  const filaDato = (etiqueta: string, valor: React.ReactNode, clase = "cj-texto") => (
+    <div className="flex items-start justify-between gap-3">
+      <span className="cj-suave">{etiqueta}</span>
+      <span className={cn("min-w-0 text-right font-semibold tabular-nums", clase)}>{valor}</span>
+    </div>
+  );
   return (
-    <div className={cn("overflow-hidden rounded-2xl border border-violet-400/30 bg-[#0b0a14] bg-[radial-gradient(120%_100%_at_100%_0%,rgba(139,92,246,0.14),transparent_62%)] sm:border-white/[0.07] sm:bg-black/18 sm:bg-none", anulada && "border-rose-400/30 opacity-70")}>
+    <div className={cn("cj-tarjeta overflow-hidden", anulada && "opacity-70")}>
       {/* Desktop — div con role="button", no <button> real: la celda de
           precio contiene su propio InfoPopover (un <button>), y un <button>
           no puede anidar otro <button> válidamente en HTML. */}
@@ -587,89 +597,70 @@ export function VentaRow({
           {presentismoVenta ? presentismoVenta.text : "—"}
         </div>
       </div>
-      {/* Mobile — sin InfoPopover acá, un <button> real es seguro. Misma tarjeta que Movimientos de caja:
-          tipo y fecha arriba, comisión a la derecha; cliente y servicio; chips con precio, medio y extras. */}
+      {/* Celular: hora y comisión arriba; cliente y servicio; precio, medio y propina en renglones; al pie
+          quién cobró. */}
       <MobileTag
         type={hasExpandableContent ? "button" : undefined}
         onClick={hasExpandableContent ? () => setExpanded((v) => !v) : undefined}
-        className="w-full px-3.5 py-2.5 text-left sm:hidden"
+        className="w-full px-4 py-3.5 text-left sm:hidden"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 text-[12px] tabular-nums text-white/60">{dateTime}</span>
+        <div className="flex items-start justify-between gap-3">
+          <span className="cj-suave flex min-w-0 items-center gap-1.5 pt-0.5 text-[13px] tabular-nums">
+            <Clock className="size-3.5 shrink-0" />
+            {soloHora ? horaTexto : dateTime}
+          </span>
           <div className="shrink-0 text-right">
-            <div className={cn("text-lg font-bold leading-none tabular-nums text-violet-300", anulada && "line-through opacity-60")}>
+            <div className={cn("cj-violeta text-xl font-bold leading-none tabular-nums", anulada && "line-through opacity-60")}>
               +{money(Number(c.pending_amount ?? c.amount ?? 0))}
             </div>
-            <div className="mt-0.5 text-[11px] font-medium text-violet-200/70">Comisión{isRecovered ? " del cobro" : ""}</div>
+            <div className="cj-suave mt-1 text-[11px] font-medium">Comisión{isRecovered ? " del cobro" : ""}</div>
           </div>
         </div>
-        <div className="mt-2 min-w-0">
-          <div className="truncate text-[15px] font-semibold leading-tight text-white">{sale.client_name ?? "Sin cliente"}</div>
-          <div className="mt-0.5 truncate text-[13px] text-white/65">{displayConcept}</div>
+        <div className="mt-1 min-w-0">
+          <div className="cj-texto truncate text-base font-semibold leading-tight">{sale.client_name ?? "Sin cliente"}</div>
+          <div className="cj-suave mt-1 text-[13px] leading-snug">{displayConcept}</div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {isRecovered ? (
-            <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/80 ring-1 ring-white/10">
-              Total {money(saleTotal)} · Cobrado <span className="font-semibold text-emerald-300">{money(collectedAmount)}</span>
-              {saldoPendiente > 0 && (
-                <>
-                  {" "}· Saldo <span className="font-semibold text-amber-300">{money(saldoPendiente)}</span>
-                </>
-              )}
-            </span>
+        <div className="cj-linea mt-3 space-y-2 border-t pt-3 text-[13.5px]">
+          {isRecovered || sinSaldar ? (
+            <>
+              {filaDato("Total del servicio", money(saleTotal))}
+              {filaDato("Cobrado hasta ahora", money(collectedAmount), "cj-verde")}
+              {saldoPendiente > 0 && filaDato("Saldo", money(saldoPendiente), "cj-amarillo")}
+            </>
           ) : (
-            <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/80 ring-1 ring-white/10">
-              {showReduction ? (
-                <>
-                  <span className="text-white/40 line-through">{money(originalAmount)}</span> {money(saleTotal)}
-                </>
-              ) : (
-                money(saleTotal)
-              )}
-            </span>
+            filaDato(
+              "Precio abonado",
+              <>
+                {showReduction && <span className="cj-gris mr-2 font-medium line-through">{money(originalAmount)}</span>}
+                {money(saleTotal)}
+              </>,
+            )
           )}
-          <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/80 ring-1 ring-white/10">{method}</span>
-          {anulada && (
-            <span className="rounded-full bg-rose-400/10 px-2 py-0.5 text-[12px] font-semibold text-rose-300 ring-1 ring-rose-300/25">
-              Venta anulada
-            </span>
+          {filaDato("Medio de pago", method)}
+          {hasTip && filaDato("Propina", `+${money(Number(sale.tip_amount))}`, "cj-verde")}
+          {presentismoVenta &&
+            filaDato("Puntualidad", presentismoVenta.text, presentismoDescuento! > 0 ? "cj-rojo" : "cj-verde")}
+          {conceptSubtitle && (
+            <div className={cn("flex items-center gap-1.5 font-semibold", conceptSubtitleClass)}>
+              <TagIcon className="size-3.5 shrink-0" />
+              <span className="min-w-0 truncate">{conceptSubtitle}</span>
+            </div>
           )}
-          {hasTip && (
-            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-emerald-300 ring-1 ring-emerald-300/25">
-              + propina {money(Number(sale.tip_amount))}
-            </span>
-          )}
-          {presentismoVenta && (
-            <span className={cn("rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] font-semibold tabular-nums ring-1 ring-white/10", presentismoVenta.className)}>
-              Puntualidad {presentismoVenta.text}
-            </span>
+          {(isRecovered || anulada) && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold">
+              {anulada && <span className="cj-rojo">Venta anulada</span>}
+              {isRecovered && <span className={isFullyRecovered ? "cj-verde" : "cj-amarillo"}>{recoveredBadgeLabel}</span>}
+              {isRecovered && saleOriginalDateLabel && <span className="cj-suave font-medium">Servicio: {saleOriginalDateLabel}</span>}
+            </div>
           )}
         </div>
-        {(isRecovered || conceptSubtitle || hasExpandableContent || cobradoPor) && (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-              {isRecovered && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1",
-                    isFullyRecovered
-                      ? "bg-emerald-400/15 text-emerald-200 ring-emerald-400/25"
-                      : "bg-amber-400/15 text-amber-200 ring-amber-400/25",
-                  )}
-                >
-                  {recoveredBadgeLabel}
-                </span>
-              )}
-              {isRecovered && saleOriginalDateLabel && (
-                <span className="truncate text-[11px] text-white/50">Servicio: {saleOriginalDateLabel}</span>
-              )}
-              {conceptSubtitle && (
-                <span className={cn("truncate text-[12px] font-medium", conceptSubtitleClass)}>{conceptSubtitle}</span>
-              )}
-              {cobradoPor && <span className="truncate text-[12px] text-white/50">{cobradoPor} → Cobró</span>}
-            </div>
+        {(hasExpandableContent || cobradoPor) && (
+          <div className="cj-linea mt-3 flex items-center justify-between gap-2 border-t pt-2.5">
+            <span className="cj-suave min-w-0 truncate text-[12.5px]">
+              {cobradoPor ? `Cobrado por: ${cobradoPor}` : isRecovered ? "Ver pagos" : "Ver nota"}
+            </span>
             {hasExpandableContent && (
-              <ChevronDown className={cn("size-4 shrink-0 text-white/40 transition-transform", expanded && "rotate-180")} />
+              <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", expanded && "rotate-180")} />
             )}
           </div>
         )}
@@ -756,12 +747,14 @@ export function MovDayHeader({
   dayKey,
   presentismo,
   count,
+  resumen,
   open,
   onToggle,
 }: {
   dayKey: string;
   presentismo?: any | null;
   count?: number;
+  resumen?: ReturnType<typeof resumenDelDia>;
   open?: boolean;
   onToggle?: () => void;
 }) {
@@ -770,7 +763,7 @@ export function MovDayHeader({
   const statusLabel = p ? (p.status === "a_tiempo" ? "A tiempo" : p.status === "tarde" ? "Tarde" : "Ausente") : "";
   const montoText = amount > 0 ? money(amount) : amount < 0 ? `+${money(-amount)}` : "";
   const text = [statusLabel, montoText].filter(Boolean).join(" ");
-  const cls = p?.status === "ausente" ? "text-white/50" : p?.status === "tarde" ? "text-rose-300" : "text-emerald-300";
+  const cls = p?.status === "ausente" ? "cj-suave" : p?.status === "tarde" ? "cj-rojo" : "cj-verde";
   const llegada = p?.effectiveClockInAt
     ? new Date(p.effectiveClockInAt).toLocaleTimeString("es-AR", {
         hour: "2-digit",
@@ -784,28 +777,47 @@ export function MovDayHeader({
   const puntualidad =
     p && (llegada || text) ? (
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px]">
-        {llegada && <span className="text-white/60">Entrada {llegada}</span>}
+        {llegada && <span className="cj-suave">Entrada {llegada}</span>}
         <span className={cn("font-semibold", cls)}>{text}</span>
-        {p.penaltyOverridden && <span className="text-white/50">ajustado</span>}
+        {p.penaltyOverridden && <span className="cj-suave">ajustado</span>}
       </div>
     ) : null;
+  const plural = (n: number, uno: string, varios: string) => (n === 0 ? "" : `${n} ${n === 1 ? uno : varios}`);
+  const detalle = resumen
+    ? [
+        plural(resumen.servicios, "servicio", "servicios"),
+        plural(resumen.cobros, "cobro", "cobros"),
+        plural(resumen.movimientos, "movimiento", "movimientos"),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const conTotal = Boolean(resumen && (resumen.servicios > 0 || resumen.cobros > 0 || resumen.total > 0));
   return (
     <Tag
       type={collapsible ? "button" : undefined}
       onClick={onToggle}
       className={cn(
-        "flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left",
-        collapsible && "active:bg-white/[0.06]",
+        "cj-tarjeta flex w-full items-center gap-2 px-4 py-3.5 text-left",
+        collapsible && "transition active:scale-[0.99]",
       )}
-      style={{ backgroundImage: "radial-gradient(110% 120% at 100% 0%, rgba(79,125,255,.10), transparent 62%)" }}
     >
-      <div className="min-w-0">
-        <div className="text-[15px] font-semibold text-white">{movDayLabel(dayKey)}</div>
+      <div className="min-w-0 flex-1">
+        <div className="cj-texto text-[15px] font-semibold">{movDayLabel(dayKey)}</div>
+        {detalle && <div className="cj-suave mt-0.5 text-[12.5px]">{detalle}</div>}
         {puntualidad}
-        {count === 0 && <div className="mt-0.5 text-[12px] text-white/40">Sin servicios ni movimientos</div>}
+        {count === 0 && <div className="cj-suave mt-0.5 text-[12px]">Sin servicios ni movimientos</div>}
       </div>
-      {collapsible && (
-        <ChevronDown className={cn("size-5 shrink-0 text-white/55 transition-transform", !open && "-rotate-90")} />
+      {conTotal && (
+        <div className="shrink-0 text-right">
+          <div className="cj-violeta text-lg font-bold leading-tight tabular-nums">{money(resumen!.total)}</div>
+          <div className="cj-suave text-[10.5px] font-medium">Comisiones + propinas</div>
+        </div>
+      )}
+      {collapsible ? (
+        <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", !open && "-rotate-90")} />
+      ) : (
+        <span className="size-5 shrink-0" />
       )}
     </Tag>
   );
@@ -826,14 +838,21 @@ export function renderCollapsibleDays(
   entries: any[],
   collapse: ReturnType<typeof useDayCollapse>,
   renderItem: (item: any) => React.ReactNode,
+  // Propinas habilitadas por cobros de pendientes, por día: no tienen fila propia en la lista.
+  propinasPorDia: Record<string, number> = {},
 ): React.ReactNode[] {
   const counts = new Map<string, number>();
+  const porDia = new Map<string, any[]>();
   let cur: string | null = null;
   for (const e of entries) {
     if (e.kind === "dia") {
       cur = e.dayKey;
       counts.set(cur!, 0);
-    } else if (cur) counts.set(cur, (counts.get(cur) ?? 0) + 1);
+      porDia.set(cur!, []);
+    } else if (cur) {
+      counts.set(cur, (counts.get(cur) ?? 0) + 1);
+      porDia.get(cur)!.push(e);
+    }
   }
   const out: React.ReactNode[] = [];
   let firstDay = true;
@@ -842,10 +861,10 @@ export function renderCollapsibleDays(
     if (!group) return;
     const g = group;
     out.push(
-      <div key={`grupo-${g.key}`} className="max-sm:pt-3 max-sm:first:pt-0">
+      <div key={`grupo-${g.key}`}>
         {g.header}
         {g.open && g.items.length > 0 && (
-          <div className="mt-2 max-sm:ml-4 max-sm:space-y-2.5 max-sm:border-l-2 max-sm:border-violet-400/25 max-sm:pl-3">{g.items}</div>
+          <div className="mt-2 space-y-2">{g.items}</div>
         )}
       </div>,
     );
@@ -858,6 +877,8 @@ export function renderCollapsibleDays(
       const isOpen = stored ?? false;
       firstDay = false;
       const n = counts.get(e.dayKey) ?? 0;
+      const resumen = resumenDelDia(porDia.get(e.dayKey) ?? []);
+      resumen.total += propinasPorDia[e.dayKey] ?? 0;
       group = {
         key: e.dayKey,
         open: isOpen,
@@ -868,6 +889,7 @@ export function renderCollapsibleDays(
             dayKey={e.dayKey}
             presentismo={e.presentismo}
             count={n}
+            resumen={resumen}
             open={isOpen}
             onToggle={n > 0 ? () => collapse.toggle(e.dayKey, isOpen) : undefined}
           />
@@ -900,7 +922,7 @@ export function MovRow({
   detalle,
   note,
   redStripe = false,
-  skyStripe = false,
+  soloHora = false,
   expanded,
   onToggle,
   detail,
@@ -931,9 +953,7 @@ export function MovRow({
   // despliega al tocarlo (colapsado por defecto, no deforma la fila).
   note?: string | null;
   redStripe?: boolean;
-  // Banner celeste — fila de Puntualidad (mismo recurso que redStripe del
-  // adelanto, otro color para distinguirlas de un vistazo).
-  skyStripe?: boolean;
+  soloHora?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
   detail?: React.ReactNode;
@@ -975,16 +995,7 @@ export function MovRow({
     </button>
   ) : null;
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-2xl border",
-        redStripe
-          ? "border-rose-900/30 border-l-2 border-l-rose-500/55 bg-[linear-gradient(135deg,rgba(244,63,94,0.06),rgba(14,8,10,0.94),rgba(10,5,6,0.96))]"
-          : skyStripe
-            ? "border-sky-900/30 border-l-2 border-l-sky-400/55 bg-[linear-gradient(135deg,rgba(56,189,248,0.06),rgba(8,13,18,0.94),rgba(6,10,14,0.96))]"
-            : "border-violet-400/30 bg-[#0b0a14] bg-[radial-gradient(120%_100%_at_100%_0%,rgba(139,92,246,0.14),transparent_62%)] sm:border-white/[0.07] sm:bg-black/18 sm:bg-none",
-      )}
-    >
+    <div className="cj-tarjeta overflow-hidden">
       {/* Desktop */}
       <Tag
         type={clickable ? "button" : undefined}
@@ -1050,10 +1061,12 @@ export function MovRow({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white/85 ring-1 ring-white/15">
+            <span className={cn("shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-white/15", redStripe ? "cj-rojo" : "text-white/85")}>
               {concepto}
             </span>
-            <span className="text-[11px] tabular-nums text-white/55">{dateTime}</span>
+            <span className="cj-suave text-[12px] tabular-nums">
+              {soloHora ? (dateTime.split(" · ")[1] ?? dateTime) : dateTime}
+            </span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <span className={cn("text-lg font-bold leading-none tabular-nums", (presentismoText ? presentismoClass : precioClass) ?? "text-white")}>

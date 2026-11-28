@@ -3142,6 +3142,7 @@ function LiquidacionesPanelView({
                 <VentaRow
                   key={`venta-${item.commission.id}`}
                   c={item.commission}
+                  soloHora
                   commissionsMap={employeeCommissionsMap}
                 />
               );
@@ -3154,6 +3155,7 @@ function LiquidacionesPanelView({
               const advance = item.data;
               return (
                 <MovRow
+                  soloHora
                   key={`adelanto-${advance.id}`}
                   dateTime={dateTime}
                   cliente=""
@@ -3204,6 +3206,7 @@ function LiquidacionesPanelView({
               const isAjuste = item.kind === "ajuste";
               return (
                 <MovRow
+                  soloHora
                   key={`${item.kind}-${item.runId}`}
                   dateTime={dateTime}
                   concepto={isAjuste ? "Ajuste" : "Deducción"}
@@ -3249,6 +3252,7 @@ function LiquidacionesPanelView({
               const estadoLabel = isCompensado ? "Compensado" : "Pendiente";
               return (
                 <MovRow
+                  soloHora
                   key={`venta_anulada-${v.id}`}
                   dateTime={dateTime}
                   cliente={v.clientName ?? "—"}
@@ -3285,6 +3289,7 @@ function LiquidacionesPanelView({
                     : "text-rose-300";
               return (
                 <MovRow
+                  soloHora
                   key={`presentismo-${p.id}`}
                   dateTime={dateTime}
                   concepto={`Puntualidad${p.penaltyOverridden ? " (ajustado)" : ""}`}
@@ -3293,7 +3298,7 @@ function LiquidacionesPanelView({
                   emptyFiller=""
                   presentismoText={presentismoText}
                   presentismoClass={presentismoClass}
-                  skyStripe
+                  
                   detalle=""
                   clickable={false}
                 />
@@ -3318,6 +3323,7 @@ function LiquidacionesPanelView({
             return (
               <div key={`pago-${item.movementNumber ?? lastPayment.id}`} className="space-y-2">
                 <MovRow
+                  soloHora
                   dateTime={pagoDateTime}
                   concepto={item.isFull ? "Pago total" : "Pago parcial"}
                   precioText={money(Number(item.totalAmount ?? 0))}

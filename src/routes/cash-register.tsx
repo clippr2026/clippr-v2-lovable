@@ -5701,6 +5701,16 @@ function ProfesionalesTab({
     setPaymentForm((f) => ({ ...f, amount: liquidarFinalTotal > 0 ? String(Math.round(liquidarFinalTotal)) : "" }));
   }, [liquidarModalOpen, paymentAmountTouched, liquidarFinalTotal]);
 
+  const propinasCobradasPorDia = React.useMemo(() => {
+    const porDia: Record<string, number> = {};
+    for (const e of allTipEventsAttributed as any[]) {
+      if (String(e.professional_id) !== selectedRow?.id || e.settlement_run_id) continue;
+      const dia = new Date(e.collected_at).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+      porDia[dia] = (porDia[dia] ?? 0) + Number(e.amount ?? 0);
+    }
+    return porDia;
+  }, [allTipEventsAttributed, selectedRow?.id]);
+
   // Resumen de todos los profesionales (pantalla inicial, sin nadie elegido):
   // mismo cálculo que liquidarBaseTotal pero para cada uno, con corte "ahora".
   const overviewRows = React.useMemo(() => {
@@ -5948,17 +5958,24 @@ function ProfesionalesTab({
           </div>
         )}
         {selectedRow && liqDetalle && (
-          <div className="flex items-center gap-3 border-b border-white/[0.065] px-5 py-3 sm:hidden">
+          <div className="fg-encabezado sticky top-0 z-20 flex items-center gap-3 py-2.5 sm:hidden">
             <button
               type="button"
               onClick={() => setLiqDetalle(false)}
               aria-label="Volver"
-              className="grid size-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white transition active:scale-95"
+              className="cj-menu grid size-10 shrink-0 place-items-center rounded-full text-white transition active:scale-95"
             >
-              <ChevronLeft className="size-5" />
+              <ArrowLeft className="size-5" />
             </button>
+            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-sm font-bold text-violet-200">
+              {(() => {
+                const foto = ((data.employees ?? []) as any[]).find((e) => String(e.id) === selectedRow.id)?.avatar_url;
+                return foto ? <img src={foto} alt="" className="h-full w-full object-cover" /> : selectedRow.name.slice(0, 1).toUpperCase();
+              })()}
+            </span>
             <div className="min-w-0">
-              <div className="truncate text-base font-semibold text-white">{selectedRow.name}</div>
+              <div className="cj-texto truncate text-lg font-bold leading-tight">{selectedRow.name}</div>
+              <div className="cj-suave text-[12.5px]">Historial y movimientos</div>
             </div>
           </div>
         )}
@@ -6051,24 +6068,20 @@ function ProfesionalesTab({
                 profesional, para que una liquidación cerrada (su pago,
                 sus adelantos, sus ajustes/deducciones) nunca se mezcle
                 con lo pendiente. */}
-            <div className="grid grid-cols-3 gap-2 px-5 pt-3">
+            <div className="grid grid-cols-3 gap-2 pt-2 sm:px-5 sm:pt-3">
               {(
                 [
                   { key: "movimientos", label: "Movimientos" },
                   { key: "historial", label: "Pagos" },
-                  { key: "llegadas", label: "Llegadas" },
+                  { key: "llegadas", label: "Puntualidad" },
                 ] as const
               ).map(({ key, label }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setLiqSubTab(key)}
-                  className={cn(
-                    "rounded-full px-3.5 py-2 text-center text-sm font-semibold ring-1 transition",
-                    liqSubTab === key
-                      ? "bg-primary/15 ring-primary/40 text-foreground"
-                      : "bg-white/[0.03] ring-white/10 text-muted-foreground hover:bg-white/[0.06]",
-                  )}
+                  aria-pressed={liqSubTab === key}
+                  className="cj-seccion min-w-0 whitespace-nowrap px-1 text-[13px]!"
                 >
                   {label}
                 </button>
@@ -6076,7 +6089,7 @@ function ProfesionalesTab({
             </div>
 
             {liqSubTab === "llegadas" ? (
-              <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto px-5 py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
+              <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto py-3 sm:px-5 sm:py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
                 {selectedPresentismo.length === 0 ? (
                   <div className="rounded-xl border border-white/[0.07] bg-black/18 px-4 py-8 text-center text-sm text-white/45">
                     Todavía no hay llegadas registradas para este profesional.
@@ -6157,11 +6170,11 @@ function ProfesionalesTab({
                 )}
               </div>
             ) : liqSubTab === "historial" ? (
-              <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto px-5 py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
+              <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto py-3 sm:px-5 sm:py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
                 <HistorialPanelView businessId={businessId} empId={selectedRow.id} />
               </div>
             ) : (
-            <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto px-5 py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
+            <div className="min-h-0 flex-1 overflow-visible sm:overflow-y-auto py-3 sm:px-5 sm:py-4 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
               {detailError && (
                 <div className="mb-3 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-xs text-rose-200">
                   {detailError}
@@ -6184,6 +6197,7 @@ function ProfesionalesTab({
                         <VentaRow
                           key={`venta-${item.commission.id}`}
                           c={item.commission}
+                          soloHora
                           commissionsMap={data.employeeCommissions}
                           presentismoDescuento={presentismoRepartido.porVenta.get(String(item.commission.id))}
                         />
@@ -6195,6 +6209,7 @@ function ProfesionalesTab({
                     if (item.kind === "adelanto") {
                       return (
                         <MovRow
+                          soloHora
                           key={`adelanto-${item.data.id}`}
                           dateTime={dateTime}
                           cliente=""
@@ -6226,6 +6241,7 @@ function ProfesionalesTab({
                       };
                       return (
                         <MovRow
+                          soloHora
                           key={`${item.kind}-${item.runId}`}
                           dateTime={dateTime}
                           concepto={isAjuste ? "Ajuste" : "Deducción"}
@@ -6255,6 +6271,7 @@ function ProfesionalesTab({
                       const estadoLabel = isCompensado ? "Compensado" : "Pendiente";
                       return (
                         <MovRow
+                          soloHora
                           key={`venta_anulada-${v.id}`}
                           dateTime={dateTime}
                           cliente={v.clientName ?? "—"}
@@ -6294,6 +6311,7 @@ function ProfesionalesTab({
                             : "text-rose-300";
                       return (
                         <MovRow
+                          soloHora
                           key={`presentismo-${p.id}`}
                           dateTime={dateTime}
                           concepto={`Puntualidad${p.penaltyOverridden ? " (ajustado)" : ""}`}
@@ -6302,7 +6320,6 @@ function ProfesionalesTab({
                           emptyFiller=""
                           presentismoText={presentismoText}
                           presentismoClass={presentismoClass}
-                          skyStripe
                           detalle=""
                           clickable={false}
                         />
@@ -6368,7 +6385,7 @@ function ProfesionalesTab({
                         }
                       />
                     );
-                  })}
+                  }, propinasCobradasPorDia)}
                 </div>
               )}
             </div>

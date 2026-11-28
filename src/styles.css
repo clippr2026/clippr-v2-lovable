@@ -1912,6 +1912,7 @@ html.modo-claro .fg-principal svg { background: transparent; }
 .cj-rojo { color: #fda4af; }
 .cj-gris { color: rgba(255, 255, 255, 0.45); }
 .cj-promo { color: #fcd34d; }
+.cj-violeta { color: #c4b5fd; }
 html.modo-claro .cj-tarjeta, html.modo-claro .cj-menu, html.modo-claro .cj-seccion { background: #ffffff; border-color: #e6e3f1; }
 html.modo-claro .cj-chip { color: #5a5870; }
 html.modo-claro .cj-chip[aria-pressed="true"] { background: #ede9fe; color: #491a89; }
@@ -1924,6 +1925,7 @@ html.modo-claro .cj-verde, html.modo-claro .cj-verde svg { color: #047857 !impor
 html.modo-claro .cj-amarillo, html.modo-claro .cj-amarillo svg, html.modo-claro .cj-promo, html.modo-claro .cj-promo svg { color: #a16207 !important; }
 html.modo-claro .cj-rojo, html.modo-claro .cj-rojo svg { color: #be123c !important; }
 html.modo-claro .cj-gris { color: #9a98ad !important; }
+html.modo-claro .cj-violeta { color: #5b21b6 !important; }
 
 /* ─────────────────────────────────────────────────────────────────────────
    Un solo sistema de diseño en toda la app de gestión (modo oscuro): superficies sólidas y bordes
