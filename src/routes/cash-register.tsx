@@ -176,6 +176,7 @@ import {
   ArrowDownToLine,
   Upload,
   CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
@@ -226,6 +227,7 @@ import {
   withDayHeaders,
   useDayCollapse,
   renderCollapsibleDays,
+  movDayLabel,
   StatCard,
 } from "@/components/liquidaciones/unified-row";
 
@@ -6115,38 +6117,61 @@ function ProfesionalesTab({
                         p.status === "a_tiempo" ? "A tiempo" : p.status === "tarde" ? `Tarde${late > 0 ? ` · ${late} min` : ""}` : "Ausente";
                       const statusCls =
                         p.status === "a_tiempo" ? "text-emerald-300" : p.status === "tarde" ? "text-amber-300" : "text-rose-300";
+                      const estadoColor = p.status === "a_tiempo" ? "cj-verde" : p.status === "tarde" ? "cj-amarillo" : "cj-rojo";
+                      const EstadoIcono = p.status === "a_tiempo" ? CheckCircle2 : p.status === "tarde" ? Clock : XCircle;
                       const amount = Number(p.discount_amount_applied ?? 0);
                       const amountText = amount === 0 ? "—" : amount > 0 ? `-${money(amount)}` : `+${money(-amount)}`;
                       const settled = Boolean(p.settlement_run_id) && closedRunIds.has(p.settlement_run_id);
                       return (
                         <React.Fragment key={p.id}>
-                        <div
-                          className="mb-2.5 rounded-2xl border border-violet-400/20 bg-white/[0.03] p-3.5 sm:hidden"
-                          style={{ backgroundImage: CLIPPR_CARD_GLOW }}
-                        >
+                        <div className="cj-tarjeta mb-2 px-4 py-3 sm:hidden">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="text-base font-semibold text-white">{fecha}</div>
-                            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1", p.status === "a_tiempo" ? "bg-emerald-400/10 ring-emerald-300/25" : p.status === "tarde" ? "bg-amber-400/10 ring-amber-300/25" : "bg-rose-400/10 ring-rose-300/25", statusCls)}>
+                            <div className="cj-texto text-[15px] font-semibold">{p.date ? movDayLabel(String(p.date)) : "—"}</div>
+                            <span className={cn("flex shrink-0 items-center gap-1 text-[13px] font-semibold", estadoColor)}>
+                              <EstadoIcono className="size-4" />
                               {statusLabel}
                             </span>
                           </div>
-                          <div className="mt-2.5 grid grid-cols-2 gap-3">
+                          <div className="mt-2 grid grid-cols-2 gap-3">
                             <div>
-                              <div className="text-xs text-white/50">Hora esperada</div>
-                              <div className="text-lg font-semibold tabular-nums text-white">{hhmm(p.expected_start_at)}</div>
+                              <div className="cj-suave text-[12px]">Horario de entrada</div>
+                              <div className="cj-texto text-lg font-bold leading-tight tabular-nums">{hhmm(p.expected_start_at)}</div>
                             </div>
                             <div>
-                              <div className="text-xs text-white/50">Hora registrada</div>
-                              <div className="text-lg font-semibold tabular-nums text-white">{hhmm(p.effective_clock_in_at)}</div>
+                              <div className="cj-suave text-[12px]">Llegada</div>
+                              {p.effective_clock_in_at ? (
+                                <div className={cn("text-lg font-bold leading-tight tabular-nums", p.status === "tarde" ? "cj-amarillo" : "cj-texto")}>
+                                  {hhmm(p.effective_clock_in_at)}
+                                </div>
+                              ) : (
+                                <div className="cj-gris text-[15px] font-semibold leading-snug">Sin registro</div>
+                              )}
                             </div>
                           </div>
-                          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-sm">
-                            <span className="text-white/60">Ajuste de puntualidad</span>
-                            <span className={cn("font-semibold tabular-nums", amount > 0 ? "text-rose-300" : amount < 0 ? "text-emerald-300" : "text-white/40")}>{amountText}</span>
-                          </div>
-                          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-white/50">
-                            <span className={settled ? "text-white/55" : "text-violet-300"}>{settled ? "Liquidada" : "Pendiente"}</span>
-                            <span className="truncate">Confirmó {displayResponsable(p.confirmed_by_name)}{p.penalty_overridden ? " · ajustado" : ""}</span>
+                          {/* Lo económico solo aparece cuando hay plata en juego. */}
+                          {amount !== 0 && (
+                            <div className="cj-linea mt-2.5 flex items-center justify-between gap-3 border-t pt-2.5 text-[13.5px]">
+                              <span className="cj-suave">{amount > 0 ? "Deducción por puntualidad" : "Adicional por puntualidad"}</span>
+                              <span className={cn("shrink-0 font-bold tabular-nums", amount > 0 ? "cj-rojo" : "cj-verde")}>
+                                {amount > 0 ? `−${money(amount)}` : `+${money(-amount)}`}
+                              </span>
+                            </div>
+                          )}
+                          <div
+                            className={cn(
+                              "flex items-center justify-between gap-3 text-[12.5px]",
+                              amount === 0 ? "cj-linea mt-2.5 border-t pt-2.5" : "mt-1.5",
+                            )}
+                          >
+                            {amount !== 0 && (
+                              <span className={cn("shrink-0 font-semibold", settled ? "cj-verde" : "cj-violeta")}>
+                                {settled ? "Liquidada" : "Pendiente"}
+                              </span>
+                            )}
+                            <span className={cn("cj-suave min-w-0 truncate", amount !== 0 && "text-right")}>
+                              Confirmado por: {displayResponsable(p.confirmed_by_name)}
+                              {p.penalty_overridden ? " · ajustado" : ""}
+                            </span>
                           </div>
                         </div>
                         <div
@@ -6160,7 +6185,7 @@ function ProfesionalesTab({
                             {p.penalty_overridden ? <span className="ml-1 text-[11px] font-normal text-white/40">(ajustado)</span> : null}
                           </div>
                           <div className={cn("tabular-nums sm:text-right", amount > 0 ? "text-rose-300" : amount < 0 ? "text-emerald-300" : "text-white/30")}>{amountText}</div>
-                          <div className={settled ? "text-white/45" : "text-violet-300"}>{settled ? "Liquidada" : "Pendiente"}</div>
+                          <div className={amount === 0 || settled ? "text-white/45" : "text-violet-300"}>{amount === 0 ? "—" : settled ? "Liquidada" : "Pendiente"}</div>
                           <div className="truncate text-white/45">{displayResponsable(p.confirmed_by_name)}</div>
                         </div>
                         </React.Fragment>

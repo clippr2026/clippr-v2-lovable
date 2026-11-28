@@ -693,7 +693,7 @@ function movDayKey(at: unknown): string | null {
   return d.toLocaleDateString("sv-SE", { timeZone: MOV_DAY_TZ });
 }
 
-function movDayLabel(dayKey: string): string {
+export function movDayLabel(dayKey: string): string {
   const todayKey = new Date().toLocaleDateString("sv-SE", { timeZone: MOV_DAY_TZ });
   const yesterday = new Date(`${todayKey}T12:00:00`);
   yesterday.setDate(yesterday.getDate() - 1);
@@ -763,7 +763,7 @@ export function MovDayHeader({
   const statusLabel = p ? (p.status === "a_tiempo" ? "A tiempo" : p.status === "tarde" ? "Tarde" : "Ausente") : "";
   const montoText = amount > 0 ? money(amount) : amount < 0 ? `+${money(-amount)}` : "";
   const text = [statusLabel, montoText].filter(Boolean).join(" ");
-  const cls = p?.status === "ausente" ? "cj-suave" : p?.status === "tarde" ? "cj-rojo" : "cj-verde";
+  const cls = p?.status === "ausente" ? "cj-suave" : p?.status === "tarde" ? "cj-amarillo" : "cj-verde";
   const llegada = p?.effectiveClockInAt
     ? new Date(p.effectiveClockInAt).toLocaleTimeString("es-AR", {
         hour: "2-digit",
