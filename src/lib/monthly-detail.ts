@@ -76,6 +76,8 @@ export type MonthlyDetailRaw = {
   commissions: DetailCommission[];
   advances: DetailAdvance[];
   appts: DetailAppt[];
+  // Días (AAAA-MM-DD) en que alguien fichó: jornadas trabajadas aunque no haya habido ventas.
+  jornadas?: string[];
 };
 
 export async function fetchMonthlyDetailRaw(
@@ -173,7 +175,25 @@ export async function fetchMonthlyDetailRaw(
     employees = [];
   }
 
-  return { schedule, employees, payments, expenses, commissions, advances, appts };
+  let jornadas: string[] = [];
+  try {
+    const sesiones = await fetchAllRows<{ clock_in_at: string }>((from, to) => {
+      let q = supabase
+        .from("work_sessions" as any)
+        .select("id,clock_in_at")
+        .eq("business_id", businessId)
+        .gte("clock_in_at", startIso)
+        .lte("clock_in_at", endIso)
+        .order("id", { ascending: true });
+      if (branchFilter) q = q.or(branchFilter);
+      return q.range(from, to) as any;
+    });
+    jornadas = Array.from(new Set(sesiones.map((x) => arDateKey(x.clock_in_at))));
+  } catch {
+    jornadas = [];
+  }
+
+  return { schedule, employees, payments, expenses, commissions, advances, appts, jornadas };
 }
 
 // ───────────────────────────── cálculo ─────────────────────────────
@@ -336,6 +356,7 @@ export type MonthlyDetail = {
     porFranja: ShareRow[];
     promedioPorDia: number;
     diasConVentas: number;
+    diasTrabajados: number;
     mejorDia: DayRow | null;
   };
   // Ticket promedio
@@ -365,7 +386,7 @@ export type MonthlyDetail = {
     vip: number;
     porEstado: ShareRow[];
     frecuencia: ShareRow[];
-    topClientes: Array<{ name: string; visitas: number; gasto: number }>;
+    topClientes: Array<{ id: string | null; name: string; visitas: number; gasto: number }>;
     turnos: {
       agendados: number;
       cobrados: number;
@@ -588,10 +609,25 @@ export function computeMonthlyDetail(
   for (const c of perf.comisionesDetalle) {
     if (c.sale_id) comBySale.set(c.sale_id, (comBySale.get(c.sale_id) ?? 0) + Number(c.amount ?? 0));
   }
-  const dias = byWeekday(sales, comBySale, habitualBarbers(sales, raw));
-  const diasCobrados = byWeekday(cobradas, comBySale, habitualBarbers(cobradas, raw));
+  // Las estadísticas de atención usan la fecha y hora del turno; sin turno, las de la venta.
+  const inicioTurno = new Map(raw.appts.map((a) => [a.id, a.starts_at]));
+  const atendidas = sales.map((p) => {
+    const inicio = p.appointment_id ? inicioTurno.get(p.appointment_id) : undefined;
+    return inicio ? { ...p, created_at: inicio } : p;
+  });
+  const dias = byWeekday(atendidas, comBySale, habitualBarbers(atendidas, raw));
+  // Promedio por profesional: lo cobrado ese día de la semana ÷ jornadas en que cada profesional atendió.
+  const diasCobrados = byWeekday(cobradas, comBySale, habitualBarbers(cobradas, raw)).map((r) => {
+    const atencion = dias.find((d) => d.label === r.label);
+    const jornadas = atencion ? atencion.barberos * atencion.dias : 0;
+    return { ...r, facturaPorBarbero: jornadas > 0 ? r.total / jornadas : 0 };
+  });
   const { best, worst } = pickBestWorst(diasCobrados);
-  const fechasVentas = new Set(sales.map((p) => arDateKey(p.created_at)));
+  const fechasVentas = new Set(atendidas.map((p) => arDateKey(p.created_at)));
+  const hoy = arDateKey(new Date().toISOString());
+  const fechasTrabajadas = new Set(
+    [...fechasVentas, ...(raw.jornadas ?? [])].filter((d) => d.startsWith(monthKey) && d <= hoy),
+  );
   const fechasMap = new Map<string, DateRow>();
   for (const p of cobradas) {
     const key = arDateKey(p.created_at);
@@ -633,7 +669,7 @@ export function computeMonthlyDetail(
       .sort((a, b) => FRANJAS.indexOf(a.label) - FRANJAS.indexOf(b.label));
   };
   const porFranja = enFranjas(cobradas);
-  const franjaVentas = enFranjas(sales);
+  const franjaVentas = enFranjas(atendidas);
   const propinas = sales.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
 
   // ── Gastos ──
@@ -660,7 +696,7 @@ export function computeMonthlyDetail(
     add(gMedio, med.startsWith("efect") ? "Efectivo" : med ? "Transferencia / cuenta" : "Sin medio", amount);
     if ((e.category ?? "").trim()) add(gCat, (e.category ?? "").trim(), amount);
     const day = Number((e.date ?? "").slice(8, 10)) || 1;
-    add(gSemana, `Semana ${Math.min(5, Math.ceil(day / 7))} (días ${(Math.ceil(day / 7) - 1) * 7 + 1} al ${Math.min(Math.ceil(day / 7) * 7, 31)})`, amount);
+    add(gSemana, `Semana ${Math.min(5, Math.ceil(day / 7))} (días ${(Math.ceil(day / 7) - 1) * 7 + 1} al ${Math.min(Math.ceil(day / 7) * 7, new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0).getDate())})`, amount);
     if (e.date) gDia.set(e.date, (gDia.get(e.date) ?? 0) + amount);
   }
   const mayorDia = [...gDia.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -758,15 +794,17 @@ export function computeMonthlyDetail(
   // ── Clientes ──
   const byId = new Map(clients.map((c) => [c.id, c]));
   const byName = new Map(clients.map((c) => [norm(c.name), c]));
-  const served = new Map<string, { name: string; visitas: number; gasto: number; client?: DetailClient }>();
+  const served = new Map<string, { name: string; visitas: number; gasto: number; client?: DetailClient; anonimo?: boolean }>();
   for (const p of sales) {
-    const key = clientKey(p);
-    if (!key) continue;
+    const nombreLimpio = norm(p.client_name);
+    const anonimo = !p.client_id && (nombreLimpio === "" || nombreLimpio === "sin turno");
+    const key = anonimo ? `anonimo:${p.id}` : clientKey(p);
     const cur = served.get(key) ?? {
       name: (p.client_name ?? "").trim() || "Cliente",
       visitas: 0,
       gasto: 0,
-      client: (p.client_id ? byId.get(p.client_id) : undefined) ?? byName.get(norm(p.client_name)),
+      client: anonimo ? undefined : (p.client_id ? byId.get(p.client_id) : undefined) ?? byName.get(norm(p.client_name)),
+      anonimo,
     };
     cur.visitas += 1;
     cur.gasto += payTotal(p);
@@ -880,8 +918,9 @@ export function computeMonthlyDetail(
       porProfesional: groupRows(porProfVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })).sort((a, b) => b.value - a.value),
       porDiaSemana: dias,
       porFranja: franjaVentas.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
-      promedioPorDia: avg(sales.length, fechasVentas.size),
+      promedioPorDia: avg(sales.length, fechasTrabajadas.size || fechasVentas.size),
       diasConVentas: fechasVentas.size,
+      diasTrabajados: fechasTrabajadas.size || fechasVentas.size,
       mejorDia: [...dias].filter((d) => d.dias > 0).sort((a, b) => b.ventas / b.dias - a.ventas / a.dias)[0] ?? mejor.best,
     },
     ticket: {
@@ -913,10 +952,10 @@ export function computeMonthlyDetail(
         .sort((a, b) => a.label.localeCompare(b.label)),
       // "Sin agendar" es la ficha genérica de quien no se registró: no es un cliente real.
       topClientes: [...served.values()]
-        .filter((c) => c.name.trim().toLowerCase() !== NOMBRE_CLIENTE_GENERICO.toLowerCase())
+        .filter((c) => c.name.trim().toLowerCase() !== NOMBRE_CLIENTE_GENERICO.toLowerCase() && !c.anonimo)
         .sort((a, b) => b.gasto - a.gasto)
         .slice(0, 5)
-        .map((s) => ({ name: s.name, visitas: s.visitas, gasto: s.gasto })),
+        .map((s) => ({ id: s.client?.id ?? null, name: s.name, visitas: s.visitas, gasto: s.gasto })),
       turnos: {
         agendados,
         cobrados: countStatus("charged", "completed"),

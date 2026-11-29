@@ -1916,6 +1916,9 @@ html.modo-claro .fg-principal svg { background: transparent; }
 .cj-azul { color: #93c5fd; }
 .cj-ganancia { background: #101b17; border-color: rgba(110, 231, 183, 0.28); }
 .cj-perdida { background: #1c1014; border-color: rgba(253, 164, 175, 0.28); }
+/* Pantallas de detalle: fondo sólido, sin nada de lo de atrás. */
+.cj-hoja { background: #07060f !important; background-image: none !important; }
+html.modo-claro .cj-hoja { background: #f4f5f9 !important; }
 html.modo-claro .cj-ganancia { background: #ecfdf5; border-color: #a7e3c8; }
 html.modo-claro .cj-perdida { background: #fff1f2; border-color: #f7c2ca; }
 html.modo-claro .cj-azul { color: #1d4ed8 !important; }

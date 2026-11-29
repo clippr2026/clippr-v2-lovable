@@ -113,15 +113,11 @@ function MargenInfoButton({ open, onToggle }: { open: boolean; onToggle: () => v
   );
 }
 
-function MargenInfoTexto() {
+function MargenInfoTexto({ margen }: { margen: number }) {
+  const pesos = `$${Math.abs(margen).toFixed(2).replace(".", ",")}`;
   return (
-    <div className="cj-tarjeta cj-suave mt-2 px-3.5 py-3 text-sm leading-relaxed">
-      <b className="cj-texto">Margen de ganancia:</b> de cada $100 que facturás, cuánto te queda de ganancia después de pagar los gastos y a los
-      profesionales. Con 30%, de cada $100 te quedan $30.
-      <div className="mt-2">
-        Menos de 15% es ajustado, entre 15% y 30% es sano y más de 30% es muy bueno. Si todavía no cargaste los gastos del mes, el
-        margen se ve más alto de lo real.
-      </div>
+    <div className="cj-tarjeta cj-texto mt-2 px-3.5 py-3 text-sm leading-relaxed">
+      Por cada $100 que cobrás, {margen >= 0 ? `te quedan ${pesos} de ganancia` : `perdés ${pesos}`} después de descontar los gastos y las comisiones.
     </div>
   );
 }
@@ -289,7 +285,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
                 )}
               </div>
             )}
-            {margenInfo && <MargenInfoTexto />}
+            {margenInfo && perf.margen != null && <MargenInfoTexto margen={perf.margen} />}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">

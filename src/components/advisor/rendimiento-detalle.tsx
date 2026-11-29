@@ -1,5 +1,9 @@
 import * as React from "react";
-import { X } from "lucide-react";
+import {
+  AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Crown, Footprints,
+  HandCoins, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
+  UserPlus, Users, Wallet, X, XCircle,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
@@ -9,9 +13,7 @@ import { monthLabel, variationPct, type MonthlyPerformance } from "@/lib/monthly
 import {
   computeMonthlyDetail,
   fetchMonthlyDetailRaw,
-  type DayRow,
   type MonthlyDetail,
-  type ShareRow,
 } from "@/lib/monthly-detail";
 import { methodLabel } from "@/lib/monthly-performance-pdf";
 
@@ -23,7 +25,7 @@ const int = (n: number) => Math.round(n).toLocaleString("es-AR");
 const dateLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 
 const TITLES: Record<DetalleKind, string> = {
-  facturacion: "Facturación cobrada",
+  facturacion: "Facturación",
   gastos: "Gastos",
   profesionales: "Comisiones",
   ventas: "Ventas",
@@ -31,565 +33,569 @@ const TITLES: Record<DetalleKind, string> = {
   clientes: "Clientes atendidos",
 };
 
-// Tarjeta estilo Clippr: título grande en minúscula, sin textos de ayuda repetidos.
-function Block({ title, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section
-      className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5"
-      style={{ backgroundImage: "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.14), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.10), transparent 65%)" }}
-    >
-      <h3 className="text-lg font-semibold text-white">{title}</h3>
-      <div className="mt-3.5">{children}</div>
-    </section>
-  );
-}
+// ───────────────────────────── piezas ─────────────────────────────
+// Mismo diseño en los seis detalles: fondo sólido, tarjetas principales con ícono violeta y el resto en secciones
+// desplegables, cerradas al entrar. Las barras son todas violetas.
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "pos" | "neg" }) {
+type Icono = React.ComponentType<{ className?: string }>;
+
+function Stat({
+  label,
+  value,
+  Icon,
+  sub,
+  tone,
+  info,
+}: {
+  label: string;
+  value: string;
+  Icon: Icono;
+  sub?: React.ReactNode;
+  tone?: "pos" | "neg";
+  info?: string;
+}) {
+  const [ver, setVer] = React.useState(false);
   return (
-    <div
-      className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5"
-      style={{ backgroundImage: "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.12), transparent 62%)" }}
-    >
-      <div className="text-sm font-semibold text-white/65">{label}</div>
+    <div className="cj-tarjeta flex min-w-0 flex-col p-3.5">
+      <div className="flex items-center justify-between">
+        <Icon className="cj-violeta size-5" />
+        {info && (
+          <button type="button" aria-label={`Qué es ${label}`} aria-expanded={ver} onClick={() => setVer((v) => !v)} className="cj-suave -m-2 p-2">
+            <Info className="size-4" />
+          </button>
+        )}
+      </div>
+      <div className="cj-suave mt-2 text-[13px] leading-snug">{label}</div>
       <div
         className={cn(
-          "mt-1 font-display text-2xl font-bold tabular-nums",
-          tone === "pos" ? "text-emerald-300" : tone === "neg" ? "text-rose-300" : "text-white",
+          "mt-0.5 whitespace-nowrap font-display text-[clamp(1.05rem,5.2vw,1.5rem)] font-bold tabular-nums",
+          tone === "pos" ? "cj-verde" : tone === "neg" ? "cj-rojo" : "cj-texto",
         )}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 text-sm leading-snug text-white/60">{sub}</div>}
+      {sub && <div className="cj-suave mt-0.5 text-[13px] leading-snug">{sub}</div>}
+      {ver && <div className="cj-suave cj-linea mt-2 border-t pt-2 text-[12.5px] leading-snug">{info}</div>}
     </div>
   );
 }
 
-function StatGrid({ children, twoCols = false }: { children: React.ReactNode; twoCols?: boolean }) {
-  return <div className={cn("grid grid-cols-2 gap-3", !twoCols && "sm:grid-cols-3")}>{children}</div>;
+const StatGrid = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-2.5">{children}</div>;
+
+function Seccion({ titulo, Icon, children }: { titulo: string; Icon: Icono; children: React.ReactNode }) {
+  const [abierta, setAbierta] = React.useState(false);
+  return (
+    <div className="cj-tarjeta overflow-hidden">
+      <button type="button" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)} className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left">
+        <Icon className="cj-violeta size-5 shrink-0" />
+        <span className="cj-texto flex-1 text-[15px] font-semibold leading-tight">{titulo}</span>
+        <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", abierta && "rotate-180")} />
+      </button>
+      {abierta && <div className="cj-linea border-t px-3.5 pb-3.5 pt-3">{children}</div>}
+    </div>
+  );
 }
 
-// Filas con barra: `value` define el largo; `text` es lo que se muestra a la derecha.
+const Titulo = ({ children }: { children: React.ReactNode }) => <h3 className="cj-texto pt-2 text-base font-bold">{children}</h3>;
+const Nota = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-[12.5px] leading-snug">{children}</p>;
+const Vacio = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-sm">{children}</p>;
+
+/** Barra violeta de 0 a 1. */
+function Barra({ parte }: { parte: number }) {
+  return (
+    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
+      <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.max(0, Math.min(100, parte * 100))}%` }} />
+    </div>
+  );
+}
+
+type Fila = { label: string; value: number; count?: number; extra?: number };
+
+// Con `total`, la barra es la participación real sobre ese total. Sin `total` (comparar promedios), es relativa al
+// valor más alto.
 function Bars({
   rows,
+  total,
   format = money,
   sub,
   empty = "Sin datos en el mes.",
-  maxRows,
-  color = "bg-sky-400/70",
+  tono,
 }: {
-  rows: Array<{ label: string; value: number; count?: number; extra?: number }>;
+  rows: Fila[];
+  total?: number;
   format?: (n: number) => string;
-  sub?: (r: { label: string; value: number; count?: number; extra?: number }, total: number) => string;
+  sub?: (r: Fila) => string;
   empty?: string;
-  maxRows?: number;
-  color?: string;
+  tono?: "rojo";
 }) {
-  const list = maxRows ? rows.slice(0, maxRows) : rows;
-  if (list.length === 0) return <div className="text-base text-white/55">{empty}</div>;
-  const total = rows.reduce((s, r) => s + r.value, 0);
-  const max = Math.max(1, ...list.map((r) => r.value));
+  if (rows.length === 0) return <Vacio>{empty}</Vacio>;
+  const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <div className="space-y-3.5">
-      {list.map((r) => (
-        <div key={r.label}>
-          <div className="text-base font-semibold text-white">{r.label}</div>
-          <div className="mt-0.5 flex items-baseline justify-between gap-3 text-base">
-            <span className="font-semibold tabular-nums text-white">
-              {format(r.value)}
-            </span>
-            {sub && <span className="text-sm font-normal text-white/55">{sub(r, total)}</span>}
+      {rows.map((r) => {
+        const parte = total != null ? (total > 0 ? r.value / total : 0) : r.value / max;
+        return (
+          <div key={r.label}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="cj-texto min-w-0 text-sm font-semibold">{r.label}</span>
+              <span className={cn("shrink-0 text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
+            </div>
+            {(sub || total != null) && (
+              <div className="cj-suave text-[12.5px]">{[sub?.(r), total != null ? `${Math.round(parte * 100)}%` : null].filter(Boolean).join(" · ")}</div>
+            )}
+            <Barra parte={parte} />
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-            <div className={cn("h-full rounded-full", color)} style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
-
-const sharePct = (r: { value: number }, total: number) => `(${total > 0 ? Math.round((r.value / total) * 100) : 0}%)`;
 
 function KV({ rows }: { rows: Array<[string, React.ReactNode]> }) {
   return (
-    <div className="divide-y divide-white/[0.08] text-base">
+    <dl className="space-y-1.5 text-sm">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex items-baseline justify-between gap-3 py-2">
-          <span className="text-white/70">{k}</span>
-          <span className="text-right font-semibold tabular-nums text-white">{v}</span>
+        <div key={k} className="flex items-baseline justify-between gap-3">
+          <dt className="cj-suave">{k}</dt>
+          <dd className="cj-texto text-right font-semibold tabular-nums">{v}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
-function Callout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-violet-300/25 bg-violet-400/[0.08] px-4 py-3 text-base leading-snug text-white/90">
-      {children}
-    </div>
-  );
-}
-
-const diaPlural = (label: string) => {
-  const l = label.toLowerCase();
-  return ["lunes", "martes", "miércoles", "jueves", "viernes"].includes(l) ? l : `${l}s`;
-};
-
-// Barra simple (0 a 1) para comparar valores dentro de una tarjeta.
-function Track({ pct, color }: { pct: number; color: string }) {
-  return (
-    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-      <div className={cn("h-full rounded-full", color)} style={{ width: `${Math.max(3, Math.min(100, pct * 100))}%` }} />
-    </div>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-white/[0.05] px-3 py-2.5">
-      <div className="text-sm font-semibold text-white/60">{label}</div>
-      <div className="mt-0.5 text-lg font-bold tabular-nums text-white">{value}</div>
-    </div>
-  );
-}
-
-// `lowerIsBetter`: en gastos, que baje es bueno (verde).
-function Delta({ cur, prev, label, lowerIsBetter = false }: { cur: number; prev: number | null; label: string; lowerIsBetter?: boolean }) {
+// `lowerIsBetter`: en gastos, que baje es bueno (verde). Sin cambio se ve en gris.
+function Delta({ cur, prev, lowerIsBetter = false }: { cur: number; prev: number | null; lowerIsBetter?: boolean }) {
   const v = prev != null ? variationPct(cur, prev) : null;
   if (v == null) return null;
-  const good = lowerIsBetter ? v <= 0 : v >= 0;
+  if (Math.abs(v) < 0.05) return <span className="cj-suave">0,0%</span>;
+  const good = lowerIsBetter ? v < 0 : v > 0;
   return (
-    <span className={good ? "text-emerald-300" : "text-rose-300"}>
+    <span className={cn("font-semibold", good ? "cj-verde" : "cj-rojo")}>
       {v >= 0 ? "+" : "-"}
       {pct1(Math.abs(v))}
     </span>
   );
 }
 
-const weekdayRows = (rows: DayRow[], pick: (r: DayRow) => number): ShareRow[] =>
-  rows.map((r) => ({ label: r.label, value: pick(r), count: r.dias }));
-
-function bestWorst(d: DayRow[], rows: { best: DayRow | null; worst: DayRow | null }, what: string) {
-  if (!rows.best) return null;
-  return (
-    <Callout>
-      Se {what} más los <b>{rows.best.label.toLowerCase()}</b> ({money(rows.best.promedio)} por día)
-      {rows.worst && rows.worst.label !== rows.best.label && (
-        <>
-          {" "}
-          y menos los <b>{rows.worst.label.toLowerCase()}</b> ({money(rows.worst.promedio)} por día)
-        </>
-      )}
-      . Es el promedio de los días en que hubo ventas.
-    </Callout>
-  );
-}
+const SIN_PROFESIONAL = "Sin profesional";
 
 // ───────────────────────────── vistas ─────────────────────────────
 
-function FacturacionView({ d, perf, prev, vsLabel, prevDet }: ViewProps) {
+function FacturacionView({ d, perf, prev, prevDet }: ViewProps) {
   const f = d.facturacion;
-  const diasTrabajados = f.porDiaSemana.filter((r) => r.dias > 0 && !r.cerrado);
-  const conBarberos = diasTrabajados.filter((r) => r.barberos > 0);
-  const mejorPorBarbero = [...conBarberos].sort((a, b) => b.facturaPorBarbero - a.facturaPorBarbero)[0];
-  const peorPorBarbero = [...conBarberos].sort((a, b) => a.facturaPorBarbero - b.facturaPorBarbero)[0];
+  const productos = f.ventasProductos + f.consumos;
+  const A_CUENTA = "Productos retirados a cuenta";
+  const conCuenta = (rows: Fila[]) => (f.consumos > 0 ? [...rows, { label: A_CUENTA, value: f.consumos }] : rows);
+  const dias = f.porDiaSemana.filter((r) => r.total !== 0 && !r.cerrado);
+  const sinHora = f.consumos > 0 ? <Nota>No incluye {money(f.consumos)} de productos retirados a cuenta, que no tienen un cobro con fecha.</Nota> : null;
+  const q = f.porQuincena;
+  const variacionQ = q.length === 2 && q[0].promedio > 0 && q[1].promedio > 0 ? variationPct(q[1].promedio, q[0].promedio) : null;
   return (
-    <div className="space-y-5">
-      <StatGrid twoCols>
-        <Stat label="Facturación cobrada" value={money(f.total)} sub={<Delta cur={perf.facturacion} prev={prev?.facturacion ?? null} label={vsLabel} />} />
+    <div className="space-y-2.5">
+      <StatGrid>
+        <Stat Icon={Wallet} label="Facturación cobrada" value={money(f.total)} sub={<Delta cur={perf.facturacion} prev={prev?.facturacion ?? null} />} />
+        <Stat Icon={Scissors} label="Servicios" value={money(f.ventasServicios)} sub={<Delta cur={f.ventasServicios} prev={prevDet?.facturacion.ventasServicios ?? null} />} />
         <Stat
-          label="Servicios"
-          value={money(f.ventasServicios)}
-          sub={<Delta cur={f.ventasServicios} prev={prevDet?.facturacion.ventasServicios ?? null} label={vsLabel} />}
+          Icon={Package}
+          label="Venta de productos"
+          value={money(productos)}
+          sub={<Delta cur={productos} prev={prevDet ? prevDet.facturacion.ventasProductos + prevDet.facturacion.consumos : null} />}
         />
-        <Stat
-          label="Productos vendidos"
-          value={money(f.ventasProductos + f.consumos)}
-          sub={
-            <Delta
-              cur={f.ventasProductos + f.consumos}
-              prev={prevDet ? prevDet.facturacion.ventasProductos + prevDet.facturacion.consumos : null}
-              label={vsLabel}
-            />
-          }
-        />
-        <Stat
-          label="Descuentos otorgados"
-          value={money(f.descuentoTotal)}
-          sub={<Delta cur={f.descuentoTotal} prev={prevDet?.facturacion.descuentoTotal ?? null} label={vsLabel} lowerIsBetter />}
-        />
+        <Stat Icon={Tag} label="Descuentos otorgados" value={money(f.descuentoTotal)} sub={<Delta cur={f.descuentoTotal} prev={prevDet?.facturacion.descuentoTotal ?? null} lowerIsBetter />} />
       </StatGrid>
 
-      <Block title="Por servicio" hint="Monto de cada servicio después de descuentos y promos.">
-        <Bars rows={f.porServicio} sub={(r, t) => `${r.count} serv. ${sharePct(r, t)}`} />
-      </Block>
-
-      <Block title="Por profesional">
-        <Bars rows={f.porProfesional} sub={(r, t) => `${r.count} ventas ${sharePct(r, t)}`} color="bg-violet-400/70" />
-      </Block>
-
-      <Block title="Por promoción">
-        {f.porPromo.length === 0 ? (
-          <div className="text-sm text-white/40">No hubo ventas con promoción en el mes.</div>
-        ) : (
-          <Bars
-            rows={f.porPromo}
-            sub={(r) => `${r.count} ventas · descuento ${money(r.extra ?? 0)}`}
-            color="bg-amber-400/70"
-          />
-        )}
-        <div className="mt-3">
-          <KV rows={[["Ventas sin promoción", `${f.sinPromo.ventas} · ${money(f.sinPromo.facturado)}`]]} />
+      <Titulo>Detalle de facturación</Titulo>
+      <Seccion titulo="Por servicio" Icon={Scissors}>
+        <div className="space-y-3">
+          <Bars rows={f.porServicio} total={f.total} sub={(r) => `${r.count} serv.`} />
+          {productos > 0 && <Nota>Los productos ({money(productos)}) van aparte: completan el total de {money(f.total)}.</Nota>}
         </div>
-      </Block>
-
-      <Block
-        title="Por día de la semana"
-        hint="Solo los días en que se trabajó. Los barberos son los programados en el panel de horarios ese día."
-      >
-        {diasTrabajados.length === 0 ? (
-          <div className="text-sm text-white/40">Sin ventas en el mes.</div>
+      </Seccion>
+      <Seccion titulo="Por profesional" Icon={Users}>
+        <Bars rows={conCuenta(f.porProfesional)} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "cobro" : "cobros"}` : "")} />
+      </Seccion>
+      <Seccion titulo="Por promoción" Icon={Tag}>
+        <Bars
+          rows={conCuenta([...f.porPromo, { label: "Sin promoción", value: f.sinPromo.facturado, count: f.sinPromo.ventas }])}
+          total={f.total}
+          sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "cobro" : "cobros"}${r.extra ? ` · descuento ${money(r.extra)}` : ""}` : "")}
+        />
+      </Seccion>
+      <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
+        {dias.length === 0 ? (
+          <Vacio>Sin cobros en el mes.</Vacio>
         ) : (
           <div className="space-y-3">
-            {diasTrabajados.map((r) => {
-              const isBest = mejorPorBarbero?.label === r.label && peorPorBarbero?.label !== r.label;
-              const isWorst = peorPorBarbero?.label === r.label && mejorPorBarbero?.label !== r.label;
-              const rango = `${int(r.barberosHabitual)} ${r.barberosHabitual === 1 ? "barbero" : "barberos"}`;
-              const maxProm = Math.max(1, ...diasTrabajados.map((x) => x.promedio));
-              return (
-                <div key={r.label} className="rounded-xl border border-white/[0.09] bg-black/20 p-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-semibold text-white">{r.label}</span>
-                      {isBest && (
-                        <span className="rounded-full border border-emerald-400/40 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
-                          Más alto
-                        </span>
-                      )}
-                      {isWorst && (
-                        <span className="rounded-full border border-rose-400/40 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
-                          Más bajo
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-baseline justify-between gap-3 text-base">
-                    <span className="text-white/70">
-                      Total de los {diaPlural(r.label)}{" "}
-                      <span className="text-sm text-white/55">
-                        ({r.dias} {r.dias === 1 ? "día" : "días"})
-                      </span>
-                    </span>
-                    <span className="font-display text-lg font-semibold tabular-nums text-white">{money(r.total)}</span>
-                  </div>
-                  <div className="mt-3 space-y-3 border-t border-white/[0.07] pt-3">
-                    <div>
-                      <div className="flex items-baseline justify-between gap-3 text-base">
-                        <span className="text-white/70">Promedio por día</span>
-                        <span className="font-semibold tabular-nums text-white">{money(r.promedio)}</span>
-                      </div>
-                      <Track pct={r.promedio / maxProm} color="bg-sky-400/70" />
-                    </div>
-                    <div>
-                      <div className="flex items-baseline justify-between gap-3 text-base">
-                        <span className="text-white/70">
-                          Factura cada barbero <span className="text-sm text-white/55">({rango})</span>
-                        </span>
-                        <span className="font-semibold tabular-nums text-white">{money(r.facturaPorBarbero)}</span>
-                      </div>
-                      <Track pct={r.facturaPorBarbero / maxProm} color="bg-white/40" />
-                    </div>
-                  </div>
+            <Nota>Según la fecha de cada cobro. El promedio por profesional cuenta las jornadas en que cada uno atendió.</Nota>
+            {dias.map((r) => (
+              <div key={r.label} className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="cj-texto text-sm font-semibold">{r.label}</span>
+                  <span className="cj-texto text-sm font-bold tabular-nums">{money(r.total)}</span>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </Block>
-
-      <Block title="Por quincena">
-        <div className="space-y-3">
-          {f.porQuincena.map((q) => (
-            <div key={q.label} className="rounded-xl border border-white/[0.09] bg-black/20 p-3.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-semibold text-white/80">{q.label}</span>
-                <span className="font-display text-xl font-semibold tabular-nums text-white">{money(q.total)}</span>
-              </div>
-              <Track pct={q.total / Math.max(1, ...f.porQuincena.map((x) => x.total))} color="bg-sky-400/70" />
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                <MiniStat label="Ventas" value={int(q.ventas)} />
-                <MiniStat label="Días con ventas" value={int(q.dias)} />
-                <MiniStat label="Promedio por día" value={money(q.promedio)} />
-                <MiniStat label="Ticket promedio" value={money(q.ticket)} />
-              </div>
-            </div>
-          ))}
-        </div>
-        {f.porQuincena.length === 2 && f.porQuincena[0].promedio > 0 && f.porQuincena[1].promedio > 0 && (
-          <div className="mt-4">
-            <Callout>
-              Promedio por día de la 2ª quincena vs la 1ª:{" "}
-              <b>
-                {variationPct(f.porQuincena[1].promedio, f.porQuincena[0].promedio)! >= 0 ? "+" : "-"}
-                {pct1(Math.abs(variationPct(f.porQuincena[1].promedio, f.porQuincena[0].promedio)!))}
-              </b>
-              .
-            </Callout>
-          </div>
-        )}
-      </Block>
-
-      <Block title="Por franja horaria" hint="Lo cobrado, según la hora de cada pago.">
-        <Bars rows={f.porFranja} sub={(r, t) => `${r.count} ventas ${sharePct(r, t)}`} color="bg-fuchsia-400/70" />
-      </Block>
-
-      <Block title="Por medio de pago">
-        <Bars rows={perf.metodos.filter((m) => m.key !== "sena" && m.key !== "sin_cobrar").map((m) => ({ label: methodLabel(m.key), value: m.monto }))} sub={sharePct} color="bg-teal-400/70" />
-      </Block>
-    </div>
-  );
-}
-
-function GastosView({ d, perf, prev, vsLabel }: ViewProps) {
-  const g = d.gastos;
-  return (
-    <div className="space-y-5">
-      <StatGrid twoCols>
-        <Stat label="Gastos del mes" value={money(g.total)} sub={<Delta cur={perf.gastosTotal} prev={prev?.gastosTotal ?? null} label={vsLabel} lowerIsBetter />} />
-        <Stat
-          label="% de la facturación"
-          value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"}
-         
-        />
-      </StatGrid>
-
-      <Block title="Por tipo" hint="Fijos (alquiler, servicios), variables (insumos) y ocasionales.">
-        <Bars rows={g.porTipo} sub={(r, t) => `${r.count} gastos ${sharePct(r, t)}`} color="bg-rose-400/70" />
-      </Block>
-      <Block title="Por medio de pago">
-        <Bars rows={g.porMedio} sub={sharePct} color="bg-teal-400/70" />
-      </Block>
-      {g.porCategoria.length > 0 && (
-        <Block title="Por categoría">
-          <Bars rows={g.porCategoria} sub={sharePct} color="bg-violet-400/70" />
-        </Block>
-      )}
-      <Block title="Por semana del mes">
-        <Bars rows={g.porSemana} sub={(r) => `${r.count} gastos`} color="bg-sky-400/70" />
-      </Block>
-      <Block title="Los 5 gastos más grandes">
-        {g.mayores.length === 0 ? (
-          <div className="text-sm text-white/40">Sin gastos en el mes.</div>
-        ) : (
-          <div className="divide-y divide-white/[0.08] text-base">
-            {g.mayores.map((e, i) => (
-              <div key={`${e.name}-${i}`} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="min-w-0 font-semibold text-white">
-                  {e.name} <span className="text-sm font-normal text-white/55">· {e.type}{e.date ? ` · ${dateLabel(e.date)}` : ""}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-white">{money(e.amount)}</span>
+                <Barra parte={r.total / Math.max(1, f.total)} />
+                <div className="mt-1.5">
+                  <KV
+                    rows={[
+                      [`${r.dias} ${r.dias === 1 ? "día" : "días"} · promedio por día`, money(r.promedio)],
+                      ["Promedio por profesional", r.facturaPorBarbero > 0 ? money(r.facturaPorBarbero) : "—"],
+                    ]}
+                  />
+                </div>
               </div>
             ))}
+            {sinHora}
           </div>
         )}
-      </Block>
-    </div>
-  );
-}
-
-function ProfesionalesView({ d, perf, prev, vsLabel }: ViewProps) {
-  const p = d.profesionales;
-  return (
-    <div className="space-y-5">
-      <StatGrid>
-        <Stat
-          label="Comisiones"
-          value={money(perf.pagoProfesionales)}
-          sub={<Delta cur={perf.pagoProfesionales} prev={prev?.pagoProfesionales ?? null} label={vsLabel} />}
-        />
-        <Stat
-          label="Descuento por puntualidad"
-          value={money(-p.puntualidadTotal)}
-          sub={`${p.tardes} ${p.tardes === 1 ? "tarde" : "tardes"} · ${p.ausencias} ${p.ausencias === 1 ? "ausencia" : "ausencias"}`}
-          tone={p.puntualidadTotal > 0 ? "neg" : undefined}
-        />
-        <Stat label="Consumos de productos" value={money(p.consumosTotal)} sub={<Delta cur={perf.consumosProfesionales} prev={prev?.consumosProfesionales ?? null} label={vsLabel} lowerIsBetter />} />
-        <Stat
-          label="Comisión sobre facturación"
-          value={p.comisionSobreFacturacion != null ? pct1(p.comisionSobreFacturacion) : "—"}
-         
-        />
-      </StatGrid>
-
-      <Block
-        title="Por profesional"
-        hint="Pago neto = comisión − puntualidad. Saldo estimado = pago neto − adelantos − consumos."
-      >
-        <div className="space-y-2.5">
-          {p.filas.map((f) => (
-            <div key={f.id} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+      </Seccion>
+      <Seccion titulo="Por quincena" Icon={CalendarRange}>
+        <div className="space-y-3">
+          {q.map((x) => (
+            <div key={x.label} className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-lg font-semibold text-white">{f.name}</span>
+                <span className="cj-texto text-sm font-semibold">{x.label}</span>
+                <span className="cj-texto text-sm font-bold tabular-nums">{money(x.total)}</span>
               </div>
-              <div className="mt-2">
+              <Barra parte={x.total / Math.max(1, f.total)} />
+              <div className="mt-1.5">
                 <KV
                   rows={[
-                    ["Facturación", money(f.facturacion)],
-                    ["Comisión", `${money(f.comision)}${f.comisionPct != null ? ` (${pct1(f.comisionPct)})` : ""}`],
-                    [
-                      "Puntualidad",
-                      f.puntualidad === 0 && f.tardes === 0 && f.ausencias === 0
-                        ? "Sin faltas"
-                        : `${money(-f.puntualidad)}${f.tardes ? ` · ${f.tardes} tarde${f.tardes === 1 ? "" : "s"}` : ""}${f.ausencias ? ` · ${f.ausencias} ausencia${f.ausencias === 1 ? "" : "s"}` : ""}`,
-                    ],
-                    ["Consumos de productos", money(f.consumos)],
+                    [x.ventas === 1 ? "Cobro" : "Cobros", int(x.ventas)],
+                    ["Días con cobros", int(x.dias)],
+                    ["Promedio por día", money(x.promedio)],
+                    ["Promedio por cobro", money(x.ticket)],
                   ]}
                 />
               </div>
             </div>
           ))}
+          {variacionQ != null && (
+            <Nota>
+              Promedio por día de la 2ª quincena respecto de la 1ª: {variacionQ >= 0 ? "+" : "-"}
+              {pct1(Math.abs(variacionQ))}.
+            </Nota>
+          )}
+          {sinHora}
         </div>
-      </Block>
-
-      <Block title="Productos retirados a cuenta">
-        <Bars rows={p.consumosPorProducto} sub={(r) => `${r.count} retiros`} color="bg-fuchsia-400/70" empty="Sin retiros de stock en el mes." />
-      </Block>
+      </Seccion>
+      <Seccion titulo="Por franja horaria" Icon={Clock}>
+        <div className="space-y-3">
+          <Nota>Según la hora de cada cobro.</Nota>
+          <Bars rows={f.porFranja} total={f.total} sub={(r) => `${r.count} ${r.count === 1 ? "cobro" : "cobros"}`} />
+          {sinHora}
+        </div>
+      </Seccion>
+      <Seccion titulo="Por medio de pago" Icon={CreditCard}>
+        <Bars rows={conCuenta(perf.metodos.filter((m) => m.key !== "sena" && m.key !== "sin_cobrar").map((m) => ({ label: methodLabel(m.key), value: m.monto })))} total={f.total} />
+      </Seccion>
     </div>
   );
 }
 
-function VentasView({ d, perf, prev, vsLabel }: ViewProps) {
-  const v = d.ventas;
-  const porDia = v.porDiaSemana.map((r) => ({ label: r.label, value: r.dias > 0 ? r.ventas / r.dias : 0, count: r.dias }));
+const TIPO_GASTO: Record<string, string> = { Fijo: "Gastos fijos", Variable: "Gastos variables", Ocasional: "Gastos ocasionales" };
+
+function GastosView({ d, perf, prev }: ViewProps) {
+  const g = d.gastos;
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <StatGrid>
-        <Stat label="Ventas" value={int(v.total)} sub={<Delta cur={perf.ventas} prev={prev?.ventas ?? null} label={vsLabel} />} />
-        <Stat label="Promedio por día" value={v.promedioPorDia.toFixed(1).replace(".", ",")} sub={`${v.diasConVentas} días con ventas`} />
-        <Stat label="Anuladas" value={int(v.anuladas.count)} sub={`${money(v.anuladas.monto)} · no cuentan`} />
+        <Stat Icon={TrendingDown} label="Gastos del mes" value={money(g.total)} tone="neg" sub={<Delta cur={perf.gastosTotal} prev={prev?.gastosTotal ?? null} lowerIsBetter />} />
+        <Stat Icon={Percent} label="% de los ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="Sobre lo cobrado" />
       </StatGrid>
 
-      <Block title="Con turno vs orden de llegada" hint="Las ventas sin turno agendado son clientes que llegaron sin reserva.">
+      <Titulo>Detalle de gastos</Titulo>
+      <Seccion titulo="Por tipo de gasto" Icon={Layers}>
+        <div className="space-y-4">
+          <Bars rows={g.porTipo.map((r) => ({ ...r, label: TIPO_GASTO[r.label] ?? r.label }))} total={g.total} tono="rojo" sub={(r) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`} />
+          {g.porCategoria.length > 0 && (
+            <>
+              <div className="cj-suave text-[12px] font-semibold uppercase tracking-wide">Por categoría</div>
+              <Bars rows={g.porCategoria} total={g.total} tono="rojo" />
+            </>
+          )}
+          <Nota>Incluye los gastos descontados y los no descontados de caja.</Nota>
+        </div>
+      </Seccion>
+      <Seccion titulo="Por medio de pago" Icon={CreditCard}>
+        <Bars rows={g.porMedio} total={g.total} tono="rojo" />
+      </Seccion>
+      <Seccion titulo="Por semana del mes" Icon={CalendarDays}>
+        <Bars rows={g.porSemana} total={g.total} tono="rojo" sub={(r) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`} />
+      </Seccion>
+      <Seccion titulo="Principales gastos" Icon={ListOrdered}>
+        {g.mayores.length === 0 ? (
+          <Vacio>Sin gastos en el mes.</Vacio>
+        ) : (
+          <div className="space-y-3.5">
+            {g.mayores.map((e, i) => (
+              <div key={`${e.name}-${i}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="cj-texto min-w-0 text-sm font-semibold">{e.name}</span>
+                  <span className="cj-rojo shrink-0 text-sm font-bold tabular-nums">{money(e.amount)}</span>
+                </div>
+                <div className="cj-suave text-[12.5px]">
+                  {[TIPO_GASTO[e.type] ?? e.type, e.date ? dateLabel(e.date) : null, g.total > 0 ? `${Math.round((e.amount / g.total) * 100)}%` : null].filter(Boolean).join(" · ")}
+                </div>
+                <Barra parte={g.total > 0 ? e.amount / g.total : 0} />
+              </div>
+            ))}
+          </div>
+        )}
+      </Seccion>
+    </div>
+  );
+}
+
+const tardanzas = (n: number) => `${n} ${n === 1 ? "tardanza" : "tardanzas"}`;
+const ausencias = (n: number) => `${n} ${n === 1 ? "ausencia" : "ausencias"}`;
+
+function Integrante({ f, totalComisiones }: { f: MonthlyDetail["profesionales"]["filas"][number]; totalComisiones: number }) {
+  const [abierto, setAbierto] = React.useState(false);
+  const faltas = [f.tardes ? tardanzas(f.tardes) : null, f.ausencias ? ausencias(f.ausencias) : null].filter(Boolean).join(" · ");
+  const parte = totalComisiones > 0 ? f.comision / totalComisiones : 0;
+  return (
+    <div className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
+      <button type="button" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)} className="flex min-h-11 w-full items-center gap-2 text-left">
+        <span className="cj-texto min-w-0 flex-1 truncate text-[15px] font-semibold">{f.name}</span>
+        <span className="cj-violeta text-[15px] font-bold tabular-nums">{money(f.comision)}</span>
+        <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", abierto && "rotate-180")} />
+      </button>
+      <div className="cj-suave text-[12.5px]">{Math.round(parte * 100)}% de las comisiones</div>
+      <Barra parte={parte} />
+      {abierto && (
+        <div className="mt-2.5">
+          <KV
+            rows={[
+              ["Facturación cobrada", money(f.facturacion)],
+              ["Comisión efectiva", f.comisionPct != null ? pct1(f.comisionPct) : "—"],
+              [`Puntualidad${faltas ? ` · ${faltas}` : ""}`, f.puntualidad === 0 ? (faltas ? "$0" : "Sin faltas") : <span className="cj-rojo">{money(-f.puntualidad)}</span>],
+              ["Comisión a pagar", money(f.pagoNeto)],
+              ["Productos retirados", money(f.consumos)],
+            ]}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfesionalesView({ d, perf, prev, prevDet }: ViewProps) {
+  const p = d.profesionales;
+  const conFaltas = p.filas.filter((f) => f.tardes || f.ausencias || f.puntualidad !== 0);
+  return (
+    <div className="space-y-2.5">
+      <StatGrid>
+        <Stat Icon={HandCoins} label="Comisiones generadas" value={money(p.comisionTotal)} sub={<Delta cur={perf.comisiones} prev={prev?.comisiones ?? null} />} />
+        <Stat
+          Icon={Clock}
+          label="Descuentos por puntualidad"
+          value={money(-p.puntualidadTotal)}
+          tone={p.puntualidadTotal > 0 ? "neg" : undefined}
+          sub={`${tardanzas(p.tardes)} · ${ausencias(p.ausencias)}`}
+        />
+        <Stat Icon={Package} label="Productos retirados" value={money(p.consumosTotal)} sub={<Delta cur={p.consumosTotal} prev={prevDet?.profesionales.consumosTotal ?? prev?.consumosProfesionales ?? null} lowerIsBetter />} />
+        <Stat Icon={Percent} label="Comisiones sobre ingresos" value={p.comisionSobreFacturacion != null ? pct1(p.comisionSobreFacturacion) : "—"} sub="Sobre lo cobrado" />
+      </StatGrid>
+      <div className="cj-tarjeta px-3.5 py-3">
+        <KV rows={[["Comisiones a pagar (con puntualidad)", money(perf.pagoProfesionales)]]} />
+      </div>
+
+      <Titulo>Detalle de comisiones</Titulo>
+      <Seccion titulo="Por profesional" Icon={Users}>
+        {p.filas.length === 0 ? (
+          <Vacio>Sin datos en el mes.</Vacio>
+        ) : (
+          <div className="space-y-3">
+            {p.filas.map((f) => (
+              <Integrante key={f.id} f={f} totalComisiones={p.comisionTotal} />
+            ))}
+          </div>
+        )}
+      </Seccion>
+      <Seccion titulo="Descuentos por puntualidad" Icon={Clock}>
+        <Bars
+          rows={conFaltas.map((f) => ({ label: f.name, value: f.puntualidad, count: f.tardes, extra: f.ausencias }))}
+          total={p.puntualidadTotal}
+          tono="rojo"
+          format={(n) => money(-n)}
+          sub={(r) => `${tardanzas(r.count ?? 0)} · ${ausencias(r.extra ?? 0)}`}
+          empty="Sin tardanzas ni ausencias en el mes."
+        />
+      </Seccion>
+      <Seccion titulo="Productos retirados a cuenta" Icon={Package}>
+        <Bars rows={p.consumosPorProducto} total={p.consumosTotal} sub={(r) => `${r.count} ${r.count === 1 ? "retiro" : "retiros"}`} empty="Sin retiros en el mes." />
+      </Seccion>
+    </div>
+  );
+}
+
+const decimal = (n: number) => n.toFixed(1).replace(".", ",");
+
+function VentasView({ d, perf, prev }: ViewProps) {
+  const v = d.ventas;
+  const porDia = v.porDiaSemana.filter((r) => r.dias > 0).map((r) => ({ label: r.label, value: r.ventas / r.dias, count: r.dias }));
+  const registradas = v.total + v.anuladas.count;
+  const servicios = v.porServicio.reduce((s, r) => s + r.value, 0);
+  return (
+    <div className="space-y-2.5">
+      <StatGrid>
+        <Stat Icon={Receipt} label="Ventas realizadas" value={int(v.total)} sub={<Delta cur={perf.ventas} prev={prev?.ventas ?? null} />} />
+        <Stat Icon={BarChart3} label="Promedio diario" value={decimal(v.promedioPorDia)} sub={`${v.diasTrabajados} ${v.diasTrabajados === 1 ? "día trabajado" : "días trabajados"}`} />
+        <Stat Icon={XCircle} label="Ventas anuladas" value={int(v.anuladas.count)} sub={`${money(v.anuladas.monto)} · no cuentan`} />
+        <Stat Icon={Percent} label="Tasa de anulación" value={registradas > 0 ? pct1((v.anuladas.count / registradas) * 100) : "—"} sub="Sobre ventas registradas" />
+      </StatGrid>
+
+      <Titulo>Detalle de ventas</Titulo>
+      <Seccion titulo="Modalidad de atención" Icon={CalendarCheck}>
         <Bars
           rows={[
             { label: "Con turno agendado", value: v.conTurno },
             { label: "Por orden de llegada", value: v.sinTurno },
           ]}
+          total={v.total}
           format={int}
-          sub={sharePct}
-          color="bg-emerald-400/70"
         />
-      </Block>
-      <Block title="Por servicio">
-        <Bars rows={v.porServicio} format={int} sub={(r) => `· ${money(r.extra ?? 0)}`} color="bg-sky-400/70" />
-      </Block>
-      <Block title="Por profesional">
-        <Bars rows={v.porProfesional} format={int} sub={(r) => `· ${money(r.extra ?? 0)}`} color="bg-violet-400/70" />
-      </Block>
-      <Block title="Por día de la semana" hint="Promedio de ventas por día en que hubo actividad.">
-        <Bars rows={porDia} format={(n) => n.toFixed(1).replace(".", ",")} sub={(r) => `${r.count} ${r.count === 1 ? "día" : "días"}`} color="bg-emerald-400/70" />
-        {v.mejorDia && (
-          <div className="mt-3">
-            <Callout>
-              El día con más ventas por jornada es el <b>{v.mejorDia.label.toLowerCase()}</b>.
-            </Callout>
-          </div>
-        )}
-      </Block>
-      <Block title="Por franja horaria" hint="Según la hora en que se registró el cobro.">
-        <Bars rows={v.porFranja} format={int} sub={(r) => `· ${money(r.extra ?? 0)}`} color="bg-fuchsia-400/70" />
-      </Block>
+      </Seccion>
+      <Seccion titulo="Por servicio" Icon={Scissors}>
+        <div className="space-y-3">
+          <Bars rows={v.porServicio} total={servicios} format={int} sub={(r) => money(r.extra ?? 0)} />
+          <KV rows={[["Ventas con productos", int(v.conProducto)], ["Ventas con más de un servicio", int(v.combos)]]} />
+        </div>
+      </Seccion>
+      <Seccion titulo="Por profesional" Icon={Users}>
+        <Bars rows={v.porProfesional} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+      </Seccion>
+      <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
+        <div className="space-y-3">
+          <Nota>Promedio de ventas por día con atención.</Nota>
+          <Bars rows={porDia} format={decimal} sub={(r) => `${r.count} ${r.count === 1 ? "día" : "días"}`} />
+          {v.mejorDia && <Nota>El día con más ventas por jornada es el {v.mejorDia.label.toLowerCase()}.</Nota>}
+        </div>
+      </Seccion>
+      <Seccion titulo="Por franja horaria" Icon={Clock}>
+        <div className="space-y-3">
+          <Nota>Según la hora de atención.</Nota>
+          <Bars rows={v.porFranja} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+        </div>
+      </Seccion>
     </div>
   );
 }
 
-function TicketView({ d, perf, prev, vsLabel }: ViewProps) {
+const cuantasVentas = (r: Fila) => `${r.count} ${r.count === 1 ? "venta" : "ventas"}`;
+
+function TicketView({ d, perf, prev }: ViewProps) {
   const t = d.ticket;
-  const cmp = (label: string, x: { ventas: number; ticket: number }) => ({
-    label,
-    value: x.ticket,
-    count: x.ventas,
-  });
+  const sinProfesional = t.porProfesional.find((r) => r.label === SIN_PROFESIONAL);
+  const modalidad = [
+    { label: "Con turno agendado", value: t.conTurno.ticket, count: t.conTurno.ventas },
+    { label: "Por orden de llegada", value: t.sinTurno.ticket, count: t.sinTurno.ventas },
+  ].filter((r) => r.count > 0);
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <StatGrid>
-        <Stat label="Ticket promedio" value={money(t.promedio)} sub={<Delta cur={perf.ticket} prev={prev?.ticket ?? null} label={vsLabel} />} />
-        <Stat label="Ticket mediano" value={money(t.mediana)} />
-        <Stat label="Venta más alta" value={money(t.maximo)} />
-        <Stat label="Venta más baja" value={money(t.minimo)} />
+        <Stat Icon={BarChart3} label="Ticket promedio" value={money(t.promedio)} sub={<Delta cur={perf.ticket} prev={prev?.ticket ?? null} />} />
+        <Stat Icon={AlignLeft} label="Ticket mediano" value={money(t.mediana)} info="La venta del medio: la mitad fue por ese importe o menos y la otra mitad por ese importe o más." />
+        <Stat Icon={TrendingUp} label="Venta más alta" value={money(t.maximo)} />
+        <Stat Icon={TrendingDown} label="Venta más baja" value={money(t.minimo)} />
       </StatGrid>
-      <Block title="Por profesional">
-        <Bars rows={t.porProfesional} sub={(r) => `${r.count} ventas`} color="bg-violet-400/70" />
-      </Block>
-      <Block title="Por día de la semana">
-        <Bars
-          rows={t.porDiaSemana.filter((r) => r.ventas > 0).map((r) => ({ label: r.label, value: r.ticket, count: r.ventas }))}
-          sub={(r) => `${r.count} ventas`}
-          color="bg-emerald-400/70"
-        />
-      </Block>
-      <Block title="Por medio de pago">
-        <Bars rows={t.porMedio.map((r) => ({ ...r, label: methodLabel(r.label) }))} sub={(r) => `${r.count} ventas`} color="bg-teal-400/70" />
-      </Block>
-      <Block title="Con turno vs por orden de llegada">
-        <Bars
-          rows={[cmp("Con turno agendado", t.conTurno), cmp("Por orden de llegada", t.sinTurno)].filter((r) => (r.count ?? 0) > 0)}
-          sub={(r) => `${r.count} ventas`}
-          color="bg-sky-400/70"
-        />
-      </Block>
+
+      <Titulo>Detalle del ticket promedio</Titulo>
+      <Seccion titulo="Por profesional" Icon={Users}>
+        <div className="space-y-3">
+          <Bars rows={t.porProfesional.filter((r) => r.label !== SIN_PROFESIONAL)} sub={cuantasVentas} />
+          {sinProfesional && (
+            <div className="cj-linea border-t pt-3">
+              <KV rows={[[`${SIN_PROFESIONAL} · ${cuantasVentas(sinProfesional)}`, money(sinProfesional.value)]]} />
+            </div>
+          )}
+        </div>
+      </Seccion>
+      <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
+        <Bars rows={t.porDiaSemana.filter((r) => r.ventas > 0).map((r) => ({ label: r.label, value: r.ticket, count: r.ventas }))} sub={cuantasVentas} />
+      </Seccion>
+      <Seccion titulo="Por medio de pago" Icon={CreditCard}>
+        <Bars rows={t.porMedio.map((r) => ({ ...r, label: methodLabel(r.label) }))} sub={cuantasVentas} />
+      </Seccion>
+      <Seccion titulo="Modalidad de atención" Icon={CalendarCheck}>
+        <Bars rows={modalidad} sub={cuantasVentas} />
+      </Seccion>
     </div>
   );
 }
 
-function ClientesView({ d, perf, prev, vsLabel, prevDet }: ViewProps) {
+function ClientesView({ d, perf, prev, prevDet }: ViewProps) {
   const c = d.clientes;
   const tn = c.turnos;
+  const conFicha = c.porEstado.reduce((s, r) => s + r.value, 0);
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <StatGrid>
-        <Stat label="Clientes atendidos" value={int(c.atendidos)} sub={<Delta cur={perf.clientes} prev={prev?.clientes ?? null} label={vsLabel} />} />
-        <Stat label="Nuevos del mes" value={int(c.nuevos)} sub={<Delta cur={c.nuevos} prev={prevDet?.clientes.nuevos ?? null} label={vsLabel} />} />
-        <Stat label="Recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} label={vsLabel} />} />
-        <Stat label="VIP atendidos" value={int(c.vip)} sub={<Delta cur={c.vip} prev={prevDet?.clientes.vip ?? null} label={vsLabel} />} />
-        <Stat label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} label={vsLabel} lowerIsBetter />} />
-        <Stat label="Por orden de llegada" value={int(c.ventasSinTurno)} sub={<Delta cur={c.ventasSinTurno} prev={prevDet?.clientes.ventasSinTurno ?? null} label={vsLabel} />} />
+        <Stat Icon={Users} label="Clientes atendidos" value={int(c.atendidos)} sub={<Delta cur={perf.clientes} prev={prev?.clientes ?? null} />} />
+        <Stat Icon={UserPlus} label="Clientes nuevos" value={int(c.nuevos)} sub={<Delta cur={c.nuevos} prev={prevDet?.clientes.nuevos ?? null} />} info="Atendidos cuya ficha se creó este mes." />
+        <Stat Icon={RefreshCw} label="Clientes recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} />} info="Atendidos con ficha creada antes de este mes." />
+        <Stat Icon={Crown} label="Clientes VIP" value={int(c.vip)} sub={<Delta cur={c.vip} prev={prevDet?.clientes.vip ?? null} />} info="Ya están contados entre los nuevos o los recurrentes." />
+        <Stat Icon={User} label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} lowerIsBetter />} />
+        <Stat Icon={Footprints} label="Por orden de llegada" value={int(c.ventasSinTurno)} sub={<Delta cur={c.ventasSinTurno} prev={prevDet?.clientes.ventasSinTurno ?? null} />} info="Son atenciones sin turno, no personas distintas." />
       </StatGrid>
 
-      <Block title="Clasificación de los clientes atendidos" hint="Según su estado actual en Clientes.">
-        <Bars rows={c.porEstado} format={int} sub={sharePct} color="bg-violet-400/70" empty="Sin clientes con ficha en el mes." />
-      </Block>
-      <Block title="Cuántas veces vino cada uno en el mes">
-        <Bars rows={c.frecuencia} format={int} sub={sharePct} color="bg-emerald-400/70" />
-      </Block>
-      <Block title="Los 5 clientes que más gastaron">
+      <Titulo>Detalle de clientes</Titulo>
+      <Seccion titulo="Clasificación de clientes" Icon={Users}>
+        <div className="space-y-3">
+          <Nota>Según el estado actual en Clientes. «Nuevo» es una clasificación: puede no coincidir con los nuevos del mes.</Nota>
+          <Bars rows={c.porEstado} total={conFicha} format={int} empty="Sin clientes con ficha en el mes." />
+        </div>
+      </Seccion>
+      <Seccion titulo="Frecuencia de visitas" Icon={RefreshCw}>
+        <Bars rows={c.frecuencia} total={c.atendidos} format={int} />
+      </Seccion>
+      <Seccion titulo="Clientes que más gastaron" Icon={Trophy}>
         {c.topClientes.length === 0 ? (
-          <div className="text-sm text-white/40">Sin datos en el mes.</div>
+          <Vacio>Sin datos en el mes.</Vacio>
         ) : (
-          <div className="divide-y divide-white/[0.08] text-base">
-            {c.topClientes.map((t, i) => (
-              <div key={`${t.name}-${i}`} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="min-w-0 font-semibold text-white">
-                  {t.name} <span className="text-sm font-normal text-white/55">· {t.visitas} {t.visitas === 1 ? "visita" : "visitas"}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-white">{money(t.gasto)}</span>
-              </div>
-            ))}
+          <div className="space-y-1">
+            {c.topClientes.map((t, i) => {
+              const contenido = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="cj-texto block truncate text-sm font-semibold">{t.name}</span>
+                    <span className="cj-suave block text-[12.5px]">
+                      {t.visitas} {t.visitas === 1 ? "visita" : "visitas"}
+                    </span>
+                  </span>
+                  <span className="cj-texto shrink-0 text-sm font-bold tabular-nums">{money(t.gasto)}</span>
+                  {t.id && <ChevronRight className="cj-violeta size-4 shrink-0" />}
+                </>
+              );
+              const clase = "flex min-h-12 items-center gap-2";
+              return t.id ? (
+                <a key={t.id} href={`/clients?clientId=${encodeURIComponent(t.id)}`} className={clase}>
+                  {contenido}
+                </a>
+              ) : (
+                <div key={`${t.name}-${i}`} className={clase}>
+                  {contenido}
+                </div>
+              );
+            })}
           </div>
         )}
-      </Block>
-      <Block title="Turnos del mes" hint="Turnos agendados en la agenda (sin contar los bloqueos).">
-        <KV
-          rows={[
-            ["Agendados", int(tn.agendados)],
-            ["Cobrados", int(tn.cobrados)],
-            ["Pendientes o confirmados", int(tn.pendientes)],
-            ["Cancelados", `${int(tn.cancelados)}${tn.tasaCancelacion != null ? ` (${pct1(tn.tasaCancelacion)})` : ""}`],
-            ["No asistieron", `${int(tn.noAsistieron)}${tn.tasaNoAsistencia != null ? ` (${pct1(tn.tasaNoAsistencia)})` : ""}`],
-          ]}
-        />
-      </Block>
+      </Seccion>
+      <Seccion titulo="Turnos del mes" Icon={CalendarDays}>
+        <div className="space-y-3">
+          <Nota>Turnos de la agenda, sin contar los bloqueos.</Nota>
+          <KV
+            rows={[
+              ["Agendados", int(tn.agendados)],
+              ["Cobrados", int(tn.cobrados)],
+              ["Pendientes o confirmados", int(tn.pendientes)],
+              ["Cancelados", `${int(tn.cancelados)}${tn.tasaCancelacion != null ? ` (${pct1(tn.tasaCancelacion)})` : ""}`],
+              ["No asistieron", `${int(tn.noAsistieron)}${tn.tasaNoAsistencia != null ? ` (${pct1(tn.tasaNoAsistencia)})` : ""}`],
+            ]}
+          />
+        </div>
+      </Seccion>
     </div>
   );
 }
@@ -625,7 +631,7 @@ export function DetalleSheet({
   // Mes anterior (recortado al mismo día cuando se mira el mes en curso): para comparar Servicios, Productos y Descuentos.
   const prevRaw = useQuery({
     queryKey: ["monthly-detail", businessId, activeBranchId, prev?.monthKey ?? "", "prev", compDay ?? 0],
-    enabled: !!businessId && (kind === "facturacion" || kind === "clientes") && !!prev,
+    enabled: !!businessId && (kind === "facturacion" || kind === "clientes" || kind === "profesionales") && !!prev,
     staleTime: 60_000,
     queryFn: () => fetchMonthlyDetailRaw(businessId!, activeBranchId, prev!.monthKey),
   });
@@ -665,39 +671,37 @@ export function DetalleSheet({
       <SheetContent
         side="right"
         hideClose
-        className="w-full overflow-y-auto border-violet-400/30 bg-[#08070f] p-4 text-white sm:max-w-2xl sm:p-6 [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+        className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl"
       >
-        <button
-          type="button"
-          aria-label="Cerrar"
-          onClick={onClose}
-          className="absolute right-3 top-3 z-10 grid h-11 w-11 touch-manipulation place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/80 transition hover:bg-white/[0.12] active:scale-95"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        <SheetHeader className="mb-4 pr-12 text-left">
-          <SheetTitle className="text-2xl font-bold text-white">{kind ? TITLES[kind] : ""}</SheetTitle>
-          <SheetDescription className="text-base text-white/60">{monthLabel(monthKey)}</SheetDescription>
-        </SheetHeader>
-        {raw.isLoading || (kind && !view) ? (
-          <div className="py-16 text-center text-base text-white/60">Calculando el detalle…</div>
-        ) : raw.isError ? (
-          <div className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-6 text-sm text-rose-200">
-            No se pudo cargar el detalle. Probá de nuevo en un momento.
-          </div>
-        ) : view && kind === "facturacion" ? (
-          <FacturacionView {...view} />
-        ) : view && kind === "gastos" ? (
-          <GastosView {...view} />
-        ) : view && kind === "profesionales" ? (
-          <ProfesionalesView {...view} />
-        ) : view && kind === "ventas" ? (
-          <VentasView {...view} />
-        ) : view && kind === "ticket" ? (
-          <TicketView {...view} />
-        ) : view && kind === "clientes" ? (
-          <ClientesView {...view} />
-        ) : null}
+        {/* Encabezado fijo: título, mes y cerrar siempre a la vista. */}
+        <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
+          <SheetHeader className="min-w-0 space-y-0 text-left">
+            <SheetTitle className="cj-texto text-2xl font-bold">{kind ? TITLES[kind] : ""}</SheetTitle>
+            <SheetDescription className="cj-suave text-sm">{monthLabel(monthKey)}</SheetDescription>
+          </SheetHeader>
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div key={kind ?? "nada"} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+          {raw.isLoading || (kind && !view) ? (
+            <div className="cj-suave py-16 text-center text-base">Calculando el detalle…</div>
+          ) : raw.isError ? (
+            <div className="cj-tarjeta cj-rojo px-4 py-6 text-sm">No se pudo cargar el detalle. Probá de nuevo en un momento.</div>
+          ) : view && kind === "facturacion" ? (
+            <FacturacionView {...view} />
+          ) : view && kind === "gastos" ? (
+            <GastosView {...view} />
+          ) : view && kind === "profesionales" ? (
+            <ProfesionalesView {...view} />
+          ) : view && kind === "ventas" ? (
+            <VentasView {...view} />
+          ) : view && kind === "ticket" ? (
+            <TicketView {...view} />
+          ) : view && kind === "clientes" ? (
+            <ClientesView {...view} />
+          ) : null}
+        </div>
       </SheetContent>
     </Sheet>
   );

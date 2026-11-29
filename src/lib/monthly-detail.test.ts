@@ -110,7 +110,21 @@ describe("Detalle del mes", () => {
     const lun = d.facturacion.porDiaSemana.find((r) => r.label === "Lunes")!;
     // programados el lunes: a, b y d (c no trabaja); d no vendió pero está en el panel → 3
     expect(lun.barberosHabitual).toBe(3);
-    expect(Math.round(lun.facturaPorBarbero)).toBe(13333); // promedio por día 40.000 ÷ 3
+    // el promedio por profesional usa las jornadas trabajadas: 160.000 ÷ (2 profesionales × 4 lunes)
+    expect(Math.round(lun.facturaPorBarbero)).toBe(20000);
+  });
+
+  it("el promedio diario cuenta también los días en que se fichó sin ventas, y la franja usa la hora del turno", () => {
+    const payments = [pay({ id: "a", appointment_id: "t", created_at: "2026-10-05T23:30:00Z" })];
+    const d = computeMonthlyDetail(
+      "2026-10",
+      detailRaw(payments, { jornadas: ["2026-10-05", "2026-10-06"], appts: [{ id: "t", status: "charged", starts_at: "2026-10-05T14:00:00Z", employee_id: "emp-a" }] }),
+      perfOf(payments),
+      [],
+    );
+    expect(d.ventas.diasTrabajados).toBe(2);
+    expect(d.ventas.promedioPorDia).toBe(0.5);
+    expect(d.ventas.porFranja[0].label).toContain("Mañana");
   });
 
   it("ventas con turno vs orden de llegada, anuladas y combos", () => {
