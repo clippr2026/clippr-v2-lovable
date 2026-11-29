@@ -249,6 +249,25 @@ export function computeCapacity({ ctx, employeeIds, monthKey, cutoffDay, fromDay
   return { totalSlots, workedDays: workedDates.size, openDatesByDow, openHours: [...openHours].sort((a, b) => a - b), availableMinutes };
 }
 
+// Horario HABITUAL (la semana configurada, sin horarios especiales por fecha): horas y días en que el local atiende
+// normalmente. Abrir antes o un día extra de forma puntual no convierte esa hora o ese día en parte de las estadísticas
+// de "más y menos".
+export function horarioHabitual(ctx: CapacityContext, employeeIds: string[]): { horas: number[]; dias: number[] } {
+  const horas = new Set<number>();
+  const dias = new Set<number>();
+  for (const empId of employeeIds) {
+    for (let dow = 0; dow < 7; dow += 1) {
+      // 1/11/2026 fue domingo: sirve de semana de referencia.
+      const day = resolveDaySchedule(ctx.businessSchedule, ctx.employeeSchedules, {}, {}, empId, new Date(2026, 10, 1 + dow, 12));
+      for (const [desde, hasta] of dayWorkIntervals(day)) {
+        dias.add(dow);
+        for (let h = Math.floor(desde / 60); h * 60 < hasta && h < 24; h += 1) horas.add(h);
+      }
+    }
+  }
+  return { horas: [...horas].sort((a, b) => a - b), dias: [...dias].sort((a, b) => a - b) };
+}
+
 // Turnos disponibles de UN profesional en cada día trabajado del período (misma cuenta que computeCapacity, día por día).
 export function dailySlotsForEmployee(
   { ctx, monthKey, cutoffDay, fromDay, blocks = [], slotMinutesByEmployee }: Omit<CapacityInput, "employeeIds">,

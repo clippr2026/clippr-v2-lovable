@@ -26,6 +26,7 @@ import { countRecovery, type RecoveryCounts } from "@/lib/client-recovery";
 import {
   computeCapacity,
   dailySlotsForEmployee,
+  horarioHabitual,
   soldMinutesForEmployee,
   DEFAULT_SLOT_MINUTES,
   parseCapacityContext,
@@ -133,6 +134,8 @@ export type AdvisorAnalytics = {
   recovery: RecoveryCounts;
   history: AdvisorMonthSnapshot[];
   radiografia: RadiografiaItem[];
+  /** Días de la semana (0 = domingo) del horario habitual. */
+  diasHabituales: number[];
   radar: RadarItem[];
   freeSlotsMonth: number;
   // Lo que se facturaría de más si la ocupación llegara al 75% (turnos que faltan × ticket).
@@ -730,6 +733,7 @@ export function useAdvisorAnalytics(
         recovery: { inactivo: 0, recuperable: 0, no_volvio: 0, archivado: 0, paraRecuperar: 0 },
         history: [],
         radiografia: [],
+        diasHabituales: [],
         radar: [],
         freeSlotsMonth: 0,
         potentialAt75: 0,
@@ -891,9 +895,10 @@ export function useAdvisorAnalytics(
       );
       turnosPorHora.set(hora, (turnosPorHora.get(hora) ?? 0) + 1);
     }
-    // Solo cuentan las horas en que el local atiende (según los horarios): un cobro cargado fuera de horario no
-    // define ningún horario "pedido".
-    const horasAbiertas = current?.openHours ?? [];
+    // Solo compiten las horas del horario habitual: haber abierto antes un día puntual no hace de esa hora la "menos
+    // pedida".
+    const habitual = horarioHabitual(capacityData.ctx, employees.filter((e) => e.is_active !== false).map((e) => e.id));
+    const horasAbiertas = habitual.horas;
     let horaTop: { hora: number; n: number } | null = null;
     let horaBottom: { hora: number; n: number } | null = null;
     if (horasAbiertas.length >= 2) {
@@ -960,6 +965,7 @@ export function useAdvisorAnalytics(
       recovery,
       history,
       radiografia,
+      diasHabituales: habitual.dias,
       radar,
       freeSlotsMonth,
       potentialAt75,

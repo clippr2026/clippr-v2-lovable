@@ -31,7 +31,7 @@ function Filas({ filas }: { filas: FilaDestacada[] }) {
  * Indicadores destacados del mes elegido. Los importes salen del mismo cálculo que la pestaña Análisis (lo cobrado en el
  * mes), con las mismas consultas, así las dos pestañas muestran las mismas cifras.
  */
-export function RadiografiaSection({ monthKey, horarios }: { monthKey: string; horarios: RadiografiaItem[] }) {
+export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { monthKey: string; horarios: RadiografiaItem[]; diasHabituales: number[] }) {
   const { businessId, activeBranchId } = useAuth();
   const clientes = useClientsData(businessId ?? null, { staleTime: 60_000 });
   const perf = useQuery({
@@ -49,8 +49,8 @@ export function RadiografiaSection({ monthKey, horarios }: { monthKey: string; h
   const datos = React.useMemo(() => {
     if (!perf.data || !raw.data || !clientes.data) return null;
     const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag }));
-    return destacadosDelMes(computeMonthlyDetail(monthKey, raw.data, perf.data, lista), lista.filter((c) => c.vipTag === "vip").length);
-  }, [perf.data, raw.data, clientes.data, monthKey]);
+    return destacadosDelMes(computeMonthlyDetail(monthKey, raw.data, perf.data, lista), lista.filter((c) => c.vipTag === "vip").length, diasHabituales);
+  }, [perf.data, raw.data, clientes.data, monthKey, diasHabituales]);
   const fallo = perf.isError || raw.isError || clientes.isError;
 
   return (

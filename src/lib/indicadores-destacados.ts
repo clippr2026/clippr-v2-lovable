@@ -9,11 +9,15 @@ const veces = (n: number, uno: string, varios: string) => `${n.toLocaleString("e
 const NO_ES_SERVICIO = new Set(["Señas", "Señas devueltas"]);
 const sinDato = (label: string): FilaDestacada => ({ label, valor: "—" });
 
-export function destacadosDelMes(d: MonthlyDetail, vipEnTotal: number) {
+const NOMBRE_DIA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+export function destacadosDelMes(d: MonthlyDetail, vipEnTotal: number, diasHabituales: number[] = []) {
   const vendido = [...d.ventas.porServicio].sort((a, b) => b.value - a.value)[0];
   const ingresos = d.facturacion.porServicio.filter((s) => !NO_ES_SERVICIO.has(s.label) && s.value > 0)[0];
-  // Solo días en que el local abre: lo cobrado un día cerrado (una seña, una venta suelta) no lo hace competir.
-  const dias = d.facturacion.porDiaSemana.filter((x) => x.dias > 0 && !x.cerrado).sort((a, b) => b.promedio - a.promedio);
+  // Solo días del horario habitual: una apertura puntual o lo cobrado un día cerrado no hace competir a ese día.
+  const dias = d.facturacion.porDiaSemana
+    .filter((x) => x.dias > 0 && !x.cerrado && (diasHabituales.length === 0 || diasHabituales.includes(NOMBRE_DIA.indexOf(x.label))))
+    .sort((a, b) => b.promedio - a.promedio);
   const mejor = dias[0];
   const peor = dias.length > 1 ? dias[dias.length - 1] : undefined;
   const equipo = d.facturacion.porProfesional.filter((p) => p.label !== "Sin profesional" && p.value > 0);

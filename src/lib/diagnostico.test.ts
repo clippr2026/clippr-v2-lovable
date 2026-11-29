@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ocupacionDelPeriodo, type OcupacionJornada } from "./ocupacion";
 import { resumirNoAtendidos } from "./clientes-no-atendidos-resumen";
+import { horarioHabitual, parseCapacityContext } from "./agenda-capacity";
 
 const j = (employeeId: string, dateKey: string, agendado: number, atendido: number, trabajado = true): OcupacionJornada => ({
   employeeId, dateKey, disponible: 480, agendado, atendido, trabajado,
@@ -38,5 +39,18 @@ describe("clientes que se fueron", () => {
   it("horario de Buenos Aires e importe estimado con el ticket", () => {
     expect(r.porHora[0].nombre).toBe("11 a 12 h");
     expect(r.noConcretado).toBe(100000);
+  });
+});
+
+describe("horario habitual", () => {
+  const dia = { enabled: true, start: "11:00", end: "20:00" };
+  const ctx = parseCapacityContext({
+    mon: dia, tue: dia, wed: dia, thu: dia, fri: dia, sat: dia, sun: { ...dia, enabled: false },
+    _employeeSpecialDates: { a: { "2026-11-21": { enabled: true, start: "10:00", end: "19:00" } } },
+  });
+  it("una apertura puntual más temprano no agrega la hora ni el día", () => {
+    const h = horarioHabitual(ctx, ["a"]);
+    expect(h.horas).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    expect(h.dias).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

@@ -904,7 +904,7 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
   );
   const detalleFinal = (
     <>
-      <RadiografiaSection monthKey={selectedMonthKey} horarios={analytics.radiografia} />
+      <RadiografiaSection monthKey={selectedMonthKey} horarios={analytics.radiografia} diasHabituales={analytics.diasHabituales} />
       <OcupacionMesCard ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null} />
       <ClientesPerdidosCard
         businessId={businessId}
