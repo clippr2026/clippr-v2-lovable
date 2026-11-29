@@ -314,7 +314,7 @@ function DebtRow({
   );
 }
 
-function CollectForm({
+export function CollectForm({
   debt,
   employeeName,
   businessId,
