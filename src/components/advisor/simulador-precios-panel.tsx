@@ -252,6 +252,17 @@ export function Simulacion({ base }: { base: Base }) {
             ))}
           </div>
         )}
+        {aumento > 0 && ventas > 0 && (
+          <p className="cj-simulador cj-texto mt-3 p-3.5 text-[15px] font-semibold leading-snug">
+            {equilibrio > 0 ? (
+              <>
+                Podés perder hasta <b className="cj-violeta">{equilibrio} {equilibrio === 1 ? "venta" : "ventas"}</b> por mes y seguir ganando lo mismo que antes.
+              </>
+            ) : (
+              "Con una sola venta menos ya ganarías menos que antes."
+            )}
+          </p>
+        )}
       </div>
 
       <div className="cj-tarjeta p-4">
@@ -268,17 +279,6 @@ export function Simulacion({ base }: { base: Base }) {
                 <span className={cn(tonoDif(p.difIngresos), "text-xl font-bold tabular-nums")}>{firmado(p.difIngresos)}</span>
               </div>
             </div>
-            {aumento > 0 && (
-              <p className="cj-simulador cj-texto mt-2 p-3.5 text-[15px] font-semibold leading-snug">
-                {equilibrio > 0 ? (
-                  <>
-                    Podés perder hasta <b className="cj-violeta">{equilibrio} {equilibrio === 1 ? "venta" : "ventas"}</b> por mes y seguir ganando lo mismo que antes.
-                  </>
-                ) : (
-                  "Con una sola venta menos ya ganarías menos que antes."
-                )}
-              </p>
-            )}
             <table className="mt-2 w-full text-sm tabular-nums">
               <thead>
                 <tr className="cj-suave text-[13px]">
