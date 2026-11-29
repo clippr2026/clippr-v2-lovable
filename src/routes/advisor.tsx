@@ -337,8 +337,6 @@ function AdvisorContent({
         <SimuladorPrecios
           businessId={businessId}
           branchId={activeBranchId}
-          ocupacionLocal={analytics.current?.hasData ? analytics.current.occupancy : null}
-          ocupacionPorProfesional={analytics.current?.ocupacion?.porProfesional ?? {}}
           onBack={() => setVerSimulador(false)}
         />
       )}

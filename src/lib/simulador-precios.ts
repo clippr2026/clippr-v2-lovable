@@ -1,6 +1,5 @@
-// Simulador de precios del Asesor IA. Separa lo que SE CALCULA (ingresos, comisiones y ganancia sobre una base de ventas
-// y las comisiones configuradas) de lo que se ESTIMA (el riesgo: Clippr no sabe cuántos clientes se van a perder).
-// El resultado, la pérdida de ventas y el punto de equilibrio usan la MISMA base.
+// Simulador de precios del Asesor IA: ingresos, comisiones y ganancia sobre una base de ventas cobradas y las comisiones
+// configuradas. El resultado y la pérdida de ventas usan la MISMA base.
 import {
   computeCommissionAmount,
   resolveServicePricing,
@@ -128,61 +127,10 @@ export function proyectar(grupos: GrupoVentas[], perdidas = 0): Proyeccion {
   };
 }
 
-/** Ventas que se pueden perder al mes sin ganar menos que hoy (sobre la ganancia después de comisiones). */
+/** Ventas que se pueden perder al mes sin ganar menos que antes (sobre la ganancia después de comisiones). */
 export function puntoEquilibrio(grupos: GrupoVentas[]): number {
   const total = grupos.reduce((s, g) => s + g.ventas, 0);
   let k = 0;
   while (k < total && proyectar(grupos, k + 1).difGanancia >= 0) k += 1;
   return k;
-}
-
-export type NivelRiesgo = "Sin aumento" | "Sin datos suficientes" | "Bajo" | "Medio" | "Alto";
-
-/** Con menos ventas que esto en el período no se estima un nivel de riesgo. */
-export const VENTAS_MINIMAS_RIESGO = 10;
-
-/** Riesgo orientativo según el tamaño del aumento y las señales de demanda y de rechazo al precio. */
-export function estimarRiesgo(i: {
-  aumento: number;
-  pctAumento: number;
-  ventas: number;
-  /** Ocupación atendida de los profesionales que hacen este servicio (0-100), null si no se sabe. */
-  ocupacionAtendida: number | null;
-  /** Clientes que se fueron por el precio en el período. */
-  seFueronPorPrecio: number;
-}): { riesgo: NivelRiesgo; factores: string[] } {
-  if (i.aumento <= 0) return { riesgo: "Sin aumento", factores: [] };
-  const factores: string[] = [];
-  let pts = i.pctAumento <= 5 ? 0 : i.pctAumento <= 10 ? 1 : i.pctAumento <= 15 ? 2 : i.pctAumento <= 20 ? 3 : i.pctAumento <= 30 ? 4 : 6;
-  factores.push(`aumento de ${i.pctAumento.toFixed(1).replace(".", ",")}%`);
-  if (i.seFueronPorPrecio >= 1) {
-    pts += i.seFueronPorPrecio >= 3 ? 2 : 1;
-    factores.push(`${i.seFueronPorPrecio === 1 ? "1 cliente se fue" : `${i.seFueronPorPrecio} clientes se fueron`} por el precio`);
-  }
-  if (i.ocupacionAtendida != null) {
-    if (i.ocupacionAtendida >= 70) pts -= 1;
-    else if (i.ocupacionAtendida < 40) pts += 1;
-    factores.push(`ocupación de los profesionales que realizan este servicio: ${i.ocupacionAtendida}%`);
-  }
-  if (i.ventas < VENTAS_MINIMAS_RIESGO) return { riesgo: "Sin datos suficientes", factores };
-  let riesgo: NivelRiesgo = pts <= 1 ? "Bajo" : pts <= 3 ? "Medio" : "Alto";
-  // Un cliente que ya se fue por el precio es una señal real: nunca queda en riesgo bajo.
-  if (i.seFueronPorPrecio >= 1 && riesgo === "Bajo") riesgo = "Medio";
-  return { riesgo, factores };
-}
-
-/** Texto breve de la recomendación, sin presentar la estimación como una certeza. */
-export function recomendacion(i: { servicio: string; ventas: number; aumento: number; equilibrio: number }): string {
-  if (i.ventas <= 0) return `No hay ventas de ${i.servicio} en los últimos 30 días: todavía no se puede estimar.`;
-  if (i.aumento <= 0) return "Elegí un aumento para ver cuánto podrías ganar.";
-  return i.equilibrio > 0
-    ? "Con este aumento podrías mantener o mejorar tu resultado después de comisiones, aunque vendas un poco menos."
-    : "Con este aumento, perder una sola venta ya dejaría tu resultado por debajo del actual.";
-}
-
-/** Qué hacer según el riesgo estimado. */
-export function siguientePaso(riesgo: NivelRiesgo): string {
-  if (riesgo === "Alto") return "Considerá un aumento menor o hacerlo en dos etapas.";
-  if (riesgo === "Sin datos suficientes") return `Hacen falta al menos ${VENTAS_MINIMAS_RIESGO} ventas en el período para estimarlo.`;
-  return "Considerá aplicar el aumento y controlar las ventas durante los próximos 30 días.";
 }

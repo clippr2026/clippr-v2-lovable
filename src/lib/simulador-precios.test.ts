@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, siguientePaso, unidadesCobradas } from "./simulador-precios";
+import { gruposDeVentas, proyectar, puntoEquilibrio, unidadesCobradas } from "./simulador-precios";
 import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "./service-pricing";
 
 const servicio = { id: "s", price: 20000, duration_min: 45, cash_discount: 10 };
@@ -72,23 +72,5 @@ describe("proyección con una sola base", () => {
   it("sin ventas no inventa nada", () => {
     expect(proyectar([]).difIngresos).toBe(0);
     expect(puntoEquilibrio([])).toBe(0);
-  });
-});
-
-describe("riesgo estimado", () => {
-  const r = (extra: Partial<Parameters<typeof estimarRiesgo>[0]> = {}) =>
-    estimarRiesgo({ aumento: 1000, pctAumento: 4.6, ventas: 258, ocupacionAtendida: 47, seFueronPorPrecio: 0, ...extra });
-  it("bajo, medio y alto", () => {
-    expect(r().riesgo).toBe("Bajo");
-    expect(r({ seFueronPorPrecio: 1 }).riesgo).toBe("Medio");
-    expect(r({ pctAumento: 37, ocupacionAtendida: 85 }).riesgo).toBe("Alto");
-  });
-  it("con pocas ventas no da un nivel de riesgo", () => {
-    expect(r({ ventas: 3 }).riesgo).toBe("Sin datos suficientes");
-    expect(siguientePaso("Sin datos suficientes")).toContain("al menos 10 ventas");
-    expect(recomendacion({ servicio: "Barba", ventas: 3, aumento: 1000, equilibrio: 0 })).toContain("una sola venta");
-  });
-  it("sin aumento no hay riesgo", () => {
-    expect(r({ aumento: 0, pctAumento: 0, seFueronPorPrecio: 2 }).riesgo).toBe("Sin aumento");
   });
 });

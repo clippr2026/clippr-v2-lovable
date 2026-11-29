@@ -1,11 +1,11 @@
 import * as React from "react";
-import { ArrowRight, Check, ChevronDown, ChevronLeft, Lightbulb, Minus, Plus, Scissors } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, Minus, Plus, Scissors } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
 import { cn } from "@/lib/utils";
 import { computeStandardEffectivePrice, resolveServicePricing, type EmployeeCommissionMap, type EmployeeServiceOverrideMap } from "@/lib/service-pricing";
-import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, siguientePaso, unidadesCobradas, type NivelRiesgo, type VentaCobrada } from "@/lib/simulador-precios";
+import { gruposDeVentas, proyectar, puntoEquilibrio, unidadesCobradas, type VentaCobrada } from "@/lib/simulador-precios";
 
 const DIAS_BASE = 30;
 const AUMENTO_MAXIMO = 1_000_000;
@@ -24,7 +24,6 @@ type Base = {
   servicios: Servicio[];
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
-  porPrecio: Record<string, number>;
   desde: Date;
   hasta: Date;
 };
@@ -35,7 +34,7 @@ const clave = (s: string | null | undefined) => (s ?? "").toLowerCase().trim();
 async function cargarBase(businessId: string, branchId: string | null): Promise<Base> {
   const hasta = new Date();
   const desde = new Date(hasta.getTime() - DIAS_BASE * 86_400_000);
-  const [catalogo, ajustes, ventas, idos] = await Promise.all([
+  const [catalogo, ajustes, ventas] = await Promise.all([
     supabase.from("price_catalog").select("id,name,price,duration_min,cash_discount").eq("business_id", businessId).eq("active", true).not("duration_min", "is", null).order("name"),
     supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
     fetchAllRows<any>((from, to) => {
@@ -49,7 +48,6 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
       if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`);
       return q.range(from, to) as any;
     }),
-    (supabase.from("clientes_no_atendidos" as any) as any).select("servicio").eq("business_id", businessId).eq("preferencia", "precio").gte("occurred_at", desde.toISOString()),
   ]);
   if (catalogo.error) throw new Error(catalogo.error.message);
   if (ajustes.error) throw new Error(ajustes.error.message);
@@ -67,11 +65,6 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
       porServicio.set(k, grupos);
     }
   }
-  const porPrecio: Record<string, number> = {};
-  for (const f of ((idos as any).data ?? []) as Array<{ servicio: string | null }>) {
-    const k = clave(f.servicio);
-    if (k) porPrecio[k] = (porPrecio[k] ?? 0) + 1;
-  }
   const schedule = ((ajustes.data as any)?.schedule ?? {}) as Record<string, unknown>;
   return {
     servicios: ((catalogo.data ?? []) as any[]).map((s) => ({
@@ -84,33 +77,21 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
     })),
     overrides: (schedule._employeeServiceOverrides ?? {}) as EmployeeServiceOverrideMap,
     comisiones: (schedule._employeeCommissions ?? null) as EmployeeCommissionMap | null,
-    porPrecio,
     desde,
     hasta,
   };
 }
 
-const CHIP_RIESGO: Record<NivelRiesgo, string> = {
-  "Sin aumento": "cj-suave",
-  "Sin datos suficientes": "cj-suave",
-  Bajo: "cj-verde",
-  Medio: "cj-amarillo",
-  Alto: "cj-rojo",
-};
 const firmado = (n: number) => `${n < 0 ? "-" : "+"}${fmtAR(Math.abs(n))}`;
 const tonoDif = (n: number) => (n > 0 ? "cj-verde" : n < 0 ? "cj-rojo" : "cj-texto");
 
 export function SimuladorPrecios({
   businessId,
   branchId,
-  ocupacionLocal,
-  ocupacionPorProfesional,
   onBack,
 }: {
   businessId: string | null | undefined;
   branchId: string | null;
-  ocupacionLocal: number | null;
-  ocupacionPorProfesional: Record<string, number>;
   onBack: () => void;
 }) {
   const [base, setBase] = React.useState<Base | "error" | null>(null);
@@ -142,21 +123,13 @@ export function SimuladorPrecios({
       ) : base.servicios.length === 0 ? (
         <div className="cj-tarjeta cj-suave px-4 py-6 text-sm">Cargá tus servicios con precio en Configuración para simular aumentos.</div>
       ) : (
-        <Simulacion base={base} ocupacionLocal={ocupacionLocal} ocupacionPorProfesional={ocupacionPorProfesional} />
+        <Simulacion base={base} />
       )}
     </div>
   );
 }
 
-export function Simulacion({
-  base,
-  ocupacionLocal,
-  ocupacionPorProfesional,
-}: {
-  base: Base;
-  ocupacionLocal: number | null;
-  ocupacionPorProfesional: Record<string, number>;
-}) {
+export function Simulacion({ base }: { base: Base }) {
   const totalDe = (s: Servicio) => s.ventas.reduce((a, v) => a + v.ventas, 0);
   // Arranca en el servicio más vendido.
   const [svcId, setSvcId] = React.useState(() => [...base.servicios].sort((a, b) => totalDe(b) - totalDe(a))[0].id);
@@ -169,25 +142,9 @@ export function Simulacion({
   const ventas = totalDe(svc);
   const perdidas = Math.min(perdidasPedidas, ventas);
   const p = proyectar(grupos, perdidas);
+  const equilibrio = puntoEquilibrio(grupos);
   const pct = svc.price > 0 ? (aumento / svc.price) * 100 : 0;
 
-  // Ocupación de quienes hacen este servicio, ponderada por cuánto lo vende cada uno; sin dato, la del local.
-  let peso = 0;
-  let suma = 0;
-  for (const { profesionalId: id, ventas: n } of svc.ventas) {
-    if (!id || ocupacionPorProfesional[id] == null) continue;
-    peso += n;
-    suma += n * ocupacionPorProfesional[id];
-  }
-  const { riesgo, factores } = estimarRiesgo({
-    aumento,
-    pctAumento: pct,
-    ventas,
-    ocupacionAtendida: peso > 0 ? Math.round(suma / peso) : ocupacionLocal,
-    seFueronPorPrecio: base.porPrecio[clave(svc.nombre)] ?? 0,
-  });
-  const equilibrio = puntoEquilibrio(grupos);
-  const texto = recomendacion({ servicio: svc.nombre, ventas, aumento, equilibrio });
   // Precio en efectivo del servicio (el descuento configurado), antes y después.
   const efectivo = computeStandardEffectivePrice(svc.price, svc.cash_discount);
   const efectivoNuevo = computeStandardEffectivePrice(svc.price + aumento, svc.cash_discount);
@@ -311,6 +268,17 @@ export function Simulacion({
                 <span className={cn(tonoDif(p.difIngresos), "text-xl font-bold tabular-nums")}>{firmado(p.difIngresos)}</span>
               </div>
             </div>
+            {aumento > 0 && (
+              <p className="cj-simulador cj-texto mt-2 p-3.5 text-[15px] font-semibold leading-snug">
+                {equilibrio > 0 ? (
+                  <>
+                    Podés perder hasta <b className="cj-violeta">{equilibrio} {equilibrio === 1 ? "venta" : "ventas"}</b> por mes y seguir ganando lo mismo que antes.
+                  </>
+                ) : (
+                  "Con una sola venta menos ya ganarías menos que antes."
+                )}
+              </p>
+            )}
             <table className="mt-2 w-full text-sm tabular-nums">
               <thead>
                 <tr className="cj-suave text-[13px]">
@@ -344,46 +312,6 @@ export function Simulacion({
         )}
       </div>
 
-      <div className="cj-tarjeta p-4">
-        <h3 className="cj-texto flex items-center gap-2 text-base font-bold">
-          <Lightbulb className="cj-violeta size-5 shrink-0" /> Recomendación del Asesor IA
-        </h3>
-        {aumento > 0 && ventas > 0 && (
-          <div className="cj-simulador mt-3 p-3.5">
-            <div className="cj-suave text-sm leading-snug">Ventas que podrías perder sin reducir tu ganancia estimada</div>
-            <div className="mt-1 flex items-baseline justify-between gap-3">
-              <span className="cj-violeta font-display text-4xl font-semibold tabular-nums">
-                {equilibrio} {equilibrio === 1 ? "venta" : "ventas"}
-              </span>
-              <span className="cj-violeta text-xl font-bold tabular-nums">{((equilibrio / ventas) * 100).toFixed(1).replace(".", ",")}%</span>
-            </div>
-            <div className="cj-suave mt-1 text-[13px]">
-              De {ventas === 1 ? "la única venta mensual actual" : `las ${ventas} ventas mensuales actuales`}
-            </div>
-          </div>
-        )}
-        <p className="cj-texto mt-3 text-sm leading-relaxed">{texto}</p>
-        {aumento > 0 && perdidas > equilibrio && (
-          <p className="cj-rojo mt-1.5 text-sm font-semibold leading-snug">Con {perdidas} ventas menos pasás ese límite: tu resultado quedaría por debajo del actual.</p>
-        )}
-        {aumento > 0 && ventas > 0 && (
-          <div className="cj-linea mt-3 border-t pt-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="cj-suave text-sm">Riesgo estimado</span>
-              <b className={cn(CHIP_RIESGO[riesgo], "text-right text-base")}>{riesgo}</b>
-            </div>
-            <p className="cj-texto mt-1.5 text-sm leading-snug">{siguientePaso(riesgo)}</p>
-            <ul className="cj-suave mt-2 space-y-0.5 text-[13px] leading-snug">
-              {factores.map((f) => (
-                <li key={f} className="first-letter:uppercase">{f}</li>
-              ))}
-            </ul>
-            <p className="cj-suave mt-2 text-[12.5px] leading-snug">
-              Es una guía orientativa con esos datos, no una predicción: no hay forma de saber cuántos clientes dejarían de venir.
-            </p>
-          </div>
-        )}
-      </div>
     </div>
   );
 }
