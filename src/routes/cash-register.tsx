@@ -10329,11 +10329,16 @@ function CierresTab({
                             return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
                           if (row.kind !== "cierre") return null;
                           const reabierta = row.cierre.estado === "reabierta";
+                          // Reabierta y nunca vuelta a cerrar (`estado` sigue 'cerrada', manda el último evento):
+                          // la base la trata como abierta y bloquea las liquidaciones, así que se ofrece cerrarla.
+                          const faltaCerrar = String(row.cierre.fecha) < todayKey && !isCajaCerradaRow(row.cierre) && !reabierta;
                           return fila(
                             String(row.cierre.id),
                             fechaDetalleLabel(row.cierre.fecha),
                             <>
-                              {reabierta ? (
+                              {faltaCerrar ? (
+                                <span className="cj-amarillo">Reabierta · tocá para volver a cerrar</span>
+                              ) : reabierta ? (
                                 <span className="cj-amarillo">Reabierta</span>
                               ) : (
                                 <span className="cj-verde inline-flex items-center gap-1">
@@ -10342,7 +10347,11 @@ function CierresTab({
                               )}
                               {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajuste posterior</span>}
                             </>,
-                            () => setSelected(row.cierre),
+                            () => {
+                              if (!faltaCerrar) return setSelected(row.cierre);
+                              setSubtab("dia");
+                              setJumpToDate(String(row.cierre.fecha));
+                            },
                           );
                         })}
                       </div>
