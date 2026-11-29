@@ -1,10 +1,11 @@
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Clock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { cn } from "@/lib/utils";
+import { CobrarDeudas } from "@/components/clients/deuda-clientes-banner";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
@@ -22,6 +23,9 @@ type Deuda = {
 export function PendientesDeCobro() {
   const { businessId, activeBranchId } = useAuth();
   const [abierto, setAbierto] = React.useState(false);
+  // Ventas que se están cobrando (null: la ventana está cerrada).
+  const [cobrando, setCobrando] = React.useState<string[] | null>(null);
+  const consultas = useQueryClient();
   const { data } = useQuery({
     queryKey: ["pendientes-de-cobro", businessId, activeBranchId],
     enabled: !!businessId,
@@ -91,10 +95,24 @@ export function PendientesDeCobro() {
             </div>
           ))}
           <p className="cj-suave mt-3 text-[12.5px]">Suman en los resultados cuando se cobren.</p>
-          <a href="/cash-register" className="fg-principal mt-3 flex h-12 w-full items-center justify-center rounded-full text-sm font-bold">
-            Ir a Caja a cobrar
-          </a>
+          <button
+            type="button"
+            onClick={() => setCobrando(deudas.map((d) => d.id))}
+            className="fg-principal mt-3 flex h-12 w-full touch-manipulation items-center justify-center rounded-full text-sm font-bold"
+          >
+            Cobrar pendiente
+          </button>
         </div>
+      )}
+      {cobrando && (
+        <CobrarDeudas
+          soloIds={cobrando}
+          onClose={() => setCobrando(null)}
+          onCollected={() => {
+            void consultas.invalidateQueries({ queryKey: ["pendientes-de-cobro"] });
+            void consultas.invalidateQueries({ queryKey: ["monthly-performance"] });
+          }}
+        />
       )}
     </div>
   );
