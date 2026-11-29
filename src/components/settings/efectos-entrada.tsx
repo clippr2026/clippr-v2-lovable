@@ -1,15 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Activity, ArrowUp, Focus, Layers, Maximize2, Minus, PanelTop, Sparkles, Wind, Zap } from "lucide-react";
 import {
-  CoverSweep,
   EntryEffectStyles,
-  avatarFxStyle,
-  coverFxStyle,
   efectoLabel,
   efectosElegibles,
   type EntryEffectKey,
 } from "@/components/entry-effects";
-import { NeonFrame, neonPalette } from "@/components/neon-frame";
+import { PublicHero, type PublicHeroProps } from "@/components/public-hero";
+
+/** Lo que el negocio tiene configurado y se ve arriba de su página: portada, logo, colores, encuadre y diseño. */
+export type EncabezadoNegocio = Pick<
+  PublicHeroProps,
+  "name" | "coverUrl" | "avatarUrl" | "coverPosition" | "avatarPosition" | "primary" | "secondary" | "accent" | "light" | "decor" | "neon" | "flat" | "fontFamily"
+> & { fondo: string };
 
 /** Icono de cada tarjeta en reposo (los retirados usan el genérico). */
 const ICONOS: Partial<Record<EntryEffectKey, typeof Minus>> = {
@@ -23,31 +26,33 @@ const ICONOS: Partial<Record<EntryEffectKey, typeof Minus>> = {
   flotar: Wind,
   cortina: PanelTop,
 };
-/** Cuánto se ve la demostración antes de volver al icono. */
-const DURACION_DEMO = 1900;
+/** Ancho de celular con el que se arma el encabezado antes de achicarlo a la tarjeta. */
+const ANCHO_PAGINA = 390;
 
-/** Mini página (portada, logo y texto) que reproduce el efecto con las mismas animaciones que la real. */
-function Demostracion({ efecto, color }: { efecto: EntryEffectKey; color: string }) {
-  const jugar = true;
-  const logo = <span className="block h-5 w-5" style={{ background: "#8b6fe0", borderRadius: 6 }} />;
+/** El encabezado real de la página (el mismo componente), en miniatura. `vez` > 0 reproduce el efecto. */
+function EncabezadoEnMiniatura({ encabezado, efecto, vez }: { encabezado: EncabezadoNegocio; efecto: EntryEffectKey; vez: number }) {
+  const { fondo, ...datos } = encabezado;
+  const caja = useRef<HTMLSpanElement>(null);
+  const pagina = useRef<HTMLDivElement>(null);
+  const [medida, setMedida] = useState({ escala: 0.27, alto: 70 });
+  useLayoutEffect(() => {
+    const medir = () => {
+      const ancho = caja.current?.clientWidth ?? 0;
+      const alto = pagina.current?.offsetHeight ?? 0;
+      if (ancho && alto) setMedida({ escala: ancho / ANCHO_PAGINA, alto: Math.round((alto * ancho) / ANCHO_PAGINA) });
+    };
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(medir);
+    if (caja.current) observador.observe(caja.current);
+    if (pagina.current) observador.observe(pagina.current);
+    return () => observador.disconnect();
+  }, []);
   return (
-    <span aria-hidden className="relative block h-14 w-full overflow-hidden" style={{ background: "#08070c" }}>
-      <span
-        className="fx-anim absolute block overflow-hidden"
-        style={{ left: 8, right: 8, top: 7, height: 24, borderRadius: 7, background: "#3b2b6b", ...coverFxStyle(efecto, jugar) }}
-      >
-        <CoverSweep effect={efecto} play={jugar} />
-      </span>
-      <span className="fx-anim absolute block" style={{ left: 14, top: 22, ...avatarFxStyle(efecto, jugar) }}>
-        {efecto === "neon" ? (
-          <NeonFrame colors={neonPalette(color)} mode="intro" className="!rounded-[8px] !p-[2px]" innerClassName="!rounded-[6px] !bg-transparent">
-            {logo}
-          </NeonFrame>
-        ) : (
-          logo
-        )}
-      </span>
-      <span className="absolute block" style={{ left: 44, right: 14, bottom: 7, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.28)" }} />
+    <span ref={caja} aria-hidden className="pointer-events-none relative block w-full overflow-hidden text-left" style={{ height: medida.alto }}>
+      <div ref={pagina} className="absolute left-0 top-0" style={{ width: ANCHO_PAGINA, transform: `scale(${medida.escala})`, transformOrigin: "0 0", background: fondo }}>
+        <PublicHero {...datos} compact years="—" entryEffect={efecto === "none" ? "none" : efecto} playFx={vez > 0 && efecto !== "none"} effectRun={vez} />
+      </div>
     </span>
   );
 }
@@ -55,22 +60,17 @@ function Demostracion({ efecto, color }: { efecto: EntryEffectKey; color: string
 export function EfectosEntrada({
   efecto,
   efectoGuardado,
-  color,
+  encabezado,
   onElegir,
 }: {
   efecto: EntryEffectKey;
   /** El que tenía el negocio al abrir la pantalla (se sigue ofreciendo aunque esté retirado). */
   efectoGuardado: EntryEffectKey;
-  color: string;
+  encabezado: EncabezadoNegocio;
   onElegir: (efecto: EntryEffectKey) => void;
 }) {
-  // Cada toque vuelve a montar la miniatura, así la animación arranca de nuevo.
+  // Cada toque sobre una tarjeta vuelve a reproducir su efecto.
   const [demo, setDemo] = useState<{ efecto: EntryEffectKey; vez: number } | null>(null);
-  useEffect(() => {
-    if (!demo) return;
-    const t = window.setTimeout(() => setDemo(null), DURACION_DEMO);
-    return () => window.clearTimeout(t);
-  }, [demo]);
   return (
     <section className="cj-tarjeta p-3.5">
       <EntryEffectStyles />
@@ -78,21 +78,21 @@ export function EfectosEntrada({
       <p className="cj-suave mb-3 mt-1 text-sm">Elegí cómo aparece tu página de reservas.</p>
       <div className="grid grid-cols-3 gap-2">
         {efectosElegibles(efecto, efectoGuardado).map((key) => {
-          const jugando = demo?.efecto === key && key !== "none";
           const Icono = ICONOS[key] ?? Sparkles;
+          const elegido = efecto === key;
           return (
             <button
               key={key}
               type="button"
-              aria-pressed={efecto === key}
+              aria-pressed={elegido}
               onClick={() => {
                 setDemo((d) => ({ efecto: key, vez: (d?.vez ?? 0) + 1 }));
                 onElegir(key);
               }}
               className="pr-opcion flex flex-col overflow-hidden rounded-xl"
             >
-              {jugando ? (
-                <Demostracion key={demo.vez} efecto={key} color={color} />
+              {elegido ? (
+                <EncabezadoEnMiniatura encabezado={encabezado} efecto={key} vez={demo?.efecto === key ? demo.vez : 0} />
               ) : (
                 <span aria-hidden className="grid h-14 w-full place-items-center">
                   <Icono className="cj-violeta h-6 w-6" />

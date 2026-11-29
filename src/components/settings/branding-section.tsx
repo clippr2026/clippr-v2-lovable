@@ -1723,7 +1723,22 @@ export function BrandingSection() {
         <EfectosEntrada
           efecto={entryEffect}
           efectoGuardado={efectoGuardado}
-          color={colors.primary}
+          encabezado={{
+            name: data.name,
+            coverUrl: data.cover_url || null,
+            avatarUrl: data.avatar_url || null,
+            coverPosition: data.cover_position,
+            avatarPosition: data.avatar_position,
+            primary: previewDraft.colors.primary,
+            secondary: previewDraft.colors.secondary,
+            accent: previewDraft.colors.accent,
+            light: theme === "light",
+            decor,
+            neon: neonKey,
+            flat: bgStyle === "liso",
+            fontFamily: PUBLIC_FONTS.find((f) => f.key === fontKey)?.family ?? null,
+            fondo: pageBackground(bgStyle, theme === "light", previewDraft.colors.primary, previewDraft.colors.secondary),
+          }}
           onElegir={(efecto) => {
             setEntryEffect(efecto);
             // Con la vista previa abierta, además se reproduce allí.
