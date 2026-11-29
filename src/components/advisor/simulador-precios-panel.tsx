@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowRight, Check, ChevronDown, ChevronLeft, Minus, Plus, Scissors } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, Info, Minus, Plus, Scissors, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
@@ -9,7 +9,6 @@ import { gruposDeVentas, proyectar, puntoEquilibrio, unidadesCobradas, type Vent
 
 const DIAS_BASE = 30;
 const AUMENTO_MAXIMO = 1_000_000;
-const fmtDia = (d: Date) => d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 type Servicio = {
   id: string;
@@ -136,6 +135,8 @@ export function Simulacion({ base }: { base: Base }) {
   const svc = base.servicios.find((s) => s.id === svcId) ?? base.servicios[0];
   const [aumento, setAumento] = React.useState(1000);
   const [lista, setLista] = React.useState(false);
+  const [infoPrecios, setInfoPrecios] = React.useState(false);
+  const [infoCalculo, setInfoCalculo] = React.useState(false);
   const [perdidasPedidas, setPerdidas] = React.useState(0);
 
   const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones });
@@ -158,7 +159,7 @@ export function Simulacion({ base }: { base: Base }) {
     <div className="space-y-3">
       <div className="cj-tarjeta p-4">
         <div className="cj-suave flex items-center gap-2 text-[13px]">
-          <Scissors className="cj-violeta size-4" /> Servicio seleccionado
+          <Scissors className="cj-violeta size-4" /> Servicio
         </div>
         {/* Lista propia (la del celular abre una ventana blanca que no combina), desplegada en la misma tarjeta. */}
         <button type="button" aria-haspopup="listbox" aria-expanded={lista} onClick={() => setLista((v) => !v)} className="cj-tarjeta cj-texto mt-1.5 flex min-h-12 w-full touch-manipulation items-center justify-between gap-2 rounded-xl! px-3 text-left text-base font-semibold">
@@ -185,14 +186,13 @@ export function Simulacion({ base }: { base: Base }) {
             ))}
           </ul>
         )}
-        <p className="cj-suave mt-2 text-[13px] leading-snug">
-          Base: <b className="cj-texto">{ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"}</b> en los últimos {DIAS_BASE} días ({fmtDia(base.desde)} al {fmtDia(base.hasta)}).
-          {incluyeDiciembre && " Incluye diciembre, un mes de alta demanda: puede no representar un mes normal."}
+        <p className="cj-suave mt-2 text-[13px] tabular-nums">
+          {ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"} · Últimos {DIAS_BASE} días
         </p>
 
         <div className="cj-linea mt-3 border-t pt-3">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="sim-aumento" className="cj-suave text-sm">Aumento</label>
+            <label htmlFor="sim-aumento" className="cj-texto text-base font-bold">Aumento</label>
             <div className="cj-tarjeta flex h-12 items-center gap-1 rounded-xl! px-3">
               <span className="cj-violeta text-xl font-bold">+$</span>
               {/* 16 px o más: si no, el iPhone hace zoom al escribir. */}
@@ -210,21 +210,30 @@ export function Simulacion({ base }: { base: Base }) {
             </div>
           </div>
           <input type="range" min={0} max={Math.max(maxAumento, aumento)} step={100} value={aumento} onChange={(e) => setAumento(Number(e.target.value))} aria-label="Aumento de precio" className="mt-2 h-8 w-full accent-violet-500" />
-          <div className="mt-1 flex items-center justify-between gap-3">
+          <div className="mt-1 flex items-start justify-between gap-3">
             <div>
-              <div className="cj-suave text-[13px]">Precio de lista actual</div>
+              <div className="cj-suave text-[13px]">Precio actual</div>
               <div className="cj-texto text-xl font-bold tabular-nums">{fmtAR(svc.price)}</div>
               {efectivo != null && <div className="cj-suave text-[13px] tabular-nums">Efectivo: {fmtAR(efectivo)}</div>}
             </div>
-            <ArrowRight className="cj-suave size-5 shrink-0" />
+            <ArrowRight className="cj-suave mt-5 size-5 shrink-0" />
             <div className="text-right">
-              <div className="cj-suave text-[13px]">Nuevo precio de lista</div>
-              <div className="cj-texto text-xl font-bold tabular-nums">{fmtAR(svc.price + aumento)}</div>
+              <div className="cj-suave text-[13px]">Nuevo precio</div>
+              <div className="cj-verde text-xl font-bold tabular-nums">{fmtAR(svc.price + aumento)}</div>
               {efectivoNuevo != null && <div className="cj-suave text-[13px] tabular-nums">Efectivo: {fmtAR(efectivoNuevo)}</div>}
             </div>
           </div>
-          <p className="cj-suave mt-1.5 text-[13px] leading-snug">
-            Aumento del {pct.toFixed(1).replace(".", ",")}%{preciosPropios && " · hay profesionales con precio propio: se les suma el mismo importe"}. Es una simulación: no cambia tus precios.
+          <div className="mt-1 flex min-h-11 items-center justify-between gap-2">
+            <span className="cj-violeta text-[15px] font-bold tabular-nums">Aumento del {pct.toFixed(1).replace(".", ",")}%</span>
+            {preciosPropios && (
+              <button type="button" aria-label="Profesionales con precio propio" aria-expanded={infoPrecios} onClick={() => setInfoPrecios((v) => !v)} className="grid size-11 shrink-0 touch-manipulation place-items-center">
+                <Info className="cj-violeta size-5" />
+              </button>
+            )}
+          </div>
+          {preciosPropios && infoPrecios && <p className="cj-suave pb-2 text-[13px] leading-snug">Hay profesionales con precio propio: a cada uno se le suma el mismo importe.</p>}
+          <p className="cj-linea cj-suave flex items-center gap-2 border-t pt-3 text-[13px]">
+            <ShieldCheck className="size-4 shrink-0" /> La simulación no modifica tus precios.
           </p>
         </div>
       </div>
@@ -293,21 +302,32 @@ export function Simulacion({ base }: { base: Base }) {
                     ["Ventas", String(p.ventasActuales), String(p.ventasProyectadas)],
                     ["Ingresos", fmtAR(p.ingresosActuales), fmtAR(p.ingresosProyectados)],
                     ["Comisiones", fmtAR(p.comisionesActuales), fmtAR(p.comisionesProyectadas)],
-                    ["Resultado*", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
+                    ["Ganancia", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
                   ] as const
                 ).map(([nombre, actual, despues]) => (
                   <tr key={nombre} className="cj-linea border-t">
-                    <td className="cj-suave py-1.5">{nombre}</td>
+                    <td className="cj-suave py-1.5">
+                      {nombre === "Ganancia" ? (
+                        <button type="button" aria-label="Cómo se calcula" aria-expanded={infoCalculo} onClick={() => setInfoCalculo((v) => !v)} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5">
+                          Ganancia <Info className="cj-violeta size-4" />
+                        </button>
+                      ) : (
+                        nombre
+                      )}
+                    </td>
                     <td className="cj-texto py-1.5 text-right">{actual}</td>
                     <td className="cj-texto py-1.5 text-right font-semibold">{despues}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="cj-suave mt-2 text-[12.5px] leading-snug">
-              *Después de comisiones, antes de los demás gastos del negocio. Parte de lo que cobraste de verdad (promedio{" "}
-              {fmtAR(Math.round(p.ingresosActuales / ventas))} por venta), con tus descuentos y promociones en la misma proporción.
-            </p>
+            {infoCalculo && (
+              <p className="cj-tarjeta cj-texto mt-1 rounded-xl! p-3 text-[13px] leading-snug">
+                La simulación utiliza los ingresos cobrados (promedio {fmtAR(Math.round(p.ingresosActuales / ventas))} por venta) y mantiene la proporción de descuentos y promociones.
+                {incluyeDiciembre && " El período incluye diciembre, un mes de alta demanda: puede no representar un mes normal."}
+              </p>
+            )}
+            <p className="cj-suave mt-2 text-[13px] leading-snug">Ganancia después de comisiones, sin descontar los demás gastos del negocio.</p>
           </>
         )}
       </div>
