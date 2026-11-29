@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
 import type { RadiografiaItem } from "@/hooks/use-advisor-analytics";
-import { loadMonthlyPerformance, monthLabel } from "@/lib/monthly-performance";
+import { loadMonthlyPerformance } from "@/lib/monthly-performance";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
 import { destacadosDelMes, type FilaDestacada } from "@/lib/indicadores-destacados";
 import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
@@ -55,18 +55,15 @@ export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { mon
 
   return (
     <section>
-      <div className="mb-2.5 px-1">
-        <h2 className="cj-texto text-lg font-bold">Indicadores destacados</h2>
-        <p className="cj-suave text-[13px]">{monthLabel(monthKey)}</p>
-      </div>
+      <h2 className="cj-texto mb-2 px-1 text-lg font-bold">Indicadores destacados</h2>
       {!datos ? (
         <div className="cj-tarjeta cj-suave px-4 py-5 text-sm">{fallo ? "No se pudieron cargar los indicadores. Probá de nuevo en un momento." : "Calculando los indicadores…"}</div>
       ) : (
-        <div className="space-y-2.5">
-          <SeccionPlegable titulo="Servicios" detalle="Servicio más vendido y mayores ingresos" Icon={Scissors}>
+        <div className="space-y-2">
+          <SeccionPlegable titulo="Servicios" Icon={Scissors}>
             <Filas filas={datos.servicios} />
           </SeccionPlegable>
-          <SeccionPlegable titulo="Días y horarios" detalle="Mayores y menores ingresos y demanda" Icon={CalendarDays}>
+          <SeccionPlegable titulo="Días y horarios" Icon={CalendarDays}>
             <Filas
               filas={[
                 ...datos.dias,
@@ -74,13 +71,13 @@ export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { mon
               ]}
             />
           </SeccionPlegable>
-          <SeccionPlegable titulo="Profesionales" detalle="Ingresos cobrados del equipo" Icon={User}>
+          <SeccionPlegable titulo="Profesionales" Icon={User}>
             <Filas filas={datos.profesionales} />
           </SeccionPlegable>
-          <SeccionPlegable titulo="Clientes" detalle="Nuevos, VIP y mayores consumos" Icon={Users}>
+          <SeccionPlegable titulo="Clientes" Icon={Users}>
             <Filas filas={datos.clientes} />
           </SeccionPlegable>
-          <SeccionPlegable titulo="Productos" detalle="Ventas y participación en los ingresos" Icon={Package}>
+          <SeccionPlegable titulo="Productos" Icon={Package}>
             <Filas filas={datos.productos} />
           </SeccionPlegable>
         </div>

@@ -792,7 +792,7 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
   const Icon = ICONO_INDICADOR[ind.key];
   return (
     <div className="cj-linea border-t">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full touch-manipulation items-start gap-3 py-3 text-left">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full touch-manipulation items-start gap-3 py-2.5 text-left">
         <Icon className="cj-violeta mt-0.5 size-5 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
@@ -852,14 +852,14 @@ function SaludSection({
     <section className="cj-tarjeta px-4 pt-4">
       <h2 className="cj-texto text-lg font-bold">Salud del negocio</h2>
       {analytics.analysisNote && <p className="cj-amarillo mt-1 text-[13px] leading-snug">{analytics.analysisNote}</p>}
-      <div className="flex items-center gap-4 py-4">
+      <div className="flex items-center justify-center gap-5 py-2.5">
         <div className="relative grid shrink-0 place-items-center">
-          <svg width="112" height="112" viewBox="0 0 200 200" className="-rotate-90">
+          <svg width="96" height="96" viewBox="0 0 200 200" className="-rotate-90">
             <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(139,92,246,0.15)" strokeWidth="16" />
             <circle cx="100" cy="100" r="84" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" strokeDasharray={largo} strokeDashoffset={largo * (1 - animatedHealth / 100)} className={tono} />
           </svg>
           <div className="absolute flex flex-col items-center">
-            <span className={cn("font-display text-4xl font-semibold leading-none tabular-nums", tono)}>{score?.total == null ? "—" : Math.round(score.total)}</span>
+            <span className={cn("font-display text-3xl font-semibold leading-none tabular-nums", tono)}>{score?.total == null ? "—" : Math.round(score.total)}</span>
             <span className="cj-suave mt-0.5 text-[11px]">de {score?.partial ? score.available : 100}</span>
           </div>
         </div>
@@ -908,7 +908,6 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
       <ClientesPerdidosCard
         businessId={businessId}
         monthKey={selectedMonthKey}
-        monthLabel={analytics.analysisMonthLabel}
         ticket={analytics.current?.ticket ?? null}
       />
     </>
@@ -923,8 +922,8 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
   }
 
   return (
-    // El margen de abajo deja ver el final sin que lo tapen Clippi ni la barra inferior.
-    <div className="mt-5 space-y-6 pb-28">
+    // La barra inferior ya tiene su lugar en el marco de la app; este margen es solo para que Clippi no tape el final.
+    <div className="mt-5 space-y-5 pb-12 lg:pb-0">
       {diagnostico}
 
       <SimuladorDestacado onOpen={onOpenSimulador} />

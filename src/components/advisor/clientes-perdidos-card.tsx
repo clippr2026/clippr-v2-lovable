@@ -28,12 +28,10 @@ function Linea({ nombre, n, suave }: { nombre: string; n: number; suave?: boolea
 export function ClientesPerdidosCard({
   businessId,
   monthKey,
-  monthLabel,
   ticket,
 }: {
   businessId: string | null | undefined;
   monthKey: string;
-  monthLabel: string;
   ticket: number | null;
 }) {
   const [filas, setFilas] = React.useState<FilaNoAtendido[] | "error" | null>(null);
@@ -65,32 +63,29 @@ export function ClientesPerdidosCard({
   const r = filas === "error" ? null : resumirNoAtendidos(filas, ticket);
 
   return (
-    <section>
-      <div className="mb-2.5 px-1">
-        <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-          <DoorOpen className="cj-violeta size-5" /> Clientes que se fueron
-        </h2>
-        <p className="cj-suave text-[13px]">{monthLabel}</p>
-      </div>
+    <section className="cj-tarjeta px-4 pt-4">
+      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
+        <DoorOpen className="cj-violeta size-5" /> Clientes que se fueron
+      </h2>
       {!r ? (
-        <div className="cj-tarjeta cj-suave px-4 py-5 text-sm">No se pudieron cargar los registros. Probá de nuevo en un momento.</div>
+        <p className="cj-suave py-4 text-sm">No se pudieron cargar los registros. Probá de nuevo en un momento.</p>
       ) : (
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="cj-tarjeta p-3.5">
-              <div className="cj-suave text-[13px]">Clientes sin atender</div>
-              <div className={`${r.total > 0 ? "cj-rojo" : "cj-texto"} mt-1 text-3xl font-bold tabular-nums`}>{r.total}</div>
+        <>
+          <div className="mt-3 grid grid-cols-2 pb-4">
+            <div className="pr-3">
+              <div className="cj-suave text-sm">Sin atender</div>
+              <div className={`${r.total > 0 ? "cj-rojo" : "cj-texto"} text-3xl font-bold tabular-nums`}>{r.total}</div>
             </div>
-            <div className="cj-tarjeta p-3.5">
-              <div className="cj-suave text-[13px]">Ingresos no concretados</div>
-              <div className={`${r.noConcretado > 0 ? "cj-rojo" : "cj-texto"} mt-1 text-2xl font-bold tabular-nums`}>{r.noConcretado > 0 ? fmtAR(r.noConcretado) : "—"}</div>
-              <div className="cj-suave mt-0.5 text-[12px] leading-snug">Estimado con el ticket promedio</div>
+            <div className="cj-linea border-l pl-3">
+              <div className="cj-suave text-sm">Ingresos perdidos</div>
+              <div className={`${r.noConcretado > 0 ? "cj-rojo" : "cj-texto"} text-[clamp(1.35rem,6.5vw,1.875rem)] font-bold leading-9 tabular-nums`}>{r.noConcretado > 0 ? fmtAR(r.noConcretado) : "—"}</div>
+              <div className="cj-suave text-[12.5px]">Importe estimado</div>
             </div>
           </div>
           {r.total > 0 && (
             <>
-              <div className="cj-tarjeta px-3.5 py-2">
-                <div className="cj-suave py-1 text-[13px]">Motivos</div>
+              <div className="cj-linea border-t py-3">
+                <h3 className="cj-texto pb-1 text-[15px] font-bold">Motivos</h3>
                 <Linea nombre="Sin disponibilidad" n={r.sinDisponibilidad} />
                 <Linea nombre="Profesional no disponible" n={r.profesionalNoDisponible} />
                 {r.pedidos.map(([id, n]) => (
@@ -98,19 +93,19 @@ export function ClientesPerdidosCard({
                 ))}
                 <Linea nombre="Por el precio" n={r.porPrecio} />
               </div>
-              <SeccionPlegable titulo="Por día de la semana" Icon={CalendarDays}>
+              <SeccionPlegable suelta={false} titulo="Por día de la semana" Icon={CalendarDays}>
                 {r.porDia.map((d) => (
                   <Linea key={d.nombre} nombre={d.nombre} n={d.n} />
                 ))}
               </SeccionPlegable>
-              <SeccionPlegable titulo="Por horario" Icon={Clock}>
+              <SeccionPlegable suelta={false} titulo="Por horario" Icon={Clock}>
                 {r.porHora.map((h) => (
                   <Linea key={h.nombre} nombre={h.nombre} n={h.n} />
                 ))}
               </SeccionPlegable>
             </>
           )}
-        </div>
+        </>
       )}
     </section>
   );

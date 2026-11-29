@@ -5,13 +5,11 @@ import { cn } from "@/lib/utils";
 /** Fila desplegable del Asesor IA, cerrada al abrir. Va suelta (con `cj-tarjeta`) o dentro de otra tarjeta. */
 export function SeccionPlegable({
   titulo,
-  detalle,
   Icon,
   suelta = true,
   children,
 }: {
   titulo: string;
-  detalle?: string;
   Icon: React.ComponentType<{ className?: string }>;
   suelta?: boolean;
   children: React.ReactNode;
@@ -23,16 +21,13 @@ export function SeccionPlegable({
         type="button"
         aria-expanded={abierta}
         onClick={() => setAbierta((v) => !v)}
-        className="flex min-h-14 w-full touch-manipulation items-center gap-3 px-3.5 py-2.5 text-left"
+        className={cn("flex min-h-12 w-full touch-manipulation items-center gap-3 py-2 text-left", suelta && "px-3.5")}
       >
         <Icon className="cj-violeta size-5 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="cj-texto block text-[15px] font-semibold leading-tight">{titulo}</span>
-          {detalle && <span className="cj-suave mt-0.5 block text-[12.5px] leading-snug">{detalle}</span>}
-        </span>
+        <span className="cj-texto min-w-0 flex-1 text-[15px] font-semibold leading-tight">{titulo}</span>
         <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", abierta && "rotate-180")} />
       </button>
-      {abierta && <div className="cj-linea border-t px-3.5 pb-3 pt-1">{children}</div>}
+      {abierta && <div className={cn("cj-linea border-t pt-1", suelta ? "px-3.5 pb-3" : "pb-2")}>{children}</div>}
     </div>
   );
 }

@@ -8,13 +8,10 @@ export function SimuladorDestacado({ onOpen }: { onOpen: () => void }) {
         <span className="cj-simulador-icono grid size-12 shrink-0 place-items-center rounded-2xl">
           <Calculator className="cj-violeta size-6" />
         </span>
-        <div className="min-w-0">
-          <h2 className="cj-texto text-xl font-bold leading-tight">Simulador de precios</h2>
-          <p className="cj-violeta text-sm font-semibold">Tomá mejores decisiones</p>
-        </div>
+        <h2 className="cj-texto min-w-0 text-xl font-bold leading-tight">Simulador de precios</h2>
       </div>
       <p className="cj-suave mt-3 text-sm leading-relaxed">
-        Descubrí cuánto podrías ganar aumentando tus precios y cómo impactaría una posible pérdida de clientes.
+        Calculá cuánto podrías ganar aumentando tus precios, incluso si perdés algunas ventas.
       </p>
       <button type="button" onClick={onOpen} className="cj-simulador-boton mt-3.5 flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl px-4 text-[15px] font-bold active:scale-[0.99]">
         Simular aumento de precios <ArrowRight className="size-4 shrink-0" />
