@@ -1933,6 +1933,9 @@ html.modo-claro .cli-riesgo { background: #fff7ed; border-color: #fcd9b0; }
 .pr-muestra { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .pr-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px #121019, 0 0 0 4px #a78bfa; }
 .pr-editor [role="switch"][aria-checked="true"] { background-color: #6d3fd1 !important; background-image: none !important; }
+.pr-barra { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 14px; border-radius: 9999px; outline: none; touch-action: pan-y; }
+.pr-barra::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; border-radius: 9999px; background: #ffffff; border: 3px solid #6d3fd1; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); cursor: pointer; }
+.pr-barra::-moz-range-thumb { width: 20px; height: 20px; border-radius: 9999px; background: #ffffff; border: 3px solid #6d3fd1; cursor: pointer; }
 html.modo-claro .pr-campo { background-color: #ffffff !important; border-color: #ddd9ec !important; color: #17172b !important; color-scheme: light; }
 html.modo-claro .pr-campo * { color: #17172b !important; }
 html.modo-claro .pr-campo::placeholder { color: #9a98ad; }

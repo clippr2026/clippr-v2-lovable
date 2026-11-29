@@ -1,6 +1,7 @@
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
+import { ColorPersonalizado, PreviaDecoracion, PreviaIluminacion } from "@/components/settings/diseno-pagina";
 import { ConfianLista } from "@/components/settings/confian-lista";
 import { moverElemento } from "@/lib/reordenar";
 import { HorariosSection } from "@/components/settings/horarios-section";
@@ -63,13 +64,15 @@ const CAMPO = "pr-campo h-11 w-full rounded-xl px-3 text-base outline-none";
 const BOTON_AGREGAR = "pr-agregar flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition active:scale-[0.99]";
 const BLOQUE = "cj-linea mt-4 border-t pt-4";
 
-function Tarjeta({ titulo, derecha, id, children }: { titulo: string; derecha?: React.ReactNode; id?: string; children: React.ReactNode }) {
+function Tarjeta({ titulo, derecha, id, children }: { titulo?: string; derecha?: React.ReactNode; id?: string; children: React.ReactNode }) {
   return (
     <section id={id} className="cj-tarjeta p-3.5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="cj-texto text-base font-bold">{titulo}</h2>
-        {derecha}
-      </div>
+      {titulo ? (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="cj-texto text-base font-bold">{titulo}</h2>
+          {derecha}
+        </div>
+      ) : null}
       {children}
     </section>
   );
@@ -1470,7 +1473,7 @@ export function BrandingSection() {
           [
             ["info", "Información"],
             ["imagenes", "Imágenes"],
-            ["colores", "Colores"],
+            ["colores", "Diseño"],
             ["efectos", "Efectos"],
           ] as const
         ).map(([id, label]) => (
@@ -1743,9 +1746,9 @@ export function BrandingSection() {
       )}
 
       {activeTab === "colores" && (
-        <Tarjeta titulo="Colores">
+        <Tarjeta>
           <div>
-            <h3 className="cj-texto text-sm font-bold">Fondo blanco o negro</h3>
+            <h3 className="cj-texto text-sm font-bold">Apariencia</h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               {(["dark", "light"] as LandingTheme[]).map((mode) => (
                 <button
@@ -1756,14 +1759,14 @@ export function BrandingSection() {
                   className="pr-opcion inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
                 >
                   {mode === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-                  {mode === "dark" ? "Negro" : "Blanco"}
+                  {mode === "dark" ? "Oscuro" : "Claro"}
                 </button>
               ))}
             </div>
           </div>
 
           <div className={BLOQUE}>
-            <h3 className="cj-texto text-sm font-bold">Tus colores</h3>
+            <h3 className="cj-texto text-sm font-bold">Color principal</h3>
             <div className="mt-3 grid grid-cols-7 gap-2.5">
               {COLOR_PALETTES.map((pal) => (
                 <button
@@ -1776,36 +1779,43 @@ export function BrandingSection() {
                     setColors({ primary: pal.primary, secondary: pal.secondary, accent: pal.accent, buttonText: pal.buttonText })
                   }
                   className="pr-muestra aspect-square w-full rounded-full"
-                  style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.secondary})` }}
+                  style={{ background: pal.primary }}
                 />
               ))}
             </div>
+            <ColorPersonalizado
+              color={normalizeHex(colors.primary, LANDING_DEFAULTS.primary)}
+              activo={!COLOR_PALETTES.some((pal) => normalizeHex(colors.primary, "") === pal.primary && normalizeHex(colors.secondary, "") === pal.secondary)}
+              onElegir={(hex) => setColors(paletteFromColor(hex))}
+            />
           </div>
 
           <div className={BLOQUE}>
-            <h3 className="cj-texto text-sm font-bold">Neón del encabezado</h3>
+            <h3 className="cj-texto text-sm font-bold">Iluminación del encabezado</h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               {PUBLIC_NEONS.map((n) => (
-                <button key={n.key} type="button" aria-pressed={neonKey === n.key} onClick={() => setNeonKey(n.key)} className="pr-opcion rounded-xl px-2 py-2.5 text-xs font-semibold">
-                  {n.label}
+                <button key={n.key} type="button" aria-pressed={neonKey === n.key} onClick={() => setNeonKey(n.key)} className="pr-opcion overflow-hidden rounded-xl">
+                  <PreviaIluminacion neon={n.key} colores={colors} claro={theme === "light"} />
+                  <div className="px-1 py-1.5 text-center text-xs font-semibold leading-tight">{n.label}</div>
                 </button>
               ))}
             </div>
           </div>
 
           <div className={BLOQUE}>
-            <h3 className="cj-texto text-sm font-bold">Dibujos del encabezado</h3>
+            <h3 className="cj-texto text-sm font-bold">Decoración del encabezado</h3>
             <div className="mt-2.5 grid grid-cols-3 gap-2">
               {PUBLIC_DECORS.map((d) => (
-                <button key={d.key} type="button" aria-pressed={decor === d.key} onClick={() => setDecor(d.key)} className="pr-opcion rounded-xl px-2 py-2.5 text-xs font-semibold">
-                  {d.label}
+                <button key={d.key} type="button" aria-pressed={decor === d.key} onClick={() => setDecor(d.key)} className="pr-opcion overflow-hidden rounded-xl">
+                  <PreviaDecoracion decor={d.key} colores={colors} claro={theme === "light"} />
+                  <div className="px-1 py-1.5 text-center text-[11px] font-semibold leading-tight">{d.label}</div>
                 </button>
               ))}
             </div>
           </div>
 
           <div className={BLOQUE}>
-            <h3 className="cj-texto text-sm font-bold">Fondo</h3>
+            <h3 className="cj-texto text-sm font-bold">Estilo de fondo</h3>
             <div className="mt-2.5 grid grid-cols-4 gap-2">
               {PUBLIC_BACKGROUNDS.map((b) => (
                 <button key={b.key} type="button" aria-pressed={bgStyle === b.key} onClick={() => setBgStyle(b.key)} className="pr-opcion overflow-hidden rounded-xl text-left">
@@ -1820,12 +1830,12 @@ export function BrandingSection() {
             <h3 className="cj-texto text-sm font-bold">Tipografía</h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button type="button" aria-pressed={fontKey === ""} onClick={() => setFontKey("")} className="pr-opcion rounded-xl px-3 py-2.5 text-left">
-                <div className="text-lg leading-tight">Auro Stylo</div>
+                <div className="truncate text-lg leading-tight">{data.name.trim() || "Tu negocio"}</div>
               </button>
               {PUBLIC_FONTS.map((f) => (
                 <button key={f.key} type="button" aria-pressed={fontKey === f.key} onClick={() => setFontKey(f.key)} className="pr-opcion rounded-xl px-3 py-2.5 text-left">
                   <div className="truncate text-lg leading-tight" style={{ fontFamily: f.family }}>
-                    Auro Stylo
+                    {data.name.trim() || "Tu negocio"}
                   </div>
                 </button>
               ))}
