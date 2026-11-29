@@ -1925,6 +1925,13 @@ html.modo-claro .cj-hoja { background: #f4f5f9 !important; }
 html.modo-claro .cj-ganancia { background: #ecfdf5; border-color: #a7e3c8; }
 html.modo-claro .cj-perdida { background: #fff1f2; border-color: #f7c2ca; }
 html.modo-claro .cj-azul { color: #1d4ed8 !important; }
+/* Tarjeta destacada del Simulador de precios (Diagnóstico). */
+.cj-simulador { background: #1d1633; border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 20px; }
+.cj-simulador-icono { background: rgba(124, 58, 237, 0.28); }
+.cj-simulador-boton { background-color: #6d3fd1 !important; color: #ffffff !important; }
+.cj-simulador-boton svg { color: #ffffff !important; }
+html.modo-claro .cj-simulador { background: #f1ecfd; border-color: #c9bdf0; }
+html.modo-claro .cj-simulador-icono { background: #e2d8fb; }
 html.modo-claro .cierre-mov { background-color: #ffffff !important; background-image: none !important; }
 /* Encabezado de cada fecha en los movimientos del profesional: violeta sutil, distinto de las tarjetas. */
 .cj-dia { background: #1f1934; border: 1px solid rgba(167, 139, 250, 0.24); border-radius: 18px; }

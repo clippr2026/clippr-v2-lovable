@@ -19,6 +19,7 @@ import { MesSelector, RendimientoMensual } from "@/components/advisor/rendimient
 import { ClientesPerdidosCard } from "@/components/advisor/clientes-perdidos-card";
 import { RadiografiaSection } from "@/components/advisor/indicadores-destacados";
 import { SimuladorPrecios } from "@/components/advisor/simulador-precios-panel";
+import { SimuladorDestacado } from "@/components/advisor/simulador-destacado";
 import { OcupacionMesCard } from "@/components/advisor/ocupacion-mes-card";
 import { MEASURABLE_CHANNELS } from "@/lib/acquisition-channels";
 import { AcquisitionChannelIcon } from "@/components/acquisition-channel-icon";
@@ -928,13 +929,9 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
     <div className="mt-5 space-y-6 pb-28">
       {diagnostico}
 
-      {detalleFinal}
+      <SimuladorDestacado onOpen={onOpenSimulador} />
 
-      <button type="button" onClick={onOpenSimulador} className="cj-tarjeta flex min-h-14 w-full touch-manipulation items-center gap-3 px-3.5 text-left active:scale-[0.99]">
-        <DollarSign className="cj-violeta size-5 shrink-0" />
-        <span className="cj-texto flex-1 text-[15px] font-semibold">Simulador de precios</span>
-        <ArrowRight className="cj-suave size-5" />
-      </button>
+      {detalleFinal}
     </div>
   );
 }
