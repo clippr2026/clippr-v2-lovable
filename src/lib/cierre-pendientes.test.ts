@@ -12,7 +12,7 @@ describe("Revisar cierre: las ventas pendientes/parciales no suman", () => {
   const src = readSrc("src/lib/caja-cierre.ts");
 
   it("el snapshot del cierre separa las ventas pendientes/parciales y solo suma las que entraron a caja", () => {
-    expect(src).toContain("const payments = allPayments.filter((p) => isCountableCajaPayment(p.status) && !viaCobros.has(String(p.id)));");
+    expect(src).toContain("const payments = allPayments.filter((p) => isCountableCajaPayment(p.status) && !cuentaPorCobros(p, viaCobros));");
     expect(src).toContain("const pagosPendientes = allPayments.filter((p) => !isCountableCajaPayment(p.status))");
   });
 

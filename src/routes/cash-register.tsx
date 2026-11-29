@@ -61,6 +61,8 @@ import {
   distributeCobroByMethod,
   isCountableCajaPayment,
   collectionPaymentIdSet,
+  cuentaPorCobros,
+  tieneCobrosRegistrados,
   pagoRowColor,
 } from "@/lib/caja-cierre";
 import { SaldoComposicionLado, SaldoComposicionModal } from "@/components/caja/saldo-composicion";
@@ -7914,12 +7916,12 @@ function CierreMovimientosDetalleList({
                         <div className="truncate text-white/70" title={servicioNombre}>
                           {servicioNombre}
                           <span className="ml-1.5 inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-400/30">
-                            {p.estado === "parcial" ? "Pago parcial" : "Pago pendiente"}
+                            {p.cobradaDespues ? "Cobrada otro día" : p.estado === "parcial" ? "Pago parcial" : "Pago pendiente"}
                           </span>
                         </div>
                         <div className="text-right text-sm font-bold tabular-nums text-white/55">{money(Number(p.precio_lista ?? p.monto ?? 0))}</div>
                         <div className="text-right tabular-nums text-white/35">—</div>
-                        <div className="text-right text-xs font-semibold text-amber-300/90">Sin cobrar</div>
+                        <div className="text-right text-xs font-semibold text-amber-300/90">{p.cobradaDespues ? "Otro día" : "Sin cobrar"}</div>
                         <div className="text-right tabular-nums text-white/35">—</div>
                         <div className="text-white/40">—</div>
                       </div>
@@ -8124,11 +8126,11 @@ function CierreMovimientosDetalleList({
                       </div>
                       <div className="mt-1">
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-400/30">
-                          {p.estado === "parcial" ? "Pago parcial" : "Pago pendiente"}
+                          {p.cobradaDespues ? "Cobrada otro día" : p.estado === "parcial" ? "Pago parcial" : "Pago pendiente"}
                         </span>
                       </div>
                       <div className="mt-2.5 rounded-lg bg-white/[0.03] p-2.5">
-                        <div className="text-[10px] uppercase tracking-wide text-white/35">Importe de la venta · sin cobrar</div>
+                        <div className="text-[10px] uppercase tracking-wide text-white/35">{p.cobradaDespues ? "Importe de la venta · no suma este día" : "Importe de la venta · sin cobrar"}</div>
                         <div className="text-sm font-bold tabular-nums text-white/70">{money(Number(p.precio_lista ?? p.monto ?? 0))}</div>
                       </div>
                     </div>
@@ -9615,7 +9617,9 @@ function CierreDetalleView({
       })()
     : null;
 
-  const pendientes = (snapshot?.cobrosPendientesSnapshot ?? []) as any[];
+  const ventasSinSumar = (snapshot?.cobrosPendientesSnapshot ?? []) as any[];
+  // «Pagos pendientes» muestra solo lo que sigue sin cobrar.
+  const pendientes = ventasSinSumar.filter((p) => !p.cobradaDespues);
   const adelantos = preview?.adelantosDetalle ?? [];
   const { servicios: conServicio, productos } = splitServiciosYProductos(cobros as any);
   const idsConServicio = new Set(conServicio.map((p: any) => p.id));
@@ -9623,7 +9627,7 @@ function CierreDetalleView({
     conServicio.length +
     productos.filter((p) => !idsConServicio.has(p.id as any)).length +
     cobrosAnulados.length +
-    pendientes.length +
+    ventasSinSumar.length +
     gastos.length +
     movimientos.length +
     adelantos.length;
@@ -9645,7 +9649,7 @@ function CierreDetalleView({
       nombreDe={nombre}
       cobros={cobros}
       cobrosAnulados={cobrosAnulados}
-      cobrosPendientes={pendientes}
+      cobrosPendientes={ventasSinSumar}
       gastos={gastos}
       movimientos={movimientos}
       adelantos={preview?.adelantosDetalle}
@@ -11942,7 +11946,9 @@ function buildUnifiedMovements(
   const ventaGroups = new Map<string, VentaPendienteGroup>();
 
   for (const p of paymentsToday) {
-    if (p.status !== "pendiente" && p.status !== "parcial") continue;
+    // También la que ya figura cobrada pero se cobró aparte (otro día): su plata entra por sus cobros.
+    const porCobros = isCountableCajaPayment(p.status) && tieneCobrosRegistrados(p);
+    if (p.status !== "pendiente" && p.status !== "parcial" && !porCobros) continue;
     const raw = (p as { sort_ts?: string | null }).sort_ts ?? p.created_at;
     const ts = raw ? new Date(raw).getTime() : 0;
     const paymentRecord = p as unknown as Record<string, unknown>;
@@ -11956,7 +11962,7 @@ function buildUnifiedMovements(
       method: p.method ?? p.payment_method ?? null,
       total: Number(p.total ?? p.amount ?? 0),
       collectedToDate: Number(p.collected_amount ?? 0),
-      status: p.status,
+      status: p.status ?? "cobrado",
       saleCreatedAt: p.created_at,
       collectedTodayAmount: 0,
       lastActorLabel: `${actorLabel} → Cargó`,
@@ -12954,7 +12960,7 @@ function MovimientosUnificados({
     const groups: Record<string, { method: string; total: number; count: number }> = {};
     const viaCobros = collectionPaymentIdSet(collSource);
     for (const payment of paySource) {
-      if (viaCobros.has(payment.id)) continue;
+      if (cuentaPorCobros(payment, viaCobros)) continue;
       // pendiente/parcial: su plata real (al vender Y cualquier cobro
       // posterior) se cuenta exclusivamente vía collSource, más abajo —
       // sumar acá TAMBIÉN payment.total mostraría el total de la venta

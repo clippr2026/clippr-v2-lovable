@@ -4,7 +4,6 @@ import path from "node:path";
 import * as cajaCierre from "./caja-cierre";
 import {
   cajaDateKeyBA,
-  computeExpectedCashAndDigital,
   countServiciosYProductos,
   dayBoundsBA,
   filterToDayBA,
@@ -15,6 +14,7 @@ import {
   pagoRowColor,
   normalizeCierreMethodKey,
   pendingDatesFromActivity,
+  computeExpectedCashAndDigital,
   splitServiciosYProductos,
 } from "./caja-cierre";
 
@@ -197,6 +197,29 @@ describe("cajaOpenRangeStartDate — ya no duplica la consulta de pendientes con
 // `closedDates = cierresExistentes.filter(isCajaCerradaRow)` — si esto
 // clasifica mal una fila, esa guarda deja pasar un segundo cierre sobre la
 // misma fecha.
+describe("venta pendiente cobrada otro día", () => {
+  const venta = { id: "v", total: 20000, method: "transfer", status: "cobrado", payment_collections: [{ id: "c" }] };
+  const nada = { expenses: [], advances: [], cashMovements: [] };
+  it("no vuelve a sumar en el día de la venta", () => {
+    const r = computeExpectedCashAndDigital({ ...nada, payments: [venta], collections: [] });
+    expect(r.digitalExpected).toBe(0);
+    expect(r.cashExpected).toBe(0);
+  });
+  it("suma una sola vez, el día del cobro y por su medio", () => {
+    const r = computeExpectedCashAndDigital({ ...nada, payments: [], collections: [{ payment_id: "v", amount: 20000, method: "transfer" }] });
+    expect(r.digitalExpected).toBe(20000);
+  });
+  it("una venta cobrada en el momento (sin cobros registrados) sigue sumando", () => {
+    const r = computeExpectedCashAndDigital({ ...nada, payments: [{ ...venta, payment_collections: [] }], collections: [] });
+    expect(r.digitalExpected).toBe(20000);
+  });
+  it("las consultas de ventas de la caja traen sus cobros", () => {
+    for (const f of ["src/lib/caja-cierre.ts", "src/hooks/use-caja-summary.ts", "src/components/cash-register/use-caja-data.ts"]) {
+      expect(readSrc(f)).toContain("payment_collections(id)");
+    }
+  });
+});
+
 describe("día reabierto sin volver a cerrar", () => {
   it("queda pendiente y marcado como reabierta (la base lo trata como abierto)", () => {
     const r = pendingDatesFromActivity(["2026-11-24", "2026-11-25"], new Set(["2026-11-25"]), new Set(["2026-11-24", "2026-11-25"]), new Set(["2026-11-24"]));

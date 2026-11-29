@@ -16,6 +16,7 @@ import {
   isCountableCajaPayment,
   isVoidedPaymentStatus,
   collectionPaymentIdSet,
+  cuentaPorCobros,
   isCajaCerradaRow,
   type PendingCierre,
   type ExpectedCashDigital,
@@ -296,7 +297,7 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
     let payQuery = supabase
       .from("payments")
       .select(
-        "id,business_id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,charged_at,observations,discount,original_amount,tip_amount,items,receipt_path",
+        "id,business_id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,charged_at,observations,discount,original_amount,tip_amount,items,receipt_path,payment_collections(id)",
       )
       .eq("business_id", businessId)
       .gte("created_at", dayStart.toISOString())
@@ -618,7 +619,7 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
       // isCountableCajaPayment, bug real 26/10/2026).
       // saleIngreso: la parte pagada con seña no vuelve a contar — ya fue
       // ingreso el día en que se aprobó la seña (ver senas-contable.ts).
-      (s, p) => s + (isCountableCajaPayment(p.status) && !viaCobrosHoy.has(p.id) ? saleIngreso(p) : 0),
+      (s, p) => s + (isCountableCajaPayment(p.status) && !cuentaPorCobros(p, viaCobrosHoy) ? saleIngreso(p) : 0),
       0,
     ) +
     collectionsStrictlyToday.filter(cobroVigente).reduce((s, c) => s + Number(c.amount ?? 0), 0) +
@@ -626,7 +627,7 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
     senasIngresosDesdeMovimientos(filterToDayBA(movementsForPeriod, (m) => m.created_at, todayKeyBA)).neto;
   // Mismo criterio que revHoy — una venta anulada/reembolsada no es un
   // cobro real, no debe inflar el "ticket promedio" (revHoy/cobros).
-  const cobros = paymentsStrictlyToday.filter((p) => isCountableCajaPayment(p.status) && !viaCobrosHoy.has(p.id)).length;
+  const cobros = paymentsStrictlyToday.filter((p) => isCountableCajaPayment(p.status) && !cuentaPorCobros(p, viaCobrosHoy)).length;
   const totalGastosHoy = expensesStrictlyToday.reduce((s, e) => s + Number(e.amount ?? 0), 0);
 
   // "Efectivo del día"/"Dinero en cuenta del día" — a diferencia de

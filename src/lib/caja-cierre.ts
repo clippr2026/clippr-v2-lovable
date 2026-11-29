@@ -56,6 +56,18 @@ export function collectionPaymentIdSet(
   return ids;
 }
 
+// El filtro de arriba solo ve los cobros del período que se está calculando: una venta cobrada OTRO día quedaba
+// fuera y, al recalcular el día de la venta, volvía a sumar ahí. Por eso las consultas de ventas traen además sus
+// cobros (payment_collections(id)): si tiene alguno, de cualquier fecha, su plata cuenta solo por esos cobros.
+export function tieneCobrosRegistrados(p: unknown): boolean {
+  const cobros = (p as { payment_collections?: unknown } | null | undefined)?.payment_collections;
+  return Array.isArray(cobros) && cobros.length > 0;
+}
+
+export function cuentaPorCobros(p: { id?: string | null }, viaCobros: ReadonlySet<string>): boolean {
+  return (p.id != null && viaCobros.has(String(p.id))) || tieneCobrosRegistrados(p);
+}
+
 // Color de una fila "pago" en el historial unificado de Caja. Una venta
 // anulada/reembolsada siempre va en gris (trazabilidad, nunca como ingreso
 // activo). Un pago normal con monto negativo (ajuste de un día ya cerrado,
@@ -726,7 +738,7 @@ export async function buildCierreSnapshotForDate(
   let payQuery = supabase
     .from("payments")
     .select(
-      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount",
+      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount,payment_collections(id)",
     )
     .eq("business_id", businessId)
     .gte("created_at", dayStart.toISOString())
@@ -830,7 +842,11 @@ export async function buildCierreSnapshotForDate(
       !isVoidedPaymentStatus(Array.isArray(c.payments) ? c.payments[0]?.status : c.payments?.status),
   );
   const viaCobros = collectionPaymentIdSet(collections);
-  const payments = allPayments.filter((p) => isCountableCajaPayment(p.status) && !viaCobros.has(String(p.id)));
+  const payments = allPayments.filter((p) => isCountableCajaPayment(p.status) && !cuentaPorCobros(p, viaCobros));
+  // Quedaron pendientes ese día y se cobraron otro: se listan sin sumar.
+  const cobradasOtroDia = allPayments.filter(
+    (p) => isCountableCajaPayment(p.status) && !viaCobros.has(String(p.id)) && tieneCobrosRegistrados(p),
+  );
   const expenses =
     expRes.status === "fulfilled" && !expRes.value.error ? ((expRes.value.data ?? []) as any[]) : [];
   const anulados =
@@ -1012,7 +1028,7 @@ export async function buildCierreSnapshotForDate(
   // su propio tag, sin volver a tocar ningún total ya correcto.
   // Ventas pendientes/parciales: se listan en el detalle con su estado (nunca
   // como cobradas ni con un medio de pago inventado) y no suman en ningún total.
-  const cobrosPendientesSnapshot = pagosPendientes.map((p) => {
+  const cobrosPendientesSnapshot = [...pagosPendientes, ...cobradasOtroDia].map((p) => {
     const monto = Number(p.total ?? p.amount ?? 0);
     return {
       id: p.id,
@@ -1039,7 +1055,8 @@ export async function buildCierreSnapshotForDate(
       usuario: resolveUsuario(p.charged_by),
       splits: null,
       anulado: false as const,
-      estado: p.status as "pendiente" | "parcial",
+      estado: (p.status === "parcial" ? "parcial" : "pendiente") as "pendiente" | "parcial",
+      cobradaDespues: isCountableCajaPayment(p.status),
     };
   });
 
@@ -1243,6 +1260,8 @@ export function computeExpectedCashAndDigital(params: {
     // una venta de otro día no desaparece de la caja del día en que
     // realmente se cobró.
     status?: string | null;
+    // Cobros registrados de la venta (ver cuentaPorCobros).
+    payment_collections?: unknown;
   }>;
   // funds_source: 'otros' (Otros fondos: no toca la caja) | 'caja'/null (Caja del día).
   expenses: Array<{ amount?: number | null; payment_method?: string | null; method?: string | null; funds_source?: string | null }>;
@@ -1289,7 +1308,7 @@ export function computeExpectedCashAndDigital(params: {
   let digitalPayments = 0;
   const viaCobros = collectionPaymentIdSet(collections);
   for (const p of payments) {
-    if (p.id && viaCobros.has(String(p.id))) continue;
+    if (cuentaPorCobros(p, viaCobros)) continue;
     // pendiente/parcial: cero acá — toda su plata (la cobrada al vender Y
     // cualquier cobro posterior) se cuenta vía `collections`, más abajo,
     // fechada el día real del cobro. 'cobrado'/undefined (filas de antes de
