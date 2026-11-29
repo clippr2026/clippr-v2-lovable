@@ -5,6 +5,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from "@tanstack/react-query";
+import { textoHace } from "@/lib/clientes-vista";
 import { claveTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -31,6 +32,8 @@ export type ClientPayment = {
   discountType?: string | null;
   discountValue?: string | null;
   reference?: string | null;
+  /** Estado del cobro: cobrado, parcial, pendiente, anulado o reembolsado. */
+  estado?: string | null;
 };
 
 export type ClientAppointmentPayment = {
@@ -41,6 +44,7 @@ export type ClientAppointmentPayment = {
   discountValue: string | null;
   reference: string | null;
   paidAt: string;
+  estado?: string | null;
 };
 
 export type ClientAppointment = {
@@ -128,11 +132,7 @@ function formatLastVisit(date: string | null): { label: string | null; days: num
   const diffMs = Date.now() - new Date(date).getTime();
   const days = Math.max(0, Math.floor(diffMs / 86_400_000));
 
-  if (days === 0) return { label: "hoy", days };
-  if (days === 1) return { label: "ayer", days };
-  if (days < 7) return { label: `hace ${days} días`, days };
-  if (days < 30) return { label: `hace ${Math.round(days / 7)} sem.`, days };
-  return { label: `hace ${Math.round(days / 30)} meses`, days };
+  return { label: textoHace(days), days };
 }
 
 /**
@@ -510,7 +510,7 @@ export function useClientSegmentSummary(businessId: string | null) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const PAYMENT_COLUMNS =
-  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items";
+  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items,status";
 
 /** Una venta es "solo producto" si todos sus ítems son del catálogo de productos (is_catalog = true). */
 function esVentaDeProducto(items: unknown): boolean {
@@ -625,6 +625,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     discountType: p.discount_type ?? null,
     discountValue: p.discount_value != null ? String(p.discount_value) : null,
     reference: p.reference ?? null,
+    estado: (p as { status?: string | null }).status ?? null,
   }));
   const visits = history.length;
   const spent = history.reduce((s, p) => s + p.amount, 0);
@@ -664,6 +665,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
       discountValue: p.discount_value != null ? String(p.discount_value) : null,
       reference: p.reference ?? null,
       paidAt: p.created_at,
+      estado: (p as { status?: string | null }).status ?? null,
     });
   });
 

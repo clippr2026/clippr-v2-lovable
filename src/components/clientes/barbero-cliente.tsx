@@ -45,14 +45,16 @@ export function useClientBarberos(businessId: string | null) {
 
       // Ventas sin turno: van al cliente de la venta o, si no tiene, a las fichas con ese nombre (igual que los grupos).
       const idsPorNombre = new Map<string, string[]>();
+      const preferidos = new Map<string, string>();
       for (let desde = 0; ; desde += PAGINA) {
         const { data, error } = await supabase
           .from("clients")
-          .select("id,full_name")
+          .select("id,full_name,preferred_employee_id")
           .eq("business_id", businessId!)
           .range(desde, desde + PAGINA - 1);
         if (error) throw new Error("Error cargando clientes: " + error.message);
-        ((data ?? []) as Array<{ id: string; full_name: string | null }>).forEach((c) => {
+        ((data ?? []) as Array<{ id: string; full_name: string | null; preferred_employee_id?: string | null }>).forEach((c) => {
+          if (c.preferred_employee_id) preferidos.set(c.id, c.preferred_employee_id);
           const k = (c.full_name ?? "").trim().toLowerCase();
           if (k) idsPorNombre.set(k, [...(idsPorNombre.get(k) ?? []), c.id]);
         });
@@ -113,7 +115,7 @@ export function useClientBarberos(businessId: string | null) {
           info.set(id, { tipo: "uno", empleados: unicos, conteo });
         }
       });
-      return { info, nombres };
+      return { info, nombres, preferidos };
     },
   });
 }
@@ -131,7 +133,7 @@ export function etiquetaBarbero(i: InfoBarbero | undefined, nombres: Map<string,
     case "uno":
       return `Con ${n(i.empleados[0])}`;
     default:
-      return "Con cualquiera";
+      return "Sin preferencia";
   }
 }
 

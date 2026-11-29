@@ -14,7 +14,8 @@ export function FilaCliente({
 }: {
   nombre: string;
   detalle: string;
-  grupo: ClientGrupo | null | undefined;
+  /** Se muestra la clasificación; en el listado de un grupo no hace falta. */
+  grupo?: ClientGrupo | null;
   /** Valor histórico del cliente. */
   valor: number;
   seleccionada?: boolean;

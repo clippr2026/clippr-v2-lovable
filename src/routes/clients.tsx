@@ -6,8 +6,14 @@ import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { ResumenClientes } from "@/components/clientes/resumen-clientes";
 import { FilaCliente } from "@/components/clientes/fila-cliente";
-import { EtiquetaBarbero, barberoPrincipal, useClientBarberos } from "@/components/clientes/barbero-cliente";
-import { GRUPOS_CLIENTE, GrupoBadge, GrupoHistorial, grupoInfo, grupoPermiteVip, useClientGroups, type ClientGrupo } from "@/components/clientes/grupo-cliente";
+import { ListadoGrupo } from "@/components/clientes/listado-grupo";
+import { ComoNosConocieron } from "@/components/clientes/como-nos-conocieron";
+import { SelectorOrden } from "@/components/clientes/selector-orden";
+import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
+import { estadoDeHistorial, textoUltimaVisita, textoVisitas } from "@/lib/clientes-vista";
+import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { useClientBarberos } from "@/components/clientes/barbero-cliente";
+import { GRUPOS_CLIENTE, GrupoHistorial, grupoInfo, useClientGroups, type ClientGrupo } from "@/components/clientes/grupo-cliente";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -17,35 +23,32 @@ import { AppShell } from "@/components/app-shell";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
   Cake,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Mail,
   MoreHorizontal,
   Megaphone,
-  PauseCircle,
   Phone,
   Search,
-  Sparkles,
   Star,
   Trash2,
   UserRound,
-  ArrowDownWideNarrow,
+  StickyNote,
+  Scissors,
+  UsersRound,
+  Clock3,
+  BarChart3,
+  CalendarCheck,
+  Wallet,
   CalendarDays,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { ACQUISITION_CHANNELS, acquisitionChannelLabel } from "@/lib/acquisition-channels";
+import { ACQUISITION_CHANNELS } from "@/lib/acquisition-channels";
 import { AcquisitionChannelIcon } from "@/components/acquisition-channel-icon";
-import { DateRangePicker, getPreset, type DateRange } from "@/components/date-range-picker";
-import { useClientsData } from "@/hooks/use-clients-data";
 import {
   useClientsPage,
   useClientSegmentSummary,
   useClientDetail,
-  fetchClientsByStatus,
   fetchAllClientRows,
   useDeleteClient,
   useUpdateClientNotes,
@@ -120,9 +123,6 @@ export const Route = createFileRoute("/clients")({
   component: ClientsPageGuarded,
 });
 
-// Estilo Clippr: luz suave de las tarjetas (celeste arriba a la derecha, violeta abajo a la izquierda).
-const CARD_LUZ =
-  "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)";
 
 function statusBadge(s: ClientStatus) {
   const map = {
@@ -208,31 +208,9 @@ function formatApptDateTime(date: string): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
 }
-
-// Mismas etiquetas que STATUS_META en agenda.tsx — "completed" muestra
-// "Confirmado" igual que ahí (es el mismo status, la Agenda nunca lo llama
-// "Completado" en la UI).
-const APPT_STATUS_LABEL: Record<string, string> = {
-  pending: "Reservado",
-  confirmed: "Confirmado",
-  completed: "Confirmado",
-  charged: "Cobrado",
-  cancelled: "Cancelado",
-  no_show: "No asistió",
-  blocked: "Bloqueado",
-};
-
-const APPT_STATUS_TONE: Record<string, string> = {
-  pending: "text-sky-300",
-  confirmed: "text-violet-300",
-  completed: "text-emerald-300",
-  charged: "text-emerald-300",
-  cancelled: "text-white/40",
-  no_show: "text-rose-300",
-  blocked: "text-white/40",
-};
 
 // "10%" o "$5.000" — null si no hay descuento real para no mostrar "0%".
 function formatDiscountLabel(discountType?: string | null, discountValue?: string | null): string | null {
@@ -677,7 +655,12 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
     sueltas.filter((p) => !usadas.has(p.id)).forEach((p) => items.push({ tipo: "venta", fecha: new Date(p.date).getTime(), p }));
     return items.sort((a, b) => b.fecha - a.fecha);
   }, [client.history, client.reservations]);
-  const ticket = visitasDias ? Math.round(client.spent / visitasDias) : 0;
+  // Valor, última visita y visitas salen de la misma base que la clasificación y el listado.
+  const filaGrupo = gruposFicha?.porCliente.get(client.id);
+  const valorHistorico = Number(filaGrupo?.gasto ?? client.spent);
+  const ultimaVisita = (filaGrupo ? textoUltimaVisita(filaGrupo.ultima_visita, cajaDateKeyBA()) : client.lastVisit) ?? "—";
+  const grupoFicha = grupoInfo(filaGrupo?.grupo);
+  const ticket = visitasDias ? Math.round(valorHistorico / visitasDias) : 0;
   const since = formatClientSince(client.created_at);
   const birthday = formatBirthday(client.birth_date);
   const favoriteServices = client.favoriteServices;
@@ -685,256 +668,187 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
 
   return (
     <>
-    <div className="flex flex-col lg:h-full">
-      <div
-        className={cn(
-          "relative px-6 py-5 border-b border-white/5",
-        )}
-      >
-        <div className="relative">
-          <div className="flex-1 min-w-0 space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-3 pr-10">
-                  <AvatarCliente className="size-12" />
-                  <div className="min-w-0 text-xl font-display font-semibold leading-tight">{client.name}</div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <GrupoBadge grupo={gruposFicha?.porCliente.get(client.id)?.grupo} />
-                  {client.origen && (
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1",
-                        client.origen === "online"
-                          ? "bg-sky-400/10 text-sky-200 ring-sky-400/30"
-                          : "bg-white/5 text-white/70 ring-white/10",
-                      )}
-                    >
-                      {client.origen === "online" ? "Reserva online" : "Reserva manual"}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-4 flex items-center gap-2 text-sm text-white/70">
-                  <CalendarDays className="h-4 w-4 text-white/45" />
-                  <span>
-                    Cliente desde <span className="font-semibold text-white capitalize">{since}</span>
-                  </span>
-                </div>
-                {client.acquisitionSource && (
-                  <div className="mt-2 flex items-start gap-2 text-sm text-white/70">
-                    {(() => {
-                      const channel = ACQUISITION_CHANNELS.find((c) => c.id === client.acquisitionSource);
-                      return channel ? (
-                        <AcquisitionChannelIcon channel={channel} className="h-4 w-4 shrink-0 mt-0.5" />
-                      ) : (
-                        <Megaphone className="h-4 w-4 text-white/45 mt-0.5" />
-                      );
-                    })()}
-                    <div>
-                      <span>
-                        Nos conoció por{" "}
-                        <span className="font-semibold text-white">
-                          {ACQUISITION_CHANNELS.find((c) => c.id === client.acquisitionSource)?.label ??
-                            client.acquisitionSource}
-                        </span>
-                      </span>
-                      {/* Texto libre de "Otro": campo propio de adquisición, nunca una nota. */}
-                      {client.acquisitionSourceCustom?.trim() && (
-                        <div className="mt-0.5 text-xs text-white/50">
-                          {client.acquisitionSourceCustom.trim()}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {(client.phone || client.email) && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-white/70">
-                    {client.phone &&
-                      (whatsappHref(client.phone) ? (
-                        // Tocar el teléfono abre el chat de WhatsApp con el cliente.
-                        <a
-                          href={whatsappHref(client.phone)!}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 font-semibold text-emerald-200 transition hover:bg-emerald-400/20"
-                        >
-                          <WhatsAppIcon className="h-4 w-4" />
-                          {client.phone}
-                        </a>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Phone className="h-3.5 w-3.5 text-white/45" />
-                          {client.phone}
-                        </span>
-                      ))}
-                    {client.email &&
-                      (emailValido(client.email) ? (
-                        // Tocar el correo abre un mensaje nuevo para el cliente.
-                        <a
-                          href={`mailto:${client.email.trim()}`}
-                          className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 font-semibold text-white/85 transition hover:bg-white/10"
-                        >
-                          <Mail className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{client.email}</span>
-                        </a>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 truncate">
-                          <Mail className="h-3.5 w-3.5 shrink-0 text-white/45" />
-                          <span className="truncate">{client.email}</span>
-                        </span>
-                      ))}
-                  </div>
-                )}
-                {birthday && (
-                  <div className="mt-1.5 inline-flex items-center gap-2 text-sm text-white/70">
-                    <Cake className="h-4 w-4 text-white/45" />
-                    <span>{birthday}</span>
-                  </div>
-                )}
-              </div>
-              <div className="relative">
-                <button
-                  onClick={() => setMenuOpen((v) => !v)}
-                  className="rounded-full p-2 hover:bg-white/5 transition"
-                >
-                  <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
-                </button>
-                {menuOpen && (
-                  <div className="absolute right-0 top-9 z-20 w-44 rounded-xl bg-background/95 ring-1 ring-white/10 shadow-2xl p-1.5 backdrop-blur">
-                    <button
-                      onClick={() => onDelete(client)}
-                      className="w-full inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-rose-300 hover:bg-rose-500/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Eliminar
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+    <div className="flex flex-col">
+      <div className="cj-linea relative border-b px-4 pb-4 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
+        <div className="flex items-center gap-3 pr-24">
+          <AvatarCliente className="size-14" />
+          <div className="min-w-0">
+            <h2 className="cj-texto break-words text-xl font-bold leading-tight">{client.name}</h2>
+            <p className="text-sm font-semibold leading-snug">
+              {grupoFicha && (
+                <span className="cli-color" style={{ "--cli": grupoFicha.rgb } as CSSProperties}>
+                  {grupoFicha.corto.charAt(0) + grupoFicha.corto.slice(1).toLowerCase()}
+                </span>
+              )}
+              {client.origen && <span className="cj-suave">{grupoFicha ? " · " : ""}{client.origen === "online" ? "Reserva online" : "Reserva manual"}</span>}
+            </p>
           </div>
         </div>
+        {/* Menú junto a la X de la ficha. */}
+        <div className="absolute right-[4.25rem] top-[max(0.9rem,env(safe-area-inset-top))]">
+          <button type="button" aria-label="Más opciones" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="cj-texto grid size-11 touch-manipulation place-items-center rounded-full">
+            <MoreHorizontal className="size-5" />
+          </button>
+          {menuOpen && (
+            <div className="cj-tarjeta absolute right-0 top-12 z-20 w-44 rounded-xl! p-1.5 shadow-2xl">
+              <button type="button" onClick={() => onDelete(client)} className="cj-rojo inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-semibold">
+                <Trash2 className="h-4 w-4" />
+                Eliminar
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="cj-suave mt-3 space-y-1 text-sm">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="cj-violeta size-4 shrink-0" />
+            <span>
+              Cliente desde <span className="cj-texto font-semibold">{since}</span>
+            </span>
+          </div>
+          {client.acquisitionSource && (
+            <div className="flex items-start gap-2">
+              {(() => {
+                const channel = ACQUISITION_CHANNELS.find((c) => c.id === client.acquisitionSource);
+                return channel ? <AcquisitionChannelIcon channel={channel} className="mt-0.5 h-4 w-4 shrink-0" /> : <Megaphone className="cj-violeta mt-0.5 size-4 shrink-0" />;
+              })()}
+              <div>
+                <span>
+                  Nos conoció por{" "}
+                  <span className="cj-texto font-semibold">{ACQUISITION_CHANNELS.find((c) => c.id === client.acquisitionSource)?.label ?? client.acquisitionSource}</span>
+                </span>
+                {/* Texto libre de "Otro": campo propio de adquisición, nunca una nota. */}
+                {client.acquisitionSourceCustom?.trim() && <div className="text-xs">{client.acquisitionSourceCustom.trim()}</div>}
+              </div>
+            </div>
+          )}
+          {birthday && (
+            <div className="flex items-center gap-2">
+              <Cake className="cj-violeta size-4 shrink-0" />
+              <span>{birthday}</span>
+            </div>
+          )}
+        </div>
+        {(client.phone || client.email) && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {client.phone &&
+              (whatsappHref(client.phone) ? (
+                // Tocar abre el chat de WhatsApp con el cliente.
+                <a href={whatsappHref(client.phone)!} target="_blank" rel="noreferrer" className="cj-ganancia flex min-w-0 flex-col items-center rounded-2xl border px-2 py-2">
+                  <span className="cj-verde flex items-center gap-1.5 text-sm font-bold">
+                    <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+                  </span>
+                  <span className="cj-suave max-w-full truncate text-[12.5px]">{client.phone}</span>
+                </a>
+              ) : (
+                <div className="cj-tarjeta flex min-w-0 flex-col items-center rounded-2xl! px-2 py-2">
+                  <span className="cj-texto flex items-center gap-1.5 text-sm font-bold">
+                    <Phone className="cj-violeta h-4 w-4" /> Teléfono
+                  </span>
+                  <span className="cj-suave max-w-full truncate text-[12.5px]">{client.phone}</span>
+                </div>
+              ))}
+            {client.email &&
+              (() => {
+                const contenido = (
+                  <>
+                    <span className="cj-texto flex items-center gap-1.5 text-sm font-bold">
+                      <Mail className="cj-violeta h-4 w-4" /> Email
+                    </span>
+                    <span className="cj-suave max-w-full truncate text-[12.5px]">{client.email}</span>
+                  </>
+                );
+                const clase = "cj-tarjeta flex min-w-0 flex-col items-center rounded-2xl! px-2 py-2";
+                // Tocar abre un mensaje nuevo para el cliente.
+                return emailValido(client.email) ? (
+                  <a href={`mailto:${client.email.trim()}`} className={clase}>{contenido}</a>
+                ) : (
+                  <div className={clase}>{contenido}</div>
+                );
+              })()}
+          </div>
+        )}
       </div>
 
-      <div className="px-4 sm:px-6 pt-3 shrink-0">
-        <div className="grid grid-cols-3 rounded-full bg-white/[0.04] ring-1 ring-white/10 p-1">
+      <div className="shrink-0 px-4 pt-3 sm:px-6">
+        <div className="cj-menu grid grid-cols-3 gap-1 rounded-full p-1.5">
           {(["resumen", "reservas", "grupos"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "h-9 rounded-full px-2 text-sm font-semibold transition",
-                tab === t
-                  ? "bg-gradient-to-r from-sky-400 to-violet-500 text-background"
-                  : "text-white/60 hover:text-white",
-              )}
-            >
+            <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className="cj-chip min-h-10 touch-manipulation text-sm!">
               {t === "reservas" ? "Historial" : t === "grupos" ? "Grupos" : "Resumen"}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="p-4 sm:p-5 lg:flex-1 min-h-0 lg:overflow-y-auto">
-        {/* Ambas pestañas quedan montadas y apiladas en la misma celda de grid,
-            así el alto del panel lo define la más alta de las dos y no
-            cambia (ni el modal salta de posición) al alternar resumen/
-            historial — solo se alterna la visibilidad. */}
-        <div className="grid">
-          <div
-            className={cn(
-              "col-start-1 row-start-1 space-y-5",
-              tab !== "resumen" && "invisible pointer-events-none",
-            )}
-            aria-hidden={tab !== "resumen"}
-          >
+      <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+        <div>
+          <div className={cn("space-y-2.5", tab !== "resumen" && "hidden")}>
             <DeudaClienteTarjeta clientId={client.id} clientName={client.name} />
 
-            {/* Métricas: tarjetas con luz, sin mayúsculas */}
             <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { t: "Valor histórico", v: `$${client.spent.toLocaleString("es-AR")}` },
-                { t: "Visitas", v: String(visitasDias) },
-                { t: "Ticket promedio", v: `$${ticket.toLocaleString("es-AR")}` },
-                { t: "Última visita", v: client.lastVisit ?? "—" },
-              ].map((m) => (
-                <div
-                  key={m.t}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3"
-                  style={{ background: CARD_LUZ }}
-                >
-                  <div className="text-sm font-semibold text-white">{m.t}</div>
-                  <div className="mt-1 text-xl font-display tabular-nums text-white">{m.v}</div>
+              {(
+                [
+                  ["Valor histórico", `$${valorHistorico.toLocaleString("es-AR")}`, Wallet],
+                  ["Visitas", String(visitasDias), CalendarCheck],
+                  ["Ticket promedio", `$${ticket.toLocaleString("es-AR")}`, BarChart3],
+                  ["Última visita", ultimaVisita.charAt(0).toUpperCase() + ultimaVisita.slice(1), Clock3],
+                ] as const
+              ).map(([titulo, valor, Icono]) => (
+                <div key={titulo} className="cj-tarjeta rounded-2xl! px-3.5 py-3">
+                  <div className="flex items-center gap-1.5">
+                    <Icono className="cj-violeta size-4 shrink-0" />
+                    <span className="cj-suave text-[13px]">{titulo}</span>
+                  </div>
+                  <div className="cj-texto mt-1 font-display text-xl font-semibold tabular-nums">{valor}</div>
                 </div>
               ))}
             </div>
 
-            {/* Con quién se atiende */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={{ background: CARD_LUZ }}>
-              <div className="mb-2 text-sm font-semibold text-white">Se atiende con</div>
+            <SeccionPlegable titulo="Profesionales habituales" Icon={UsersRound}>
               {(() => {
                 const info = barberosFicha?.info.get(client.id);
-                if (!info?.conteo?.length) {
-                  return <div className="text-sm text-white/55">Todavía no tiene turnos cobrados con un barbero.</div>;
-                }
+                if (!info?.conteo?.length) return <p className="cj-suave py-2 text-sm">Todavía no tiene atenciones con un profesional.</p>;
                 return (
-                  <div className="space-y-2.5">
-                    <div className="divide-y divide-white/[0.06]">
-                      {info.conteo.map(([id, n]) => (
-                        <div key={id} className="flex items-center justify-between gap-3 py-2">
-                          <span className="truncate text-sm font-medium text-white/85">
-                            {barberosFicha!.nombres.get(id) ?? "Sin nombre"}
-                          </span>
-                          <span className="shrink-0 text-[11px] text-white/55">
-                            {n} {n === 1 ? "atención" : "atenciones"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <>
+                    {info.conteo.map(([id, n]) => (
+                      <div key={id} className="cj-linea flex items-center justify-between gap-3 border-b py-2.5">
+                        <span className="cj-texto truncate text-sm font-medium">{barberosFicha!.nombres.get(id) ?? "Sin nombre"}</span>
+                        <span className="cj-suave shrink-0 text-[13px]">
+                          {n} {n === 1 ? "atención" : "atenciones"}
+                        </span>
+                      </div>
+                    ))}
+                    <p className="cj-suave pt-2 text-[12.5px] leading-snug">Cada turno o venta cuenta como una atención; dos en el mismo día suman una sola visita.</p>
+                  </>
                 );
               })()}
-            </div>
+            </SeccionPlegable>
 
-            {/* Servicios favoritos */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={{ background: CARD_LUZ }}>
-              <div className="mb-2 text-sm font-semibold text-white">Servicios favoritos</div>
+            <SeccionPlegable titulo="Servicios favoritos" Icon={Scissors}>
               {favoriteServices.length === 0 ? (
-                <div className="text-sm text-white/55">
-                  Todavía no hay servicios suficientes para detectar favoritos.
-                </div>
+                <p className="cj-suave py-2 text-sm">Todavía no hay servicios suficientes para detectar favoritos.</p>
               ) : (
-                <div className="divide-y divide-white/[0.06]">
-                  {favoriteServices.map((item) => (
-                    <div key={item.service} className="flex items-center justify-between gap-3 py-2.5">
-                      <span className="truncate text-sm font-medium text-white/85">{item.service}</span>
-                      <span className="shrink-0 text-[11px] text-white/55">
-                        {item.count} veces · ${item.amount.toLocaleString("es-AR")}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                favoriteServices.map((item) => (
+                  <div key={item.service} className="cj-linea flex items-center justify-between gap-3 border-b py-2.5 last:border-b-0">
+                    <span className="cj-texto min-w-0 truncate text-sm font-medium">{item.service}</span>
+                    <span className="cj-suave shrink-0 text-[13px]">
+                      {item.count} {item.count === 1 ? "vez" : "veces"} · ${item.amount.toLocaleString("es-AR")}
+                    </span>
+                  </div>
+                ))
               )}
-            </div>
+            </SeccionPlegable>
 
-            {/* Notas: integradas a la ficha, sin módulo contenedor propio.
-                Solo la nota manual guardada por un usuario (clients.notes) —
-                nunca datos automáticos de reservas/promos/turnos. Una sola
-                nota activa por cliente: mientras hay una guardada se ve solo
-                el texto (con Editar/eliminar); el cuadro de escritura solo
-                aparece para crearla o mientras se edita, nunca los dos a la
-                vez. */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={{ background: CARD_LUZ }}>
-              <div className="mb-2">
-                <span className="text-sm font-semibold text-white">Notas</span>
-              </div>
+            {/* Notas internas: solo la nota que escribió un usuario (clients.notes). Con una guardada se ve el texto; el
+                cuadro de escritura aparece para crearla o editarla. */}
+            <SeccionPlegable titulo={hasNote ? "Notas internas (1)" : "Notas internas"} Icon={StickyNote}>
+              <div className="pt-2">
               {hasNote && !isEditingNote ? (
-                <div className="flex items-start justify-between gap-3 rounded-xl bg-white/[0.03] ring-1 ring-white/10 p-3">
-                  <p className="text-sm leading-relaxed text-white/80 whitespace-pre-wrap">{client.notes}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="cj-texto whitespace-pre-wrap text-sm leading-relaxed">{client.notes}</p>
                   <div className="flex shrink-0 items-center gap-2">
                     <button
                       onClick={handleEditNote}
-                      className="text-xs font-semibold text-violet-300 hover:text-violet-200 transition"
+                      className="cj-violeta min-h-11 text-[13px] font-semibold"
                     >
                       Editar nota
                     </button>
@@ -942,7 +856,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                       onClick={handleDeleteNote}
                       disabled={savingNotes}
                       aria-label="Eliminar nota"
-                      className="rounded-full p-1 text-muted-foreground hover:text-rose-300 hover:bg-rose-500/10 transition disabled:opacity-50"
+                      className="cj-suave grid size-11 place-items-center rounded-full disabled:opacity-50"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -954,14 +868,14 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder="Agregá notas internas del cliente..."
-                    className="w-full min-h-[68px] rounded-xl bg-white/[0.03] ring-1 ring-white/10 p-3 text-sm focus:outline-none focus:ring-violet-400/40 focus:bg-white/[0.045] transition"
+                    className="cj-tarjeta cj-texto min-h-[68px] w-full rounded-xl! p-3 text-base focus:outline-none focus:ring-2 focus:ring-violet-400/40"
                   />
                   <div className="flex justify-end gap-2 mt-2">
                     {hasNote && (
                       <button
                         onClick={handleCancelEditNote}
                         disabled={savingNotes}
-                        className="h-10 rounded-full px-4 text-sm font-semibold text-white/60 hover:text-white transition disabled:opacity-50"
+                        className="cj-suave h-11 rounded-full px-4 text-sm font-semibold disabled:opacity-50"
                       >
                         Cancelar
                       </button>
@@ -969,38 +883,30 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                     <button
                       onClick={handleSaveNote}
                       disabled={savingNotes}
-                      className="h-10 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-background px-5 text-sm font-semibold disabled:opacity-50"
+                      className="cj-simulador-boton h-11 rounded-full px-5 text-sm font-semibold disabled:opacity-50"
                     >
                       {savingNotes ? "Guardando…" : "Guardar nota"}
                     </button>
                   </div>
                 </>
               )}
-            </div>
+              </div>
+            </SeccionPlegable>
           </div>
-          <div
-            className={cn("col-start-1 row-start-1", tab !== "grupos" && "invisible pointer-events-none")}
-            aria-hidden={tab !== "grupos"}
-          >
+          <div className={cn(tab !== "grupos" && "hidden")}>
             <GrupoHistorial clientId={client.id} />
           </div>
-          <div
-            className={cn(
-              "col-start-1 row-start-1 space-y-2",
-              tab !== "reservas" && "invisible pointer-events-none",
-            )}
-            aria-hidden={tab !== "reservas"}
-          >
+          <div className={cn("space-y-2", tab !== "reservas" && "hidden")}>
             {recurringSeries.length > 0 && (
               <div className="space-y-2">
-                <div className="text-sm font-semibold text-white">Reservas recurrentes</div>
+                <div className="cj-texto text-sm font-semibold">Reservas recurrentes</div>
                 {recurringSeries.map((s) => {
                   const empName = s.employee_id ? seriesEmployees.find((e) => e.id === s.employee_id)?.name : null;
                   return (
-                    <div key={s.id} className="rounded-xl bg-violet-500/[0.06] ring-1 ring-violet-400/20 p-3 space-y-2">
+                    <div key={s.id} className="cj-simulador space-y-2 rounded-2xl! p-3">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium truncate">{s.service_name}</div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="cj-texto truncate text-sm font-semibold">{s.service_name}</div>
+                        <div className="cj-suave text-[13px]">
                           {recurringSeriesSummary(s)}
                           {empName ? ` · ${empName}` : ""}
                         </div>
@@ -1009,7 +915,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                         <button
                           type="button"
                           onClick={() => setEditingSeries(s)}
-                          className="rounded-lg bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-white/80 ring-1 ring-white/10 transition hover:bg-white/10"
+                          className="cj-tarjeta cj-texto min-h-10 rounded-xl! px-3 text-[13px] font-semibold"
                         >
                           Editar recurrencia
                         </button>
@@ -1017,7 +923,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                           type="button"
                           disabled={finalizingSeriesId === s.id}
                           onClick={() => handleFinalizeSeries(s)}
-                          className="rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500/15 disabled:opacity-50"
+                          className="cj-perdida cj-rojo min-h-10 rounded-xl border px-3 text-[13px] font-semibold disabled:opacity-50"
                         >
                           {finalizingSeriesId === s.id ? "Finalizando…" : "Finalizar recurrencia"}
                         </button>
@@ -1028,41 +934,32 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
               </div>
             )}
             {timeline.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/55" style={{ background: CARD_LUZ }}>
-                Sin movimientos todavía.
-              </div>
+              <div className="cj-tarjeta cj-suave rounded-2xl! p-4 text-sm">Sin movimientos todavía.</div>
             ) : (
               timeline.map((it) => {
                 if (it.tipo === "venta") {
                   const v = it.p;
+                  const estado = estadoDeHistorial(null, v.estado);
                   return (
-                    <div key={v.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5" style={{ background: CARD_LUZ }}>
-                      <div className="flex items-center justify-between gap-3">
+                    <div key={v.id} className="cj-tarjeta rounded-2xl! p-3.5">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-white truncate">{v.service}</div>
-                              {v.productos?.map((n) => (
-                                <div key={n} className="text-xs text-white/60 truncate">{n}</div>
-                              ))}
-                            </div>
-                            {v.esProducto && (
-                              <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-white/70 ring-1 ring-white/10">
-                                Producto
-                              </span>
-                            )}
+                          <div className="cj-texto text-sm font-semibold">
+                            {v.service}
+                            {v.esProducto && <span className="cj-violeta ml-2 text-[12px] font-semibold">Producto</span>}
                           </div>
-                          <div className="text-[11px] text-white/55">
+                          {v.productos?.map((n) => (
+                            <div key={n} className="cj-suave truncate text-[13px]">{n}</div>
+                          ))}
+                          <div className="cj-suave text-[12.5px]">
                             {formatApptDateTime(v.date)}
                             {v.employeeName ? ` · ${v.employeeName}` : ""}
                           </div>
                         </div>
                         <div className="shrink-0 text-right">
-                          <div className="text-sm font-semibold tabular-nums text-white">${v.amount.toLocaleString("es-AR")}</div>
-                          <div className="text-[11px] font-semibold text-emerald-300">Cobrado</div>
-                          {formatPayMethodLabel(v.method) && (
-                            <div className="text-[11px] text-white/55">{formatPayMethodLabel(v.method)}</div>
-                          )}
+                          <div className={cn("cj-texto text-sm font-bold tabular-nums", estado.tono === "rojo" && "line-through")}>${v.amount.toLocaleString("es-AR")}</div>
+                          <div className={`cj-${estado.tono} text-[12.5px] font-semibold`}>{estado.texto}</div>
+                          {formatPayMethodLabel(v.method) && <div className="cj-suave text-[12px]">{formatPayMethodLabel(v.method)}</div>}
                         </div>
                       </div>
                     </div>
@@ -1073,53 +970,46 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                 // por efectivo, promo, etc.), no el precio de lista del turno.
                 const cobrado = r.status === "charged" && r.payment ? r.payment.amount : r.price;
                 const methodLabel = r.status === "charged" ? formatPayMethodLabel(r.payment?.method) : null;
+                const estado = estadoDeHistorial(r.status, r.status === "charged" ? r.payment?.estado : null);
                 return (
-                  <div
-                    key={r.id}
-                    className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden"
-                    style={{ background: CARD_LUZ }}
-                  >
-                    <div className="flex w-full items-center justify-between gap-3 p-3.5">
+                  <div key={r.id} className="cj-tarjeta overflow-hidden rounded-2xl!">
+                    <div className="flex w-full items-start justify-between gap-3 p-3.5">
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-white truncate">{r.service}</div>
+                        <div className="cj-texto text-sm font-semibold">{r.service}</div>
                         {client.history
                           .filter((h) => h.appointmentId === r.id)
                           .flatMap((h) => h.productos ?? [])
                           .map((n, i) => (
-                            <div key={`${n}-${i}`} className="text-xs text-white/60 truncate">{n}</div>
+                            <div key={`${n}-${i}`} className="cj-suave truncate text-[13px]">{n}</div>
                           ))}
-                        <div className="text-[11px] text-white/55">
+                        <div className="cj-suave text-[12.5px]">
                           {formatApptDateTime(r.date)}
                           {r.employeeName ? ` · ${r.employeeName}` : ""}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
                         {cobrado != null && (
-                          <div className="text-sm font-semibold tabular-nums text-white">
-                            ${cobrado.toLocaleString("es-AR")}
-                          </div>
+                          <div className={cn("cj-texto text-sm font-bold tabular-nums", estado.texto === "Anulado" && "line-through")}>${cobrado.toLocaleString("es-AR")}</div>
                         )}
-                        <div className={cn("text-[11px] font-semibold", APPT_STATUS_TONE[r.status] ?? "text-white/60")}>
-                          {APPT_STATUS_LABEL[r.status] ?? r.status}
-                        </div>
-                        {methodLabel && <div className="text-[11px] text-white/55">{methodLabel}</div>}
+                        <div className={`cj-${estado.tono} text-[12.5px] font-semibold`}>{estado.texto}</div>
+                        {methodLabel && <div className="cj-suave text-[12px]">{methodLabel}</div>}
                       </div>
                     </div>
                     {it.ventas.length > 0 && (
-                      <div className="space-y-1.5 border-t border-white/10 bg-white/[0.02] px-3.5 py-2.5">
-                        {it.ventas.map((v) => (
-                          <div key={v.id} className="flex items-center justify-between gap-3 text-[11px]">
-                            <span className="min-w-0 truncate text-white/80">
-                              + {v.service}
-                              {v.esProducto && (
-                                <span className="ml-2 rounded-full bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-white/60 ring-1 ring-white/10">
-                                  Producto
-                                </span>
-                              )}
-                            </span>
-                            <span className="shrink-0 tabular-nums text-white/80">${v.amount.toLocaleString("es-AR")}</span>
-                          </div>
-                        ))}
+                      <div className="cj-linea space-y-1.5 border-t px-3.5 py-2.5">
+                        {it.ventas.map((v) => {
+                          const e = estadoDeHistorial(null, v.estado);
+                          return (
+                            <div key={v.id} className="flex items-center justify-between gap-3 text-[12.5px]">
+                              <span className="cj-suave min-w-0 truncate">
+                                + {v.service}
+                                {v.esProducto && <span className="cj-violeta ml-2 font-semibold">Producto</span>}
+                                {e.texto !== "Cobrado" && <span className={`cj-${e.tono} ml-2 font-semibold`}>{e.texto}</span>}
+                              </span>
+                              <span className={cn("cj-texto shrink-0 tabular-nums", e.tono === "rojo" && "line-through")}>${v.amount.toLocaleString("es-AR")}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1137,7 +1027,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
         onClick={() => setEditingSeries(null)}
       >
         <div
-          className="flex max-h-[85dvh] w-full max-w-sm flex-col rounded-2xl bg-[#15161c] ring-1 ring-white/10 shadow-2xl"
+          className="cj-hoja cj-linea flex max-h-[85dvh] w-full max-w-sm flex-col rounded-2xl border shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="shrink-0 border-b border-white/10 px-5 pb-3 pt-5">
@@ -1255,7 +1145,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
               type="button"
               disabled={savingSeriesEdit}
               onClick={handleSaveSeriesEdit}
-              className="h-10 flex-1 rounded-xl bg-gradient-to-r from-sky-400 to-violet-500 text-sm font-semibold text-white disabled:opacity-50"
+              className="cj-simulador-boton h-11 flex-1 rounded-xl text-sm font-semibold disabled:opacity-50"
             >
               {savingSeriesEdit ? "Guardando…" : "Guardar"}
             </button>
@@ -1313,26 +1203,16 @@ function ClientDetailModal({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="relative flex w-full sm:max-w-2xl max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] border border-violet-400/45 bg-[#08070f]"
-        style={{
-          boxShadow: "0 0 0 1px rgba(139,92,246,.35), 0 30px 90px -20px rgba(0,0,0,.9), 0 0 60px -18px rgba(139,92,246,.55)",
-          backgroundImage:
-            "radial-gradient(120% 45% at 85% 0%, rgba(79,125,255,.20), transparent 60%), radial-gradient(110% 50% at 0% 100%, rgba(139,92,246,.22), transparent 62%)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    // pointer-events-auto: si se abre desde otra pantalla que se está cerrando, igual responde.
+    <div className="pointer-events-auto fixed inset-0 z-[300] flex items-stretch justify-center bg-black/75 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="cj-hoja cj-linea relative flex h-[100dvh] w-full flex-col overflow-hidden sm:h-[88dvh] sm:max-w-2xl sm:rounded-[28px] sm:border" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           aria-label="Cerrar"
           onClick={onClose}
-          className="absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white/80 backdrop-blur transition hover:bg-black/60 hover:text-white"
+          className="cj-tarjeta cj-texto absolute right-3 top-[max(0.9rem,env(safe-area-inset-top))] z-10 grid size-11 touch-manipulation place-items-center rounded-full!"
         >
-          <X className="h-4 w-4" />
+          <X className="h-5 w-5" />
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {client ? (
@@ -1401,35 +1281,9 @@ function ClientsPage() {
   const [query, setQuery] = useState(() => search.q ?? "");
   const [sort, setSort] = useState<"gasto" | "recientes" | "nombre">("gasto");
   const [selected, setSelected] = useState<string | null>(() => deepLink.clientId ?? null);
-  const [segmentModal, setSegmentModal] = useState<{ title: string; clients: ClientListRow[]; loading?: boolean } | null>(
-    null,
-  );
+  const [segmentModal, setSegmentModal] = useState<{ grupo: ClientGrupo; clients: ClientListRow[]; loading?: boolean } | null>(null);
   const [verClasificaciones, setVerClasificaciones] = useState(false);
   const [acquisitionModalOpen, setAcquisitionModalOpen] = useState(false);
-  const [acquisitionRange, setAcquisitionRange] = useState<DateRange>(() => {
-    const to = new Date();
-    const from = new Date();
-    from.setMonth(from.getMonth() - 6);
-    return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
-  });
-  // Drilldown de una categoría puntual ("Recomendado", "Instagram", etc.)
-  // dentro del mismo modal — nunca navega a otra pantalla.
-  const [acquisitionDrilldown, setAcquisitionDrilldown] = useState<{ key: string; label: string } | null>(null);
-  // Estos 4 modales (a diferencia de ClientDetailModal, que ya lo tenía)
-  // no bloqueaban el scroll de fondo: en iOS Safari eso deja moverse a la
-  // página de atrás mientras el modal está abierto, y al reaparecer el body
-  // scrolleado es lo que corre el header/botón Cerrar fuera de vista hasta
-  // hacer scroll. Un solo lock combinado alcanza (el hook ya soporta que
-  // más de un llamador lo pida a la vez, ver use-body-scroll-lock.ts).
-  useBodyScrollLock(acquisitionModalOpen || verClasificaciones || Boolean(segmentModal));
-  const acquisitionScrollRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    acquisitionScrollRef.current?.scrollTo(0, 0);
-  }, [acquisitionModalOpen, acquisitionDrilldown]);
-  // Lista completa (no paginada) solo para el panel de estadísticas por canal —
-  // el grid principal sigue usando useClientsPage (RPC paginada), sin tocarlo.
-  const { data: allClients } = useClientsData(acquisitionModalOpen ? businessId : null);
-
   // Debounce the search so we don't hit the server on every keystroke.
   const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
@@ -1451,7 +1305,6 @@ function ClientsPage() {
   const { data: summary } = useClientSegmentSummary(businessId);
   const { data: grupos } = useClientGroups(businessId);
   const { data: barberos } = useClientBarberos(businessId);
-  const [filtroBarbero, setFiltroBarbero] = useState<string | null>(null);
   const { data: currentDetail, isLoading: detailLoading } = useClientDetail(businessId, selected);
 
   const clients = useMemo<ClientListRow[]>(
@@ -1492,67 +1345,21 @@ function ClientsPage() {
 
   const current = currentDetail ?? null;
 
-  // Una sola pasada: agrupa por canal Y guarda los clientes de cada grupo,
-  // así el conteo de la tarjeta y el listado del drilldown salen siempre de
-  // los mismos datos (nunca pueden mostrar números distintos).
-  const acquisitionGroups = useMemo(() => {
-    const byChannel = new Map<string, { count: number; revenue: number; clients: Client[] }>();
-    if (!allClients) return byChannel;
-    const rangeStart = new Date(`${acquisitionRange.from}T00:00:00`).getTime();
-    const rangeEnd = new Date(`${acquisitionRange.to}T23:59:59`).getTime();
-    for (const c of allClients) {
-      const capturedAt = c.acquisitionCapturedAt ?? c.created_at;
-      const capturedTime = new Date(capturedAt).getTime();
-      if (Number.isNaN(capturedTime) || capturedTime < rangeStart || capturedTime > rangeEnd) continue;
-      const key = c.acquisitionSource ?? "sin_dato";
-      const entry = byChannel.get(key) ?? { count: 0, revenue: 0, clients: [] };
-      entry.count += 1;
-      entry.revenue += c.spent;
-      entry.clients.push(c);
-      byChannel.set(key, entry);
-    }
-    for (const entry of byChannel.values()) {
-      entry.clients.sort((a, b) => {
-        const aTime = new Date(a.acquisitionCapturedAt ?? a.created_at).getTime();
-        const bTime = new Date(b.acquisitionCapturedAt ?? b.created_at).getTime();
-        return bTime - aTime;
-      });
-    }
-    return byChannel;
-  }, [allClients, acquisitionRange]);
-
-  const acquisitionStats = useMemo(
-    () =>
-      Array.from(acquisitionGroups.entries())
-        .map(([value, stats]) => ({
-          value,
-          label: value === "sin_dato" ? "Sin dato" : acquisitionChannelLabel(value),
-          count: stats.count,
-          revenue: stats.revenue,
-        }))
-        .sort((a, b) => b.count - a.count),
-    [acquisitionGroups],
-  );
-
-  const acquisitionDrilldownClients = acquisitionDrilldown
-    ? acquisitionGroups.get(acquisitionDrilldown.key)?.clients ?? []
-    : [];
-
   const showGroup = useCallback(
-    async (title: string, grupo: ClientGrupo) => {
-      setFiltroBarbero(null);
-      setSegmentModal({ title, clients: [], loading: true });
+    async (_titulo: string, grupo: ClientGrupo) => {
+      setSegmentModal({ grupo, clients: [], loading: true });
       if (!businessId) {
-        setSegmentModal({ title, clients: [], loading: false });
+        setSegmentModal({ grupo, clients: [], loading: false });
         return;
       }
       try {
         const [rows, g] = await Promise.all([fetchAllClientRows(businessId), Promise.resolve(grupos?.porCliente)]);
         const del = rows.filter((r) => g?.get(r.id)?.grupo === grupo);
-        setSegmentModal({ title, clients: del, loading: false });
+        // Si mientras cargaba se cerró la pantalla, no se vuelve a abrir.
+        setSegmentModal((actual) => (actual?.grupo === grupo ? { grupo, clients: del, loading: false } : actual));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Error cargando clientes");
-        setSegmentModal({ title, clients: [], loading: false });
+        setSegmentModal((actual) => (actual?.grupo === grupo ? { grupo, clients: [], loading: false } : actual));
       }
     },
     [businessId, grupos],
@@ -1618,7 +1425,7 @@ function ClientsPage() {
           <ResumenClientes
             registrados={registrados}
             counts={grupos?.counts ?? {}}
-            seleccionado={GRUPOS_CLIENTE.find((g) => g.label === segmentModal?.title)?.key ?? null}
+            seleccionado={segmentModal?.grupo ?? null}
             onGrupo={showGroup}
             onInfo={() => setVerClasificaciones(true)}
             onOrigen={() => setAcquisitionModalOpen(true)}
@@ -1636,20 +1443,15 @@ function ClientsPage() {
             </div>
             <div className="flex items-center justify-between gap-3 px-1">
               <span className="cj-suave text-sm tabular-nums">{total} cliente{total === 1 ? "" : "s"}</span>
-              <label className="cj-tarjeta relative flex h-11 items-center gap-2 rounded-full! pl-3.5 pr-2.5">
-                <ArrowDownWideNarrow className="cj-violeta size-4 shrink-0" />
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as typeof sort)}
-                  aria-label="Ordenar clientes"
-                  className="cj-texto appearance-none bg-transparent pr-6 text-sm font-semibold focus:outline-none"
-                >
-                  <option value="gasto" className="text-black">Mayor gasto</option>
-                  <option value="recientes" className="text-black">Recientes</option>
-                  <option value="nombre" className="text-black">Nombre</option>
-                </select>
-                <ChevronDown className="cj-suave pointer-events-none absolute right-3 size-4" />
-              </label>
+              <SelectorOrden
+                valor={sort}
+                onChange={setSort}
+                opciones={[
+                  { id: "gasto", nombre: "Mayor gasto" },
+                  { id: "recientes", nombre: "Recientes" },
+                  { id: "nombre", nombre: "Nombre" },
+                ]}
+              />
             </div>
             <div className="space-y-2 lg:flex-1 lg:overflow-y-auto">
               {filtered.map((c) => {
@@ -1658,7 +1460,8 @@ function ClientsPage() {
                   <FilaCliente
                     key={c.id}
                     nombre={c.name}
-                    detalle={`${v} ${v === 1 ? "visita" : "visitas"} · ${c.lastVisit ?? "sin visitas"}`}
+                    // La última visita sale de la misma base que la clasificación (así no se contradicen).
+                    detalle={`${textoVisitas(v)} · ${(grupos?.porCliente.has(c.id) ? textoUltimaVisita(grupos.porCliente.get(c.id)!.ultima_visita, cajaDateKeyBA()) : c.lastVisit) ?? "sin visitas"}`}
                     grupo={grupos?.porCliente.get(c.id)?.grupo}
                     valor={Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent)}
                     seleccionada={selected === c.id}
@@ -1737,99 +1540,7 @@ function ClientsPage() {
           document.body,
         )}
 
-      {acquisitionModalOpen && (
-        <VentanaClippr
-          titulo={acquisitionDrilldown ? acquisitionDrilldown.label : "Cómo nos conocieron"}
-          subtitulo={
-            acquisitionDrilldown
-              ? `${acquisitionDrilldownClients.length} cliente${acquisitionDrilldownClients.length === 1 ? "" : "s"} en el rango elegido.`
-              : "Origen de los clientes registrados en el rango elegido."
-          }
-          onVolver={acquisitionDrilldown ? () => setAcquisitionDrilldown(null) : undefined}
-          onClose={() => {
-            setAcquisitionModalOpen(false);
-            setAcquisitionDrilldown(null);
-          }}
-        >
-          <div ref={acquisitionScrollRef} className="space-y-4">
-              <DateRangePicker
-                from={acquisitionRange.from}
-                to={acquisitionRange.to}
-                onChange={setAcquisitionRange}
-              />
-              {acquisitionDrilldown ? (
-                <div className="space-y-1.5">
-                  {acquisitionDrilldownClients.length === 0 ? (
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-sm text-muted-foreground text-center">
-                      No hay clientes en ese rango de fechas.
-                    </div>
-                  ) : (
-                    acquisitionDrilldownClients.map((c) => (
-                      <button
-                        key={c.id}
-                        onClick={() => {
-                          setSelected(c.id);
-                          setAcquisitionModalOpen(false);
-                          setAcquisitionDrilldown(null);
-                        }}
-                        className="w-full flex items-center justify-between gap-3 rounded-2xl border border-white/10 px-3 py-3 text-left hover:border-white/20 transition" style={{ background: CARD_LUZ }}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-white truncate">{c.name}</div>
-                          <div className="text-[11px] text-muted-foreground">
-                            Desde {formatClientSince(c.acquisitionCapturedAt ?? c.created_at)} · {c.visits} visita
-                            {c.visits === 1 ? "" : "s"}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="text-sm font-semibold tabular-nums">
-                            ${c.spent.toLocaleString("es-AR")}
-                          </span>
-                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                        </div>
-                      </button>
-                    ))
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {acquisitionStats.length === 0 ? (
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-sm text-muted-foreground text-center">
-                      No hay clientes registrados en ese rango de fechas.
-                    </div>
-                  ) : (
-                    acquisitionStats.map((stat) => {
-                      const channel = ACQUISITION_CHANNELS.find((c) => c.id === stat.value);
-                      return (
-                        <button
-                          key={stat.value}
-                          onClick={() => setAcquisitionDrilldown({ key: stat.value, label: stat.label })}
-                          className="w-full flex items-center justify-between rounded-2xl border border-white/10 px-3 py-3 text-left hover:border-white/20 transition" style={{ background: CARD_LUZ }}
-                        >
-                          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                            {channel ? (
-                              <AcquisitionChannelIcon channel={channel} className="h-4 w-4 shrink-0" />
-                            ) : null}
-                            {stat.label}
-                          </div>
-                          <div className="flex items-center gap-3 text-sm">
-                            <span className="text-muted-foreground">
-                              {stat.count} cliente{stat.count === 1 ? "" : "s"}
-                            </span>
-                            <span className="font-semibold tabular-nums">
-                              ${stat.revenue.toLocaleString("es-AR")}
-                            </span>
-                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-          </div>
-        </VentanaClippr>
-      )}
+      <ComoNosConocieron businessId={businessId} abierta={acquisitionModalOpen} onClose={() => setAcquisitionModalOpen(false)} onCliente={setSelected} />
 
       {verClasificaciones && (
         <VentanaClippr titulo="Cómo se clasifican" onClose={() => setVerClasificaciones(false)} ancho="max-w-md">
@@ -1844,79 +1555,18 @@ function ClientsPage() {
         </VentanaClippr>
       )}
 
-      {segmentModal && createPortal(
-        <div
-          className="fixed inset-0 z-[300] flex items-start sm:items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
-        >
-          <div className="cj-hoja cj-linea flex w-full max-w-xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[28px] border">
-            <div className="cj-linea shrink-0 flex items-center justify-between border-b p-4">
-              <h2 className="cj-texto text-lg font-bold">{segmentModal.title}</h2>
-              <button
-                onClick={() => setSegmentModal(null)}
-                className="cj-tarjeta cj-texto h-11 touch-manipulation rounded-full! px-5 text-sm font-semibold"
-              >
-                Cerrar
-              </button>
-            </div>
-            {(() => {
-              const cuenta = new Map<string, number>();
-              segmentModal.clients.forEach((c) => {
-                const b = barberoPrincipal(barberos?.info.get(c.id));
-                if (b) cuenta.set(b, (cuenta.get(b) ?? 0) + 1);
-              });
-              if (cuenta.size === 0) return null;
-              const orden = Array.from(cuenta.entries()).sort((x, y) => (x[0] === "cualquiera" ? 1 : y[0] === "cualquiera" ? -1 : y[1] - x[1]));
-              return (
-                <div className="cj-linea shrink-0 flex gap-2 overflow-x-auto border-b px-4 py-2.5">
-                  <button type="button" aria-pressed={filtroBarbero === null} onClick={() => setFiltroBarbero(null)} className="cj-chip cj-linea border">
-                    Todos {segmentModal.clients.length}
-                  </button>
-                  {orden.map(([id, n]) => (
-                    <button key={id} type="button" aria-pressed={filtroBarbero === id} onClick={() => setFiltroBarbero(filtroBarbero === id ? null : id)} className="cj-chip cj-linea border">
-                      {id === "cualquiera" ? "Con cualquiera" : barberos?.nombres.get(id) ?? "Sin nombre"} {n}
-                    </button>
-                  ))}
-                </div>
-              );
-            })()}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
-              {segmentModal.loading ? (
-                <div className="cj-suave animate-pulse p-8 text-center text-sm">
-                  Cargando clientes…
-                </div>
-              ) : segmentModal.clients.length === 0 ? (
-                <div className="cj-suave p-8 text-center text-sm">
-                  No hay clientes en este grupo.
-                </div>
-              ) : (
-                segmentModal.clients
-                  .filter((c) => !filtroBarbero || barberoPrincipal(barberos?.info.get(c.id)) === filtroBarbero)
-                  .map((c) => (
-                  <FilaCliente
-                    key={c.id}
-                    nombre={c.name}
-                    detalle={`${c.phone || "sin teléfono"} · ${c.lastVisit || "sin visitas"}`}
-                    grupo={grupos?.porCliente.get(c.id)?.grupo}
-                    valor={Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent)}
-                    onClick={() => {
-                      setSelected(c.id);
-                      setSegmentModal(null);
-                    }}
-                  >
-                    {barberos ? (
-                      <span className="mt-1 block">
-                        <EtiquetaBarbero info={barberos.info.get(c.id)} nombres={barberos.nombres} permitirVip={grupoPermiteVip(grupos?.porCliente.get(c.id)?.grupo)} />
-                      </span>
-                    ) : null}
-                  </FilaCliente>
-                ))
-              )}
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
+      <ListadoGrupo
+        grupo={segmentModal?.grupo ?? null}
+        clientes={segmentModal?.clients ?? []}
+        cargando={!!segmentModal?.loading}
+        datos={grupos?.porCliente}
+        barberos={barberos}
+        onClose={() => setSegmentModal(null)}
+        onCliente={(id) => {
+          setSegmentModal(null);
+          setSelected(id);
+        }}
+      />
       </div>
     </AppShell>
   );

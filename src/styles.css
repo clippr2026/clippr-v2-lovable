@@ -1917,6 +1917,13 @@ html.modo-claro .cj-perdida { background: #fff1f2; border-color: #f7c2ca; }
 html.modo-claro .cj-azul { color: #1d4ed8 !important; }
 /* Clientes: cada clasificación conserva su color; en modo claro se oscurece para que se lea sobre blanco. */
 .cli-color { color: rgb(var(--cli)); }
+.cli-punto { background: rgb(var(--cli)); }
+/* Selector de fechas de «Cómo nos conocieron»: el botón ocupa la tarjeta y se lee en los dos modos (el calendario no cambia). */
+.cli-fecha > div { width: 100%; }
+.cli-fecha > div > button { width: 100%; min-height: 2.75rem; justify-content: center; background: transparent !important; border: 0 !important; font-size: 0.875rem; }
+html.modo-claro .cli-fecha > div > button, html.modo-claro .cli-fecha > div > button * { color: #17172b !important; }
+.cj-naranja { color: #fdba74; }
+html.modo-claro .cj-naranja { color: #c2410c !important; }
 html.modo-claro .cli-color { color: color-mix(in srgb, rgb(var(--cli)) 52%, #000) !important; }
 .cli-tarjeta[aria-pressed="true"] { border-color: rgb(var(--cli)); background: #221c3a; }
 html.modo-claro .cli-tarjeta[aria-pressed="true"] { border-color: color-mix(in srgb, rgb(var(--cli)) 70%, #000); background: #ede9fe; }

@@ -114,33 +114,31 @@ export function GrupoHistorial({ clientId }: { clientId: string }) {
   });
   if (isLoading || !data) return null;
   if (data.length === 0) {
-    return (
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
-        Todavía no hay cambios de grupo para este cliente.
-      </div>
-    );
+    return <div className="cj-tarjeta cj-suave rounded-2xl! p-4 text-sm">Todavía no hay cambios de clasificación para este cliente.</div>;
   }
   const fecha = (iso: string) => {
     const [y, m, d] = iso.slice(0, 10).split("-");
     return `${d}/${m}/${y}`;
   };
   return (
-    <div
-      className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
-      style={{
-        background:
-          "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
-      }}
-    >
-      <div className="text-sm font-semibold text-white">Cambios de grupo</div>
-      <ol className="mt-2 space-y-2">
-        {data.map((c) => (
-          <li key={`${c.fecha}-${c.grupo}`} className="flex items-center gap-2 text-sm text-white/70">
-            <span className="tabular-nums text-white/50">{fecha(c.fecha)}</span>
-            <span className="text-white/35">→</span>
-            <GrupoBadge grupo={c.grupo} />
-          </li>
-        ))}
+    <div className="cj-tarjeta rounded-2xl! p-4">
+      <h3 className="cj-texto text-base font-bold">Evolución del cliente</h3>
+      {/* Del cambio más reciente al más viejo. */}
+      <ol className="mt-3">
+        {data.map((c, i) => {
+          const info = grupoInfo(c.grupo);
+          const color = { "--cli": info?.rgb ?? "148, 163, 184" } as React.CSSProperties;
+          return (
+            <li key={`${c.fecha}-${c.grupo}`} className="relative flex gap-3 pb-4 last:pb-0" style={color}>
+              {i < data.length - 1 && <span className="cj-linea absolute bottom-0 left-[7px] top-5 border-l-2" aria-hidden />}
+              <span className="cli-punto mt-1 size-4 shrink-0 rounded-full" aria-hidden />
+              <span className="min-w-0">
+                <span className="cli-color block text-[15px] font-semibold leading-tight">{info?.label ?? c.grupo}</span>
+                <span className="cj-suave block text-[13px] tabular-nums">{fecha(c.fecha)}</span>
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
