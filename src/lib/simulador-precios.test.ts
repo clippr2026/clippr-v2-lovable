@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion } from "./simulador-precios";
+import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, unidadesCobradas } from "./simulador-precios";
 import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "./service-pricing";
 
 const servicio = { id: "s", price: 20000, duration_min: 45, cash_discount: 10 };
@@ -8,8 +8,14 @@ const comisiones: EmployeeCommissionMap = {
   fijo: { s: { mode: "fixed", value: "5000" } },
   nada: { s: { mode: "percent", value: "", noCommission: true } },
 };
-const base = (ventasPorProfesional: Record<string, number>, aumento = 1000, overrides: EmployeeServiceOverrideMap = {}) =>
-  gruposDeVentas({ servicio, ventasPorProfesional, aumento, overrides, comisiones });
+const base = (porProfesional: Record<string, number>, aumento = 1000, overrides: EmployeeServiceOverrideMap = {}, cobrado = 20000) =>
+  gruposDeVentas({
+    servicio,
+    ventas: Object.entries(porProfesional).map(([id, ventas]) => ({ profesionalId: id || null, cobrado, ventas })),
+    aumento,
+    overrides,
+    comisiones,
+  });
 
 describe("simulador de precios: comisiones reales", () => {
   it("usa la comisión del servicio con el tope del precio en efectivo, antes y después", () => {
@@ -23,8 +29,24 @@ describe("simulador de precios: comisiones reales", () => {
   });
   it("con precio propio, el aumento se suma a ese precio", () => {
     const overrides: EmployeeServiceOverrideMap = { ana: { s: { useStandardDuration: true, duration_min: "", useStandardPrice: false, price: "30000" } } };
-    const [g] = base({ ana: 1 }, 1000, overrides);
-    expect([g.precioActual, g.precioNuevo]).toEqual([30000, 31000]);
+    const [g] = base({ ana: 1 }, 1500, overrides, 30000);
+    expect([g.precioActual, g.precioNuevo]).toEqual([30000, 31500]);
+  });
+  it("parte de lo cobrado y mantiene el descuento en proporción", () => {
+    const [g] = base({ ana: 1 }, 2000, {}, 17000);
+    expect(g.precioActual).toBe(17000);
+    expect(g.precioNuevo).toBeCloseTo(18700); // +10%, igual que la lista
+    expect(g.comisionActual).toBe(6800); // por debajo del tope: 40% de lo cobrado
+  });
+});
+
+describe("lo cobrado por unidad", () => {
+  it("reparte el total cobrado entre las líneas y divide por la cantidad", () => {
+    const u = unidadesCobradas({ total: 27000, items: [{ name: "Corte", amount: 20000, qty: 1 }, { name: "Barba", amount: 10000, qty: 2 }, { name: "Cera", amount: 0, qty: 1, is_catalog: true }] });
+    expect(u.map((x) => [x.nombre, x.cantidad, x.cobrado])).toEqual([["Corte", 1, 18000], ["Barba", 2, 4500]]);
+  });
+  it("sin líneas, la venta entera es el servicio", () => {
+    expect(unidadesCobradas({ total: 15000, service_name: "Corte" })).toEqual([{ nombre: "Corte", cantidad: 1, cobrado: 15000 }]);
   });
 });
 

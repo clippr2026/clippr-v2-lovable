@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
 import { cn } from "@/lib/utils";
-import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "@/lib/service-pricing";
-import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, type NivelRiesgo } from "@/lib/simulador-precios";
+import { resolveServicePricing, type EmployeeCommissionMap, type EmployeeServiceOverrideMap } from "@/lib/service-pricing";
+import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, unidadesCobradas, type NivelRiesgo, type VentaCobrada } from "@/lib/simulador-precios";
 
 const DIAS_BASE = 30;
 const fmtDia = (d: Date) => d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
@@ -16,8 +16,8 @@ type Servicio = {
   price: number;
   duration_min: number | null;
   cash_discount: number | null;
-  /** Ventas cobradas del período, por profesional ("" = sin profesional). */
-  ventas: Record<string, number>;
+  /** Ventas cobradas del período, con el profesional y lo cobrado por cada una. */
+  ventas: VentaCobrada[];
 };
 type Base = {
   servicios: Servicio[];
@@ -40,7 +40,7 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
     fetchAllRows<any>((from, to) => {
       let q = supabase
         .from("payments")
-        .select("id,items,service_name,employee_id")
+        .select("id,total,items,service_name,employee_id")
         .eq("business_id", businessId)
         .gte("created_at", desde.toISOString())
         .not("status", "in", "(anulado,reembolsado,pendiente)")
@@ -53,16 +53,17 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
   if (catalogo.error) throw new Error(catalogo.error.message);
   if (ajustes.error) throw new Error(ajustes.error.message);
 
-  const porServicio = new Map<string, Record<string, number>>();
+  const porServicio = new Map<string, Map<string, VentaCobrada>>();
   for (const v of ventas) {
-    const lineas = Array.isArray(v.items) ? v.items.filter((it: any) => it && !it.is_catalog) : [];
-    const entradas = lineas.length > 0 ? lineas.map((it: any) => ({ name: String(it.name ?? ""), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 })) : [{ name: String(v.service_name ?? ""), qty: 1 }];
-    for (const e of entradas) {
-      const k = clave(e.name);
+    for (const u of unidadesCobradas(v)) {
+      const k = clave(u.nombre);
       if (!k) continue;
-      const m = porServicio.get(k) ?? {};
-      m[v.employee_id ?? ""] = (m[v.employee_id ?? ""] ?? 0) + e.qty;
-      porServicio.set(k, m);
+      const grupos = porServicio.get(k) ?? new Map<string, VentaCobrada>();
+      const cobrado = Math.round(u.cobrado);
+      const g = grupos.get(`${v.employee_id ?? ""}|${cobrado}`) ?? { profesionalId: (v.employee_id as string | null) ?? null, cobrado, ventas: 0 };
+      g.ventas += u.cantidad;
+      grupos.set(`${v.employee_id ?? ""}|${cobrado}`, g);
+      porServicio.set(k, grupos);
     }
   }
   const porPrecio: Record<string, number> = {};
@@ -78,7 +79,7 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
       price: Number(s.price ?? 0),
       duration_min: s.duration_min,
       cash_discount: s.cash_discount,
-      ventas: porServicio.get(clave(s.name)) ?? {},
+      ventas: [...(porServicio.get(clave(s.name))?.values() ?? [])],
     })),
     overrides: (schedule._employeeServiceOverrides ?? {}) as EmployeeServiceOverrideMap,
     comisiones: (schedule._employeeCommissions ?? null) as EmployeeCommissionMap | null,
@@ -155,7 +156,7 @@ export function Simulacion({
   ocupacionLocal: number | null;
   ocupacionPorProfesional: Record<string, number>;
 }) {
-  const totalDe = (s: Servicio) => Object.values(s.ventas).reduce((a, b) => a + b, 0);
+  const totalDe = (s: Servicio) => s.ventas.reduce((a, v) => a + v.ventas, 0);
   // Arranca en el servicio más vendido.
   const [svcId, setSvcId] = React.useState(() => [...base.servicios].sort((a, b) => totalDe(b) - totalDe(a))[0].id);
   const svc = base.servicios.find((s) => s.id === svcId) ?? base.servicios[0];
@@ -163,7 +164,7 @@ export function Simulacion({
   const [lista, setLista] = React.useState(false);
   const [perdidasPedidas, setPerdidas] = React.useState(0);
 
-  const grupos = gruposDeVentas({ servicio: svc, ventasPorProfesional: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones });
+  const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones });
   const ventas = totalDe(svc);
   const perdidas = Math.min(perdidasPedidas, ventas);
   const p = proyectar(grupos, perdidas);
@@ -172,8 +173,8 @@ export function Simulacion({
   // Ocupación de quienes hacen este servicio, ponderada por cuánto lo vende cada uno; sin dato, la del local.
   let peso = 0;
   let suma = 0;
-  for (const [id, n] of Object.entries(svc.ventas)) {
-    if (ocupacionPorProfesional[id] == null) continue;
+  for (const { profesionalId: id, ventas: n } of svc.ventas) {
+    if (!id || ocupacionPorProfesional[id] == null) continue;
     peso += n;
     suma += n * ocupacionPorProfesional[id];
   }
@@ -185,7 +186,7 @@ export function Simulacion({
     seFueronPorPrecio: base.porPrecio[clave(svc.nombre)] ?? 0,
   });
   const texto = recomendacion({ servicio: svc.nombre, ventas, aumento, pctAumento: pct, riesgo, equilibrio: puntoEquilibrio(grupos) });
-  const preciosPropios = grupos.some((g) => g.precioActual !== svc.price);
+  const preciosPropios = svc.ventas.some((v) => resolveServicePricing(svc, v.profesionalId, base.overrides).priceOverridden);
   // Atajos: 5% y 10% de las ventas (de a una cuando son pocas).
   const atajos = [...new Set(ventas < 20 ? [0, 1, 2] : [0, Math.round(ventas * 0.05), Math.round(ventas * 0.1)])].filter((n) => n <= ventas);
   const maxAumento = Math.max(5000, Math.round(svc.price));
@@ -317,7 +318,8 @@ export function Simulacion({
               </tbody>
             </table>
             <p className="cj-suave mt-2 text-[12.5px] leading-snug">
-              A precio de lista, sin descuentos. Las comisiones son las configuradas para cada servicio y profesional; la ganancia no descuenta otros costos.
+              Parte de lo que cobraste de verdad (promedio {fmtAR(Math.round(p.ingresosActuales / ventas))} por venta) y le aplica el aumento en la misma
+              proporción, con tus descuentos de siempre. La ganancia solo descuenta las comisiones configuradas.
             </p>
           </>
         )}

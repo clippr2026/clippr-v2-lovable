@@ -9,7 +9,10 @@ import {
   type ResolvableService,
 } from "@/lib/service-pricing";
 
-/** Ventas del período de un mismo profesional, con su precio y comisión por venta antes y después del aumento. */
+/** Ventas del período iguales entre sí: mismo profesional y mismo importe cobrado por venta. */
+export type VentaCobrada = { profesionalId: string | null; cobrado: number; ventas: number };
+
+/** Esas ventas con lo cobrado y la comisión por venta, antes y después del aumento. */
 export type GrupoVentas = {
   ventas: number;
   precioActual: number;
@@ -19,28 +22,46 @@ export type GrupoVentas = {
 };
 
 /**
- * Arma la base de la simulación de un servicio: las ventas de cada profesional (clave "" = sin profesional), a su precio
- * (propio o del catálogo) y con la comisión que le corresponde según lo configurado por servicio y profesional
- * (incluido el tope por precio en efectivo). El aumento se suma al precio de cada uno.
+ * Cuánto se cobró por cada unidad de servicio de una venta: los importes de las líneas se llevan en proporción al total
+ * cobrado (así quedan aplicados los descuentos, las promos y el precio en efectivo).
+ */
+export function unidadesCobradas(venta: { total?: number | null; items?: unknown; service_name?: string | null }) {
+  const total = Number(venta.total ?? 0);
+  const items = Array.isArray(venta.items) ? (venta.items as any[]).filter((it) => it && typeof it === "object") : [];
+  if (items.length === 0) return [{ nombre: String(venta.service_name ?? ""), cantidad: 1, cobrado: total }];
+  const suma = items.reduce((s, it) => s + Math.max(0, Number(it.amount ?? 0)), 0);
+  return items
+    .filter((it) => !it.is_catalog)
+    .map((it) => {
+      const cantidad = Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1;
+      const linea = suma > 0 ? (Math.max(0, Number(it.amount ?? 0)) * total) / suma : total / items.length;
+      return { nombre: String(it.name ?? ""), cantidad, cobrado: linea / cantidad };
+    });
+}
+
+/**
+ * Arma la base de la simulación de un servicio a partir de lo COBRADO. El aumento se suma al precio de lista de cada
+ * profesional (propio o del catálogo) y lo cobrado sube en ese mismo porcentaje, así se mantienen los descuentos de
+ * siempre. La comisión es la configurada por servicio y profesional, con el tope del precio en efectivo.
  */
 export function gruposDeVentas({
   servicio,
-  ventasPorProfesional,
+  ventas,
   aumento,
   overrides,
   comisiones,
 }: {
   servicio: ResolvableService;
-  ventasPorProfesional: Record<string, number>;
+  ventas: VentaCobrada[];
   aumento: number;
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
 }): GrupoVentas[] {
   const nuevo: ResolvableService = { ...servicio, price: Number(servicio.price ?? 0) + aumento };
-  return Object.entries(ventasPorProfesional)
-    .filter(([, ventas]) => ventas > 0)
-    .map(([empId, ventas]) => {
-      const id = empId || null;
+  return ventas
+    .filter((v) => v.ventas > 0)
+    .map((v) => {
+      const id = v.profesionalId;
       const antes = resolveServicePricing(servicio, id, overrides);
       // Si tiene precio propio, el aumento se suma a ese precio.
       const propio = id ? overrides[id]?.[servicio.id] : undefined;
@@ -49,17 +70,20 @@ export function gruposDeVentas({
           ? { ...overrides, [id]: { ...overrides[id], [servicio.id]: { ...propio, price: String(antes.price + aumento) } } }
           : overrides;
       const despues = resolveServicePricing(nuevo, id, overridesNuevos);
-      const comision = (precio: number, tope: number | null) => {
+      const sube = antes.price > 0 ? (antes.price + aumento) / antes.price : 1;
+      // Un monto fijo se paga entero a precio de lista y en proporción cuando la venta se cobró con descuento.
+      const parteDeLista = antes.price > 0 ? Math.min(1, v.cobrado / antes.price) : 1;
+      const comision = (cobrado: number, tope: number | null) => {
         if (!id) return 0;
-        const c = computeCommissionAmount([{ amount: precio, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {});
-        return c.pctAmount + c.fixedAmount;
+        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {});
+        return c.pctAmount + c.fixedAmount * parteDeLista;
       };
       return {
-        ventas,
-        precioActual: antes.price,
-        precioNuevo: antes.price + aumento,
-        comisionActual: comision(antes.price, antes.commissionCapPrice),
-        comisionNueva: comision(antes.price + aumento, despues.commissionCapPrice),
+        ventas: v.ventas,
+        precioActual: v.cobrado,
+        precioNuevo: v.cobrado * sube,
+        comisionActual: comision(v.cobrado, antes.commissionCapPrice),
+        comisionNueva: comision(v.cobrado * sube, despues.commissionCapPrice),
       };
     });
 }
