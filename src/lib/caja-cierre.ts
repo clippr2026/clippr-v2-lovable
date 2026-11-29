@@ -420,7 +420,8 @@ export function receivedDistribution(
   return out;
 }
 
-export type PendingCierre = { date: string; cierreId: string | null };
+// `reabierta`: el día ya tenía un cierre, se reabrió y nunca se volvió a cerrar.
+export type PendingCierre = { date: string; cierreId: string | null; reabierta?: boolean };
 
 // Período de caja vigente: desde cuándo hay que contar payments/
 // cash_movements, y si corresponde a un backlog sin cerrar ("caja
@@ -526,8 +527,11 @@ export async function cajaOpenRangeStartDate(
   // backlog se cierra de a uno empezando siempre por el más antiguo, y
   // así cashExpected/bankExpected/paymentsToday quedan acotados a TODO el
   // período realmente abierto, nunca a un solo día salteando el resto.
-  if (allPending.length > 0) {
-    const oldest = allPending[0];
+  // Un día reabierto sin volver a cerrar se AVISA como pendiente, pero no corre el inicio del período:
+  // los días siguientes ya están cerrados y se contarían dos veces.
+  const sinCierre = allPending.filter((p) => !p.reabierta);
+  if (sinCierre.length > 0) {
+    const oldest = sinCierre[0];
     return {
       startAt: dayBoundsBA(oldest.date).start,
       rangeStartDate: oldest.date,
@@ -544,17 +548,20 @@ export async function cajaOpenRangeStartDate(
 // Núcleo puro de findAllPendingCierres — separado para poder testearlo sin
 // tocar Supabase. `candidateDatesAsc` son días estrictamente anteriores a
 // hoy, de más antiguo a más reciente; un día queda "pendiente" si tuvo
-// actividad real Y no tiene un cierre con estado 'cerrada'/'reabierta'
-// guardado (ver isCajaCerradaRow/isCajaReabiertaRow — un cierre reabierto
-// sigue siendo un cierre que existe, no vuelve a quedar "pendiente").
+// actividad real Y no está cerrado. Un día reabierto (último evento
+// 'reapertura') y no vuelto a cerrar también queda pendiente, marcado
+// `reabierta`: es el mismo criterio que la base usa para bloquear las
+// liquidaciones (is_caja_closed_now). Las filas viejas con estado
+// 'reabierta' siguen sin contar como pendientes (ver isCajaReabiertaRow).
 export function pendingDatesFromActivity(
   candidateDatesAsc: string[],
   closedDates: Set<string>,
   activeDates: Set<string>,
+  reopenedDates: Set<string> = new Set(),
 ): PendingCierre[] {
   return candidateDatesAsc
     .filter((date) => activeDates.has(date) && !closedDates.has(date))
-    .map((date) => ({ date, cierreId: null }));
+    .map((date) => ({ date, cierreId: null, ...(reopenedDates.has(date) ? { reabierta: true } : {}) }));
 }
 
 // A diferencia de cajaOpenRangeStartDate (que solo mira "ayer", para
@@ -660,7 +667,7 @@ export async function findAllPendingCierres(
 
   let cierresQuery = supabase
     .from("caja_cierres" as any)
-    .select("fecha,estado")
+    .select("fecha,estado,eventos")
     .eq("business_id", businessId)
     .in("fecha", candidateDatesAsc)
     .neq("fecha", today);
@@ -672,12 +679,16 @@ export async function findAllPendingCierres(
       .map((row) => String(row.fecha)),
   );
 
+  const reopenedDates = new Set(
+    ((cierresRows ?? []) as any[]).map((row) => String(row.fecha)).filter((date) => !closedDates.has(date)),
+  );
+
   const openCandidates = candidateDatesAsc.filter((date) => !closedDates.has(date));
   if (openCandidates.length === 0) return [];
 
   const activeDates = await datesWithActivity(businessId, branchId, openCandidates);
 
-  return pendingDatesFromActivity(candidateDatesAsc, closedDates, activeDates);
+  return pendingDatesFromActivity(candidateDatesAsc, closedDates, activeDates, reopenedDates);
 }
 
 // Snapshot financiero de UN día calendario [dateStr 00:00, dateStr

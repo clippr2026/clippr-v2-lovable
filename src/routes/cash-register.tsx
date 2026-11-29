@@ -9769,16 +9769,16 @@ function CierreDetalleView({
 }
 
 function renderEstadoPill(c: any) {
+  // Manda el último evento: `estado` queda 'cerrada' aunque el día se haya reabierto.
+  const cerrada = isCajaCerradaRow(c);
   return (
     <span
       className={cn(
         "rounded-full px-3 py-1 text-xs font-semibold ring-1",
-        c?.estado === "reabierta"
-          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-400/25"
-          : "bg-rose-500/10 text-rose-300 ring-rose-400/25",
+        cerrada ? "bg-rose-500/10 text-rose-300 ring-rose-400/25" : "bg-amber-500/10 text-amber-300 ring-amber-400/25",
       )}
     >
-      {c?.estado === "reabierta" ? "Reabierta" : "Cerrada"}
+      {cerrada ? "Cerrada" : "Reabierta"}
     </span>
   );
 }
@@ -9966,8 +9966,10 @@ function CierresTab({
   type HistorialRow = { kind: "cierre"; cierre: any } | { kind: "pendiente"; date: string } | { kind: "fuera"; date: string };
   const historialRows = React.useMemo<HistorialRow[]>(() => {
     const conFila = new Set<string>([...cierres.map((c) => String(c.fecha)), ...pendingCierres.map((p) => p.date)]);
+    // Un día reabierto y sin volver a cerrar aparece solo como pendiente, no además en el historial.
+    const pendientesSet = new Set(pendingCierres.map((p) => p.date));
     const rows: HistorialRow[] = [
-      ...cierres.map((c): HistorialRow => ({ kind: "cierre", cierre: c })),
+      ...cierres.filter((c) => !pendientesSet.has(String(c.fecha))).map((c): HistorialRow => ({ kind: "cierre", cierre: c })),
       ...pendingCierres.map((p): HistorialRow => ({ kind: "pendiente", date: p.date })),
       ...[...fechasConAjuste].filter((f) => !conFila.has(f)).map((f): HistorialRow => ({ kind: "fuera", date: f })),
     ];
@@ -10312,7 +10314,7 @@ function CierresTab({
                           <h4 className="cj-texto text-sm font-bold">Pendientes de revisión</h4>
                           {pendientes.map((row) =>
                             row.kind === "pendiente"
-                              ? fila(`pendiente-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-amarillo">Pendiente de revisión</span>, () => {
+                              ? fila(`pendiente-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-amarillo">{pendingCierres.some((p) => p.date === row.date && p.reabierta) ? "Reabierta · falta volver a cerrar" : "Pendiente de revisión"}</span>, () => {
                                   setSubtab("dia");
                                   setJumpToDate(row.date);
                                 })
@@ -10329,16 +10331,11 @@ function CierresTab({
                             return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
                           if (row.kind !== "cierre") return null;
                           const reabierta = row.cierre.estado === "reabierta";
-                          // Reabierta y nunca vuelta a cerrar (`estado` sigue 'cerrada', manda el último evento):
-                          // la base la trata como abierta y bloquea las liquidaciones, así que se ofrece cerrarla.
-                          const faltaCerrar = String(row.cierre.fecha) < todayKey && !isCajaCerradaRow(row.cierre) && !reabierta;
                           return fila(
                             String(row.cierre.id),
                             fechaDetalleLabel(row.cierre.fecha),
                             <>
-                              {faltaCerrar ? (
-                                <span className="cj-amarillo">Reabierta · tocá para volver a cerrar</span>
-                              ) : reabierta ? (
+                              {reabierta ? (
                                 <span className="cj-amarillo">Reabierta</span>
                               ) : (
                                 <span className="cj-verde inline-flex items-center gap-1">
@@ -10347,11 +10344,7 @@ function CierresTab({
                               )}
                               {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajuste posterior</span>}
                             </>,
-                            () => {
-                              if (!faltaCerrar) return setSelected(row.cierre);
-                              setSubtab("dia");
-                              setJumpToDate(String(row.cierre.fecha));
-                            },
+                            () => setSelected(row.cierre),
                           );
                         })}
                       </div>

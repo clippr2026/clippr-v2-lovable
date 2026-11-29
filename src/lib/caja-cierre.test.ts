@@ -197,6 +197,17 @@ describe("cajaOpenRangeStartDate — ya no duplica la consulta de pendientes con
 // `closedDates = cierresExistentes.filter(isCajaCerradaRow)` — si esto
 // clasifica mal una fila, esa guarda deja pasar un segundo cierre sobre la
 // misma fecha.
+describe("día reabierto sin volver a cerrar", () => {
+  it("queda pendiente y marcado como reabierta (la base lo trata como abierto)", () => {
+    const r = pendingDatesFromActivity(["2026-11-24", "2026-11-25"], new Set(["2026-11-25"]), new Set(["2026-11-24", "2026-11-25"]), new Set(["2026-11-24"]));
+    expect(r).toEqual([{ date: "2026-11-24", cierreId: null, reabierta: true }]);
+  });
+  it("no corre el inicio del período de hoy: los días siguientes ya están cerrados", () => {
+    const src = readSrc("src/lib/caja-cierre.ts");
+    expect(src).toContain("allPending.filter((p) => !p.reabierta)");
+  });
+});
+
 describe("isCajaCerradaRow / isCajaReabiertaRow — la guarda contra cierres duplicados", () => {
   it("una fila con estado 'cerrada' se reconoce como cerrada", () => {
     expect(isCajaCerradaRow({ estado: "cerrada" })).toBe(true);
@@ -1216,11 +1227,11 @@ describe("cajaOpenRangeStartDate — el backlog acumulado abarca TODAS las jorna
     expect(fnMatch![1]).not.toMatch(/Date\.now\(\) - 24 \* 60 \* 60 \* 1000/);
   });
 
-  it("toma la jornada pendiente MÁS VIEJA (allPending[0]) como rangeStartDate — un backlog se cierra de a uno empezando por el más antiguo", () => {
+  it("toma la jornada pendiente MÁS VIEJA (sin contar las reabiertas) como rangeStartDate — un backlog se cierra de a uno empezando por el más antiguo", () => {
     const src = readSrc("src/lib/caja-cierre.ts");
     const fnMatch = src.match(/export async function cajaOpenRangeStartDate\(([\s\S]*?)\n\}\n/);
     expect(fnMatch).not.toBeNull();
-    expect(fnMatch![1]).toMatch(/const oldest = allPending\[0\];/);
+    expect(fnMatch![1]).toMatch(/const oldest = sinCierre\[0\];/);
   });
 
   it("reproduce el caso real: sumar SOLO la jornada más reciente da el total incompleto reportado; sumar las 4 da el total real", () => {
