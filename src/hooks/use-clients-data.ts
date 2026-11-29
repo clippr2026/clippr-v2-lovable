@@ -5,7 +5,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from "@tanstack/react-query";
-import { textoHace } from "@/lib/clientes-vista";
+import { textoHace, ventaVigente } from "@/lib/clientes-vista";
 import { claveTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -186,6 +186,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
         .from("payments")
         .select("id,client_id,client_name,service_name,total,amount,created_at")
         .eq("business_id", businessId)
+        .not("status", "in", "(anulado,reembolsado)")
         .order("created_at", { ascending: false })
         .order("id", { ascending: true })
         .range(from, to) as any,
@@ -627,16 +628,18 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     reference: p.reference ?? null,
     estado: (p as { status?: string | null }).status ?? null,
   }));
-  const visits = history.length;
-  const spent = history.reduce((s, p) => s + p.amount, 0);
+  // Las anuladas siguen en el historial (marcadas), pero no suman visitas, gasto ni favoritos.
+  const vigentes = history.filter((h) => ventaVigente({ status: h.estado }));
+  const visits = vigentes.length;
+  const spent = vigentes.reduce((s, p) => s + p.amount, 0);
   const last12Cutoff = new Date(); last12Cutoff.setMonth(last12Cutoff.getMonth() - 12);
-  const spentLast12Months = history.filter((p) => new Date(p.date).getTime() >= last12Cutoff.getTime()).reduce((s, p) => s + p.amount, 0);
+  const spentLast12Months = vigentes.filter((p) => new Date(p.date).getTime() >= last12Cutoff.getTime()).reduce((s, p) => s + p.amount, 0);
   const favMap = new Map<string, { count: number; amount: number }>();
   // Servicios favoritos: solo servicios. Los productos del catálogo (ej. una gaseosa) no cuentan, tampoco cuando van en la
   // misma venta que el servicio ("Corte / Cepita" cuenta como "Corte").
   payments.forEach((p, idx) => {
     const h = history[idx];
-    if (h.esProducto) return;
+    if (h.esProducto || !ventaVigente({ status: h.estado })) return;
     const items = Array.isArray(p.items) ? (p.items as Array<{ name?: string; amount?: number; is_catalog?: boolean }>) : [];
     const servicios = items.filter((it) => it && typeof it.is_catalog === "boolean" && !it.is_catalog && it.name);
     const lineas =
@@ -693,7 +696,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
   const nextAppointment = upcoming.length
     ? upcoming.reduce((soonest, r) => (new Date(r.date) < new Date(soonest.date) ? r : soonest))
     : null;
-  const lastDate = history[0]?.date ?? null;
+  const lastDate = vigentes[0]?.date ?? null;
 
   // status/vip_tag/visits/spent: misma fuente única que el listado (RPC
   // clippr_clients_list), nunca recalculados acá.

@@ -32,6 +32,9 @@ export function profesionalHabitual(
   return preferido ?? null;
 }
 
+/** Una venta anulada o reembolsada no cuenta como visita, atención ni gasto (igual que en la base de datos). */
+export const ventaVigente = (v: { status?: string | null }) => v.status !== "anulado" && v.status !== "reembolsado";
+
 export type TonoCobro = "verde" | "amarillo" | "naranja" | "rojo" | "azul" | "violeta" | "gris";
 
 /** Estado visible de un turno o de una venta del historial; si hay cobro, manda el estado del cobro. */

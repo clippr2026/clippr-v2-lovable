@@ -66,6 +66,7 @@ export function useClientBarberos(businessId: string | null) {
           .select("client_id,client_name,employee_id,created_at,items")
           .eq("business_id", businessId!)
           .is("appointment_id", null)
+          .not("status", "in", "(anulado,reembolsado)")
           .not("employee_id", "is", null)
           .order("created_at", { ascending: false })
           .range(desde, desde + PAGINA - 1);
