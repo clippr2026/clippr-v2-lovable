@@ -15,7 +15,8 @@ const TITULO: Record<ClientGrupo, string> = {
   quincenal: "Cada 2 semanas",
   tres_semanas: "Cada 3 semanas",
   mensual: "Clientes mensuales",
-  dos_meses: "Cada 2 meses o más",
+  dos_meses: "Cada 31 días o más",
+  en_riesgo: "Clientes en riesgo",
   perdido: "Clientes perdidos",
 };
 const SIN = "sin_preferencia";

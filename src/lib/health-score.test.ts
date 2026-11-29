@@ -164,3 +164,10 @@ describe("retención", () => {
     expect(r).toEqual({ habituales: 3, alDia: 2 });
   });
 });
+
+describe("habituales al día", () => {
+  it("en riesgo y perdidos no cuentan como al día", () => {
+    const c = (grupo: string, visits = 4) => ({ visits, grupo });
+    expect(computeHabitualRetention([c("semanal"), c("mensual"), c("en_riesgo"), c("perdido"), c("semanal", 2)])).toEqual({ habituales: 4, alDia: 2 });
+  });
+});

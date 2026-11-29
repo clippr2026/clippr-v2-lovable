@@ -3,10 +3,10 @@ import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogramar-serie";
 import { cargarValoresDeServicios } from "@/components/agenda/use-agenda-data";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
-import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { ResumenClientes } from "@/components/clientes/resumen-clientes";
 import { FilaCliente } from "@/components/clientes/fila-cliente";
 import { ListadoGrupo } from "@/components/clientes/listado-grupo";
+import { ClasificacionClientes } from "@/components/clientes/clasificacion-clientes";
 import { ComoNosConocieron } from "@/components/clientes/como-nos-conocieron";
 import { SelectorOrden } from "@/components/clientes/selector-orden";
 import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
@@ -1542,18 +1542,7 @@ function ClientsPage() {
 
       <ComoNosConocieron businessId={businessId} abierta={acquisitionModalOpen} onClose={() => setAcquisitionModalOpen(false)} onCliente={setSelected} />
 
-      {verClasificaciones && (
-        <VentanaClippr titulo="Cómo se clasifican" onClose={() => setVerClasificaciones(false)} ancho="max-w-md">
-          <div className="space-y-2">
-            {GRUPOS_CLIENTE.map((g) => (
-              <div key={g.key} className="cj-tarjeta rounded-2xl! px-3.5 py-3">
-                <div className="cli-color text-sm font-bold" style={{ "--cli": g.rgb } as CSSProperties}>{g.label}</div>
-                <p className="cj-suave mt-0.5 text-sm leading-relaxed">{g.regla}</p>
-              </div>
-            ))}
-          </div>
-        </VentanaClippr>
-      )}
+      <ClasificacionClientes abierta={verClasificaciones} onClose={() => setVerClasificaciones(false)} />
 
       <ListadoGrupo
         grupo={segmentModal?.grupo ?? null}

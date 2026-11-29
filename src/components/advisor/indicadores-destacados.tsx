@@ -48,7 +48,7 @@ export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { mon
   });
   const datos = React.useMemo(() => {
     if (!perf.data || !raw.data || !clientes.data) return null;
-    const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag }));
+    const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag, grupo: c.grupo }));
     return destacadosDelMes(computeMonthlyDetail(monthKey, raw.data, perf.data, lista), lista.filter((c) => c.vipTag === "vip").length, diasHabituales);
   }, [perf.data, raw.data, clientes.data, monthKey, diasHabituales]);
   const fallo = perf.isError || raw.isError || clientes.isError;

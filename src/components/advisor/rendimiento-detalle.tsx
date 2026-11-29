@@ -543,7 +543,7 @@ function ClientesView({ d, perf, prev, prevDet }: ViewProps) {
       <Titulo>Detalle de clientes</Titulo>
       <Seccion titulo="Clasificación de clientes" Icon={Users}>
         <div className="space-y-3">
-          <Nota>Según el estado actual en Clientes. «Nuevo» es una clasificación: puede no coincidir con los nuevos del mes.</Nota>
+          <Nota>Clasificación de hoy en Clientes (no la que tenían ese mes). «Nuevos» puede no coincidir con los nuevos del mes.</Nota>
           <Bars rows={c.porEstado} total={conFicha} format={int} empty="Sin clientes con ficha en el mes." />
         </div>
       </Seccion>
@@ -647,7 +647,7 @@ export function DetalleSheet({
       name: c.name,
       created_at: c.created_at,
       status: c.status,
-      vipTag: c.vipTag,
+      vipTag: c.vipTag, grupo: c.grupo,
     }));
     return computeMonthlyDetail(prev.monthKey, raw, prev, clients);
   }, [prevRaw.data, prev, compDay, clientsQuery.data]);
@@ -659,7 +659,7 @@ export function DetalleSheet({
       name: c.name,
       created_at: c.created_at,
       status: c.status,
-      vipTag: c.vipTag,
+      vipTag: c.vipTag, grupo: c.grupo,
     }));
     return computeMonthlyDetail(monthKey, raw.data, perf, clients);
   }, [raw.data, clientsQuery.data, monthKey, perf]);

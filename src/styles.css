@@ -1918,6 +1918,8 @@ html.modo-claro .cj-azul { color: #1d4ed8 !important; }
 /* Clientes: cada clasificación conserva su color; en modo claro se oscurece para que se lea sobre blanco. */
 .cli-color { color: rgb(var(--cli)); }
 .cli-punto { background: rgb(var(--cli)); }
+.cli-riesgo { background: #1f1710; border-color: rgba(253, 186, 116, 0.28); }
+html.modo-claro .cli-riesgo { background: #fff7ed; border-color: #fcd9b0; }
 /* Selector de fechas de «Cómo nos conocieron»: el botón ocupa la tarjeta y se lee en los dos modos (el calendario no cambia). */
 .cli-fecha > div { width: 100%; }
 .cli-fecha > div > button { width: 100%; min-height: 2.75rem; justify-content: center; background: transparent !important; border: 0 !important; font-size: 0.875rem; }

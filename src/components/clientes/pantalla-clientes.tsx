@@ -12,6 +12,7 @@ export function PantallaClientes({
   detalle,
   onClose,
   onVolver,
+  soloVolver,
   fijo,
   children,
 }: {
@@ -20,6 +21,8 @@ export function PantallaClientes({
   detalle?: string;
   onClose: () => void;
   onVolver?: () => void;
+  /** Se cierra con la flecha para volver, arriba a la izquierda (sin X). */
+  soloVolver?: boolean;
   fijo?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -28,8 +31,8 @@ export function PantallaClientes({
       <SheetContent side="right" hideClose className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-xl">
         <div className="cj-linea shrink-0 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
           <div className="flex items-start gap-3">
-            {onVolver && (
-              <button type="button" aria-label="Volver" onClick={onVolver} className="cj-tarjeta cj-texto grid size-11 shrink-0 touch-manipulation place-items-center rounded-full!">
+            {(onVolver || soloVolver) && (
+              <button type="button" aria-label="Volver" onClick={onVolver ?? onClose} className="cj-tarjeta cj-texto grid size-11 shrink-0 touch-manipulation place-items-center rounded-full!">
                 <ChevronLeft className="size-5" />
               </button>
             )}
@@ -37,9 +40,11 @@ export function PantallaClientes({
               <SheetTitle className="cj-texto text-xl font-bold leading-tight">{titulo}</SheetTitle>
               <SheetDescription className="cj-suave text-sm">{detalle ?? ""}</SheetDescription>
             </SheetHeader>
-            <button type="button" aria-label="Cerrar" onClick={onClose} className="cj-tarjeta cj-texto grid size-11 shrink-0 touch-manipulation place-items-center rounded-full!">
-              <X className="size-5" />
-            </button>
+            {!soloVolver && (
+              <button type="button" aria-label="Cerrar" onClick={onClose} className="cj-tarjeta cj-texto grid size-11 shrink-0 touch-manipulation place-items-center rounded-full!">
+                <X className="size-5" />
+              </button>
+            )}
           </div>
           {fijo && <div className="mt-3">{fijo}</div>}
         </div>

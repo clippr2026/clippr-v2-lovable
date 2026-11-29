@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-// Grupos de clientes por frecuencia de visita. La clasificación vive en la base de datos
-// (clippr_clientes_grupos_v1); acá solo se lee y se muestra.
+// Clasificación de clientes por frecuencia de visita. Las reglas viven en la base de datos (clippr_clientes_grupos_v1);
+// acá solo se lee y se muestra. La clave «dos_meses» es la categoría «+30 días».
 export type ClientGrupo =
   | "nuevo"
   | "una_visita"
@@ -14,6 +14,7 @@ export type ClientGrupo =
   | "tres_semanas"
   | "mensual"
   | "dos_meses"
+  | "en_riesgo"
   | "perdido";
 
 export const GRUPOS_CLIENTE: Array<{
@@ -28,31 +29,34 @@ export const GRUPOS_CLIENTE: Array<{
 }> = [
   { key: "nuevo", label: "Nuevos", corto: "NUEVO", cls: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/30", glow: "bg-emerald-500/20",
     rgb: "52, 211, 153",
-    regla: "Vinieron una sola vez hace menos de 30 días, o tienen un turno por venir. Al volver, pasan al grupo de su frecuencia." },
+    regla: "Tienen su primer turno reservado o vinieron una sola vez hace menos de 21 días." },
   { key: "una_visita", label: "Una visita", corto: "UNA VISITA", cls: "bg-fuchsia-400/10 text-fuchsia-300 ring-fuchsia-400/30", glow: "bg-fuchsia-500/20",
     rgb: "232, 121, 249",
-    regla: "Vinieron una sola vez y pasaron entre 30 y 59 días sin volver: es la lista para invitarlos a reservar. Si no vuelven, a los 60 días de su primera visita pasan a Perdidos. Si vuelven, pasan al grupo que les toque por el tiempo entre sus visitas." },
+    regla: "Vinieron una sola vez y hace entre 21 y 44 días que no regresan." },
   { key: "sin_visitas", label: "Sin visitas", corto: "SIN VISITAS", cls: "bg-white/5 text-muted-foreground ring-white/10", glow: "bg-slate-500/20",
     rgb: "148, 163, 184",
-    regla: "Están cargados como clientes, pero todavía no tienen ninguna visita con pago registrado." },
+    regla: "Están registrados, pero todavía no vinieron ni tienen un turno reservado." },
   { key: "semanal", label: "Semanal", corto: "SEMANAL", cls: "bg-gradient-to-r from-amber-300/20 to-violet-400/15 text-amber-100 ring-amber-300/40", glow: "bg-amber-500/25",
     rgb: "252, 211, 77",
-    regla: "Vuelven cada 10 días o menos, según sus últimas 3 visitas: una vez por semana." },
+    regla: "Regresan cada 10 días o menos." },
   { key: "quincenal", label: "2 semanas", corto: "2 SEMANAS", cls: "bg-sky-300/10 text-sky-200 ring-sky-300/30", glow: "bg-sky-400/20",
     rgb: "125, 200, 255",
-    regla: "Vuelven cada 11 a 17 días, según sus últimas 3 visitas." },
+    regla: "Regresan cada 11 a 17 días." },
   { key: "tres_semanas", label: "3 semanas", corto: "3 SEMANAS", cls: "bg-blue-400/10 text-blue-300 ring-blue-400/30", glow: "bg-blue-500/20",
     rgb: "79, 156, 255",
-    regla: "Vuelven cada 18 a 25 días, según sus últimas 3 visitas." },
+    regla: "Regresan cada 18 a 24 días." },
   { key: "mensual", label: "Mensual", corto: "MENSUAL", cls: "bg-blue-500/10 text-blue-400 ring-blue-500/30", glow: "bg-blue-600/20",
     rgb: "59, 115, 246",
-    regla: "Vuelven cada 26 a 45 días, según sus últimas 3 visitas." },
-  { key: "dos_meses", label: "2 meses o más", corto: "2 MESES O MÁS", cls: "bg-indigo-400/10 text-indigo-300 ring-indigo-400/30", glow: "bg-indigo-500/20",
+    regla: "Regresan cada 25 a 30 días." },
+  { key: "dos_meses", label: "+30 días", corto: "+30 DÍAS", cls: "bg-indigo-400/10 text-indigo-300 ring-indigo-400/30", glow: "bg-indigo-500/20",
     rgb: "99, 102, 241",
-    regla: "Tardan más de 45 días en volver. Incluye a quien vuelve después de varios meses en su segunda visita." },
+    regla: "Regresan cada 31 días o más." },
+  { key: "en_riesgo", label: "En riesgo", corto: "EN RIESGO", cls: "bg-orange-400/10 text-orange-300 ring-orange-400/30", glow: "bg-orange-500/20",
+    rgb: "251, 146, 60",
+    regla: "Están tardando más de lo habitual en volver." },
   { key: "perdido", label: "Perdidos", corto: "PERDIDO", cls: "bg-rose-400/10 text-rose-300 ring-rose-400/30", glow: "bg-rose-500/20",
     rgb: "251, 113, 133",
-    regla: "Llevan sin venir más de 1,5 veces lo que suelen tardar entre visitas, o vinieron una sola vez y no volvieron en 60 días. Si tienen un turno por venir, no figuran acá." },
+    regla: "Hace mucho tiempo que no regresan." },
 ];
 
 /** "VIP de un barbero" solo existe para quien ya tiene un ritmo de visitas: no en Nuevos, Una visita ni Sin visitas. */

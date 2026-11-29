@@ -273,7 +273,12 @@ const quantile = (arr: number[], q: number) => {
   return s[Math.min(s.length - 1, Math.floor(q * s.length))];
 };
 
-export type DetailClient = { id: string; name: string; created_at: string; status: string; vipTag: string | null };
+export type DetailClient = { id: string; name: string; created_at: string; status: string; vipTag: string | null; grupo?: string | null };
+// Clasificación actual de Clientes (la misma de esa pantalla).
+const NOMBRE_GRUPO: Record<string, string> = {
+  sin_visitas: "Sin visitas", nuevo: "Nuevos", una_visita: "Una visita", semanal: "Semanal", quincenal: "2 semanas",
+  tres_semanas: "3 semanas", mensual: "Mensual", dos_meses: "+30 días", en_riesgo: "En riesgo", perdido: "Perdidos",
+};
 
 export type MonthlyDetail = {
   ventasCount: number;
@@ -815,13 +820,6 @@ export function computeMonthlyDetail(
   let sinFicha = 0;
   let vip = 0;
   const estado = new Map<string, { value: number; count: number }>();
-  const estadoLabel: Record<string, string> = {
-    vip: "VIP",
-    nuevo: "Nuevo",
-    activo: "Activo",
-    inactivo: "Inactivo",
-    perdido: "Perdido",
-  };
   for (const s of served.values()) {
     if (!s.client) {
       sinFicha += 1;
@@ -829,7 +827,7 @@ export function computeMonthlyDetail(
     }
     if (arDateKey(s.client.created_at).startsWith(monthPrefix)) nuevos += 1;
     if (s.client.vipTag === "vip") vip += 1;
-    add(estado, estadoLabel[s.client.status] ?? s.client.status, 1);
+    add(estado, (s.client.grupo && NOMBRE_GRUPO[s.client.grupo]) || "Sin clasificar", 1);
   }
   const atendidos = served.size;
   const frec = new Map<string, { value: number; count: number }>();

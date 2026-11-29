@@ -265,15 +265,15 @@ export function computeNewClientRetention(clients: RetentionClient[], cutKey: st
   return { elegibles, volvieron, desde: fmtDM(desde), hasta: fmtDM(hasta) };
 }
 
-// Habituales: 3 visitas o más. "Al día" = no figuran como Perdidos en Clientes (que pasan a Perdidos cuando superan 1,5
-// veces su ritmo habitual entre visitas, con un mínimo de 30 y un máximo de 120 días).
+// Habituales: 3 visitas o más. "Al día" = no figuran En riesgo ni Perdidos en Clientes (En riesgo desde 1,5 veces su
+// frecuencia habitual entre visitas; Perdidos desde 2 veces).
 export function computeHabitualRetention(clients: RetentionClient[]) {
   let habituales = 0;
   let alDia = 0;
   for (const c of clients) {
     if (c.visits < 3) continue;
     habituales += 1;
-    if (c.grupo && c.grupo !== "perdido") alDia += 1;
+    if (c.grupo && c.grupo !== "perdido" && c.grupo !== "en_riesgo") alDia += 1;
   }
   return { habituales, alDia };
 }
