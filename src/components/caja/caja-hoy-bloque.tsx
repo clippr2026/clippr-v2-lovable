@@ -29,7 +29,7 @@ function MiniStat({
     <>
       <div className="flex items-center gap-1.5 text-white">
         <Icon className="h-4 w-4 shrink-0" />
-        <span className="truncate text-sm leading-tight">{label}</span>
+        <span className="truncate text-[12.5px] leading-tight">{label}</span>
       </div>
       <div
         className="mt-1 truncate font-display text-lg font-semibold tracking-tight"
@@ -51,7 +51,7 @@ function MiniStat({
       <button
         type="button"
         onClick={onClick}
-        className="caja-mini w-full rounded-xl px-3 py-2.5 text-left ring-1 transition hover:bg-white/[0.18] bg-white/[0.14] ring-white/35 [background-image:linear-gradient(160deg,rgba(255,255,255,.32),rgba(255,255,255,.04)_70%)] shadow-[0_0_24px_-10px_rgba(255,255,255,.6)]"
+        className="caja-mini cj-tarjeta w-full px-3 py-2.5 text-left transition active:scale-[0.99]"
       >
         {content}
       </button>

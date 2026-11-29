@@ -177,6 +177,8 @@ import {
   Upload,
   CheckCircle2,
   XCircle,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
@@ -1131,27 +1133,28 @@ function CashRegisterPage() {
         <div className="pointer-events-none absolute left-1/2 top-[-120px] z-[-1] h-[620px] w-screen -translate-x-1/2 bg-[radial-gradient(circle_at_17%_4%,rgb(139_92_246_/_0.34),transparent_38%),radial-gradient(circle_at_76%_0%,rgb(79_125_255_/_0.30),transparent_36%),radial-gradient(circle_at_46%_96%,rgb(255_123_229_/_0.14),transparent_50%)] blur-[16px]" />
 
         <Header data={data} />
+        {/* Aviso compacto (modo consulta). Quién y cuándo reabrió se ve en el detalle del cierre. */}
         {cajaCerrada && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-rose-400/25 bg-rose-500/10 px-4 py-3">
-            <div>
-              <div className="text-sm font-semibold text-rose-200">
-                Caja cerrada
-                {cajaCerradaHora && <span className="ml-2 font-normal text-rose-100/80">· Hora de cierre: {cajaCerradaHora}</span>}
-              </div>
-              <div className="text-xs text-rose-100/70">
-                Podés mirar todo, pero no cargar ventas, gastos ni movimientos hasta reabrirla. Queda registrado quién y cuándo la reabrió.
-              </div>
+          <div className="mb-3 rounded-2xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-sm">
+              <Lock aria-hidden className="size-4 shrink-0 text-rose-200" />
+              <span className="font-semibold text-rose-200">Caja cerrada</span>
+              {cajaCerradaHora && <span className="ml-auto text-xs tabular-nums text-rose-100/70">{cajaCerradaHora}</span>}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setReopenRequest((n) => n + 1);
-                setTab("cierres");
-              }}
-              className="rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-rose-50 ring-1 ring-white/15 transition hover:bg-white/15"
-            >
-              Reabrir caja
-            </button>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-xs text-rose-100/70">Reabrí la caja para registrar nuevos movimientos.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenRequest((n) => n + 1);
+                  setTab("cierres");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-rose-50 ring-1 ring-white/15 transition hover:bg-white/15"
+              >
+                <LockOpen aria-hidden className="size-3.5" />
+                Reabrir caja
+              </button>
+            </div>
           </div>
         )}
         {/* Oculto mientras Nueva venta o Nuevo gasto están activos — el
