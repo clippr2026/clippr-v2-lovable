@@ -3,24 +3,23 @@ import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogram
 import { cargarValoresDeServicios } from "@/components/agenda/use-agenda-data";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
+import { ResumenClientes } from "@/components/clientes/resumen-clientes";
+import { FilaCliente } from "@/components/clientes/fila-cliente";
 import { EtiquetaBarbero, barberoPrincipal, useClientBarberos } from "@/components/clientes/barbero-cliente";
 import { GRUPOS_CLIENTE, GrupoBadge, GrupoHistorial, grupoInfo, grupoPermiteVip, useClientGroups, type ClientGrupo } from "@/components/clientes/grupo-cliente";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { AppShell } from "@/components/app-shell";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
-  AlertTriangle,
-  ArrowRight,
   Cake,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Crown,
   Mail,
   MoreHorizontal,
   Megaphone,
@@ -31,7 +30,7 @@ import {
   Star,
   Trash2,
   UserRound,
-  Users,
+  ArrowDownWideNarrow,
   CalendarDays,
   X,
 } from "lucide-react";
@@ -121,23 +120,8 @@ export const Route = createFileRoute("/clients")({
 });
 
 // Estilo Clippr: luz suave de las tarjetas (celeste arriba a la derecha, violeta abajo a la izquierda).
-// Orden de las tarjetas de grupos: Semanal y los de una sola vez arriba, las frecuencias en el medio y Perdidos al final.
-const ORDEN_TARJETAS: ClientGrupo[] = [
-  "semanal", "nuevo", "una_visita", "sin_visitas",
-  "quincenal", "tres_semanas", "mensual", "dos_meses",
-  "perdido",
-];
-
 const CARD_LUZ =
   "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)";
-
-const avatarTints = [
-  "from-sky-400/30 to-violet-600/10 text-sky-100 ring-violet-400/30",
-  "from-rose-300/30 to-rose-600/10 text-rose-100 ring-rose-300/30",
-  "from-violet-300/30 to-violet-600/10 text-violet-100 ring-violet-300/30",
-  "from-cyan-300/30 to-cyan-600/10 text-cyan-100 ring-cyan-300/30",
-  "from-emerald-300/30 to-emerald-600/10 text-emerald-100 ring-emerald-300/30",
-];
 
 function statusBadge(s: ClientStatus) {
   const map = {
@@ -181,62 +165,6 @@ function vipTagBadge(tag: Client["vipTag"]) {
   return null;
 }
 
-type ClientMetricInfo = {
-  title: string;
-  description: string;
-  bullets: string[];
-};
-
-const CLIENT_METRIC_INFO = {
-  vip: {
-    title: "Clientes VIP",
-    description:
-      "Clientes que mantienen 4 visitas seguidas con una diferencia de 15 días o menos entre visitas.",
-    bullets: [
-      "Si sus últimas 4 visitas cumplen la frecuencia, aparece como VIP.",
-      "Si alguna vez fue VIP pero ya no cumple la frecuencia, queda marcado como EX VIP en su ficha.",
-      "Si vuelve a cumplir 4 visitas seguidas cada 15 días o menos, recupera el sello VIP automáticamente.",
-    ],
-  },
-  nuevos: {
-    title: "Clientes nuevos",
-    description:
-      "Clientes con 0 o 1 visita completada, todavía dentro del período inicial (45 días desde esa visita, o desde el turno al que no asistieron si nunca llegaron a visitar).",
-    bullets: [
-      "Un turno futuro agendado los mantiene como nuevos aunque hayan pasado los 45 días.",
-      "Al completar su segunda visita dejan de ser nuevos y pasan a activos.",
-      "Si tenían 0 visitas y no asistieron a su primer turno, pasan a inactivo (45 días) o perdido (60 días) si no vuelven a agendar.",
-    ],
-  },
-  activos: {
-    title: "Clientes activos",
-    description: "Clientes con 2 o más visitas cuya última visita fue hace 45 días o menos, o tienen un turno futuro agendado.",
-    bullets: [
-      "Representan la base vigente del negocio.",
-      "Incluye clientes que siguen viniendo con una frecuencia saludable.",
-      "Si un EX VIP está activo, se muestra como activo con el sello EX VIP en su ficha.",
-    ],
-  },
-  inactivos: {
-    title: "Clientes inactivos",
-    description: "Clientes cuya última visita (o el turno al que no asistieron) fue hace entre 46 y 59 días, sin turno futuro agendado.",
-    bullets: [
-      "Todavía son recuperables con una acción simple.",
-      "Conviene contactarlos antes de que pasen a perdidos.",
-      "Un WhatsApp o beneficio puntual suele ser suficiente para probar recuperación.",
-    ],
-  },
-  perdidos: {
-    title: "Clientes perdidos",
-    description: "Clientes cuya última visita (o el turno al que no asistieron) fue hace 60 días o más, sin turno futuro agendado.",
-    bullets: [
-      "Necesitan una campaña de reconquista más fuerte.",
-      "Sirven para medir clientes que el negocio dejó de retener.",
-      "Si fueron VIP alguna vez, mantienen el sello EX VIP en su ficha para no perder ese dato de valor.",
-    ],
-  },
-} satisfies Record<string, ClientMetricInfo>;
-
 function Rating({ value }: { value: number }) {
   return (
     <div className="flex gap-[3px]">
@@ -251,124 +179,6 @@ function Rating({ value }: { value: number }) {
           )}
         />
       ))}
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  caption,
-  link,
-  onLinkClick,
-  icon,
-  glow,
-  rgb,
-  featured,
-  info,
-  onInfoClick,
-  centerLink,
-  className,
-}: {
-  label: string;
-  value: string;
-  caption: React.ReactNode;
-  link?: string;
-  onLinkClick?: () => void;
-  icon: React.ReactNode;
-  glow: string;
-  /** Color de la tarjeta ("r, g, b"); sin esto queda violeta como siempre. */
-  rgb?: string;
-  featured?: boolean;
-  info?: string;
-  onInfoClick?: () => void;
-  /** El link va centrado en la tarjeta (Perdidos). */
-  centerLink?: boolean;
-  className?: string;
-}) {
-  const infoButton = info ? (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onInfoClick?.();
-      }}
-      className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/[0.06] text-[11px] font-semibold leading-none text-white/70 transition hover:text-violet-200 focus-visible:outline-none"
-      aria-label={`Información sobre ${label}`}
-    >
-      i
-    </button>
-  ) : null;
-  return (
-    <div
-      data-atencion={centerLink || undefined}
-      className={cn(
-        "segmento-cliente relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-2 sm:p-3.5 group transition-all hover:-translate-y-0.5 hover:border-white/20",
-        featured && "border-violet-400/35",
-        className,
-      )}
-      style={
-        rgb
-          ? {
-              background: `radial-gradient(110% 90% at 100% 0%, rgba(${rgb},.11), transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%), #0b0a14`,
-              borderColor: `rgba(${rgb},.32)`,
-            }
-          : { background: CARD_LUZ }
-      }
-    >
-      {centerLink && link && (
-        <div className="relative flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold leading-tight" style={{ color: rgb ? `rgb(${rgb})` : "#fff" }}>
-              {label}
-              {infoButton}
-            </div>
-            <div className="mt-1 text-2xl sm:text-[2rem] font-display font-medium leading-none tracking-tight">{value}</div>
-          </div>
-          <button
-            onClick={onLinkClick}
-            className="absolute inset-x-0 mx-auto inline-flex w-fit items-center gap-0.5 whitespace-nowrap text-[11px] sm:text-xs font-semibold"
-            style={rgb ? { color: `rgb(${rgb})` } : undefined}
-          >
-            {link} <ArrowRight className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-          </button>
-          <div className="shrink-0 opacity-80">{icon}</div>
-        </div>
-      )}
-      <div className={cn("relative flex flex-col gap-1 sm:gap-1.5", centerLink && link && "hidden")}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 text-[11px] sm:text-sm font-semibold leading-tight" style={{ color: rgb ? `rgb(${rgb})` : "#fff" }}>
-            {label === "2 meses o más" ? (
-              <>
-                <span className="sm:hidden">+ 2 meses</span>
-                <span className="hidden sm:inline">{label}</span>
-              </>
-            ) : (
-              label
-            )}
-          </div>
-          {infoButton}
-        </div>
-        <div className="flex items-end justify-between gap-2">
-          <div className="text-2xl sm:text-[2rem] font-display font-medium leading-none tracking-tight">
-            {value}
-          </div>
-          <div className="text-lg sm:text-xl opacity-80 shrink-0 [&_svg]:h-4 [&_svg]:w-4 sm:[&_svg]:h-5 sm:[&_svg]:w-5">{icon}</div>
-        </div>
-        {caption && <div className="text-[11px] text-muted-foreground leading-snug">{caption}</div>}
-        {link && (
-          <button
-            onClick={onLinkClick}
-            className={cn(
-              "inline-flex items-center gap-0.5 whitespace-nowrap text-[10px] sm:text-xs font-semibold text-violet-300 hover:text-violet-200 transition-colors",
-              centerLink ? "mt-1 self-center" : "mt-0.5 self-start",
-            )}
-            style={rgb ? { color: `rgb(${rgb})` } : undefined}
-          >
-            {link} <ArrowRight className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-          </button>
-        )}
-      </div>
     </div>
   );
 }
@@ -1595,7 +1405,7 @@ function ClientsPage() {
   const [segmentModal, setSegmentModal] = useState<{ title: string; clients: ClientListRow[]; loading?: boolean } | null>(
     null,
   );
-  const [metricInfo, setMetricInfo] = useState<ClientMetricInfo | null>(null);
+  const [verClasificaciones, setVerClasificaciones] = useState(false);
   const [acquisitionModalOpen, setAcquisitionModalOpen] = useState(false);
   const [acquisitionRange, setAcquisitionRange] = useState<DateRange>(() => {
     const to = new Date();
@@ -1612,7 +1422,7 @@ function ClientsPage() {
   // scrolleado es lo que corre el header/botón Cerrar fuera de vista hasta
   // hacer scroll. Un solo lock combinado alcanza (el hook ya soporta que
   // más de un llamador lo pida a la vez, ver use-body-scroll-lock.ts).
-  useBodyScrollLock(acquisitionModalOpen || Boolean(metricInfo) || Boolean(segmentModal));
+  useBodyScrollLock(acquisitionModalOpen || verClasificaciones || Boolean(segmentModal));
   const acquisitionScrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     acquisitionScrollRef.current?.scrollTo(0, 0);
@@ -1651,6 +1461,8 @@ function ClientsPage() {
   );
   const genericos = grupos?.genericos;
   const total = Math.max(0, (pageData?.pages?.[0]?.total ?? 0) - (genericos?.size ?? 0));
+  // Registrados: todos los clientes (sin las fichas genéricas), sin importar la búsqueda.
+  const registrados = grupos ? [...grupos.porCliente.keys()].filter((id) => !grupos.genericos.has(id)).length : null;
 
   // Ya no se auto-selecciona el primer cliente de la lista al cargar: el
   // detalle ahora es un modal (ver ClientDetailModal más abajo), y un modal
@@ -1801,112 +1613,58 @@ function ClientsPage() {
   return (
     <AppShell>
       <div className="app-premium-shell">
-        <div className="pointer-events-none absolute left-1/2 top-[-120px] z-[-1] h-[620px] w-screen -translate-x-1/2 bg-[radial-gradient(circle_at_17%_4%,rgb(139_92_246_/_0.34),transparent_38%),radial-gradient(circle_at_76%_0%,rgb(79_125_255_/_0.30),transparent_36%),radial-gradient(circle_at_46%_96%,rgb(255_123_229_/_0.14),transparent_50%)] blur-[16px]" />
-        {/* Mobile: sin altura fija ni overflow-hidden — la página scrollea
-            de forma natural (AppShell ya deja lugar para el nav inferior con
-            pb-[4rem+safe-area] en <main>). Sumamos 40px más acá para que la
-            última tarjeta quede claramente despegada del nav, sin duplicar
-            el safe-area-inset-bottom que ya aplica AppShell. Total ~104–138px
-            según el dispositivo. Desktop (lg+): layout de panes fijo, sin
-            cambios. */}
-        <div className="lg:h-[calc(100dvh-92px)] lg:overflow-hidden animate-fade-up flex flex-col gap-3 pb-10 lg:pb-0">
-          {/* KPI cards — siempre arriba, fuera de cualquier scroll.
-              Mobile: VIP+Activos / Nuevos+Inactivos / Perdidos a pantalla
-              completa (destacado, misma altura que el resto — ver StatCard
-              featured). Desktop (sm+): sin cambios, grilla pareja de 5. */}
-          <div className="grid shrink-0 grid-cols-4 gap-2 sm:gap-3">
-            {ORDEN_TARJETAS.map((k) => GRUPOS_CLIENTE.find((x) => x.key === k)!).map((g) => (
-              <StatCard
-                key={g.key}
-                className={g.key === "perdido" ? "col-span-4" : undefined}
-                centerLink={g.key === "perdido"}
-                label={g.label}
-                value={String(grupos?.counts[g.key] ?? 0)}
-                caption={null}
-                icon={g.key === "semanal" ? <Crown className="h-5 w-5" style={{ color: `rgb(${g.rgb})` }} /> : g.key === "perdido" ? <AlertTriangle className="h-5 w-5" style={{ color: `rgb(${g.rgb})` }} /> : <Users className="h-5 w-5" style={{ color: `rgba(${g.rgb},.8)` }} />}
-                glow={g.glow}
-                rgb={g.rgb}
-                featured={g.key === "semanal" || g.key === "perdido"}
-                info={g.label}
-                onInfoClick={() => setMetricInfo({ title: g.label, description: g.regla, bullets: [] })}
-                link={g.key === "perdido" ? "Reconquistar" : "Ver todos"}
-                onLinkClick={() => showGroup(g.label, g.key)}
-              />
-            ))}
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <button
-              onClick={() => setAcquisitionModalOpen(true)}
-              className="h-11 flex-1 sm:flex-none px-5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 bg-white/[0.04] border border-white/10 hover:bg-white/10 transition"
-            >
-              <Megaphone className="h-4 w-4 text-violet-300" />
-              Cómo nos conocieron
-            </button>
-          </div>
-        <div className="min-h-0 flex-1">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 flex min-h-0 lg:h-full flex-col gap-3 sm:gap-4 lg:overflow-hidden" style={{ background: CARD_LUZ }}>
+        {/* Celular: la página se desplaza de forma natural (AppShell ya deja lugar para la barra inferior).
+            Computadora (lg+): el listado se desplaza dentro de su panel. */}
+        <div className="lg:h-[calc(100dvh-92px)] lg:overflow-hidden animate-fade-up flex flex-col gap-3 pb-2 lg:pb-0">
+          <ResumenClientes
+            registrados={registrados}
+            counts={grupos?.counts ?? {}}
+            seleccionado={GRUPOS_CLIENTE.find((g) => g.label === segmentModal?.title)?.key ?? null}
+            onGrupo={showGroup}
+            onInfo={() => setVerClasificaciones(true)}
+            onOrigen={() => setAcquisitionModalOpen(true)}
+          />
+          <div className="flex min-h-0 flex-col gap-2 lg:flex-1 lg:overflow-hidden">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="cj-suave pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por nombre, teléfono, servicio…"
-                className="h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] pl-9 pr-3 text-sm focus:outline-none focus:border-violet-400/50"
+                placeholder="Buscar clientes…"
+                aria-label="Buscar por nombre, teléfono o servicio"
+                className="cj-tarjeta cj-texto h-12 w-full rounded-2xl! pl-10 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-violet-400/50"
               />
             </div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{total} cliente{total === 1 ? "" : "s"}</span>
-              <div className="flex items-center gap-2">
-                <span>Ordenar:</span>
+            <div className="flex items-center justify-between gap-3 px-1">
+              <span className="cj-suave text-sm tabular-nums">{total} cliente{total === 1 ? "" : "s"}</span>
+              <label className="cj-tarjeta relative flex h-11 items-center gap-2 rounded-full! pl-3.5 pr-2.5">
+                <ArrowDownWideNarrow className="cj-violeta size-4 shrink-0" />
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value as typeof sort)}
-                  className="rounded-md bg-white/5 ring-1 ring-white/10 px-2 py-1 text-foreground"
+                  aria-label="Ordenar clientes"
+                  className="cj-texto appearance-none bg-transparent pr-6 text-sm font-semibold focus:outline-none"
                 >
-                  <option value="gasto">Mayor gasto</option>
-                  <option value="recientes">Recientes</option>
-                  <option value="nombre">Nombre</option>
+                  <option value="gasto" className="text-black">Mayor gasto</option>
+                  <option value="recientes" className="text-black">Recientes</option>
+                  <option value="nombre" className="text-black">Nombre</option>
                 </select>
-              </div>
+                <ChevronDown className="cj-suave pointer-events-none absolute right-3 size-4" />
+              </label>
             </div>
-            <div className="lg:flex-1 lg:overflow-y-auto pr-1 -mr-1 space-y-2">
-              {filtered.map((c, i) => {
+            <div className="space-y-2 lg:flex-1 lg:overflow-y-auto">
+              {filtered.map((c) => {
+                const v = grupos?.porCliente.get(c.id)?.dias_visitas ?? c.visits;
                 return (
-                  <button
+                  <FilaCliente
                     key={c.id}
+                    nombre={c.name}
+                    detalle={`${v} ${v === 1 ? "visita" : "visitas"} · ${c.lastVisit ?? "sin visitas"}`}
+                    grupo={grupos?.porCliente.get(c.id)?.grupo}
+                    valor={Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent)}
+                    seleccionada={selected === c.id}
                     onClick={() => setSelected(c.id)}
-                    className={cn(
-                      "w-full flex items-center gap-3 rounded-2xl border p-3 transition text-left relative overflow-hidden",
-                      selected === c.id ? "border-violet-400/45" : "border-white/10 hover:border-white/20",
-                    )}
-                    style={{ background: CARD_LUZ }}
-                  >
-                    <div
-                      className={cn(
-                        "h-11 w-11 rounded-full grid place-items-center text-sm font-semibold bg-gradient-to-br ring-1",
-                        avatarTints[i % avatarTints.length],
-                      )}
-                    >
-                      <UserRound className="h-5 w-5 opacity-80" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-sm font-semibold text-white truncate">{c.name}</div>
-                        <div className="text-sm font-semibold tabular-nums">
-                          ${Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent).toLocaleString("es-AR")}
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-muted-foreground truncate">
-                        {(() => {
-                          const v = grupos?.porCliente.get(c.id)?.dias_visitas ?? c.visits;
-                          return `${v} ${v === 1 ? "visita" : "visitas"}`;
-                        })()} · {c.lastVisit ?? "sin visitas"}
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-1.5">
-                        <GrupoBadge grupo={grupos?.porCliente.get(c.id)?.grupo} />
-                      </div>
-                    </div>
-                  </button>
+                  />
                 );
               })}
               {isLoading && (
@@ -1918,35 +1676,34 @@ function ClientsPage() {
                 <div className="flex flex-col items-center gap-2 py-14 text-center">
                   {debouncedQuery ? (
                     <>
-                      <Search className="h-6 w-6 text-muted-foreground/50" />
-                      <div className="text-sm text-muted-foreground">
-                        Sin resultados para “{debouncedQuery}”.
-                      </div>
+                      <Search className="cj-suave h-6 w-6" />
+                      <div className="cj-suave text-sm">Sin resultados para “{debouncedQuery}”.</div>
                     </>
                   ) : (
                     <>
-                      <UserRound className="h-7 w-7 text-muted-foreground/50" />
-                      <div className="text-sm font-medium text-white/80">Todavía no tenés clientes</div>
-                      <div className="max-w-[220px] text-xs text-muted-foreground">
-                        Se van a ir sumando solos con las ventas y las reservas.
-                      </div>
+                      <UserRound className="cj-suave h-7 w-7" />
+                      <div className="cj-texto text-sm font-medium">Todavía no tenés clientes</div>
+                      <div className="cj-suave max-w-[220px] text-xs">Se van a ir sumando solos con las ventas y las reservas.</div>
                     </>
                   )}
                 </div>
               )}
               {!isLoading && hasNextPage && (
-                <button
-                  onClick={() => fetchNextPage()}
-                  disabled={isFetchingNextPage}
-                  className="w-full mt-2 rounded-xl bg-white/5 ring-1 ring-white/10 py-2.5 text-sm hover:bg-white/[0.08] transition disabled:opacity-50"
-                >
-                  {isFetchingNextPage ? "Cargando…" : `Cargar más (${clients.length} de ${total})`}
-                </button>
+                <div className="space-y-2 pt-1">
+                  <p className="cj-suave text-center text-[13px] tabular-nums">Mostrando {filtered.length} de {total} clientes</p>
+                  <button
+                    type="button"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                    className="cj-tarjeta cj-texto h-12 w-full touch-manipulation rounded-2xl! text-[15px] font-semibold disabled:opacity-50"
+                  >
+                    {isFetchingNextPage ? "Cargando…" : "Cargar más clientes"}
+                  </button>
+                </div>
               )}
             </div>
           </div>
         </div>
-      </div>
 
       {/* Detalle del cliente: modal superpuesto, no contenido normal de la
           página. Portal a document.body + useBodyScrollLock — mismo motivo
@@ -2075,18 +1832,16 @@ function ClientsPage() {
         </VentanaClippr>
       )}
 
-      {metricInfo && (
-        <VentanaClippr titulo={metricInfo.title} onClose={() => setMetricInfo(null)} ancho="max-w-md">
-          <p className="text-sm leading-relaxed text-white/70">{metricInfo.description}</p>
-          {metricInfo.bullets.length > 0 && (
-            <div className="space-y-2">
-              {metricInfo.bullets.map((point) => (
-                <div key={point} className="rounded-2xl border border-white/10 px-3 py-2.5 text-sm text-white/80" style={{ background: CARD_LUZ }}>
-                  {point}
-                </div>
-              ))}
-            </div>
-          )}
+      {verClasificaciones && (
+        <VentanaClippr titulo="Cómo se clasifican" onClose={() => setVerClasificaciones(false)} ancho="max-w-md">
+          <div className="space-y-2">
+            {GRUPOS_CLIENTE.map((g) => (
+              <div key={g.key} className="cj-tarjeta rounded-2xl! px-3.5 py-3">
+                <div className="cli-color text-sm font-bold" style={{ "--cli": g.rgb } as CSSProperties}>{g.label}</div>
+                <p className="cj-suave mt-0.5 text-sm leading-relaxed">{g.regla}</p>
+              </div>
+            ))}
+          </div>
         </VentanaClippr>
       )}
 
@@ -2095,19 +1850,12 @@ function ClientsPage() {
           className="fixed inset-0 z-[300] flex items-start sm:items-center justify-center bg-black/75 backdrop-blur-sm p-4"
           style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
         >
-          <div
-            className="flex w-full max-w-xl max-h-[calc(100dvh-2rem)] flex-col rounded-[28px] border border-violet-400/45 bg-[#08070f] overflow-hidden"
-            style={{
-              boxShadow: "0 0 0 1px rgba(139,92,246,.35), 0 30px 90px -20px rgba(0,0,0,.9), 0 0 60px -18px rgba(139,92,246,.55)",
-              backgroundImage:
-                "radial-gradient(120% 45% at 85% 0%, rgba(79,125,255,.20), transparent 60%), radial-gradient(110% 50% at 0% 100%, rgba(139,92,246,.22), transparent 62%)",
-            }}
-          >
-            <div className="shrink-0 flex items-center justify-between p-5 border-b border-white/5">
-              <div className="text-base font-semibold text-white">{segmentModal.title}</div>
+          <div className="cj-hoja cj-linea flex w-full max-w-xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[28px] border">
+            <div className="cj-linea shrink-0 flex items-center justify-between border-b p-4">
+              <h2 className="cj-texto text-lg font-bold">{segmentModal.title}</h2>
               <button
                 onClick={() => setSegmentModal(null)}
-                className="h-10 rounded-full border border-white/10 bg-white/[0.04] px-5 text-sm font-semibold text-white"
+                className="cj-tarjeta cj-texto h-11 touch-manipulation rounded-full! px-5 text-sm font-semibold"
               >
                 Cerrar
               </button>
@@ -2120,18 +1868,13 @@ function ClientsPage() {
               });
               if (cuenta.size === 0) return null;
               const orden = Array.from(cuenta.entries()).sort((x, y) => (x[0] === "cualquiera" ? 1 : y[0] === "cualquiera" ? -1 : y[1] - x[1]));
-              const chip = (activo: boolean) =>
-                cn(
-                  "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                  activo ? "border-violet-400/60 bg-violet-500/20 text-white" : "border-white/10 bg-white/[0.04] text-white/70",
-                );
               return (
-                <div className="shrink-0 flex gap-2 overflow-x-auto px-4 py-3 border-b border-white/5">
-                  <button type="button" onClick={() => setFiltroBarbero(null)} className={chip(filtroBarbero === null)}>
+                <div className="cj-linea shrink-0 flex gap-2 overflow-x-auto border-b px-4 py-2.5">
+                  <button type="button" aria-pressed={filtroBarbero === null} onClick={() => setFiltroBarbero(null)} className="cj-chip cj-linea border">
                     Todos {segmentModal.clients.length}
                   </button>
                   {orden.map(([id, n]) => (
-                    <button key={id} type="button" onClick={() => setFiltroBarbero(filtroBarbero === id ? null : id)} className={chip(filtroBarbero === id)}>
+                    <button key={id} type="button" aria-pressed={filtroBarbero === id} onClick={() => setFiltroBarbero(filtroBarbero === id ? null : id)} className="cj-chip cj-linea border">
                       {id === "cualquiera" ? "Con cualquiera" : barberos?.nombres.get(id) ?? "Sin nombre"} {n}
                     </button>
                   ))}
@@ -2140,39 +1883,34 @@ function ClientsPage() {
             })()}
             <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
               {segmentModal.loading ? (
-                <div className="p-8 text-center text-sm text-muted-foreground animate-pulse">
+                <div className="cj-suave animate-pulse p-8 text-center text-sm">
                   Cargando clientes…
                 </div>
               ) : segmentModal.clients.length === 0 ? (
-                <div className="p-8 text-center text-sm text-muted-foreground">
+                <div className="cj-suave p-8 text-center text-sm">
                   No hay clientes en este grupo.
                 </div>
               ) : (
                 segmentModal.clients
                   .filter((c) => !filtroBarbero || barberoPrincipal(barberos?.info.get(c.id)) === filtroBarbero)
                   .map((c) => (
-                  <button
+                  <FilaCliente
                     key={c.id}
+                    nombre={c.name}
+                    detalle={`${c.phone || "sin teléfono"} · ${c.lastVisit || "sin visitas"}`}
+                    grupo={grupos?.porCliente.get(c.id)?.grupo}
+                    valor={Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent)}
                     onClick={() => {
                       setSelected(c.id);
                       setSegmentModal(null);
                     }}
-                    className="w-full flex items-center justify-between rounded-2xl border border-white/10 p-3 text-left hover:border-white/20"
-                    style={{ background: CARD_LUZ }}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-white">{c.name}</div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {c.phone || "sin teléfono"} · {c.lastVisit || "sin visitas"}
-                      </div>
-                      {barberos ? (
-                        <div className="mt-1.5">
-                          <EtiquetaBarbero info={barberos.info.get(c.id)} nombres={barberos.nombres} permitirVip={grupoPermiteVip(grupos?.porCliente.get(c.id)?.grupo)} />
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="shrink-0 pl-3 text-sm font-semibold">${Number(grupos?.porCliente.get(c.id)?.gasto ?? c.spent).toLocaleString("es-AR")}</div>
-                  </button>
+                    {barberos ? (
+                      <span className="mt-1 block">
+                        <EtiquetaBarbero info={barberos.info.get(c.id)} nombres={barberos.nombres} permitirVip={grupoPermiteVip(grupos?.porCliente.get(c.id)?.grupo)} />
+                      </span>
+                    ) : null}
+                  </FilaCliente>
                 ))
               )}
             </div>

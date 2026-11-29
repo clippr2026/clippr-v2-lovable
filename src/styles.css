@@ -1372,16 +1372,6 @@ html.modo-claro .estado-chip[data-cero="true"][style*="--estado:"] { color: #8a8
 html.modo-claro .estado-chip[data-cero="true"][style*="--estado:"]::after { opacity: 0.35; }
 html.modo-claro .estado-chip[data-cero="true"] :is(.font-semibold, .font-bold) { font-weight: 500; }
 
-/* Clientes: tarjetas de grupos blancas, números oscuros; el acento queda para los que requieren atención. */
-html.modo-claro .segmento-cliente {
-  background: #ffffff !important;
-  border-color: #e4e2ee !important;
-  box-shadow: 0 1px 2px rgb(23 23 43 / 0.04);
-}
-html.modo-claro .segmento-cliente [style*="color"] { color: #17172b !important; }
-html.modo-claro .segmento-cliente[data-atencion="true"] { border-color: #f3c4cf !important; }
-html.modo-claro .segmento-cliente[data-atencion="true"] [style*="color"] { color: #be123c !important; }
-
 /* Caja: señas y saldos pendientes en tarjetas blancas; el color queda en el ícono o el importe
    y la acción ("Revisar", "Cerrar", "Ver") se ve como botón. */
 html.modo-claro .aviso-caja,
@@ -1925,6 +1915,12 @@ html.modo-claro .cj-hoja { background: #f4f5f9 !important; }
 html.modo-claro .cj-ganancia { background: #ecfdf5; border-color: #a7e3c8; }
 html.modo-claro .cj-perdida { background: #fff1f2; border-color: #f7c2ca; }
 html.modo-claro .cj-azul { color: #1d4ed8 !important; }
+/* Clientes: cada clasificación conserva su color; en modo claro se oscurece para que se lea sobre blanco. */
+.cli-color { color: rgb(var(--cli)); }
+html.modo-claro .cli-color { color: color-mix(in srgb, rgb(var(--cli)) 52%, #000) !important; }
+.cli-tarjeta[aria-pressed="true"] { border-color: rgb(var(--cli)); background: #221c3a; }
+html.modo-claro .cli-tarjeta[aria-pressed="true"] { border-color: color-mix(in srgb, rgb(var(--cli)) 70%, #000); background: #ede9fe; }
+.cli-fila[aria-current="true"] { border-color: rgba(167, 139, 250, 0.55); }
 /* Tarjeta destacada del Simulador de precios (Diagnóstico). */
 .cj-simulador { background: #1d1633; border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 20px; }
 .cj-simulador-icono { background: rgba(124, 58, 237, 0.28); }
