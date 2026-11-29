@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, unidadesCobradas } from "./simulador-precios";
+import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion, siguientePaso, unidadesCobradas } from "./simulador-precios";
 import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "./service-pricing";
 
 const servicio = { id: "s", price: 20000, duration_min: 45, cash_discount: 10 };
@@ -85,7 +85,8 @@ describe("riesgo estimado", () => {
   });
   it("con pocas ventas no da un nivel de riesgo", () => {
     expect(r({ ventas: 3 }).riesgo).toBe("Sin datos suficientes");
-    expect(recomendacion({ servicio: "Barba", ventas: 3, aumento: 1000, pctAumento: 5.7, riesgo: "Sin datos suficientes", equilibrio: 0 })).toContain("poco para estimar");
+    expect(siguientePaso("Sin datos suficientes")).toContain("al menos 10 ventas");
+    expect(recomendacion({ servicio: "Barba", ventas: 3, aumento: 1000, equilibrio: 0 })).toContain("una sola venta");
   });
   it("sin aumento no hay riesgo", () => {
     expect(r({ aumento: 0, pctAumento: 0, seFueronPorPrecio: 2 }).riesgo).toBe("Sin aumento");

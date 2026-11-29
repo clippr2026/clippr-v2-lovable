@@ -160,15 +160,9 @@ export function estimarRiesgo(i: {
     factores.push(`${i.seFueronPorPrecio === 1 ? "1 cliente se fue" : `${i.seFueronPorPrecio} clientes se fueron`} por el precio`);
   }
   if (i.ocupacionAtendida != null) {
-    if (i.ocupacionAtendida >= 70) {
-      pts -= 1;
-      factores.push(`demanda alta: quienes lo hacen están al ${i.ocupacionAtendida}%`);
-    } else if (i.ocupacionAtendida < 40) {
-      pts += 1;
-      factores.push(`quienes lo hacen tienen lugar (${i.ocupacionAtendida}%)`);
-    } else {
-      factores.push(`quienes lo hacen están al ${i.ocupacionAtendida}%`);
-    }
+    if (i.ocupacionAtendida >= 70) pts -= 1;
+    else if (i.ocupacionAtendida < 40) pts += 1;
+    factores.push(`ocupación de los profesionales que realizan este servicio: ${i.ocupacionAtendida}%`);
   }
   if (i.ventas < VENTAS_MINIMAS_RIESGO) return { riesgo: "Sin datos suficientes", factores };
   let riesgo: NivelRiesgo = pts <= 1 ? "Bajo" : pts <= 3 ? "Medio" : "Alto";
@@ -177,17 +171,18 @@ export function estimarRiesgo(i: {
   return { riesgo, factores };
 }
 
-/** Texto de la recomendación, sin presentar la estimación como una certeza. */
-export function recomendacion(i: { servicio: string; ventas: number; aumento: number; pctAumento: number; riesgo: NivelRiesgo; equilibrio: number }): string {
+/** Texto breve de la recomendación, sin presentar la estimación como una certeza. */
+export function recomendacion(i: { servicio: string; ventas: number; aumento: number; equilibrio: number }): string {
   if (i.ventas <= 0) return `No hay ventas de ${i.servicio} en los últimos 30 días: todavía no se puede estimar.`;
   if (i.aumento <= 0) return "Elegí un aumento para ver cuánto podrías ganar.";
-  const margen =
-    i.equilibrio > 0
-      ? `no ganás menos que hoy mientras no se pierdan más de ${i.equilibrio} ${i.equilibrio === 1 ? "venta" : "ventas"} al mes`
-      : "con una sola venta menos ya ganarías menos que hoy";
-  if (i.riesgo === "Sin datos suficientes") {
-    return `Hay solo ${i.ventas} ${i.ventas === 1 ? "venta" : "ventas"} en el período, poco para estimar cómo responderán los clientes. Según la cuenta, ${margen}. Revisalo después de un mes.`;
-  }
-  if (i.riesgo === "Alto") return `Un aumento de ${i.pctAumento.toFixed(0)}% de una vez es grande. Conviene uno menor o en dos etapas; ${margen}.`;
-  return `Con ${i.ventas} ventas al mes, ${margen}.${i.riesgo === "Medio" ? " Subilo y controlá las ventas durante un mes." : ""}`;
+  return i.equilibrio > 0
+    ? "Con este aumento podrías mantener o mejorar tu resultado después de comisiones, aunque vendas un poco menos."
+    : "Con este aumento, perder una sola venta ya dejaría tu resultado por debajo del actual.";
+}
+
+/** Qué hacer según el riesgo estimado. */
+export function siguientePaso(riesgo: NivelRiesgo): string {
+  if (riesgo === "Alto") return "Considerá un aumento menor o hacerlo en dos etapas.";
+  if (riesgo === "Sin datos suficientes") return `Hacen falta al menos ${VENTAS_MINIMAS_RIESGO} ventas en el período para estimarlo.`;
+  return "Considerá aplicar el aumento y controlar las ventas durante los próximos 30 días.";
 }
