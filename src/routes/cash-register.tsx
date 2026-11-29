@@ -9639,7 +9639,6 @@ function CierreDetalleView({
   const saldoDe = (p: any) => Math.max(0, Number(p.monto ?? 0) - Number(p.cobrado ?? 0));
   const totalPendiente = pendientes.reduce((s, p) => s + saldoDe(p), 0);
   const adelantado = totalesDeAdelantos(adelantos);
-  const profesionalesDelDia = new Set(cobros.map((p: any) => p.profesional).filter(Boolean)).size;
   const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
   const lista = (fijo?: DetalleFiltro) => (
     <CierreMovimientosDetalleList
@@ -9720,13 +9719,6 @@ function CierreDetalleView({
               Icono={Package}
             >
               {lista("productos")}
-            </SeccionJornada>
-            <SeccionJornada
-              titulo="Facturación por profesional"
-              detalle={cuantos(profesionalesDelDia, "profesional", "profesionales")}
-              Icono={Users}
-            >
-              <FacturacionDelDia cobros={cobros} />
             </SeccionJornada>
             <SeccionJornada
               titulo="Pagos pendientes"
@@ -9843,41 +9835,6 @@ function CierreDetalleView({
           }}
         />
       )}
-    </div>
-  );
-}
-
-// Cuánto facturó cada profesional en el día (servicios y productos, sin propinas), con filtro por medio.
-function FacturacionDelDia({ cobros }: { cobros: any[] }) {
-  const [medio, setMedio] = React.useState("todos");
-  const mapa = new Map<string, { total: number; n: number }>();
-  for (const p of cobros) {
-    if (!p.profesional) continue;
-    const { monto, incluido } = montoParaMedio(Number(p.monto ?? 0), Number(p.propina ?? 0), p.metodo, p.splits, medio);
-    if (!incluido) continue;
-    const x = mapa.get(p.profesional) ?? { total: 0, n: 0 };
-    mapa.set(p.profesional, { total: x.total + monto, n: x.n + 1 });
-  }
-  return (
-    <div className="space-y-2">
-      <ClipprFiltroSelect
-        ariaLabel="Medio de pago"
-        value={medio}
-        onChange={setMedio}
-        options={[{ value: "todos", label: "Todos los medios" }, ...ACTIVE_PAY_METHODS.map((m) => ({ value: m.id, label: m.label }))]}
-      />
-      <FilasJornada
-        vacio="Sin facturación."
-        filas={Array.from(mapa.entries())
-          .sort((a, b) => b[1].total - a[1].total)
-          .map(([nombreProf, v]) => ({
-            id: nombreProf,
-            titulo: nombreProf,
-            detalle: `${v.n} ${v.n === 1 ? "cobro" : "cobros"}`,
-            monto: `$${Math.round(v.total).toLocaleString("es-AR")}`,
-            claseMonto: "cj-verde",
-          }))}
-      />
     </div>
   );
 }
