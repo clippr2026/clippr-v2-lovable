@@ -1,10 +1,10 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Clock } from "lucide-react";
+import { ChevronDown, Clock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
-import { PantallaCompleta } from "@/components/liquidaciones/pantalla-completa";
+import { cn } from "@/lib/utils";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
@@ -54,48 +54,48 @@ export function PendientesDeCobro() {
   const deudas = data ?? [];
   if (deudas.length === 0) return null;
   const total = deudas.reduce((s, d) => s + d.saldo, 0);
+  // Se despliega en el mismo lugar, sin abrir otra pantalla: no bloquea el resto de la app.
   return (
-    <>
-      <button type="button" onClick={() => setAbierto(true)} className="cj-tarjeta block w-full touch-manipulation px-4 py-3 text-left transition active:scale-[0.99]">
+    <div className="cj-tarjeta overflow-hidden">
+      <button type="button" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)} className="block w-full touch-manipulation px-4 py-3 text-left">
         <span className="flex items-center gap-2.5">
           <Clock className="cj-amarillo size-5 shrink-0" />
           <span className="cj-texto flex-1 text-[15px] font-semibold">Pendiente de cobro</span>
           <span className="cj-amarillo whitespace-nowrap text-lg font-bold tabular-nums">{money(total)}</span>
         </span>
         <span className="cj-suave mt-2 flex items-center justify-between text-[13px] font-semibold">
-          Ver detalle
-          <ChevronRight className="cj-violeta size-4" />
+          {abierto ? "Ocultar detalle" : "Ver detalle"}
+          <ChevronDown className={cn("cj-violeta size-4 transition-transform", abierto && "rotate-180")} />
         </span>
       </button>
       {abierto && (
-        <PantallaCompleta titulo="Pendiente de cobro" subtitulo={`${money(total)} · suma cuando se cobre`} onVolver={() => setAbierto(false)}>
-          <div className="space-y-2">
-            {deudas.map((d) => (
-              <div key={d.id} className="cj-tarjeta flex items-start justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="cj-texto truncate text-[15px] font-semibold">{d.client_name || "Cliente"}</div>
-                  <div className="cj-suave text-[12.5px]">
-                    {[
-                      new Date(d.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }),
-                      d.profesional,
-                      d.service_name,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                  {Number(d.collected_amount ?? 0) > 0 && (
-                    <div className="cj-suave text-[12.5px]">Abonó {money(Number(d.collected_amount))} de {money(Number(d.total ?? 0))}</div>
-                  )}
+        <div className="cj-linea border-t px-4 pb-4">
+          {deudas.map((d) => (
+            <div key={d.id} className="cj-linea flex items-start justify-between gap-3 border-b py-3">
+              <div className="min-w-0">
+                <div className="cj-texto truncate text-sm font-semibold">{d.client_name || "Cliente"}</div>
+                <div className="cj-suave text-[12.5px]">
+                  {[
+                    new Date(d.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }),
+                    d.profesional,
+                    d.service_name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
-                <div className="cj-amarillo shrink-0 text-base font-bold tabular-nums">{money(d.saldo)}</div>
+                {Number(d.collected_amount ?? 0) > 0 && (
+                  <div className="cj-suave text-[12.5px]">Abonó {money(Number(d.collected_amount))} de {money(Number(d.total ?? 0))}</div>
+                )}
               </div>
-            ))}
-            <a href="/cash-register" className="fg-principal flex h-12 w-full items-center justify-center rounded-full text-sm font-bold">
-              Ir a Caja a cobrar
-            </a>
-          </div>
-        </PantallaCompleta>
+              <div className="cj-amarillo shrink-0 text-sm font-bold tabular-nums">{money(d.saldo)}</div>
+            </div>
+          ))}
+          <p className="cj-suave mt-3 text-[12.5px]">Suman en los resultados cuando se cobren.</p>
+          <a href="/cash-register" className="fg-principal mt-3 flex h-12 w-full items-center justify-center rounded-full text-sm font-bold">
+            Ir a Caja a cobrar
+          </a>
+        </div>
       )}
-    </>
+    </div>
   );
 }

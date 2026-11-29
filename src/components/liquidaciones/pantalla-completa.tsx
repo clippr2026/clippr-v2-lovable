@@ -24,7 +24,7 @@ export function PantallaCompleta({
   }, [onVolver]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={titulo} className="fg-encabezado fixed inset-0 z-50 flex justify-center">
+    <div role="dialog" aria-modal="true" aria-label={titulo} className="fg-encabezado pointer-events-auto fixed inset-0 z-50 flex justify-center">
       <div className="flex h-full w-full max-w-md flex-col">
         <div className="flex shrink-0 items-center gap-3 px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <button
