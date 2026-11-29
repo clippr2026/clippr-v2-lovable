@@ -178,7 +178,7 @@ describe("Detalle del mes", () => {
     const d = computeMonthlyDetail("2026-10", detailRaw(payments, { expenses }), perfOf(payments), []);
     expect(d.gastos.total).toBe(530000);
     expect(d.gastos.porTipo[0].label).toBe("Fijo");
-    expect(d.gastos.porOrigen.find((r) => r.label === "Fondos externos")?.value).toBe(500000);
+    expect(d.gastos.porOrigen.find((r) => r.label === "No descontado de caja")?.value).toBe(500000);
     expect(d.gastos.mayores[0].name).toBe("Alquiler");
     expect(d.gastos.porCategoria).toHaveLength(1);
   });

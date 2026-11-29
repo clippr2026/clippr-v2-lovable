@@ -466,8 +466,8 @@ function CollectForm({
         <div className="grid grid-cols-2 gap-1.5">
           {(
             [
-              ["caja", "Caja"],
-              ["externo", "Fondos externos"],
+              ["caja", "Ingresa a caja"],
+              ["externo", "No ingresa a caja"],
             ] as const
           ).map(([id, label]) => (
             <button

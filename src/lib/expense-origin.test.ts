@@ -90,9 +90,9 @@ describe("Gastos: tipos, etiquetas y formulario", () => {
     expect(expenseKindLabel(null, "Insumos")).toBe("Insumos");
     expect(expenseKindLabel("marketing")).toBe("Marketing");
     expect(expenseKindLabel(null, null)).toBe("—");
-    expect(expenseOriginLabel("otros")).toBe("Fondos externos");
-    expect(expenseOriginLabel("caja")).toBe("Caja del día");
-    expect(expenseOriginLabel(null)).toBe("Caja del día (anterior)");
+    expect(expenseOriginLabel("otros")).toBe("No descontado de caja");
+    expect(expenseOriginLabel("caja")).toBe("Descontado de caja");
+    expect(expenseOriginLabel(null)).toBe("Descontado de caja (anterior)");
   });
 
   it("el formulario guarda tipo, nombre, origen y medio, en el orden pedido, sin las categorías viejas", () => {
@@ -119,7 +119,7 @@ describe("Gastos: tipos, etiquetas y formulario", () => {
   it("Movimientos y el detalle del cierre muestran nombre, tipo y origen; hay filtro por origen", () => {
     const src = readSrc("src/routes/cash-register.tsx");
     expect(src).toContain("expenseKindLabel(e.type, e.category)");
-    expect(src).toContain("Gastos: Fondos externos");
+    expect(src).toContain("Gastos: no descontados de caja");
     expect(src).toContain("expenseKindLabel(g.tipo, g.categoria)");
   });
 

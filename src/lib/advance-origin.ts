@@ -10,8 +10,8 @@
 export type AdvanceFundsSource = "caja" | "externo";
 
 export function advanceOriginLabel(source: string | null | undefined): string {
-  if (source === "externo") return "Fondos externos";
-  if (source === "caja") return "Caja del día";
+  if (source === "externo") return "No descontado de caja";
+  if (source === "caja") return "Descontado de caja";
   return "Anterior (sin origen)";
 }
 

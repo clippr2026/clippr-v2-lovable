@@ -5277,7 +5277,7 @@ function ProfesionalesTab({
       }
       if (liquidarFunds === "caja") {
         if (cajaCerrada) {
-          toast.error("La caja del día está cerrada: el pago solo puede salir de fondos externos");
+          toast.error("La caja del día está cerrada: el pago no se puede descontar de caja");
           return;
         }
         if (cajaDisponible) {
@@ -6984,7 +6984,7 @@ function NuevoGastoTab({
     if (error) return toast.error("Error guardando gasto: " + error.message);
     toast.success(
       form.source === "otros"
-        ? "✓ Gasto registrado con Fondos externos (no descuenta de la caja)"
+        ? "✓ Gasto registrado sin descontar de caja"
         : "✓ Gasto registrado",
     );
     window.dispatchEvent(new CustomEvent("clippr:gasto-guardado"));
@@ -7561,7 +7561,7 @@ function CierreMovimientosDetalleList({
         hora: g.hora,
         cliente: "Gasto",
         profesional: null,
-        concepto: `${g.nombre ?? "Gasto"} · ${expenseKindLabel(g.tipo, g.categoria)}${expenseAffectsCaja(g.origen) ? "" : " · Fondos externos"}`,
+        concepto: `${g.nombre ?? "Gasto"} · ${expenseKindLabel(g.tipo, g.categoria)}${expenseAffectsCaja(g.origen) ? "" : " · No descontado de caja"}`,
         cobrado: Number(g.monto ?? 0),
         signo: "-",
         metodo: g.metodo ?? "cash",
@@ -7594,7 +7594,7 @@ function CierreMovimientosDetalleList({
         hora: new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: ARG_TIME_ZONE }),
         cliente: "Adelanto",
         profesional: a.profesional,
-        concepto: `Adelanto · ${advanceOriginLabel(a.origen)}${advanceAffectsCaja(a.origen) ? "" : " · no descontado de la caja del día"}`,
+        concepto: `Adelanto · ${advanceOriginLabel(a.origen)}`,
         cobrado: Number(a.monto ?? 0),
         signo: "-",
         metodo,
@@ -7953,7 +7953,7 @@ function CierreMovimientosDetalleList({
                       <div>
                         {o.externo ? (
                           <span className="inline-flex rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-300/20">
-                            Fondos externos
+                            No descontado de caja
                           </span>
                         ) : o.splits ? (
                           <MetodoBadges metodo={o.metodo} splits={o.splits} />
@@ -8303,7 +8303,7 @@ function CierreMovimientosDetalleList({
                   {g.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{quien(g.usuario)} → Cargó</div>}
                   {!expenseAffectsCaja(g.origen) && (
                     <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">
-                      Fondos externos — no descontado de la caja del día
+                      No descontado de caja
                     </div>
                   )}
                 </div>
@@ -8319,7 +8319,7 @@ function CierreMovimientosDetalleList({
                   </div>
                   {!expenseAffectsCaja(g.origen) && (
                     <div className="mt-1 text-[11px] font-semibold text-amber-300">
-                      Fondos externos — no descontado de la caja del día
+                      No descontado de caja
                     </div>
                   )}
                 </div>
@@ -8425,9 +8425,6 @@ function CierreMovimientosDetalleList({
                       {advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)}
                     </span>
                   </div>
-                  {!advanceAffectsCaja(a.origen) && (
-                    <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">No descontado de la caja del día</div>
-                  )}
                 </div>
                 ) : (
                 <div key={a.id} className={cn("rounded-xl bg-black/22 px-3 py-2 text-xs", !advanceAffectsCaja(a.origen) && "opacity-70")}>
@@ -8439,7 +8436,6 @@ function CierreMovimientosDetalleList({
                     {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                     {" · "}
                     {advanceOriginLabel(a.origen)} · {advanceMethodLabel(a.medio)}
-                    {!advanceAffectsCaja(a.origen) && " · no descontado de la caja del día"}
                   </div>
                 </div>
                 )
@@ -8609,7 +8605,7 @@ function CierreAdelantosBlock({ adelantos }: { adelantos: CierreAdelantoDetalle[
       {externos.length > 0 && (
         <div className="space-y-1.5 opacity-70">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
-            Fondos externos — no descontados de la caja del día
+            No descontado de caja
           </div>
           {externos.map(fila)}
         </div>
@@ -9757,17 +9753,22 @@ function CierreDetalleView({
               Icono={HandCoins}
             >
               {adelantos.length > 0 && (
-                <dl className="cj-tarjeta mb-2 space-y-1 px-4 py-3 text-sm">
-                  {[
-                    ["Total registrado", adelantado.total],
-                    ["Descontado de la caja del día", adelantado.caja],
-                    ["Dinero externo", adelantado.externo],
-                  ].map(([etiqueta, monto]) => (
-                    <div key={etiqueta as string} className="flex justify-between gap-3">
-                      <dt className="cj-suave">{etiqueta}</dt>
-                      <dd className="cj-texto font-semibold tabular-nums">{money(monto as number)}</dd>
-                    </div>
-                  ))}
+                <dl className="cj-tarjeta mb-2 px-4 py-3 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="cj-suave">Total de adelantos</dt>
+                    <dd className="cj-texto font-bold tabular-nums">{money(adelantado.total)}</dd>
+                  </div>
+                  <div className="cj-linea mt-2 space-y-1 border-t pt-2">
+                    {[
+                      ["Descontado de caja", adelantado.caja],
+                      ["No descontado de caja", adelantado.externo],
+                    ].map(([etiqueta, monto]) => (
+                      <div key={etiqueta as string} className="flex justify-between gap-3">
+                        <dt className="cj-suave">{etiqueta}</dt>
+                        <dd className="cj-texto font-semibold tabular-nums">{money(monto as number)}</dd>
+                      </div>
+                    ))}
+                  </div>
                 </dl>
               )}
               <FilasJornada
@@ -9776,7 +9777,6 @@ function CierreDetalleView({
                   id: String(a.id),
                   titulo: a.profesional,
                   detalle: `${hora24(a.advancedAt)} hs · ${advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)} · ${advanceOriginLabel(a.origen)}`,
-                  nota: advanceAffectsCaja(a.origen) ? null : "No descontado de la caja del día",
                   monto: `-${money(a.monto)}`,
                   claseMonto: "cj-rojo",
                 }))}
@@ -12186,7 +12186,7 @@ function unifiedMovView(
     const concepto = String(e.name || e.note?.trim() || "").trim();
     const otros = !expenseAffectsCaja(e.funds_source);
     return {
-      typeLabel: otros ? "Gasto · Fondos externos" : "Gasto",
+      typeLabel: otros ? "Gasto · No descontado de caja" : "Gasto",
       fecha,
       hora,
       // "Cargó" — mismo verbo en pasado que el resto (Cobró/Ingresó/
@@ -12309,7 +12309,7 @@ function UnifiedMovRow({
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
           {view.servicio !== "—" && <span className="truncate text-white/60">{view.servicio}</span>}
           {externo && (
-            <span className="shrink-0 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-300/20">Fondos externos</span>
+            <span className="shrink-0 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-300/20">No descontado de caja</span>
           )}
           {view.nota && (
             <button
@@ -12451,7 +12451,7 @@ function UnifiedMovCardMobile({
             {view.servicio !== "—" && <span className="truncate text-[13px] text-white/60">{view.servicio}</span>}
             {externo && (
               <span className="shrink-0 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-300/20">
-                Fondos externos
+                No descontado de caja
               </span>
             )}
             {view.nota && (
@@ -12650,7 +12650,7 @@ function VentaPendienteRow({
         </span>
         {g.externo && (
           <span className="ml-1 inline-flex items-center rounded-full bg-violet-500/15 px-2 py-0.5 font-semibold text-violet-200 ring-1 ring-violet-300/25">
-            Fondos externos
+            No descontado de caja
           </span>
         )}
       </div>
@@ -12719,7 +12719,7 @@ function VentaPendienteCardMobile({
         )}
         {g.externo && (
           <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[12px] font-semibold text-violet-200 ring-1 ring-violet-300/25">
-            Fondos externos
+            No descontado de caja
           </span>
         )}
         <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] tabular-nums text-white/75 ring-1 ring-white/10">
@@ -13229,8 +13229,8 @@ function MovimientosUnificados({
                   className="h-10 w-full shrink-0 rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-3 text-sm text-white outline-none focus:ring-2 focus:ring-primary/50 sm:w-auto"
                 >
                   <option value="">Todos los movimientos</option>
-                  <option value="caja">Gastos: Caja del día</option>
-                  <option value="otros">Gastos: Fondos externos</option>
+                  <option value="caja">Gastos: descontados de caja</option>
+                  <option value="otros">Gastos: no descontados de caja</option>
                 </select>
               </div>
 

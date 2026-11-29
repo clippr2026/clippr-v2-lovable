@@ -96,7 +96,7 @@ export function DevolucionSenaForm({
         <div className="mb-1.5 text-sm font-semibold text-white">¿De dónde sale el dinero?</div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" disabled={busy || cajaCerrada === true} onClick={() => setOrigen("caja")} className={opcion(origen === "caja")}>
-            Caja del día
+            Descontar de caja
           </button>
           <button
             type="button"
@@ -107,12 +107,12 @@ export function DevolucionSenaForm({
             }}
             className={opcion(origen === "otros")}
           >
-            Fondos externos
+            No descontar de caja
           </button>
         </div>
         {cajaCerrada === true && (
           <p className="mt-1.5 text-[11px] leading-snug text-amber-200/90">
-            La caja de hoy ya está cerrada: no se puede descontar de ahí. Usá Fondos externos, o reabrí la caja de hoy.
+            La caja de hoy ya está cerrada: no se puede descontar de ahí. Elegí «No descontar de caja», o reabrí la caja de hoy.
           </p>
         )}
       </div>

@@ -85,8 +85,8 @@ describe("Origen del adelanto: cómo entra en el efectivo y el dinero en cuenta 
 
 describe("Origen del adelanto: textos y reglas de pantalla", () => {
   it("etiquetas de origen y medio", () => {
-    expect(advanceOriginLabel("caja")).toBe("Caja del día");
-    expect(advanceOriginLabel("externo")).toBe("Fondos externos");
+    expect(advanceOriginLabel("caja")).toBe("Descontado de caja");
+    expect(advanceOriginLabel("externo")).toBe("No descontado de caja");
     expect(advanceOriginLabel(null)).toBe("Anterior (sin origen)");
     expect(advanceMethodLabel("efectivo")).toBe("Efectivo");
     expect(advanceMethodLabel("transferencia")).toBe("Transferencia");

@@ -92,7 +92,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("liquidar", "Pagar al equipo", ["como liquido a un barbero", "pagar comisiones", "pagar las comisiones a los barberos", "pagar sueldos", "hacer la liquidacion", "cuanto le debo a un barbero"],
     "En Caja → Liquidaciones elegí el profesional, hasta qué fecha liquidar, sumá adicionales o deducciones y de dónde sale la plata. Antes hay que cerrar las cajas pendientes de ese período.", caja("profesionales", "Ir a Liquidaciones")),
   t("no-liquidar", "No me deja liquidar", ["no puedo hacer la liquidacion", "error al liquidar", "por que no me deja pagar comisiones"],
-    "Suele ser porque hay cajas sin cerrar dentro del período: cerralas y volvé a intentar. Si la caja de hoy ya está cerrada, el pago solo puede salir de fondos externos.", caja("cierres", "Ver cierres")),
+    "Suele ser porque hay cajas sin cerrar dentro del período: cerralas y volvé a intentar. Si la caja de hoy ya está cerrada, el pago se registra sin descontar de caja.", caja("cierres", "Ver cierres")),
   t("adelanto", "Dar un adelanto", ["un barbero pide adelanto", "cargar adelanto de sueldo", "prestamo a un empleado"],
     "En Caja → Liquidaciones elegí el profesional y registrá el adelanto, indicando de dónde sale y si es en efectivo o transferencia. Se descuenta en la liquidación.", caja("profesionales", "Ir a Liquidaciones")),
   t("comision", "Comisiones", ["como cambio el porcentaje de comision", "cuanto gana cada barbero", "configurar comision"],

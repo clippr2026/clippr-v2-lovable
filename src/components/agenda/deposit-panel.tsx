@@ -539,7 +539,7 @@ export function DepositPanel({
                 void run(
                   "refund_deposit_v1",
                   { p_deposit_id: dep.id, p_reason: d.motivo, p_funds_source: d.origen, p_method: d.medio },
-                  d.origen === "caja" ? "Seña devuelta. Quedó como gasto de hoy." : "Seña devuelta con fondos externos.",
+                  d.origen === "caja" ? "Seña devuelta. Quedó como gasto de hoy." : "Seña devuelta sin descontar de caja.",
                 );
               }}
             />

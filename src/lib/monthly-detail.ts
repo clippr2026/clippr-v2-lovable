@@ -614,7 +614,7 @@ export function computeMonthlyDetail(
     const amount = Number(e.amount ?? 0);
     gastosTotal += amount;
     add(gTipo, typeLabel[e.type ?? ""] ?? "Sin tipo", amount);
-    add(gOrigen, e.funds_source === "otros" ? "Fondos externos" : "Caja del día", amount);
+    add(gOrigen, e.funds_source === "otros" ? "No descontado de caja" : "Descontado de caja", amount);
     const med = norm(e.payment_method);
     add(gMedio, med.startsWith("efect") ? "Efectivo" : med ? "Transferencia / cuenta" : "Sin medio", amount);
     if ((e.category ?? "").trim()) add(gCat, (e.category ?? "").trim(), amount);
@@ -660,7 +660,7 @@ export function computeMonthlyDetail(
     } else {
       adelantosTotal += amount;
       cur.adel += amount;
-      add(advOrigen, a.funds_source === "externo" ? "Fondos externos" : a.funds_source === "caja" ? "Caja del día" : "Sin origen registrado", amount);
+      add(advOrigen, a.funds_source === "externo" ? "No descontado de caja" : a.funds_source === "caja" ? "Descontado de caja" : "Sin origen registrado", amount);
     }
     advByPro.set(a.professional_id ?? "", cur);
   }

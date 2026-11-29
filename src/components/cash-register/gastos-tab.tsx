@@ -298,7 +298,7 @@ export function GastosTab({ businessId, createOnly = false, onSaved, onCancel }:
                 <div className="text-[11px] text-muted-foreground">
                   {g.type ?? ""}
                   {g.payment_method ? ` · ${g.payment_method}` : ""}
-                  {g.funds_source === "otros" ? " · Fondos externos" : ""}
+                  {g.funds_source === "otros" ? " · No descontado de caja" : ""}
                 </div>
                 {g.note && <div className="text-[11px] text-muted-foreground/70">{g.note}</div>}
               </div>

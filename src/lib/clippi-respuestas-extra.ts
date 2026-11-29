@@ -72,7 +72,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
 
   // ───── Caja ─────
   n("caja-cerrada-ver", "Caja cerrada: qué puedo hacer", "dice caja cerrada|no puedo cargar nada porque la caja esta cerrada|solo puedo mirar la caja",
-    "Con la caja cerrada podés consultar todo, pero no cargar ventas, gastos ni movimientos hasta reabrir la caja del día. Los pagos y adelantos solo pueden salir de fondos externos.", caja("resumen")),
+    "Con la caja cerrada podés consultar todo, pero no cargar ventas, gastos ni movimientos hasta reabrir la caja del día. Los pagos y adelantos se registran sin descontar de caja.", caja("resumen")),
   n("pago-dividido", "Cobrar con dos medios de pago", "agregar otro metodo de pago|parte en efectivo y parte con tarjeta|pago combinado|dividir la cuenta",
     "Al cobrar tocá «Agregar otro método de pago» y repartí el importe hasta completar el total.", caja("resumen")),
   n("medios-pago", "Medios de pago disponibles", "se puede cobrar con qr|aceptar debito y credito|que formas de pago hay|cobrar por transferencia",
@@ -81,7 +81,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
     "Cada servicio puede tener precio de lista y precio en efectivo. Se cargan en Configuración → Servicios.", config("servicios", "Ir a Servicios")),
   n("cobro-parcial", "Cobrar un saldo pendiente", "el cliente quedo debiendo|me pago una parte|cobrar pendiente|fiado|saldo por cobrar",
     "En Caja usá «Cobrar pendiente»: buscás por cliente, ves lo abonado y lo que falta, y registrás el pago.", caja("resumen")),
-  n("fondos-externos", "Qué son los fondos externos", "que significa fondos externos|pagar sin descontar de la caja|pague con plata mia",
+  n("fondos-externos", "Qué significa «No descontado de caja»", "que significa no descontado de caja|que significa fondos externos|pagar sin descontar de la caja|pague con plata mia",
     "Es dinero que no sale de la caja del día (por ejemplo, tuyo o de otra cuenta). Queda registrado, pero no cambia el efectivo ni el dinero en cuenta del cierre.", caja("resumen")),
   n("gasto-pagar-marcar", "Marcar un gasto como pagado", "ya pague una deuda pendiente|saldar un gasto a pagar|editar un vencimiento|borrar gasto pendiente",
     "En «Gastos a pagar» tocá «Marcar como pagado», elegí de dónde sale la plata y el medio. Ahí también podés editarlo o borrarlo.", caja("resumen")),
