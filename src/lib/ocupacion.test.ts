@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ocupacionLocal, OCUPACION_EJEMPLO } from "./ocupacion";
+import { ocupacionLocal } from "./ocupacion";
 
 describe("ocupación agendada y atendida", () => {
-  it("el ejemplo de la ayuda: 8 h disponibles, 4 agendadas y 8 atendidas → 50% y 100%", () => {
+  it("8 h disponibles, 4 agendadas y 8 atendidas → 50% y 100%", () => {
     const r = ocupacionLocal([{ disponible: 480, agendado: 240, atendido: 480 }]);
     expect(r.agendada).toBe(50);
     expect(r.atendida).toBe(100);
-    expect(OCUPACION_EJEMPLO).toContain("50% agendada y 100% atendida");
   });
   it("atender de más no pasa de 100%", () => {
     expect(ocupacionLocal([{ disponible: 480, agendado: 600, atendido: 900 }])).toMatchObject({ agendada: 100, atendida: 100 });

@@ -1,5 +1,5 @@
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
-import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, OCUPACION_ATENDIDA_TEXTO, OCUPACION_EJEMPLO, type OcupacionLocal } from "@/lib/ocupacion";
+import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, type OcupacionLocal } from "@/lib/ocupacion";
 import { textoReservaCreada } from "@/lib/origen-reserva";
 import { useServedMinutesByEmployee } from "@/components/agenda/use-served-minutes";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";

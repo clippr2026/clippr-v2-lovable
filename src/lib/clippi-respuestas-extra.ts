@@ -14,7 +14,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("agenda-vivo", "¿La agenda se actualiza sola?", "no veo un turno nuevo|tengo que recargar la agenda|los turnos se actualizan solos|no aparece la reserva que hicieron",
     "La Agenda se actualiza sola en tiempo real. Si no ves un turno, revisá que estés en la fecha y la sucursal correctas, y recargá la página.", agenda),
   n("ocupacion-colores", "Qué significan las ocupaciones", "que son los porcentajes de la agenda|que significa la ocupacion|colores de la agenda|para que sirve el porcentaje de arriba",
-    "En la Agenda, la ayuda «Qué significan las ocupaciones» explica cómo leer cuánto de la jornada está reservado.", agenda),
+    "Agendada: porcentaje de los horarios disponibles que fueron reservados. Atendida: porcentaje de los horarios disponibles que se utilizaron para atender clientes, con turno o por orden de llegada. La Agenda muestra la agendada; el Asesor IA, las dos.", agenda),
   n("turno-pasado", "No me deja cargar un horario pasado", "no puedo crear un turno en un horario que ya paso|quiero anotar un turno de hace un rato|no me deja editar una hora vieja",
     "No se pueden crear turnos, bloqueos ni cambios en horarios que ya pasaron. Si ya atendiste a esa persona, registralo desde Caja con «+ Venta».", caja("resumen")),
   n("turno-pisado", "Dice que el horario se pisa", "ese horario se pisa con otro turno|no me deja poner dos turnos a la misma hora|horario ocupado|se superponen los turnos",

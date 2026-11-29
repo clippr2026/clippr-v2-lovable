@@ -77,8 +77,7 @@ export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeri
   return { ...ocupacionLocal(trabajadas), porDia, porProfesional };
 }
 
-export const OCUPACION_EJEMPLO =
-  "Si tenés 8 horas disponibles, agendás 4 y atendés y cobrás 8 horas de servicios, vas a ver 50% agendada y 100% atendida. Si atendés más de 8 horas, la barra atendida sigue en 100%.";
-export const OCUPACION_AGENDADA_TEXTO = "Ocupación agendada: el tiempo ocupado por reservas sobre el horario disponible.";
+// Las mismas explicaciones en la Agenda, el Asesor IA y Clippi.
+export const OCUPACION_AGENDADA_TEXTO = "Agendada: porcentaje de los horarios disponibles que fueron reservados.";
 export const OCUPACION_ATENDIDA_TEXTO =
-  "Ocupación atendida: el tiempo de los servicios atendidos y cobrados (con turno o por orden de llegada) sobre el horario disponible.";
+  "Atendida: porcentaje de los horarios disponibles que se utilizaron para atender clientes, con turno o por orden de llegada.";
