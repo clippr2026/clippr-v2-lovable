@@ -1,8 +1,6 @@
+import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import * as React from "react";
 import { grupoInfo, type ClientGrupo } from "@/components/clientes/grupo-cliente";
-
-// Imagen de perfil predeterminada de Clippr (la misma del resto de la app).
-const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 
 /** Una ficha del listado de clientes. */
 export function FilaCliente({
@@ -31,7 +29,7 @@ export function FilaCliente({
       aria-current={seleccionada || undefined}
       className="cj-tarjeta cli-fila flex w-full touch-manipulation items-center gap-3 rounded-2xl! p-3 text-left active:scale-[0.99]"
     >
-      <img src={AVATAR_PREDETERMINADO} alt="" width={48} height={48} loading="lazy" decoding="async" className="size-12 shrink-0 rounded-full bg-white object-cover" />
+      <AvatarCliente className="size-12" />
       <span className="min-w-0 flex-1">
         <span className="cj-texto block break-words text-[15px] font-semibold leading-snug">{nombre}</span>
         <span className="cj-suave block text-[13px] leading-snug">{detalle}</span>

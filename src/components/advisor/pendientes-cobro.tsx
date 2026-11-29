@@ -1,6 +1,7 @@
+import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown, ChevronRight, Clock, User, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Clock, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -143,7 +144,7 @@ export function PendientesDeCobro() {
                   return (
                     <div key={c.clave} className="cj-tarjeta overflow-hidden">
                       <button type="button" aria-expanded={ver} onClick={() => setDesplegado(ver ? null : c.clave)} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-3.5 py-3 text-left">
-                        <User className="cj-violeta size-5 shrink-0" />
+                        <AvatarCliente className="size-9" />
                         <span className="min-w-0 flex-1">
                           <span className="cj-texto block truncate text-[15px] font-semibold">{c.nombre}</span>
                           <span className="cj-suave block text-[12.5px]">{cuantos(c.deudas.length, "pago pendiente", "pagos pendientes")}</span>

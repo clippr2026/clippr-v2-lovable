@@ -1,3 +1,4 @@
+import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, OCUPACION_ATENDIDA_TEXTO, OCUPACION_EJEMPLO, type OcupacionLocal } from "@/lib/ocupacion";
 import { textoReservaCreada } from "@/lib/origen-reserva";
 import { useServedMinutesByEmployee } from "@/components/agenda/use-served-minutes";
@@ -2096,14 +2097,10 @@ function AgendaPage() {
                           onClick={() => openDetail(a)}
                           className="w-full text-left flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.05] transition"
                         >
-                          <div
-                            className="h-8 w-8 rounded-full grid place-items-center ring-1 ring-white/10 shrink-0"
-                            style={{ background: m.bg }}
-                          >
-                            <span className="text-[10px] font-bold" style={{ color: m.dot }}>
-                              {(a.client_name || "?")[0]?.toUpperCase()}
-                            </span>
-                          </div>
+                          {/* El aro conserva el color del estado del turno. */}
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full border-2" style={{ borderColor: m.dot }}>
+                            <AvatarCliente className="size-full" />
+                          </span>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium truncate">
                               {a.client_name || "Sin cliente"}
@@ -4744,17 +4741,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
               style={{ background: meta.dot }}
             />
             <div className="relative flex items-center gap-4 pr-12">
-              <div
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl sm:h-[72px] sm:w-[72px]"
-                style={{
-                  // Avatar genérico igual para todos los clientes: azul oscuro con un toque violeta, borde celeste fino y brillo suave.
-                  background: "linear-gradient(145deg, #0a1a3d 0%, #14204f 55%, #231650 100%)",
-                  boxShadow: "0 0 0 1px rgba(167,139,250,0.4), inset 0 1px 0 rgba(255,255,255,0.08)",
-                }}
-                aria-hidden
-              >
-                <UserRound className="h-9 w-9 text-violet-200 sm:h-10 sm:w-10" strokeWidth={1.75} />
-              </div>
+              <AvatarCliente className="size-16 sm:size-[72px]" />
               <div className="min-w-0 flex-1 space-y-2">
                 <DialogPrimitive.Title className="truncate font-display text-[26px] font-semibold leading-tight tracking-tight sm:text-[30px]">
                   {appointment.status === "blocked"

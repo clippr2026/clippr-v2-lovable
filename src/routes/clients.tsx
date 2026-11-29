@@ -1,3 +1,4 @@
+import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogramar-serie";
 import { cargarValoresDeServicios } from "@/components/agenda/use-agenda-data";
@@ -695,9 +696,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-3 pr-10">
-                  <div className="h-12 w-12 rounded-2xl grid place-items-center bg-gradient-to-br from-sky-400/30 to-violet-600/10 ring-1 ring-violet-400/40 text-sky-100 shrink-0">
-                    <UserRound className="h-6 w-6 text-sky-100/80" />
-                  </div>
+                  <AvatarCliente className="size-12" />
                   <div className="min-w-0 text-xl font-display font-semibold leading-tight">{client.name}</div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
