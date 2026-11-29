@@ -726,7 +726,7 @@ export async function buildCierreSnapshotForDate(
   let payQuery = supabase
     .from("payments")
     .select(
-      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status",
+      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount",
     )
     .eq("business_id", businessId)
     .gte("created_at", dayStart.toISOString())
@@ -935,7 +935,7 @@ export async function buildCierreSnapshotForDate(
           paymentId: p.id ?? null,
           cliente: p.client_name ?? null,
           hora: p.created_at
-            ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+            ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
             : null,
           monto,
           splitsSum,
@@ -974,7 +974,7 @@ export async function buildCierreSnapshotForDate(
       id: p.id,
       fecha_hora: p.created_at ?? null,
       hora: p.created_at
-        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
         : null,
       cliente: p.client_name ?? null,
       profesional: employeeNameById.get(p.employee_id) ?? null,
@@ -1018,7 +1018,7 @@ export async function buildCierreSnapshotForDate(
       id: p.id,
       fecha_hora: p.created_at ?? null,
       hora: p.created_at
-        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
         : null,
       cliente: p.client_name ?? null,
       profesional: employeeNameById.get(p.employee_id) ?? null,
@@ -1034,6 +1034,8 @@ export async function buildCierreSnapshotForDate(
       metodo: "pendiente" as string | null,
       monto,
       precio_lista: monto,
+      // Lo que ya entró de una venta parcial (solo para mostrar el saldo).
+      cobrado: Number(p.collected_amount ?? 0),
       usuario: resolveUsuario(p.charged_by),
       splits: null,
       anulado: false as const,
@@ -1048,7 +1050,7 @@ export async function buildCierreSnapshotForDate(
       id: p.id,
       fecha_hora: p.created_at ?? null,
       hora: p.created_at
-        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+        ? new Date(p.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
         : null,
       cliente: p.client_name ?? null,
       profesional: employeeNameById.get(p.employee_id) ?? null,
@@ -1074,7 +1076,7 @@ export async function buildCierreSnapshotForDate(
   const gastosSnapshot = expenses.map((e) => ({
     id: e.id,
     hora: e.created_at
-      ? new Date(e.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+      ? new Date(e.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
       : null,
     nombre: e.name ?? e.concept ?? e.category ?? "Gasto",
     tipo: e.type ?? e.category ?? null,
@@ -1114,14 +1116,14 @@ export async function buildCierreSnapshotForDate(
       cliente: a.client_name ?? null,
       servicio: a.service_name ?? null,
       monto: Number(a.service_price ?? 0),
-      hora_envio: a.starts_at ? new Date(a.starts_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : null,
+      hora_envio: a.starts_at ? new Date(a.starts_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null,
     })),
     ...walkInPending.map((w) => ({
       id: w.id,
       cliente: w.client_name ?? null,
       servicio: w.service_name ?? null,
       monto: Number(w.service_price ?? 0),
-      hora_envio: w.starts_at ? new Date(w.starts_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : null,
+      hora_envio: w.starts_at ? new Date(w.starts_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null,
     })),
   ];
   const pendientesMonto = pendientesDetalle.reduce((s, p) => s + p.monto, 0);
@@ -1550,7 +1552,7 @@ export async function buildCajaMovimientosManualesForDate(
     id: m.id,
     tipo: m.type,
     hora: m.created_at
-      ? new Date(m.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+      ? new Date(m.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
       : null,
     monto: Number(m.amount ?? 0),
     metodo: m.method ?? null,

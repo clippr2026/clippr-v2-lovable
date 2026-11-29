@@ -1913,6 +1913,9 @@ html.modo-claro .fg-principal svg { background: transparent; }
 .cj-gris { color: rgba(255, 255, 255, 0.45); }
 .cj-promo { color: #fcd34d; }
 .cj-violeta { color: #c4b5fd; }
+.cj-azul { color: #93c5fd; }
+html.modo-claro .cj-azul { color: #1d4ed8 !important; }
+html.modo-claro .cierre-mov { background-color: #ffffff !important; background-image: none !important; }
 /* Encabezado de cada fecha en los movimientos del profesional: violeta sutil, distinto de las tarjetas. */
 .cj-dia { background: #1f1934; border: 1px solid rgba(167, 139, 250, 0.24); border-radius: 18px; }
 .cj-jornada + .cj-jornada { margin-top: 0.75rem; }

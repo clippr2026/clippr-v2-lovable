@@ -84,6 +84,8 @@ import { allocateProportional, hasCatalogItems, serviceCommissionOf } from "@/li
 import { attendanceSystemAppliesToDate, getPenaltyBreakdown } from "@/lib/presentismo";
 import { PresentismoRevisionPanel } from "@/components/professionals/presentismo-revision-panel";
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
+import { FilasJornada, ResumenDelCierre, SeccionJornada, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
+import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre, totalesDeAdelantos } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
 import { useCashMovements, type CashMovement, type ProfessionalAdvance } from "@/hooks/use-cash-movements";
 import { useCajaSummary, type CajaSummary } from "@/hooks/use-caja-summary";
@@ -179,6 +181,7 @@ import {
   XCircle,
   Lock,
   LockOpen,
+  SlidersHorizontal,
 } from "lucide-react";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
@@ -7393,7 +7396,16 @@ function CierreMovimientosDetalleList({
   onRowClick,
   ocultarFacturacion = false,
   tarjetas = ocultarFacturacion,
+  fijo,
+  filtrosOcultos = false,
+  nombreDe,
 }: {
+  /** Muestra solo ese tipo (una sección de la jornada). */
+  fijo?: DetalleFiltro;
+  /** Los filtros aparecen al tocar el botón «Filtros». */
+  filtrosOcultos?: boolean;
+  /** Correo → nombre de quien hizo el movimiento. */
+  nombreDe?: (usuario: string) => string | null;
   /** Gastos/retiros/adelantos como tarjetas (por defecto, igual que ocultarFacturacion). */
   tarjetas?: boolean;
   /** En la revisión del cierre no se muestra "Facturación por profesional". */
@@ -7423,14 +7435,17 @@ function CierreMovimientosDetalleList({
   // presentación, como era antes (ningún caller roto por este cambio).
   onRowClick?: (paymentId: string) => void;
 }) {
-  const [filtro, setFiltro] = React.useState<DetalleFiltro>("todos");
+  const [filtroElegido, setFiltro] = React.useState<DetalleFiltro>("todos");
+  const filtro = fijo ?? filtroElegido;
+  const [verFiltros, setVerFiltros] = React.useState(false);
+  const quien = (u: unknown) => (u ? (nombreDe?.(String(u)) ?? String(u)) : null);
   const [profesionalFiltro, setProfesionalFiltro] = React.useState<string>("todos");
   // "todos" | cash | transfer | debit | credit | qr — mismo vocabulario
   // que ACTIVE_PAY_METHODS, combinable con profesionalFiltro/filtro (las
   // 3 dimensiones se aplican en conjunto, nunca una pisa a la otra).
   const [medioFiltro, setMedioFiltro] = React.useState<string>("todos");
 
-  const hayFiltrosActivos = filtro !== "todos" || profesionalFiltro !== "todos" || medioFiltro !== "todos";
+  const hayFiltrosActivos = (!fijo && filtro !== "todos") || profesionalFiltro !== "todos" || medioFiltro !== "todos";
   function restablecerFiltros() {
     setFiltro("todos");
     setProfesionalFiltro("todos");
@@ -7579,7 +7594,7 @@ function CierreMovimientosDetalleList({
         hora: new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: ARG_TIME_ZONE }),
         cliente: "Adelanto",
         profesional: a.profesional,
-        concepto: `Adelanto · ${advanceOriginLabel(a.origen)}${advanceAffectsCaja(a.origen) ? "" : " · no incluido en el cierre"}`,
+        concepto: `Adelanto · ${advanceOriginLabel(a.origen)}${advanceAffectsCaja(a.origen) ? "" : " · no descontado de la caja del día"}`,
         cobrado: Number(a.monto ?? 0),
         signo: "-",
         metodo,
@@ -7665,7 +7680,7 @@ function CierreMovimientosDetalleList({
   const filtroChips: Array<{ key: DetalleFiltro; label: string }> = [
     { key: "todos", label: "Todos" },
     { key: "servicios", label: "Servicios" },
-    { key: "productos", label: "Catálogo" },
+    { key: "productos", label: "Ventas de productos" },
     { key: "gastos", label: "Gastos" },
     { key: "retiros", label: "Retiros" },
     ...(adelantos ? [{ key: "adelantos" as DetalleFiltro, label: "Adelantos" }] : []),
@@ -7674,13 +7689,27 @@ function CierreMovimientosDetalleList({
   return (
     <div>
       {/* Tres selectores (tipo, medio de pago, profesional): se combinan igual que antes. */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <ClipprFiltroSelect
-          ariaLabel="Tipo de movimiento"
-          value={filtro}
-          onChange={(v) => setFiltro(v as DetalleFiltro)}
-          options={filtroChips.map((f) => ({ value: f.key, label: f.key === "todos" ? "Todos los tipos" : f.label }))}
-        />
+      {filtrosOcultos && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-expanded={verFiltros}
+            onClick={() => setVerFiltros((v) => !v)}
+            className="cj-tarjeta cj-suave mb-2 inline-flex min-h-9 items-center gap-1.5 rounded-full! px-3 text-xs font-semibold"
+          >
+            <SlidersHorizontal className="size-3.5" /> Filtros{hayFiltrosActivos ? " · activos" : ""}
+          </button>
+        </div>
+      )}
+      <div className={cn("grid grid-cols-1 gap-2 sm:grid-cols-3", filtrosOcultos && !verFiltros && "hidden")}>
+        {!fijo && (
+          <ClipprFiltroSelect
+            ariaLabel="Tipo de movimiento"
+            value={filtro}
+            onChange={(v) => setFiltro(v as DetalleFiltro)}
+            options={filtroChips.map((f) => ({ value: f.key, label: f.key === "todos" ? "Todos los tipos" : f.label }))}
+          />
+        )}
         <ClipprFiltroSelect
           ariaLabel="Medio de pago"
           value={medioFiltro}
@@ -7708,7 +7737,7 @@ function CierreMovimientosDetalleList({
 
       {(filtro === "todos" || filtro === "servicios") && (
         <div className={cn("mt-4", !ocultarFacturacion && "overflow-hidden rounded-2xl border border-white/[0.075] bg-white/[0.03]")}>
-          <div className={cn("p-4 pb-0 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "p-0 pb-3 text-sm font-semibold normal-case tracking-normal text-white/75")}>
+          <div className={cn("p-4 pb-0 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "p-0 pb-3 text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
             {ocultarFacturacion
               ? filtro === "todos"
                 ? `${serviciosFiltrados.length + otrosMovimientos.length} movimientos`
@@ -7979,7 +8008,7 @@ function CierreMovimientosDetalleList({
                       key={`${p.id ?? idx}`}
                       onClick={p.id && onRowClick ? () => onRowClick(p.id) : undefined}
                       className={cn(
-                        "w-full rounded-2xl border px-3.5 py-2.5",
+                        "cierre-mov w-full rounded-2xl border px-3.5 py-2.5",
                         p.id && onRowClick && "cursor-pointer active:brightness-125",
                       )}
                       style={{
@@ -8030,7 +8059,7 @@ function CierreMovimientosDetalleList({
                       </div>
                       {p.promocion && <div className="mt-2 text-[12px] font-medium text-violet-300/90">{p.promocion}</div>}
                       <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">
-                        {p.usuario ?? "Recepción"} → Cobró
+                        {quien(p.usuario) ?? "Recepción"} → Cobró
                       </div>
                     </div>
                   );
@@ -8113,8 +8142,8 @@ function CierreMovimientosDetalleList({
 
       {(filtro === "productos" || (filtro === "todos" && productosVisibles.length > 0)) && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
-          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75")}>
-            {ocultarFacturacion ? `${productosVisibles.length} ${productosVisibles.length === 1 ? "producto" : "productos"}` : `Catálogo (${productosVisibles.length})`}
+          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
+            {ocultarFacturacion ? `${productosVisibles.length} ${productosVisibles.length === 1 ? "producto" : "productos"}` : `Ventas de productos (${productosVisibles.length})`}
           </div>
           {/* Desktop/tablet ancho: mismo formato que la tabla de Servicios. */}
           <div className="hidden overflow-x-auto lg:block">
@@ -8243,7 +8272,7 @@ function CierreMovimientosDetalleList({
 
       {((filtro === "todos" && gastos.length > 0) || filtro === "gastos") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
-          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75")}>
+          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
             {ocultarFacturacion ? `${gastos.length} ${gastos.length === 1 ? "gasto" : "gastos"}` : `Gastos (${gastos.length})`}
           </div>
           <div className="space-y-2">
@@ -8252,7 +8281,7 @@ function CierreMovimientosDetalleList({
             ) : (
               gastos.map((g: any, idx: number) => (
                 tarjetas ? (
-                <div key={`${g.id ?? idx}`} className="w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("rose")}>
+                <div key={`${g.id ?? idx}`} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("rose")}>
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-[12px] tabular-nums text-white/60">{g.hora ?? "—"}</span>
                     <div className="shrink-0 text-right">
@@ -8268,13 +8297,13 @@ function CierreMovimientosDetalleList({
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
-                      {paymentMethodLabel(g.metodo ?? "cash")}
+                      {paymentMethodLabel(medioKey(g.metodo ?? "cash"))}
                     </span>
                   </div>
-                  {g.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{g.usuario} → Cargó</div>}
+                  {g.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{quien(g.usuario)} → Cargó</div>}
                   {!expenseAffectsCaja(g.origen) && (
                     <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">
-                      Fondos externos — no incluido en el efectivo ni en el dinero en cuenta del cierre
+                      Fondos externos — no descontado de la caja del día
                     </div>
                   )}
                 </div>
@@ -8286,11 +8315,11 @@ function CierreMovimientosDetalleList({
                   </div>
                   <div className="mt-1 truncate text-white/45">
                     {g.hora ?? "—"} · {expenseKindLabel(g.tipo, g.categoria)} · {paymentMethodLabel(g.metodo ?? "cash")}
-                    {g.usuario ? ` · ${g.usuario}` : ""}
+                    {g.usuario ? ` · ${quien(g.usuario)}` : ""}
                   </div>
                   {!expenseAffectsCaja(g.origen) && (
                     <div className="mt-1 text-[11px] font-semibold text-amber-300">
-                      Fondos externos — no incluido en el efectivo ni en el dinero en cuenta del cierre
+                      Fondos externos — no descontado de la caja del día
                     </div>
                   )}
                 </div>
@@ -8303,7 +8332,7 @@ function CierreMovimientosDetalleList({
 
       {((filtro === "todos" && retiros.length + ingresosManuales.length > 0) || filtro === "retiros") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
-          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75")}>
+          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
             {ocultarFacturacion ? `${retiros.length + ingresosManuales.length} retiros e ingresos` : `Retiros e ingresos manuales (${retiros.length + ingresosManuales.length})`}
           </div>
           <div className="space-y-2">
@@ -8314,15 +8343,15 @@ function CierreMovimientosDetalleList({
                 .sort((a, b) => (a.hora ?? "").localeCompare(b.hora ?? ""))
                 .map((m) => (
                   tarjetas ? (
-                  <div key={m.id} className="w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle(m.tipo === "retiro" ? "amber" : "emerald")}>
+                  <div key={m.id} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle(m.tipo === "retiro" ? "rose" : "emerald")}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-[12px] tabular-nums text-white/60">{m.hora ?? "—"}</span>
                       <div className="shrink-0 text-right">
-                        <div className={cn("text-lg font-bold leading-none tabular-nums", m.tipo === "retiro" ? "text-amber-300" : "text-emerald-300")}>
+                        <div className={cn("text-lg font-bold leading-none tabular-nums", m.tipo === "retiro" ? "text-rose-300" : "text-emerald-300")}>
                           {m.tipo === "retiro" ? "-" : "+"}
                           {money(m.monto)}
                         </div>
-                        <div className={cn("mt-0.5 text-[11px] font-medium", m.tipo === "retiro" ? "text-amber-200/70" : "text-emerald-200/70")}>
+                        <div className={cn("mt-0.5 text-[11px] font-medium", m.tipo === "retiro" ? "text-rose-200/70" : "text-emerald-200/70")}>
                           {m.tipo === "retiro" ? "Retiro" : "Ingreso"}
                         </div>
                       </div>
@@ -8340,7 +8369,7 @@ function CierreMovimientosDetalleList({
                         {paymentMethodLabel(m.metodo === "cuenta" ? "transfer" : "cash")}
                       </span>
                     </div>
-                    {m.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{m.usuario} → {m.tipo === "retiro" ? "Retiró" : "Ingresó"}</div>}
+                    {m.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{quien(m.usuario)} → {m.tipo === "retiro" ? "Retiró" : "Ingresó"}</div>}
                   </div>
                   ) : (
                   <div key={m.id} className="rounded-xl bg-black/22 px-3 py-2 text-xs">
@@ -8356,7 +8385,7 @@ function CierreMovimientosDetalleList({
                     </div>
                     <div className="mt-1 truncate text-white/45">
                       {m.hora ?? "—"} · {paymentMethodLabel(m.metodo === "cuenta" ? "transfer" : "cash")}
-                      {m.usuario ? ` · ${m.usuario}` : ""}
+                      {m.usuario ? ` · ${quien(m.usuario)}` : ""}
                     </div>
                   </div>
                   )
@@ -8368,7 +8397,7 @@ function CierreMovimientosDetalleList({
 
       {adelantos && ((filtro === "todos" && adelantosVisibles.length > 0) || filtro === "adelantos") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
-          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75")}>
+          <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
             {ocultarFacturacion ? `${adelantosVisibles.length} ${adelantosVisibles.length === 1 ? "adelanto" : "adelantos"}` : `Adelantos (${adelantosVisibles.length})`}
           </div>
           <div className="space-y-2">
@@ -8377,14 +8406,14 @@ function CierreMovimientosDetalleList({
             ) : (
               adelantosVisibles.map((a) => (
                 tarjetas ? (
-                <div key={a.id} className="w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("violet")}>
+                <div key={a.id} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("rose")}>
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-[12px] tabular-nums text-white/60">
                       {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                     </span>
                     <div className="shrink-0 text-right">
-                      <div className="text-lg font-bold leading-none tabular-nums text-violet-300">-{money(a.monto)}</div>
-                      <div className="mt-0.5 text-[11px] font-medium text-violet-200/70">Adelanto</div>
+                      <div className="text-lg font-bold leading-none tabular-nums text-rose-300">-{money(a.monto)}</div>
+                      <div className="mt-0.5 text-[11px] font-medium text-rose-200/70">Adelanto</div>
                     </div>
                   </div>
                   <div className="mt-1 min-w-0">
@@ -8392,14 +8421,12 @@ function CierreMovimientosDetalleList({
                     <div className="mt-0.5 truncate text-[13px] text-white/65">{advanceOriginLabel(a.origen)}</div>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    {advanceMethodLabel(a.medio) !== "—" && (
-                      <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
-                        {advanceMethodLabel(a.medio)}
-                      </span>
-                    )}
+                    <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
+                      {advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)}
+                    </span>
                   </div>
                   {!advanceAffectsCaja(a.origen) && (
-                    <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">No incluido en el cierre</div>
+                    <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">No descontado de la caja del día</div>
                   )}
                 </div>
                 ) : (
@@ -8412,7 +8439,7 @@ function CierreMovimientosDetalleList({
                     {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                     {" · "}
                     {advanceOriginLabel(a.origen)} · {advanceMethodLabel(a.medio)}
-                    {!advanceAffectsCaja(a.origen) && " · no incluido en el cierre"}
+                    {!advanceAffectsCaja(a.origen) && " · no descontado de la caja del día"}
                   </div>
                 </div>
                 )
@@ -8582,7 +8609,7 @@ function CierreAdelantosBlock({ adelantos }: { adelantos: CierreAdelantoDetalle[
       {externos.length > 0 && (
         <div className="space-y-1.5 opacity-70">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
-            Fondos externos — no incluidos en el cierre
+            Fondos externos — no descontados de la caja del día
           </div>
           {externos.map(fila)}
         </div>
@@ -9554,7 +9581,8 @@ function CierreDetalleView({
   const cierreEvt = [...cierreEventos(cierre)].reverse().find((e: any) => e?.tipo === "cierre");
   const efectivoContado = cierre?.efectivo_contado;
   const diferenciaEfectivo = cierreEvt?.diferencia ?? null;
-  const observacion = getCierreObservacion(cierre);
+  const observacion = observacionDelUsuario(getCierreObservacion(cierre));
+  const nombres = useNombresPorCorreo(businessId);
   const reaperturas = cierreEventos(cierre).filter((e: any) => e?.tipo === "reapertura");
   const money = (v: number) => `$${Math.round(v).toLocaleString("es-AR")}`;
 
@@ -9577,25 +9605,80 @@ function CierreDetalleView({
         ? cuentaReal - cuentaEsperada
         : null;
 
+  const nombre = (raw: string) => nombreVisible(raw, nombres);
+  const hora24 = (iso: string) =>
+    new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE });
+  const responsableRaw = cierreEvt?.usuario ?? cierre?.closed_by ?? cierre?.usuario_nombre;
+  const responsable = (responsableRaw ? nombre(String(responsableRaw)) : null) ?? actor(responsableRaw);
+  const registrado = cierreEvt?.fecha_hora
+    ? (() => {
+        const d = new Date(cierreEvt.fecha_hora);
+        const diaReg = d.toLocaleDateString("sv-SE", { timeZone: ARG_TIME_ZONE });
+        const corto = d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: ARG_TIME_ZONE });
+        return `${diaReg === fecha ? "" : `${corto} `}${hora24(cierreEvt.fecha_hora)} hs`;
+      })()
+    : null;
+
+  const pendientes = (snapshot?.cobrosPendientesSnapshot ?? []) as any[];
+  const adelantos = preview?.adelantosDetalle ?? [];
+  const { servicios: conServicio, productos } = splitServiciosYProductos(cobros as any);
+  const idsConServicio = new Set(conServicio.map((p: any) => p.id));
+  const registros =
+    conServicio.length +
+    productos.filter((p) => !idsConServicio.has(p.id as any)).length +
+    cobrosAnulados.length +
+    pendientes.length +
+    gastos.length +
+    movimientos.length +
+    adelantos.length;
+  const totalProductos = productos.reduce((s, p) => s + Number(p.monto ?? 0), 0);
+  const sumaGastos = gastos.reduce((s: number, g: any) => s + Number(g.monto ?? 0), 0);
+  const gastosFuera = gastos
+    .filter((g: any) => !expenseAffectsCaja(g.origen))
+    .reduce((s: number, g: any) => s + Number(g.monto ?? 0), 0);
+  const saldoDe = (p: any) => Math.max(0, Number(p.monto ?? 0) - Number(p.cobrado ?? 0));
+  const totalPendiente = pendientes.reduce((s, p) => s + saldoDe(p), 0);
+  const adelantado = totalesDeAdelantos(adelantos);
+  const profesionalesDelDia = new Set(cobros.map((p: any) => p.profesional).filter(Boolean)).size;
+  const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  const lista = (fijo?: DetalleFiltro) => (
+    <CierreMovimientosDetalleList
+      tarjetas
+      ocultarFacturacion
+      filtrosOcultos
+      fijo={fijo}
+      nombreDe={nombre}
+      cobros={cobros}
+      cobrosAnulados={cobrosAnulados}
+      cobrosPendientes={pendientes}
+      gastos={gastos}
+      movimientos={movimientos}
+      adelantos={preview?.adelantosDetalle}
+      onRowClick={openDetail}
+    />
+  );
+
   return (
-    <div className="pt-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <button
-            type="button"
-            onClick={onVolver}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-white/85 transition hover:bg-white/[0.08] hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Historial
-          </button>
-          <div className="mt-3 text-xl font-semibold text-white">{fechaDetalleLabel(fecha)}</div>
-        </div>
+    <div className="pt-3">
+      <button
+        type="button"
+        onClick={onVolver}
+        className="cj-suave -ml-1 inline-flex min-h-11 items-center gap-2 rounded-xl px-1 text-sm font-semibold"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Volver al historial
+      </button>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <h1 className="cj-texto text-2xl font-bold tracking-tight">{fechaDetalleLabel(fecha)}</h1>
         {renderEstadoPill(cierre)}
       </div>
+      <p className="cj-suave mb-3 mt-0.5 text-[13px]">
+        {tipoCierreLabel(cierre)}
+        {registrado ? ` · ${registrado}` : ""} · Responsable: <span className="cj-texto font-semibold">{responsable}</span>
+      </p>
 
       {hayDiferenciaConLoGuardado && (
-        <div className="mb-4 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-xs text-amber-200">
+        <div className="cj-amarillo mb-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-xs">
           Este cierre se registró con {money(totalGuardado)}, pero los movimientos actuales de este día suman{" "}
           {money(ingresosTotales)}. No se modificó el cierre automáticamente — si la diferencia no corresponde a un
           error, puede deberse a un movimiento agregado o editado después del cierre.
@@ -9609,117 +9692,124 @@ function CierreDetalleView({
           ))}
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Resumen del cierre arriba: efectivo, banco, observación y datos. */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <section className="rounded-2xl border border-violet-400/30 bg-[#0b0a14] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
-              <div className="mb-3 text-sm font-semibold text-white">Efectivo en caja</div>
-              <dl className="space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-sm text-muted-foreground">Esperado</dt>
-                  <dd className="text-base font-semibold tabular-nums text-white">{money(efectivoEsperado)}</dd>
-                </div>
-                {efectivoContadoNum != null && (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-sm text-muted-foreground">Contado</dt>
-                    <dd className="text-base font-semibold tabular-nums text-white">{money(efectivoContadoNum)}</dd>
-                  </div>
-                )}
-                {diferenciaCierre != null && (
-                  <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
-                    <dt className="text-sm font-semibold text-white/80">
-                      {diferenciaCierre === 0 ? "Diferencia" : diferenciaCierre > 0 ? "Sobra" : "Falta"}
-                    </dt>
-                    <dd
-                      className={cn(
-                        "text-lg font-bold tabular-nums",
-                        diferenciaCierre === 0 ? "text-white" : diferenciaCierre > 0 ? "text-emerald-300" : "text-rose-300",
-                      )}
-                    >
-                      {money(Math.abs(diferenciaCierre))}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </section>
-
-            <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
-            <CierreAjustesNota businessId={businessId} branchId={branchId} fecha={fecha} cuentaEsperada={cuentaEsperada} className="md:order-last md:col-span-2" />
-
-            <section className="rounded-2xl border border-violet-400/30 bg-[#0b0a14] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
-              <div className="mb-3 text-sm font-semibold text-white">Dinero digital</div>
-              <dl className="space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-sm text-muted-foreground">Saldo esperado</dt>
-                  <dd className="text-base font-semibold tabular-nums text-sky-300">{money(cuentaEsperada)}</dd>
-                </div>
-                {cuentaReal != null && (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-sm text-muted-foreground">Saldo real en cuenta</dt>
-                    <dd className="text-base font-semibold tabular-nums text-white">{money(cuentaReal)}</dd>
-                  </div>
-                )}
-                {cuentaAjuste != null && (
-                  <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
-                    <dt className="text-sm font-semibold text-white/80">
-                      {cuentaAjuste === 0 ? "Diferencia" : cuentaAjuste > 0 ? "Sobra" : "Falta"}
-                    </dt>
-                    <dd
-                      className={cn(
-                        "text-lg font-bold tabular-nums",
-                        cuentaAjuste === 0 ? "text-white" : cuentaAjuste > 0 ? "text-emerald-300" : "text-rose-300",
-                      )}
-                    >
-                      {money(Math.abs(cuentaAjuste))}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </section>
-          </div>
+        <div className="space-y-3">
+          <ResumenDelCierre
+            efectivo={{ esperado: efectivoEsperado, contado: efectivoContadoNum, diferencia: diferenciaCierre }}
+            digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
+          />
+          <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
+          <CierreAjustesNota businessId={businessId} branchId={branchId} fecha={fecha} cuentaEsperada={cuentaEsperada} />
 
           {observacion && (
-            <div className="rounded-2xl border border-white/10 bg-[#0b0a14] px-4 py-3">
-              <div className="text-sm font-semibold text-white">Observación</div>
-              <div className="mt-1 text-sm text-white/80">{observacion}</div>
+            <div className="cj-tarjeta px-4 py-3">
+              <div className="cj-suave text-[12px] font-semibold">Observación</div>
+              <div className="cj-texto mt-0.5 text-sm">{observacion}</div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-2xl border border-white/10 bg-[#0b0a14] px-4 py-3 text-xs">
-            <span className="text-white/40">
-              Tipo de cierre <span className="ml-1 font-semibold text-white/85">{tipoCierreLabel(cierre)}</span>
-            </span>
-            <span className="text-white/40">
-              Responsable{" "}
-              <span className="ml-1 font-semibold text-white/85">
-                {actor(cierreEvt?.usuario ?? cierre?.closed_by ?? cierre?.usuario_nombre)}
-              </span>
-            </span>
-            <span className="text-white/40">
-              Registrado el{" "}
-              <span className="ml-1 font-semibold text-white/85">
-                {cierreEvt?.fecha_hora
-                  ? new Date(cierreEvt.fecha_hora).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })
-                  : "—"}
-              </span>
-            </span>
+          <h2 className="cj-texto pt-2 text-base font-bold">Detalle de la jornada</h2>
+          <div className="space-y-2">
+            <SeccionJornada titulo="Movimientos" detalle={cuantos(registros, "registro", "registros")} Icono={ArrowLeftRight}>
+              {lista()}
+            </SeccionJornada>
+            <SeccionJornada
+              titulo="Ventas de productos"
+              detalle={cuantos(productos.length, "venta", "ventas")}
+              total={productos.length > 0 ? money(totalProductos) : null}
+              tono="verde"
+              Icono={Package}
+            >
+              {lista("productos")}
+            </SeccionJornada>
+            <SeccionJornada
+              titulo="Facturación por profesional"
+              detalle={cuantos(profesionalesDelDia, "profesional", "profesionales")}
+              Icono={Users}
+            >
+              <FacturacionDelDia cobros={cobros} />
+            </SeccionJornada>
+            <SeccionJornada
+              titulo="Pagos pendientes"
+              detalle={`${cuantos(pendientes.length, "pendiente", "pendientes")} · no cuentan como cobrado`}
+              total={pendientes.length > 0 ? money(totalPendiente) : null}
+              tono="amarillo"
+              Icono={Clock}
+            >
+              <FilasJornada
+                vacio="Sin pagos pendientes."
+                filas={pendientes.map((p: any) => ({
+                  id: String(p.id),
+                  titulo: p.cliente ?? "Cliente",
+                  detalle: [p.hora, p.profesional, p.servicio].filter(Boolean).join(" · "),
+                  nota: p.estado === "parcial" ? `Pago parcial · cobrado ${money(Number(p.cobrado ?? 0))}` : "Pago pendiente",
+                  monto: money(saldoDe(p)),
+                  claseMonto: "cj-amarillo",
+                  onClick: p.id ? () => openDetail(p.id) : undefined,
+                }))}
+              />
+            </SeccionJornada>
+            <SeccionJornada
+              titulo="Gastos"
+              detalle={`${cuantos(gastos.length, "gasto", "gastos")}${gastosFuera > 0 ? ` · ${money(gastosFuera)} fuera de la caja` : ""}`}
+              total={gastos.length > 0 ? `-${money(sumaGastos)}` : null}
+              tono="rojo"
+              Icono={TrendingDown}
+            >
+              {lista("gastos")}
+            </SeccionJornada>
+            <SeccionJornada
+              titulo="Adelantos"
+              detalle={cuantos(adelantos.length, "adelanto", "adelantos")}
+              total={adelantos.length > 0 ? money(adelantado.total) : null}
+              tono="rojo"
+              Icono={HandCoins}
+            >
+              {adelantos.length > 0 && (
+                <dl className="cj-tarjeta mb-2 space-y-1 px-4 py-3 text-sm">
+                  {[
+                    ["Total registrado", adelantado.total],
+                    ["Descontado de la caja del día", adelantado.caja],
+                    ["Dinero externo", adelantado.externo],
+                  ].map(([etiqueta, monto]) => (
+                    <div key={etiqueta as string} className="flex justify-between gap-3">
+                      <dt className="cj-suave">{etiqueta}</dt>
+                      <dd className="cj-texto font-semibold tabular-nums">{money(monto as number)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <FilasJornada
+                vacio="Sin adelantos."
+                filas={adelantos.map((a) => ({
+                  id: String(a.id),
+                  titulo: a.profesional,
+                  detalle: `${hora24(a.advancedAt)} hs · ${advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)} · ${advanceOriginLabel(a.origen)}`,
+                  nota: advanceAffectsCaja(a.origen) ? null : "No descontado de la caja del día",
+                  monto: `-${money(a.monto)}`,
+                  claseMonto: "cj-rojo",
+                }))}
+              />
+            </SeccionJornada>
+            {movimientos.length > 0 && (
+              <SeccionJornada titulo="Retiros e ingresos" detalle={cuantos(movimientos.length, "movimiento", "movimientos")} Icono={Wallet}>
+                {lista("retiros")}
+              </SeccionJornada>
+            )}
           </div>
 
           {reaperturas.length > 0 && (
             <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3">
-              <div className="text-xs font-bold uppercase tracking-[0.16em] text-amber-200/80">
-                Reaperturas registradas
-              </div>
-              <ul className="mt-2 space-y-1.5 text-xs text-amber-100/85">
+              <div className="cj-amarillo text-xs font-bold uppercase tracking-[0.16em]">Reaperturas registradas</div>
+              <ul className="cj-texto mt-2 space-y-1.5 text-xs">
                 {reaperturas.map((e: any, i: number) => (
                   <li key={i}>
                     <span className="font-semibold">
                       {e?.fecha_hora
-                        ? new Date(e.fecha_hora).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })
+                        ? new Date(e.fecha_hora).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", hour12: false })
                         : "—"}
                     </span>
                     {" · "}
-                    {actor(e?.usuario)}
+                    {(e?.usuario ? nombre(String(e.usuario)) : null) ?? actor(e?.usuario)}
                     {e?.motivo ? ` · ${e.motivo}` : ""}
                   </li>
                 ))}
@@ -9737,20 +9827,6 @@ function CierreDetalleView({
               {reabriendo ? "Reabriendo…" : "Reabrir caja"}
             </button>
           )}
-
-          <div className="rounded-2xl border border-violet-400/30 bg-[#0b0a14] p-3 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.12),transparent_62%)]">
-            <div className="mb-3 px-1 text-sm font-semibold text-white">Detalle de la jornada</div>
-            <CierreMovimientosDetalleList
-              tarjetas
-              cobros={cobros}
-              cobrosAnulados={cobrosAnulados}
-              cobrosPendientes={(snapshot?.cobrosPendientesSnapshot ?? []) as any[]}
-              gastos={gastos}
-              movimientos={movimientos}
-              adelantos={preview?.adelantosDetalle}
-              onRowClick={openDetail}
-            />
-          </div>
         </div>
       )}
 
@@ -9771,6 +9847,41 @@ function CierreDetalleView({
   );
 }
 
+// Cuánto facturó cada profesional en el día (servicios y productos, sin propinas), con filtro por medio.
+function FacturacionDelDia({ cobros }: { cobros: any[] }) {
+  const [medio, setMedio] = React.useState("todos");
+  const mapa = new Map<string, { total: number; n: number }>();
+  for (const p of cobros) {
+    if (!p.profesional) continue;
+    const { monto, incluido } = montoParaMedio(Number(p.monto ?? 0), Number(p.propina ?? 0), p.metodo, p.splits, medio);
+    if (!incluido) continue;
+    const x = mapa.get(p.profesional) ?? { total: 0, n: 0 };
+    mapa.set(p.profesional, { total: x.total + monto, n: x.n + 1 });
+  }
+  return (
+    <div className="space-y-2">
+      <ClipprFiltroSelect
+        ariaLabel="Medio de pago"
+        value={medio}
+        onChange={setMedio}
+        options={[{ value: "todos", label: "Todos los medios" }, ...ACTIVE_PAY_METHODS.map((m) => ({ value: m.id, label: m.label }))]}
+      />
+      <FilasJornada
+        vacio="Sin facturación."
+        filas={Array.from(mapa.entries())
+          .sort((a, b) => b[1].total - a[1].total)
+          .map(([nombreProf, v]) => ({
+            id: nombreProf,
+            titulo: nombreProf,
+            detalle: `${v.n} ${v.n === 1 ? "cobro" : "cobros"}`,
+            monto: `$${Math.round(v.total).toLocaleString("es-AR")}`,
+            claseMonto: "cj-verde",
+          }))}
+      />
+    </div>
+  );
+}
+
 function renderEstadoPill(c: any) {
   // Manda el último evento: `estado` queda 'cerrada' aunque el día se haya reabierto.
   const cerrada = isCajaCerradaRow(c);
@@ -9778,10 +9889,10 @@ function renderEstadoPill(c: any) {
     <span
       className={cn(
         "rounded-full px-3 py-1 text-xs font-semibold ring-1",
-        cerrada ? "bg-rose-500/10 text-rose-300 ring-rose-400/25" : "bg-amber-500/10 text-amber-300 ring-amber-400/25",
+        cerrada ? "cj-verde bg-emerald-500/10 ring-emerald-400/25" : "cj-amarillo bg-amber-500/10 ring-amber-400/25",
       )}
     >
-      {cerrada ? "Cerrada" : "Reabierta"}
+      {cerrada ? "Caja cerrada" : "Reabierta"}
     </span>
   );
 }
@@ -9863,7 +9974,7 @@ function CierresTab({
     query
       .order("fecha", { ascending: false })
       .order("updated_at", { ascending: false })
-      .limit(90)
+      .limit(400)
       .then(({ data, error }) => {
         if (error) toast.error(error.message);
         setCierres(data ?? []);
@@ -9979,6 +10090,12 @@ function CierresTab({
     const keyOf = (r: HistorialRow) => (r.kind === "cierre" ? String(r.cierre.fecha) : r.date);
     return rows.sort((a, b) => keyOf(b).localeCompare(keyOf(a)));
   }, [cierres, pendingCierres, fechasConAjuste]);
+
+  // Mes que se está viendo en el historial: por defecto, el más reciente.
+  const [mesElegido, setMesElegido] = useState("");
+  const fechaDeFila = (r: HistorialRow) => (r.kind === "cierre" ? String(r.cierre.fecha) : r.date);
+  const mesesHistorial = mesesDe(historialRows.filter((r) => r.kind !== "pendiente").map(fechaDeFila));
+  const mesVisible = mesesHistorial.includes(mesElegido) ? mesElegido : (mesesHistorial[0] ?? "");
 
   const latestCierre = cierres[0] ?? null;
   const latestEventos = latestCierre ? cierreEventos(latestCierre) : [];
@@ -10280,9 +10397,9 @@ function CierresTab({
               // CierreDetalleView (no hay snapshot guardado todavía).
               (() => {
                 const pendientes = historialRows.filter((r) => r.kind === "pendiente");
-                const historial = historialRows.filter((r) => r.kind !== "pendiente");
+                const historial = historialRows.filter((r) => r.kind !== "pendiente" && fechaDeFila(r).startsWith(mesVisible));
                 // Una fila: fecha, estado (según el registro guardado) y flecha.
-                const fila = (clave: string, fecha: string, estado: React.ReactNode, abrir: () => void) => (
+                const fila = (clave: string, fecha: string, estado: React.ReactNode, abrir: () => void, total?: number | null) => (
                   <button
                     key={clave}
                     type="button"
@@ -10294,6 +10411,9 @@ function CierresTab({
                       <span className="cj-texto block truncate text-sm font-semibold">{fecha}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-semibold">{estado}</span>
                     </span>
+                    {total != null && (
+                      <span className="cj-texto shrink-0 text-base font-bold tabular-nums">${Math.round(total).toLocaleString("es-AR")}</span>
+                    )}
                     <ChevronRight className="cj-suave size-4 shrink-0" />
                   </button>
                 );
@@ -10328,8 +10448,16 @@ function CierresTab({
                     )}
                     {historial.length > 0 && (
                       <div className={cn("space-y-2", pendientes.length > 0 && "cj-linea border-t pt-4")}>
-                        <h4 className="cj-texto text-sm font-bold">Historial de cierres</h4>
-                        {historial.map((row) => {
+                        <ClipprFiltroSelect
+                          ariaLabel="Mes y año"
+                          value={mesVisible}
+                          onChange={setMesElegido}
+                          options={mesesHistorial.map((m) => ({ value: m, label: nombreDeMes(m) }))}
+                        />
+                        {porSemana(historial, fechaDeFila).map((semana) => (
+                          <div key={semana.lunes} className="space-y-2 pt-3">
+                            <h4 className="cj-suave text-[11.5px] font-bold uppercase tracking-[0.08em]">{semana.titulo}</h4>
+                            {semana.filas.map((row) => {
                           if (row.kind === "fuera")
                             return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
                           if (row.kind !== "cierre") return null;
@@ -10348,8 +10476,11 @@ function CierresTab({
                               {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajuste posterior</span>}
                             </>,
                             () => setSelected(row.cierre),
+                            totalDelCierre(row.cierre),
                           );
-                        })}
+                            })}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
