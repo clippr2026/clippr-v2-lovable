@@ -1926,6 +1926,7 @@ html.modo-claro .cli-riesgo { background: #fff7ed; border-color: #fcd9b0; }
 .pr-campo:focus, .pr-campo:focus-visible { border-color: rgba(167, 139, 250, 0.6) !important; }
 .pr-opcion { border: 1px solid rgba(255, 255, 255, 0.09); background: transparent; color: rgba(255, 255, 255, 0.8); transition: background 0.15s; }
 .pr-opcion[aria-pressed="true"] { background: rgba(124, 58, 237, 0.3); border-color: rgba(167, 139, 250, 0.6); color: #ffffff; }
+.pr-opcion.cj-rojo { color: #fda4af; }
 .pr-agregar { border: 1px solid rgba(167, 139, 250, 0.38); color: #c4b5fd; }
 .pr-guardar { background-color: #6d3fd1 !important; background-image: none !important; color: #ffffff !important; }
 .pr-quitar { background: #1a1724; border: 1px solid rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.75); }

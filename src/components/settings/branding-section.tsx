@@ -1,7 +1,8 @@
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
-import { SelectClippr } from "@/components/ui/select-clippr";
+import { ConfianLista } from "@/components/settings/confian-lista";
+import { moverElemento } from "@/lib/reordenar";
 import { HorariosSection } from "@/components/settings/horarios-section";
 import React, { useState, useEffect } from "react";
 import { COVER_ASPECT_CLASS } from "@/lib/cover-frame";
@@ -20,6 +21,7 @@ import {
   Phone,
   Globe,
   Eye,
+  Pencil,
   Redo2,
   Undo2,
   X,
@@ -28,11 +30,8 @@ import {
   Building2,
   CalendarDays,
   Plus,
-  Trash2,
   Mail,
   Instagram,
-  ChevronUp,
-  ChevronDown,
   User as UserIcon,
   Moon,
   Sun,
@@ -849,15 +848,16 @@ export function BrandingSection() {
     });
   }
 
-  function addFeaturedClient() {
+  function addFeaturedClient(): string {
+    const nuevo = makeEmptyFeaturedClient();
     setData((d) => ({
       ...d,
-      // Al frente de la lista: así el bloque para cargar el nuevo ítem
-      // aparece arriba, no hay que scrollear hasta el final para verlo.
-      featured_clients: [makeEmptyFeaturedClient(), ...d.featured_clients].map(
+      // Al frente de la lista: el nuevo queda arriba y se abre directo su detalle.
+      featured_clients: [nuevo, ...d.featured_clients].map(
         (item, index) => ({ ...item, order: index }),
       ),
     }));
+    return nuevo.id;
   }
 
   function updateFeaturedClient(id: string, patch: Partial<FeaturedClient>) {
@@ -881,16 +881,12 @@ export function BrandingSection() {
     });
   }
 
-  // Flechas ↑/↓ de "Confían en nosotros": mueve un lugar y guarda al toque,
-  // sin esperar al botón "Guardar" general de la sección — persiste solo
+  // Orden de "Confían en nosotros" (arrastrando): se guarda al toque, sin
+  // esperar al botón "Guardar" general de la sección — persiste solo
   // featured_clients (persistBrandingPatch), no el resto del formulario.
-  async function moveFeaturedClient(id: string, direction: -1 | 1) {
-    const current = data.featured_clients;
-    const index = current.findIndex((item) => item.id === id);
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return;
-    const list = [...current];
-    [list[index], list[nextIndex]] = [list[nextIndex], list[index]];
+  async function moveFeaturedClient(desde: number, hasta: number) {
+    const list = moverElemento(data.featured_clients, desde, hasta);
+    if (list === data.featured_clients) return;
     const reindexed = list.map((item, order) => ({ ...item, order }));
     setData((d) => ({ ...d, featured_clients: reindexed }));
     reportSaveStatus("saving");
@@ -1638,13 +1634,13 @@ export function BrandingSection() {
       {activeTab === "imagenes" && (
         <>
           <Tarjeta titulo="Imágenes" id="pagina-reservas-imagenes">
-            <p className="cj-suave -mt-2 mb-3 text-sm leading-snug">Para ajustar el encuadre, arrastrá la imagen en la vista previa.</p>
+            <p className="cj-suave -mt-2 mb-3 text-sm leading-snug">Ajustá el encuadre desde la vista previa.</p>
 
-            {/* Foto de perfil y portada */}
+            {/* Logo y portada */}
             {(
               [
-                { titulo: "Foto de perfil", url: avatarPreview, subiendo: uploadingAvatar, elegir: handleAvatarSelect, quitar: removeAvatar, forma: "rounded-full" },
-                { titulo: "Portada", url: coverPreview, subiendo: uploadingCover, elegir: handleCoverSelect, quitar: removeCover, forma: "rounded-xl" },
+                { titulo: "Logo del negocio", url: avatarPreview, subiendo: uploadingAvatar, elegir: handleAvatarSelect, quitar: removeAvatar, forma: "rounded-full" },
+                { titulo: "Imagen de portada", url: coverPreview, subiendo: uploadingCover, elegir: handleCoverSelect, quitar: removeCover, forma: "rounded-xl" },
               ] as const
             ).map((img) => (
               <div key={img.titulo} className="cj-linea flex items-center gap-3 border-t py-3">
@@ -1683,6 +1679,12 @@ export function BrandingSection() {
                         {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="cj-suave text-3xl font-light">{uploading ? "…" : "+"}</span>}
                       </ElegirImagen>
                       {url && !uploading ? (
+                        // Solo indica que la imagen se puede cambiar: el toque lo recibe el cuadro.
+                        <span aria-hidden className="pr-quitar pointer-events-none absolute bottom-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-full">
+                          <Pencil className="h-3.5 w-3.5" />
+                        </span>
+                      ) : null}
+                      {url && !uploading ? (
                         <button type="button" onClick={() => { removePortfolioImage(index); enfocar("acerca"); }} className="pr-quitar absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full" aria-label={`Quitar imagen ${index + 1}`}>
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1691,95 +1693,22 @@ export function BrandingSection() {
                   );
                 })}
               </div>
-              <p className="cj-suave text-xs">Tocá un cuadro para cargar o cambiar la imagen.</p>
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="Confían en nosotros">
-              <p className="cj-suave -mt-2 mb-3 text-sm leading-snug">Marcas, equipos o personas que querés mostrar.</p>
-              <div>
-                {data.featured_clients.map((item, index) => {
-                  const uploading = uploadingFeaturedId === item.id;
-                  const isFirst = index === 0;
-                  const isLast = index === data.featured_clients.length - 1;
-                  return (
-                    <div key={item.id} className="cj-linea space-y-3 border-t py-3">
-                      <div className="flex items-center gap-3">
-                        <ElegirImagen
-                          className={cn("pr-campo flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl", !item.image_url && "!border-dashed", uploading && "opacity-50")}
-                          disabled={uploading}
-                          onOpen={() => enfocar("confian")}
-                          onFile={(f) => handleFeaturedImageSelect(item.id, f)}
-                        >
-                          {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-cover" /> : <span className="cj-suave text-3xl font-light">{uploading ? "…" : "+"}</span>}
-                        </ElegirImagen>
-                        <div className="grid min-w-0 flex-1 gap-2">
-                          <input
-                            value={item.name}
-                            onChange={(e) => updateFeaturedClient(item.id, { name: e.target.value })}
-                            onFocus={() => enfocar("confian")}
-                            placeholder="Nombre"
-                            maxLength={MAX_FEATURED_CLIENT_NAME_LENGTH}
-                            aria-label="Nombre"
-                            className={cn(CAMPO, "min-w-0")}
-                          />
-                          <SelectClippr
-                            opciones={FEATURED_CLIENT_CATEGORIES.map((cat) => ({ id: cat, label: cat }))}
-                            valor={item.category}
-                            onChange={(v) => {
-                              updateFeaturedClient(item.id, { category: v as FeaturedClientCategory });
-                              enfocar("confian");
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {(() => {
-                          const complete = isFeaturedClientComplete(item);
-                          const canToggle = item.active || complete;
-                          return (
-                            <div className="flex items-center gap-2.5">
-                              <Toggle
-                                on={item.active}
-                                onChange={() => {
-                                  if (!canToggle) return;
-                                  updateFeaturedClient(item.id, { active: !item.active });
-                                  enfocar("confian");
-                                }}
-                              />
-                              <span className="cj-suave text-sm">{item.active ? "Visible" : complete ? "Oculto" : "Falta imagen o nombre"}</span>
-                            </div>
-                          );
-                        })()}
-                        <div className="ml-auto flex items-center">
-                          <button type="button" onClick={() => moveFeaturedClient(item.id, -1)} disabled={isFirst} className="cj-suave grid h-10 w-9 place-items-center disabled:opacity-25" aria-label="Mover arriba">
-                            <ChevronUp className="h-4 w-4" />
-                          </button>
-                          <button type="button" onClick={() => moveFeaturedClient(item.id, 1)} disabled={isLast} className="cj-suave grid h-10 w-9 place-items-center disabled:opacity-25" aria-label="Mover abajo">
-                            <ChevronDown className="h-4 w-4" />
-                          </button>
-                          <button type="button" onClick={() => { removeFeaturedClient(item.id); enfocar("confian"); }} className="cj-rojo grid h-10 w-9 place-items-center" aria-label="Eliminar de Confían en nosotros">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className={cn(data.featured_clients.length > 0 && "cj-linea border-t pt-3")}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addFeaturedClient();
-                    enfocar("confian");
-                  }}
-                  className={BOTON_AGREGAR}
-                >
-                  <Plus className="h-4 w-4" /> Agregar
-                </button>
-              </div>
-          </Tarjeta>
+          <ConfianLista
+            items={data.featured_clients}
+            posiciones={data.featured_positions}
+            categorias={FEATURED_CLIENT_CATEGORIES}
+            maxNombre={MAX_FEATURED_CLIENT_NAME_LENGTH}
+            subiendoId={uploadingFeaturedId}
+            onAgregar={addFeaturedClient}
+            onCambiar={(id, cambios) => updateFeaturedClient(id, cambios as Partial<FeaturedClient>)}
+            onImagen={handleFeaturedImageSelect}
+            onQuitar={removeFeaturedClient}
+            onMover={(desde, hasta) => void moveFeaturedClient(desde, hasta)}
+            onEnfocar={() => enfocar("confian")}
+          />
         </>
       )}
 
