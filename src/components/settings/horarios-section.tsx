@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { CalendarDays, AlarmClock, CalendarSync, Clock3, Coffee } from "lucide-react";
+import { CalendarDays, CalendarClock, ChevronDown, Copy, AlarmClock, CalendarSync, Clock3 } from "lucide-react";
+import { copiarHorario } from "@/lib/copiar-horario";
 import { cn } from "@/lib/utils";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import { SectionCard, Toggle, FloatingSaveButton, useUnsavedGuard } from "@/components/settings/shared";
@@ -98,6 +99,9 @@ export function HorariosSection({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
   const [loading, setLoading] = useState(true);
+  // Día desplegado y días elegidos para «Copiar a otros días».
+  const [abierto, setAbierto] = useState<number | null>(null);
+  const [copiando, setCopiando] = useState<number[] | null>(null);
   const onDraftRef = useRef(onDraft);
   onDraftRef.current = onDraft;
   useEffect(() => {
@@ -384,106 +388,122 @@ export function HorariosSection({
           repetir el mismo título acá era redundante. En desktop no hay
           ese header de vuelta, así que sigue siendo la única referencia. */}
       {parte === "horarios" && (
-      <>
-      <div className="glass rounded-2xl p-4 ring-1 ring-white/5">
-        <div className="mb-3 text-lg font-semibold text-white">Horarios del local</div>
-        <div className="space-y-3">
-          {days.map((d, i) => (
-            <div key={d.name} className={cn("rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 shadow-[0_0_24px_-14px_rgba(139,92,246,0.6)]", !d.enabled && "opacity-55")}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-lg font-semibold text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25"><CalendarDays className="h-4.5 w-4.5 text-violet-200" /></span>{d.name}</div>
-              <Toggle
-                on={d.enabled}
-                onChange={(v) =>
-                  setDays((s) =>
-                    s.map((x, idx) =>
-                      idx === i
-                        ? {
-                            ...x,
-                            enabled: v,
-                            close: v
-                              ? normalizeCloseTime(x.open, x.close)
-                              : x.close,
-                          }
-                        : x,
-                    ),
-                  )
-                }
-              />
-            </div>
-            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
-              <input
-                type="time"
-                value={d.open}
-                disabled={!d.enabled}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  // Cada día es independiente — solo se actualiza el día
-                  // editado (idx === i), igual que ya hace el Toggle de
-                  // abierto/cerrado unas líneas más abajo.
-                  setDays((s) => s.map((x, idx) => (idx === i ? { ...x, open: value } : x)));
-                }}
-                className="flex h-12 min-h-0 w-full min-w-0 max-w-full appearance-none items-center rounded-xl py-0 leading-none [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left bg-white/5 ring-1 ring-white/10 px-3 text-lg font-semibold focus:outline-none focus:ring-primary/40 disabled:cursor-not-allowed"
-              />
-              <input
-                type="time"
-                value={d.close}
-                disabled={!d.enabled}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  // Igual que apertura: solo el día editado.
-                  setDays((s) => s.map((x, idx) => (idx === i ? { ...x, close: value } : x)));
-                }}
-                className="flex h-12 min-h-0 w-full min-w-0 max-w-full appearance-none items-center rounded-xl py-0 leading-none [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left bg-white/5 ring-1 ring-white/10 px-3 text-lg font-semibold focus:outline-none focus:ring-primary/40 disabled:cursor-not-allowed"
-              />
-            </div>
-            {d.enabled && (
-              <div className="mt-3.5 border-t border-white/10 pt-3.5">
-                <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-base text-white/75"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400/15 ring-1 ring-amber-300/25"><Coffee className="h-4.5 w-4.5 text-amber-200" /></span>Descanso</div>
-                  <Toggle
-                  on={Boolean(d.breakStart || d.breakEnd)}
-                  onChange={(v) =>
-                    setDays((s) =>
-                      s.map((x, idx) =>
-                        idx === i ? { ...x, breakStart: v ? "13:00" : "", breakEnd: v ? "14:00" : "" } : x,
-                      ),
-                    )
-                  }
-                />
+        <section className="cj-tarjeta px-3.5 pb-1 pt-3.5">
+          <h2 className="cj-texto flex items-center gap-2 pb-2 text-base font-bold">
+            <CalendarClock className="cj-violeta h-4.5 w-4.5" />
+            Horarios del local
+          </h2>
+          {days.map((d, i) => {
+            const expandido = d.enabled && abierto === i;
+            const cambiar = (cambios: Partial<(typeof days)[number]>) =>
+              setDays((s) => s.map((x, idx) => (idx === i ? { ...x, ...cambios } : x)));
+            const campo = (valor: string, etiqueta: string, alCambiar: (v: string) => void) => (
+              <label className="block min-w-0">
+                <span className="cj-suave mb-1 block text-xs font-semibold">{etiqueta}</span>
+                <input type="time" value={valor} onChange={(e) => alCambiar(e.target.value)} className="pr-campo flex h-11 min-h-0 w-full min-w-0 max-w-full appearance-none items-center rounded-xl px-3 py-0 text-base font-semibold leading-none outline-none disabled:cursor-not-allowed [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left" />
+              </label>
+            );
+            return (
+              <div key={d.name} className="cj-linea border-t">
+                <div className="flex items-center gap-3 py-2.5">
+                  <button
+                    type="button"
+                    disabled={!d.enabled}
+                    aria-expanded={expandido}
+                    onClick={() => {
+                      setCopiando(null);
+                      setAbierto(expandido ? null : i);
+                    }}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                  >
+                    <span className="min-w-0">
+                      <span className={cn("block text-base font-bold leading-tight", d.enabled ? "cj-texto" : "cj-suave")}>{d.name}</span>
+                      <span className="cj-suave mt-0.5 block text-sm leading-snug">
+                        {d.enabled ? `${d.open} a ${d.close}` : "Cerrado"}
+                        {d.enabled && d.breakStart && d.breakEnd ? ` · Descanso ${d.breakStart} a ${d.breakEnd}` : ""}
+                      </span>
+                    </span>
+                    {d.enabled ? <ChevronDown className={cn("cj-suave h-4 w-4 shrink-0 transition-transform", expandido && "rotate-180")} /> : null}
+                  </button>
+                  <Toggle on={d.enabled} onChange={(v) => cambiar({ enabled: v, close: v ? normalizeCloseTime(d.open, d.close) : d.close })} />
                 </div>
-                {d.breakStart || d.breakEnd ? (
-                  <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
-                    <input
-                      type="time"
-                      value={d.breakStart}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setDays((s) => s.map((x, idx) => (idx === i ? { ...x, breakStart: value } : x)));
-                      }}
-                      className="flex h-12 min-h-0 w-full min-w-0 max-w-full appearance-none items-center rounded-xl py-0 leading-none [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left bg-white/5 px-3 text-base font-semibold ring-1 ring-white/10 focus:outline-none focus:ring-primary/40"
-                    />
-                    <input
-                      type="time"
-                      value={d.breakEnd}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setDays((s) => s.map((x, idx) => (idx === i ? { ...x, breakEnd: value } : x)));
-                      }}
-                      className="flex h-12 min-h-0 w-full min-w-0 max-w-full appearance-none items-center rounded-xl py-0 leading-none [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left bg-white/5 px-3 text-base font-semibold ring-1 ring-white/10 focus:outline-none focus:ring-primary/40"
-                    />
+                {expandido ? (
+                  <div className="space-y-3 pb-3.5">
+                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+                      {campo(d.open, "Apertura", (open) => cambiar({ open }))}
+                      {campo(d.close, "Cierre", (close) => cambiar({ close }))}
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="cj-texto text-sm font-semibold">Descanso</span>
+                      <Toggle
+                        on={Boolean(d.breakStart || d.breakEnd)}
+                        onChange={(v) => cambiar({ breakStart: v ? "13:00" : "", breakEnd: v ? "14:00" : "" })}
+                      />
+                    </div>
+                    {d.breakStart || d.breakEnd ? (
+                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+                        {campo(d.breakStart, "Desde", (breakStart) => cambiar({ breakStart }))}
+                        {campo(d.breakEnd, "Hasta", (breakEnd) => cambiar({ breakEnd }))}
+                      </div>
+                    ) : null}
+                    {copiando === null ? (
+                      <button type="button" onClick={() => setCopiando([])} className="cj-violeta flex items-center gap-2 text-sm font-semibold">
+                        <Copy className="h-4 w-4" />
+                        Copiar a otros días
+                      </button>
+                    ) : (
+                      <div className="cj-linea space-y-2.5 border-t pt-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="cj-texto text-sm font-semibold">Copiar a otros días</span>
+                          <button
+                            type="button"
+                            onClick={() => setCopiando(days.map((_, x) => x).filter((x) => x !== i))}
+                            className="cj-violeta text-sm font-semibold"
+                          >
+                            Elegir todos
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {days.map((otro, x) =>
+                            x === i ? null : (
+                              <button
+                                key={otro.name}
+                                type="button"
+                                aria-pressed={copiando.includes(x)}
+                                onClick={() => setCopiando(copiando.includes(x) ? copiando.filter((n) => n !== x) : [...copiando, x])}
+                                className="pr-opcion rounded-full px-3 py-1.5 text-sm font-semibold"
+                              >
+                                {otro.name}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                        <p className="cj-suave text-xs">Los días elegidos quedan abiertos con este horario y descanso.</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button type="button" onClick={() => setCopiando(null)} className="pr-opcion h-11 rounded-full text-sm font-bold">
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={copiando.length === 0}
+                            onClick={() => {
+                              setDays((s) => copiarHorario(s, i, copiando));
+                              toast.success(copiando.length === 1 ? "Horario copiado a 1 día" : `Horario copiado a ${copiando.length} días`);
+                              setCopiando(null);
+                            }}
+                            className="pr-guardar h-11 rounded-full text-sm font-bold disabled:opacity-40"
+                          >
+                            Copiar
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </div>
-            )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-
-
-      </>
+            );
+          })}
+        </section>
       )}
 
       {parte === "reservas" && (

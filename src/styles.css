@@ -1920,6 +1920,28 @@ html.modo-claro .cj-azul { color: #1d4ed8 !important; }
 .cli-punto { background: rgb(var(--cli)); }
 .cli-riesgo { background: #1f1710; border-color: rgba(253, 186, 116, 0.28); }
 html.modo-claro .cli-riesgo { background: #fff7ed; border-color: #fcd9b0; }
+/* Página de reservas (Configuración): campos, opciones e interruptores en violeta liso. */
+.pr-campo { background-color: #0b0a12 !important; background-image: none !important; border: 1px solid rgba(255, 255, 255, 0.09) !important; color: #ffffff; color-scheme: dark; }
+.pr-campo::placeholder { color: rgba(255, 255, 255, 0.38); }
+.pr-campo:focus, .pr-campo:focus-visible { border-color: rgba(167, 139, 250, 0.6) !important; }
+.pr-opcion { border: 1px solid rgba(255, 255, 255, 0.09); background: transparent; color: rgba(255, 255, 255, 0.8); transition: background 0.15s; }
+.pr-opcion[aria-pressed="true"] { background: rgba(124, 58, 237, 0.3); border-color: rgba(167, 139, 250, 0.6); color: #ffffff; }
+.pr-agregar { border: 1px solid rgba(167, 139, 250, 0.38); color: #c4b5fd; }
+.pr-guardar { background-color: #6d3fd1 !important; background-image: none !important; color: #ffffff !important; }
+.pr-quitar { background: #1a1724; border: 1px solid rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.75); }
+.pr-muestra { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.pr-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px #121019, 0 0 0 4px #a78bfa; }
+.pr-editor [role="switch"][aria-checked="true"] { background-color: #6d3fd1 !important; background-image: none !important; }
+html.modo-claro .pr-campo { background-color: #ffffff !important; border-color: #ddd9ec !important; color: #17172b !important; color-scheme: light; }
+html.modo-claro .pr-campo * { color: #17172b !important; }
+html.modo-claro .pr-campo::placeholder { color: #9a98ad; }
+html.modo-claro .pr-opcion { border-color: #ddd9ec; color: #3f3d55; }
+html.modo-claro .pr-opcion[aria-pressed="true"] { background: #ede9fe; border-color: #8b6fd6; color: #491a89; }
+html.modo-claro .pr-agregar { border-color: #c9bdf0; color: #491a89; }
+html.modo-claro .pr-quitar { background: #ffffff; border-color: #ddd9ec; color: #5a5870; }
+html.modo-claro .pr-muestra { box-shadow: 0 0 0 1px rgba(23, 23, 43, 0.15); }
+html.modo-claro .pr-muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #6d3fd1; }
+
 /* Selector de fechas de «Cómo nos conocieron»: el botón ocupa la tarjeta y se lee en los dos modos (el calendario no cambia). */
 .cli-fecha > div { width: 100%; }
 .cli-fecha > div > button { width: 100%; min-height: 2.75rem; justify-content: center; background: transparent !important; border: 0 !important; font-size: 0.875rem; }

@@ -510,6 +510,8 @@ function SettingsPage() {
                   <h1 className="text-lg font-semibold text-foreground">
                     {activeItem?.label ?? "Configuración"}
                   </h1>
+                  {/* Cada sección puede sumar acá una acción (ej. el ojo de Página de reservas). */}
+                  <div id="ajuste-accion" className="ml-auto flex" />
                 </div>
 
                 <React.Fragment key={sectionEpoch}>

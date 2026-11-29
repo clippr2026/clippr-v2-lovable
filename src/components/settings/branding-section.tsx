@@ -19,6 +19,7 @@ import {
   MapPin,
   Phone,
   Globe,
+  Eye,
   Redo2,
   Undo2,
   X,
@@ -39,7 +40,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
-import { SectionCard, Toggle, reportSaveStatus, processImage, FloatingSaveButton, useUnsavedGuard } from "@/components/settings/shared";
+import { Toggle, reportSaveStatus, processImage, FloatingSaveButton, useUnsavedGuard } from "@/components/settings/shared";
 
 export function ReservasOnlineIcon({
   className,
@@ -55,6 +56,46 @@ export function ReservasOnlineIcon({
         WWW
       </span>
     </span>
+  );
+}
+
+// ─────────── Piezas visuales de Página de reservas ───────────
+const CAMPO = "pr-campo h-11 w-full rounded-xl px-3 text-base outline-none";
+const BOTON_AGREGAR = "pr-agregar flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition active:scale-[0.99]";
+const BLOQUE = "cj-linea mt-4 border-t pt-4";
+
+function Tarjeta({ titulo, derecha, id, children }: { titulo: string; derecha?: React.ReactNode; id?: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="cj-tarjeta p-3.5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="cj-texto text-base font-bold">{titulo}</h2>
+        {derecha}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Rotulo({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
+  return (
+    <span className="cj-suave mb-1.5 flex items-center gap-2 text-sm font-semibold">
+      <Icon className="cj-violeta h-4 w-4" />
+      {children}
+    </span>
+  );
+}
+
+function BotonVistaPrevia({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cj-violeta grid h-10 w-10 shrink-0 place-items-center rounded-xl transition active:scale-95"
+      aria-label="Ver la página pública"
+      title="Ver la página pública"
+    >
+      <Eye className="h-5 w-5" />
+    </button>
   );
 }
 
@@ -442,6 +483,12 @@ export function BrandingSection() {
     }
   };
   const [customBenefit, setCustomBenefit] = useState("");
+  const [agregando, setAgregando] = useState(false);
+  // Lugar del encabezado de Configuración (celular) donde va el ojo de la vista previa.
+  const [huecoOjo, setHuecoOjo] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHuecoOjo(document.getElementById("ajuste-accion"));
+  }, []);
 
   useEffect(() => {
     if (!businessId) {
@@ -1376,12 +1423,13 @@ export function BrandingSection() {
     label: string;
     key: keyof BrandingData;
     type?: string;
+    placeholder?: string;
   }[] = [
-    { icon: Building2, label: "Nombre", key: "name" },
-    { icon: MapPin, label: "Dirección", key: "address" },
-    { icon: Phone, label: "WhatsApp", key: "phone" },
-    { icon: Mail, label: "Email", key: "email", type: "email" },
-    { icon: Instagram, label: "Instagram", key: "instagram" },
+    { icon: Building2, label: "Nombre", key: "name", placeholder: "Nombre del negocio" },
+    { icon: MapPin, label: "Dirección", key: "address", placeholder: "Dirección del local" },
+    { icon: Phone, label: "WhatsApp", key: "phone", placeholder: "Número de contacto" },
+    { icon: Mail, label: "Correo electrónico", key: "email", type: "email", placeholder: "Correo del negocio" },
+    { icon: Instagram, label: "Instagram", key: "instagram", placeholder: "@tunegocio" },
   ];
 
   const previewSlug = slugify(data.slug) || slugify(data.name);
@@ -1420,10 +1468,8 @@ export function BrandingSection() {
   ) : null;
 
   const formContent = (
-    <>
-      <div
-        className="grid grid-cols-4 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1"
-      >
+    <div className="pr-editor space-y-4">
+      <div className="cj-menu flex justify-between gap-0.5 rounded-full p-1">
         {(
           [
             ["info", "Información"],
@@ -1435,13 +1481,9 @@ export function BrandingSection() {
           <button
             key={id}
             type="button"
+            aria-pressed={activeTab === id}
             onClick={() => setActiveTab(id)}
-            className={
-              "h-10 whitespace-nowrap rounded-full px-1 text-xs font-semibold transition sm:text-sm " +
-              (activeTab === id
-                ? "bg-gradient-to-r from-sky-400 to-violet-500 text-background"
-                : "text-white/60 hover:text-white")
-            }
+            className="cj-chip h-9 flex-auto !px-2 !text-[0.78rem]"
           >
             {label}
           </button>
@@ -1450,276 +1492,226 @@ export function BrandingSection() {
 
       {activeTab === "info" && (
         <>
-
-          <SectionCard clippr label="Información del negocio">
+          <Tarjeta titulo="Información del negocio">
             <div className="space-y-3">
               {infoRows.map((f) => {
-                const Icon = f.icon;
                 const seccion = ({ name: "hero", address: "mapa", phone: "contacto", email: "contacto", instagram: "contacto" } as Record<string, string>)[String(f.key)];
                 return (
-                  <label key={f.key} className="block rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 shadow-[0_0_24px_-14px_rgba(139,92,246,0.6)]">
-                    <span className="block">
-                      <span className="mb-2.5 flex items-center gap-2.5 text-lg font-semibold text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25"><Icon className="h-4.5 w-4.5 text-violet-200" /></span>{f.label}</span>
-                      <input
-                        type={f.type ?? "text"}
-                        value={(data[f.key] as string) ?? ""}
-                        onChange={set(f.key)}
-                        onFocus={() => seccion && enfocar(seccion)}
-                        className="h-12 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-lg font-semibold text-white outline-none placeholder:text-white/35 focus:border-violet-400/50"
-                      />
-                    </span>
+                  <label key={f.key} className="block">
+                    <Rotulo icon={f.icon}>{f.label}</Rotulo>
+                    <input
+                      type={f.type ?? "text"}
+                      value={(data[f.key] as string) ?? ""}
+                      placeholder={f.placeholder}
+                      onChange={set(f.key)}
+                      onFocus={() => seccion && enfocar(seccion)}
+                      className={CAMPO}
+                    />
                   </label>
                 );
               })}
-              <label className="block rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 shadow-[0_0_24px_-14px_rgba(139,92,246,0.6)]">
-                <span className="block">
-                  <span className="mb-2.5 flex items-center gap-2.5 text-lg font-semibold text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25"><CalendarDays className="h-4.5 w-4.5 text-violet-200" /></span>Fecha de inicio del negocio</span>
-                  <DateClippr value={data.business_start_date} onChange={(iso) => { setData((d) => ({ ...d, business_start_date: iso })); enfocar("hero"); }} />
-                </span>
-              </label>
+              <div>
+                <Rotulo icon={CalendarDays}>Fecha de apertura</Rotulo>
+                <DateClippr className="pr-campo h-11 text-base" value={data.business_start_date} onChange={(iso) => { setData((d) => ({ ...d, business_start_date: iso })); enfocar("hero"); }} />
+              </div>
               {/* La URL no tiene un lugar en la página: se muestra abajo como texto chico, cómo va a quedar el link. */}
-              <label className="block rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 shadow-[0_0_24px_-14px_rgba(139,92,246,0.6)]">
-                <span className="block">
-                  <span className="mb-2.5 flex items-center gap-2.5 text-lg font-semibold text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25"><Globe className="h-4.5 w-4.5 text-violet-200" /></span>URL pública</span>
-                  <input
-                    type="text"
-                    value={data.slug}
-                    onChange={(e) => setData((d) => ({ ...d, slug: slugifyLive(e.target.value) }))}
-                    onBlur={() => setData((d) => ({ ...d, slug: slugify(d.slug) }))}
-                    placeholder="auro-styloff"
-                    className="h-12 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-lg font-semibold text-white outline-none placeholder:text-white/35 focus:border-violet-400/50"
-                  />
-                  <span className="mt-2 block break-all text-sm text-white/60">
-                    {publicSiteOriginShort}/negocio/{slugify(data.slug) || slugify(data.name) || "tu-negocio"}
-                  </span>
+              <label className="block">
+                <Rotulo icon={Globe}>Enlace de reservas</Rotulo>
+                <input
+                  type="text"
+                  value={data.slug}
+                  onChange={(e) => setData((d) => ({ ...d, slug: slugifyLive(e.target.value) }))}
+                  onBlur={() => setData((d) => ({ ...d, slug: slugify(d.slug) }))}
+                  placeholder="tu-negocio"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  className={CAMPO}
+                />
+                <span className="cj-suave mt-1.5 block break-all text-xs">
+                  {publicSiteOriginShort}/negocio/{slugify(data.slug) || slugify(data.name) || "tu-negocio"}
                 </span>
               </label>
-              <label className="block rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 shadow-[0_0_24px_-14px_rgba(139,92,246,0.6)]">
-                <span className="block">
-                  <span className="mb-2.5 flex items-center gap-2.5 text-lg font-semibold text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25"><FileText className="h-4.5 w-4.5 text-violet-200" /></span>Descripción</span>
-                  <textarea
-                    value={data.description}
-                    onChange={set("description")}
-                    onFocus={() => enfocar("acerca")}
-                    rows={4}
-                    className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-base text-white outline-none placeholder:text-white/35 focus:border-violet-400/50"
-                  />
-                </span>
+              <label className="cj-linea block border-t pt-3">
+                <Rotulo icon={FileText}>Descripción</Rotulo>
+                <textarea
+                  value={data.description}
+                  onChange={set("description")}
+                  onFocus={() => enfocar("acerca")}
+                  rows={4}
+                  className="pr-campo w-full resize-none rounded-xl px-3 py-2.5 text-base outline-none"
+                />
               </label>
             </div>
-          </SectionCard>
+          </Tarjeta>
 
           <HorariosSection parte="horarios" onDraft={setHorarioDraft} registrarGuardado={registrarGuardadoHorarios} onDirtyChange={setHorariosDirty} />
 
-          <SectionCard
-            clippr
-            label="Beneficios del negocio"
-            headerRight={
-              <span
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm font-semibold tabular-nums",
-                  benefits.length >= 12 ? "border-violet-400/50 bg-violet-500/20 text-violet-100" : "border-white/10 bg-white/[0.04] text-white/60",
-                )}
-              >
-                {benefits.length}/12
+          <Tarjeta
+            titulo="Beneficios del negocio"
+            derecha={
+              <span className="cj-suave shrink-0 text-sm font-semibold tabular-nums">
+                {benefits.filter((b) => b.active).length} de {benefits.length} activos
               </span>
             }
           >
-            <div className="space-y-3">
-              {benefits.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.03] p-3 text-center text-base text-white/60">
-                  Todavía no cargaste beneficios.
+            {benefits.length === 0 ? (
+              <p className="cj-suave cj-linea border-t py-4 text-center text-sm">Todavía no cargaste beneficios.</p>
+            ) : (
+              <div>
+                {benefits.map((b) => (
+                  <div key={b.id} className="cj-linea flex min-w-0 items-center gap-1.5 border-t py-1.5">
+                    <input
+                      value={b.label}
+                      maxLength={35}
+                      aria-label="Nombre del beneficio"
+                      onChange={(e) => updateBenefit(b.id, e.target.value)}
+                      onFocus={() => enfocar("beneficios")}
+                      className={cn("h-9 min-w-0 flex-1 text-ellipsis bg-transparent text-base font-semibold tracking-[-0.015em] outline-none", b.active ? "cj-texto" : "cj-suave")}
+                    />
+                    <Toggle
+                      on={b.active}
+                      onChange={() => {
+                        toggleBenefit(b.id);
+                        enfocar("beneficios");
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeBenefit(b.id);
+                        enfocar("beneficios");
+                      }}
+                      className="cj-suave grid h-9 w-6 shrink-0 place-items-center transition active:scale-95"
+                      aria-label={`Eliminar ${b.label}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="cj-linea border-t pt-3">
+              {benefits.length >= 12 ? (
+                <p className="cj-violeta text-center text-sm font-semibold">Llegaste al máximo de 12 beneficios.</p>
+              ) : agregando ? (
+                <div className="flex gap-2">
+                  <input
+                    autoFocus
+                    value={customBenefit}
+                    onChange={(e) => setCustomBenefit(e.target.value.slice(0, 35))}
+                    onFocus={() => enfocar("beneficios")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addBenefit();
+                        setAgregando(false);
+                      }
+                    }}
+                    maxLength={35}
+                    placeholder="Nuevo beneficio"
+                    className={cn(CAMPO, "min-w-0 flex-1")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Sin texto, el botón cierra el campo.
+                      addBenefit();
+                      setAgregando(false);
+                      enfocar("beneficios");
+                    }}
+                    className="pr-guardar h-11 shrink-0 rounded-full px-5 text-sm font-bold"
+                  >
+                    {customBenefit.trim() ? "Agregar" : "Cerrar"}
+                  </button>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {benefits.map((b) => (
-                    <div
-                      key={b.id}
-                      className={cn(
-                        "flex min-w-0 items-center gap-2 rounded-full border py-1.5 pl-4 pr-2 transition",
-                        b.active ? "border-emerald-400/30 bg-emerald-400/[0.08]" : "border-white/10 bg-white/[0.04]",
-                      )}
-                    >
-                      <input
-                        value={b.label}
-                        maxLength={35}
-                        onChange={(e) => updateBenefit(b.id, e.target.value)}
-                        onFocus={() => enfocar("beneficios")}
-                        className={cn("h-9 min-w-0 flex-1 bg-transparent text-base font-semibold outline-none", b.active ? "text-white" : "text-white/55")}
-                      />
-                      <Toggle
-                        on={b.active}
-                        onChange={() => {
-                          toggleBenefit(b.id);
-                          enfocar("beneficios");
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removeBenefit(b.id);
-                          enfocar("beneficios");
-                        }}
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/60 transition hover:border-rose-400/40 hover:text-rose-300"
-                        aria-label="Eliminar"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <input
-                  value={customBenefit}
-                  onChange={(e) => setCustomBenefit(e.target.value.slice(0, 35))}
-                  onFocus={() => enfocar("beneficios")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addBenefit();
-                    }
-                  }}
-                  maxLength={35}
-                  disabled={benefits.length >= 12}
-                  placeholder="Agregar beneficio..."
-                  className="h-12 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-base text-white outline-none placeholder:text-white/35 focus:border-violet-400/50 disabled:cursor-not-allowed disabled:opacity-40"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    addBenefit();
-                    enfocar("beneficios");
-                  }}
-                  disabled={benefits.length >= 12}
-                  className="h-12 shrink-0 rounded-full border border-violet-400/50 bg-violet-500/20 px-5 text-base font-semibold text-violet-100 transition hover:bg-violet-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Agregar
+                <button type="button" onClick={() => setAgregando(true)} className={BOTON_AGREGAR}>
+                  <Plus className="h-4 w-4" /> Agregar beneficio
                 </button>
-              </div>
-              {benefits.length >= 12 ? (
-                <p className="text-xs font-medium text-violet-300">Llegaste al máximo de 12 beneficios.</p>
-              ) : null}
+              )}
             </div>
-          </SectionCard>
+          </Tarjeta>
         </>
       )}
 
       {activeTab === "imagenes" && (
         <>
-          <SectionCard clippr label="Imágenes" id="pagina-reservas-imagenes">
-            <div className="space-y-5">
-              <p className="text-base leading-snug text-white/65">
-                Para ajustar el encuadre, arrastrá la imagen en la vista previa.
-              </p>
+          <Tarjeta titulo="Imágenes" id="pagina-reservas-imagenes">
+            <p className="cj-suave -mt-2 mb-3 text-sm leading-snug">Para ajustar el encuadre, arrastrá la imagen en la vista previa.</p>
 
-              {/* Foto de perfil */}
-              <div className="flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3">
-                <ElegirImagen className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30 rounded-full" disabled={uploadingAvatar} onOpen={() => enfocar("hero")} onFile={(f) => handleAvatarSelect(f)}>
-                  {avatarPreview ? <img src={avatarPreview} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="mx-auto h-6 w-6 text-white/35" />}
+            {/* Foto de perfil y portada */}
+            {(
+              [
+                { titulo: "Foto de perfil", url: avatarPreview, subiendo: uploadingAvatar, elegir: handleAvatarSelect, quitar: removeAvatar, forma: "rounded-full" },
+                { titulo: "Portada", url: coverPreview, subiendo: uploadingCover, elegir: handleCoverSelect, quitar: removeCover, forma: "rounded-xl" },
+              ] as const
+            ).map((img) => (
+              <div key={img.titulo} className="cj-linea flex items-center gap-3 border-t py-3">
+                <ElegirImagen className={cn("pr-campo grid h-14 w-14 shrink-0 place-items-center overflow-hidden", img.forma)} disabled={img.subiendo} onOpen={() => enfocar("hero")} onFile={(f) => img.elegir(f)}>
+                  {img.url ? <img src={img.url} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="cj-suave mx-auto h-5 w-5" />}
                 </ElegirImagen>
                 <div className="min-w-0 flex-1">
-                  <div className="text-lg font-semibold leading-tight text-white">Foto de perfil</div>
-                  <ElegirImagen className="mt-1 text-[15px] font-medium text-violet-200 underline-offset-4 hover:underline" disabled={uploadingAvatar} onOpen={() => enfocar("hero")} onFile={(f) => handleAvatarSelect(f)}>
-                    {uploadingAvatar ? "Subiendo…" : avatarPreview ? "Cambiar" : "Cargar imagen"}
+                  <div className="cj-texto text-base font-bold leading-tight">{img.titulo}</div>
+                  <ElegirImagen className="cj-violeta mt-0.5 text-sm font-semibold" disabled={img.subiendo} onOpen={() => enfocar("hero")} onFile={(f) => img.elegir(f)}>
+                    {img.subiendo ? "Subiendo…" : img.url ? "Cambiar" : "Cargar imagen"}
                   </ElegirImagen>
                 </div>
-                {avatarPreview ? (
-                  <button type="button" onClick={() => { removeAvatar(); enfocar("hero"); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/60 transition hover:text-rose-300" aria-label="Quitar Foto de perfil">
+                {img.url ? (
+                  <button type="button" onClick={() => { img.quitar(); enfocar("hero"); }} className="cj-suave grid h-10 w-8 shrink-0 place-items-center" aria-label={`Quitar ${img.titulo}`}>
                     <X className="h-4 w-4" />
                   </button>
                 ) : null}
               </div>
+            ))}
 
-              {/* Portada */}
-              <div className="flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3">
-                <ElegirImagen className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30 " disabled={uploadingCover} onOpen={() => enfocar("hero")} onFile={(f) => handleCoverSelect(f)}>
-                  {coverPreview ? <img src={coverPreview} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="mx-auto h-6 w-6 text-white/35" />}
-                </ElegirImagen>
-                <div className="min-w-0 flex-1">
-                  <div className="text-lg font-semibold leading-tight text-white">Portada</div>
-                  <ElegirImagen className="mt-1 text-[15px] font-medium text-violet-200 underline-offset-4 hover:underline" disabled={uploadingCover} onOpen={() => enfocar("hero")} onFile={(f) => handleCoverSelect(f)}>
-                    {uploadingCover ? "Subiendo…" : coverPreview ? "Cambiar" : "Cargar imagen"}
-                  </ElegirImagen>
-                </div>
-                {coverPreview ? (
-                  <button type="button" onClick={() => { removeCover(); enfocar("hero"); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/60 transition hover:text-rose-300" aria-label="Quitar Portada">
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : null}
+            {/* Portafolio: tres imágenes */}
+            <div className="cj-linea space-y-3 border-t pt-3">
+              <div className="cj-texto text-base font-bold">Portafolio</div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[0, 1, 2].map((index) => {
+                  const url = data.portfolio_urls[index];
+                  const uploading = uploadingPortfolioIndex === index;
+                  return (
+                    <div key={index} className="relative">
+                      <ElegirImagen
+                        className={cn("pr-campo flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl", !url && "!border-dashed", uploading && "opacity-50")}
+                        disabled={uploading}
+                        onOpen={() => enfocar("acerca")}
+                        onFile={(f) => handlePortfolioSelect(index, f)}
+                      >
+                        {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="cj-suave text-3xl font-light">{uploading ? "…" : "+"}</span>}
+                      </ElegirImagen>
+                      {url && !uploading ? (
+                        <button type="button" onClick={() => { removePortfolioImage(index); enfocar("acerca"); }} className="pr-quitar absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full" aria-label={`Quitar imagen ${index + 1}`}>
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Portafolio: tres imágenes */}
-              <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3">
-                <div className="text-lg font-semibold text-white">Portafolio</div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[0, 1, 2].map((index) => {
-                    const url = data.portfolio_urls[index];
-                    const uploading = uploadingPortfolioIndex === index;
-                    return (
-                      <div key={index} className="relative">
-                        <ElegirImagen
-                          className={cn("flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-black/30", url ? "border-white/10" : "border-dashed border-white/20", uploading && "opacity-50")}
-                          disabled={uploading}
-                          onOpen={() => enfocar("acerca")}
-                          onFile={(f) => handlePortfolioSelect(index, f)}
-                        >
-                          {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="text-3xl font-light text-white/40">{uploading ? "…" : "+"}</span>}
-                        </ElegirImagen>
-                        {url && !uploading ? (
-                          <button type="button" onClick={() => { removePortfolioImage(index); enfocar("acerca"); }} className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-[#08070f] text-white/70" aria-label={`Quitar imagen ${index + 1}`}>
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-sm text-white/50">Tocá un cuadro para cargar o cambiar la imagen.</p>
-              </div>
+              <p className="cj-suave text-xs">Tocá un cuadro para cargar o cambiar la imagen.</p>
             </div>
-          </SectionCard>
+          </Tarjeta>
 
-          <SectionCard clippr label="">
-            <div className="space-y-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-lg font-semibold text-white">Confían en nosotros</div>
-                  <p className="mt-1 text-base leading-snug text-white/65">
-                    Marcas, equipos o personas que querés mostrar.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addFeaturedClient();
-                    enfocar("confian");
-                  }}
-                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-violet-400/50 bg-violet-500/20 px-5 text-base font-semibold text-violet-100 transition hover:bg-violet-500/30"
-                >
-                  <Plus className="h-4 w-4" /> Agregar
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
+          <Tarjeta titulo="Confían en nosotros">
+              <p className="cj-suave -mt-2 mb-3 text-sm leading-snug">Marcas, equipos o personas que querés mostrar.</p>
+              <div>
                 {data.featured_clients.map((item, index) => {
                   const uploading = uploadingFeaturedId === item.id;
                   const isFirst = index === 0;
                   const isLast = index === data.featured_clients.length - 1;
                   return (
-                    <div
-                      key={item.id}
-                      className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3"
-                    >
+                    <div key={item.id} className="cj-linea space-y-3 border-t py-3">
                       <div className="flex items-center gap-3">
                         <ElegirImagen
-                          className={cn("flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-black/30", item.image_url ? "border-white/10" : "border-dashed border-white/20", uploading && "opacity-50")}
+                          className={cn("pr-campo flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl", !item.image_url && "!border-dashed", uploading && "opacity-50")}
                           disabled={uploading}
                           onOpen={() => enfocar("confian")}
                           onFile={(f) => handleFeaturedImageSelect(item.id, f)}
                         >
-                          {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-cover" /> : <span className="text-3xl font-light text-white/40">{uploading ? "…" : "+"}</span>}
+                          {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-cover" /> : <span className="cj-suave text-3xl font-light">{uploading ? "…" : "+"}</span>}
                         </ElegirImagen>
                         <div className="grid min-w-0 flex-1 gap-2">
                           <input
@@ -1729,7 +1721,7 @@ export function BrandingSection() {
                             placeholder="Nombre"
                             maxLength={MAX_FEATURED_CLIENT_NAME_LENGTH}
                             aria-label="Nombre"
-                            className="h-11 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 text-base font-semibold text-white outline-none placeholder:text-white/35 focus:border-violet-400/50"
+                            className={cn(CAMPO, "min-w-0")}
                           />
                           <SelectClippr
                             opciones={FEATURED_CLIENT_CATEGORIES.map((cat) => ({ id: cat, label: cat }))}
@@ -1755,18 +1747,18 @@ export function BrandingSection() {
                                   enfocar("confian");
                                 }}
                               />
-                              <span className="text-[15px] text-white/70">{item.active ? "Visible" : complete ? "Oculto" : "Falta imagen o nombre"}</span>
+                              <span className="cj-suave text-sm">{item.active ? "Visible" : complete ? "Oculto" : "Falta imagen o nombre"}</span>
                             </div>
                           );
                         })()}
-                        <div className="ml-auto flex items-center gap-1.5">
-                          <button type="button" onClick={() => moveFeaturedClient(item.id, -1)} disabled={isFirst} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/70 disabled:opacity-25" aria-label="Mover arriba">
+                        <div className="ml-auto flex items-center">
+                          <button type="button" onClick={() => moveFeaturedClient(item.id, -1)} disabled={isFirst} className="cj-suave grid h-10 w-9 place-items-center disabled:opacity-25" aria-label="Mover arriba">
                             <ChevronUp className="h-4 w-4" />
                           </button>
-                          <button type="button" onClick={() => moveFeaturedClient(item.id, 1)} disabled={isLast} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/70 disabled:opacity-25" aria-label="Mover abajo">
+                          <button type="button" onClick={() => moveFeaturedClient(item.id, 1)} disabled={isLast} className="cj-suave grid h-10 w-9 place-items-center disabled:opacity-25" aria-label="Mover abajo">
                             <ChevronDown className="h-4 w-4" />
                           </button>
-                          <button type="button" onClick={() => { removeFeaturedClient(item.id); enfocar("confian"); }} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-rose-300/80" aria-label="Eliminar de Confían en nosotros">
+                          <button type="button" onClick={() => { removeFeaturedClient(item.id); enfocar("confian"); }} className="cj-rojo grid h-10 w-9 place-items-center" aria-label="Eliminar de Confían en nosotros">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -1775,210 +1767,145 @@ export function BrandingSection() {
                   );
                 })}
               </div>
-            </div>
-          </SectionCard>
+              <div className={cn(data.featured_clients.length > 0 && "cj-linea border-t pt-3")}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addFeaturedClient();
+                    enfocar("confian");
+                  }}
+                  className={BOTON_AGREGAR}
+                >
+                  <Plus className="h-4 w-4" /> Agregar
+                </button>
+              </div>
+          </Tarjeta>
         </>
       )}
 
       {activeTab === "efectos" && (
-        <SectionCard clippr label="Efectos de entrada">
-          <p className="text-xs text-white/55">Tocá uno para elegirlo y verlo en la vista previa.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {ENTRY_EFFECTS.map((fx) => {
-              const active = entryEffect === fx.key;
-              return (
-                <button
-                  key={fx.key}
-                  type="button"
-                  onClick={() => {
-                    setEntryEffect(fx.key);
-                    setEffectNonce((n) => n + 1);
-                  }}
-                  className={cn(
-                    "rounded-xl border px-3 py-3 text-sm font-semibold transition",
-                    active
-                      ? "border-transparent bg-gradient-to-r from-sky-400/90 to-violet-500/90 text-white shadow-[0_8px_20px_-8px_rgba(139,92,246,0.9)]"
-                      : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]",
-                  )}
-                >
-                  {fx.label}
-                </button>
-              );
-            })}
+        <Tarjeta titulo="Efectos de entrada">
+          <p className="cj-suave -mt-2 mb-3 text-sm">Tocá uno para elegirlo y verlo en la vista previa.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {ENTRY_EFFECTS.map((fx) => (
+              <button
+                key={fx.key}
+                type="button"
+                aria-pressed={entryEffect === fx.key}
+                onClick={() => {
+                  setEntryEffect(fx.key);
+                  setEffectNonce((n) => n + 1);
+                }}
+                className="pr-opcion rounded-xl px-3 py-2.5 text-sm font-semibold"
+              >
+                {fx.label}
+              </button>
+            ))}
             <button
               type="button"
+              aria-pressed={entryEffect === "none"}
               onClick={() => setEntryEffect("none")}
-              className={cn(
-                "rounded-xl border px-3 py-3 text-sm font-semibold transition",
-                entryEffect === "none"
-                  ? "border-transparent bg-gradient-to-r from-sky-400/90 to-violet-500/90 text-white"
-                  : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]",
-              )}
+              className="pr-opcion rounded-xl px-3 py-2.5 text-sm font-semibold"
             >
               Sin efecto
             </button>
           </div>
-        </SectionCard>
+        </Tarjeta>
       )}
 
       {activeTab === "colores" && (
-        <>
-          <SectionCard clippr label="Colores">
-            <div>
-              <h3 className="text-sm font-semibold">Fondo blanco o negro</h3>
-              <div className="mt-3 grid max-w-sm grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/5 p-1">
-                {(["dark", "light"] as LandingTheme[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setTheme(mode)}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
-                      theme === mode
-                        ? "bg-white text-slate-950 shadow-sm"
-                        : "bg-transparent text-white/65 hover:bg-white/10 hover:text-white",
-                    )}
-                  >
-                    {mode === "dark" ? (
-                    <>
-                      <Moon className="h-3.5 w-3.5" />
-                      Negro
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="h-3.5 w-3.5" />
-                      Blanco
-                    </>
-                  )}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <h3 className="text-sm font-semibold">Tus colores</h3>
-              <div className="mt-3 grid grid-cols-7 gap-2">
-                {COLOR_PALETTES.map((pal) => {
-                  const active =
-                    normalizeHex(colors.primary, "") === pal.primary && normalizeHex(colors.secondary, "") === pal.secondary;
-                  return (
-                    <button
-                      key={pal.key}
-                      type="button"
-                      title={pal.label}
-                      onClick={() =>
-                        setColors({ primary: pal.primary, secondary: pal.secondary, accent: pal.accent, buttonText: pal.buttonText })
-                      }
-                      className={cn("aspect-square w-full rounded-full ring-1 ring-white/25 transition", active && "ring-2 ring-white")}
-                      style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.secondary})` }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <h3 className="text-sm font-semibold">Neón del encabezado</h3>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {PUBLIC_NEONS.map((n) => (
-                  <button
-                    key={n.key}
-                    type="button"
-                    onClick={() => setNeonKey(n.key)}
-                    className={cn(
-                      "rounded-xl border px-2 py-2.5 text-xs font-semibold transition",
-                      neonKey === n.key
-                        ? "border-transparent bg-gradient-to-r from-sky-400/90 to-violet-500/90 text-white"
-                        : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]",
-                    )}
-                  >
-                    {n.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <h3 className="text-sm font-semibold">Dibujos del encabezado</h3>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {PUBLIC_DECORS.map((d) => (
-                  <button
-                    key={d.key}
-                    type="button"
-                    onClick={() => setDecor(d.key)}
-                    className={cn(
-                      "rounded-xl border px-2 py-2.5 text-xs font-semibold transition",
-                      decor === d.key
-                        ? "border-transparent bg-gradient-to-r from-sky-400/90 to-violet-500/90 text-white"
-                        : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]",
-                    )}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <h3 className="text-sm font-semibold">Fondo</h3>
-              <div className="mt-3 grid grid-cols-4 gap-2">
-                {PUBLIC_BACKGROUNDS.map((b) => (
-                  <button
-                    key={b.key}
-                    type="button"
-                    onClick={() => setBgStyle(b.key)}
-                    className={cn(
-                      "overflow-hidden rounded-xl text-left ring-1 transition",
-                      bgStyle === b.key ? "ring-2 ring-white/70" : "ring-white/10 hover:ring-white/30",
-                    )}
-                  >
-                    <div
-                      className="h-14"
-                      style={{ background: pageBackground(b.key, theme === "light", colors.primary, colors.secondary) }}
-                    />
-                    <div className="bg-white/[0.05] px-2 py-1.5 text-xs font-semibold">{b.label}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <h3 className="text-sm font-semibold">Tipografía</h3>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Tarjeta titulo="Colores">
+          <div>
+            <h3 className="cj-texto text-sm font-bold">Fondo blanco o negro</h3>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {(["dark", "light"] as LandingTheme[]).map((mode) => (
                 <button
+                  key={mode}
                   type="button"
-                  onClick={() => setFontKey("")}
-                  className={cn(
-                    "rounded-xl border px-3 py-3 text-left transition",
-                    fontKey === "" ? "border-white/60 bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10",
-                  )}
+                  aria-pressed={theme === mode}
+                  onClick={() => setTheme(mode)}
+                  className="pr-opcion inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
                 >
-                  <div className="text-lg leading-tight">Auro Stylo</div>
+                  {mode === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                  {mode === "dark" ? "Negro" : "Blanco"}
                 </button>
-                {PUBLIC_FONTS.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => setFontKey(f.key)}
-                    className={cn(
-                      "rounded-xl border px-3 py-3 text-left transition",
-                      fontKey === f.key ? "border-white/60 bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10",
-                    )}
-                  >
-                    <div className="truncate text-lg leading-tight" style={{ fontFamily: f.family }}>
-                      Auro Stylo
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <link rel="stylesheet" href={publicFontsStylesheet(PUBLIC_FONTS)} />
+              ))}
             </div>
+          </div>
 
-          </SectionCard>
-        </>
+          <div className={BLOQUE}>
+            <h3 className="cj-texto text-sm font-bold">Tus colores</h3>
+            <div className="mt-3 grid grid-cols-7 gap-2.5">
+              {COLOR_PALETTES.map((pal) => (
+                <button
+                  key={pal.key}
+                  type="button"
+                  title={pal.label}
+                  aria-label={pal.label}
+                  aria-pressed={normalizeHex(colors.primary, "") === pal.primary && normalizeHex(colors.secondary, "") === pal.secondary}
+                  onClick={() =>
+                    setColors({ primary: pal.primary, secondary: pal.secondary, accent: pal.accent, buttonText: pal.buttonText })
+                  }
+                  className="pr-muestra aspect-square w-full rounded-full"
+                  style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.secondary})` }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className={BLOQUE}>
+            <h3 className="cj-texto text-sm font-bold">Neón del encabezado</h3>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {PUBLIC_NEONS.map((n) => (
+                <button key={n.key} type="button" aria-pressed={neonKey === n.key} onClick={() => setNeonKey(n.key)} className="pr-opcion rounded-xl px-2 py-2.5 text-xs font-semibold">
+                  {n.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={BLOQUE}>
+            <h3 className="cj-texto text-sm font-bold">Dibujos del encabezado</h3>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {PUBLIC_DECORS.map((d) => (
+                <button key={d.key} type="button" aria-pressed={decor === d.key} onClick={() => setDecor(d.key)} className="pr-opcion rounded-xl px-2 py-2.5 text-xs font-semibold">
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={BLOQUE}>
+            <h3 className="cj-texto text-sm font-bold">Fondo</h3>
+            <div className="mt-2.5 grid grid-cols-4 gap-2">
+              {PUBLIC_BACKGROUNDS.map((b) => (
+                <button key={b.key} type="button" aria-pressed={bgStyle === b.key} onClick={() => setBgStyle(b.key)} className="pr-opcion overflow-hidden rounded-xl text-left">
+                  <div className="h-14" style={{ background: pageBackground(b.key, theme === "light", colors.primary, colors.secondary) }} />
+                  <div className="px-1 py-1.5 text-center text-[11px] font-semibold leading-tight">{b.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={BLOQUE}>
+            <h3 className="cj-texto text-sm font-bold">Tipografía</h3>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button type="button" aria-pressed={fontKey === ""} onClick={() => setFontKey("")} className="pr-opcion rounded-xl px-3 py-2.5 text-left">
+                <div className="text-lg leading-tight">Auro Stylo</div>
+              </button>
+              {PUBLIC_FONTS.map((f) => (
+                <button key={f.key} type="button" aria-pressed={fontKey === f.key} onClick={() => setFontKey(f.key)} className="pr-opcion rounded-xl px-3 py-2.5 text-left">
+                  <div className="truncate text-lg leading-tight" style={{ fontFamily: f.family }}>
+                    Auro Stylo
+                  </div>
+                </button>
+              ))}
+            </div>
+            <link rel="stylesheet" href={publicFontsStylesheet(PUBLIC_FONTS)} />
+          </div>
+        </Tarjeta>
       )}
-    </>
+    </div>
   );
 
   if (editorMode && editorPreview) {
@@ -2051,8 +1978,18 @@ export function BrandingSection() {
 
   return (
     <div>
-    <div className="min-w-0 space-y-6 pb-32">{formContent}</div>
+    {previewPanel && !isXl ? (
+      <>
+        {/* Celular: el ojo va al lado del título «Página de reservas». Pantallas medianas: arriba de las pestañas. */}
+        {huecoOjo ? createPortal(<BotonVistaPrevia onClick={() => setPreviewOpen(true)} />, huecoOjo) : null}
+        <div className="mb-2 hidden justify-end lg:flex">
+          <BotonVistaPrevia onClick={() => setPreviewOpen(true)} />
+        </div>
+      </>
+    ) : null}
+    <div className="min-w-0 pb-32">{formContent}</div>
     <FloatingSaveButton
+      solido
       visible={dirty || horariosDirty}
       saving={saving}
       onClick={() => {
@@ -2064,13 +2001,6 @@ export function BrandingSection() {
     />
     {previewPanel && !isXl ? (
       <>
-        <button
-          type="button"
-          onClick={() => setPreviewOpen(true)}
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-40 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-6 py-3.5 text-sm font-semibold text-white shadow-xl"
-        >
-          Vista previa
-        </button>
         {/* Montada desde antes (invisible): así la página ya está cargada cuando se toca Vista previa. */}
         {/* En portal (fuera de la pantalla): así cubre todo, incluido el encabezado, y el botón Cerrar siempre se ve. */}
         {(precargarPreview || previewOpen) && typeof document !== "undefined"
@@ -2087,7 +2017,7 @@ export function BrandingSection() {
                   <button
                     type="button"
                     onClick={() => setPreviewOpen(false)}
-                    className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-[10060] -translate-x-1/2 rounded-full border border-violet-400/50 bg-[#08070f] px-8 py-3.5 text-base font-semibold text-white shadow-[0_0_30px_-8px_rgba(139,92,246,0.8)]"
+                    className="pr-guardar fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-[10060] -translate-x-1/2 whitespace-nowrap rounded-full px-8 py-3.5 text-base font-semibold"
                   >
                     Cerrar vista previa
                   </button>
