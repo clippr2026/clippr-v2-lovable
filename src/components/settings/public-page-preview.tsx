@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Maximize2, Monitor, Pencil, Smartphone, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +48,12 @@ export function PublicPagePreview({
   reserve = 170,
   focusSection,
   onPosition,
+  completa = false,
+  modoInicial = "mobile",
 }: {
+  /** Pantalla completa (celular): solo la página, sin marco, ocupando toda la pantalla. */
+  completa?: boolean;
+  modoInicial?: "mobile" | "web";
   /** Se llama cuando se arrastra una imagen en la vista previa (portada, perfil o portafolio). */
   onPosition?: (kind: string, index: number | string | null, position: string) => void;
   /** Sección de la página donde se muestra el campo que se está escribiendo (n cambia en cada foco). */
@@ -60,7 +66,7 @@ export function PublicPagePreview({
   large?: boolean;
   reserve?: number;
 }) {
-  const [mode, setMode] = React.useState<"mobile" | "web">("mobile");
+  const [mode, setMode] = React.useState<"mobile" | "web">(modoInicial);
   const [expanded, setExpanded] = React.useState(false);
   const [boxHpx, setBoxHpx] = React.useState(0);
   const boxRef = React.useRef<HTMLDivElement | null>(null);
@@ -197,6 +203,45 @@ export function PublicPagePreview({
     }
   }, [refreshKey]);
 
+  if (completa) {
+    // Web: la página en ancho de celular girado, ocupando la pantalla de costado.
+    const deCostado = mode === "web" && boxW > 0 && boxHpx > 0;
+    const escala = deCostado ? boxHpx / 844 : 1;
+    return createPortal(
+      <div className="fixed inset-0 z-[10070] flex flex-col bg-[#08070f] pt-[env(safe-area-inset-top)]">
+        <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
+          <div className="text-sm font-semibold text-white">Vista previa</div>
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-white" aria-label="Salir de pantalla completa">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
+          <iframe
+            key={mode}
+            ref={setIframe}
+            title="Página pública a pantalla completa"
+            src={previewUrl}
+            onLoad={post}
+            style={
+              deCostado
+                ? { position: "absolute", left: 0, top: 0, width: 844, height: Math.round(boxW / escala), transformOrigin: "0 0", transform: `translateX(${boxW}px) rotate(90deg) scale(${escala})`, border: 0, background: "#fff" }
+                : { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "#fff" }
+            }
+          />
+          {!ready && (
+            <div className="absolute inset-0 grid place-items-center bg-[#0a0a0f]">
+              <div className="flex flex-col items-center gap-3 text-white/70">
+                <Loader2 className="h-7 w-7 animate-spin" />
+                <span className="text-xs">Cargando vista previa…</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -299,7 +344,19 @@ export function PublicPagePreview({
           </div>
         )}
       </div>
-      {expanded ? (
+      {expanded && typeof window !== "undefined" && window.innerWidth < 700 ? (
+        // Celular: el panel ya ocupa casi todo, así que ampliar muestra la página sola a pantalla completa.
+        <PublicPagePreview
+          completa
+          modoInicial={mode}
+          slug={slug}
+          draft={draft}
+          refreshKey={refreshKey}
+          onPosition={onPosition}
+          focusSection={focusSection}
+          onClose={() => setExpanded(false)}
+        />
+      ) : expanded ? (
         <div className="fixed inset-0 z-[90] overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
           <div className="mx-auto max-w-6xl">
             <PublicPagePreview
