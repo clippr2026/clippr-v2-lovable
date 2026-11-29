@@ -6,9 +6,10 @@
 // las dos pantallas renderizan literalmente el mismo componente, así que
 // cualquier corrección visual futura (texto, formato de precio, colores)
 // se aplica en un solo lugar y se ve igual en ambas.
+import { inicioDeSemana, ordenarPorFecha, rangoDeSemana } from "@/lib/semanas-movimientos";
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Clock, Info, Loader2, MoreHorizontal, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { ChevronDown, Clock, Info, Loader2, MoreHorizontal, Tag as TagIcon, Trash2, X, CalendarDays } from "lucide-react";
 import { resumenDelDia } from "@/lib/resumen-dia";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -731,7 +732,8 @@ export function withDayHeaders<T extends { at?: unknown; kind?: string; data?: a
   }
   const out: Array<T | DayHeaderItem> = [];
   let prev: string | null = null;
-  for (const item of items) {
+  // Se ordena por la fecha real: así cada día aparece una sola vez, con todo lo suyo adentro.
+  for (const item of ordenarPorFecha(items)) {
     const key = movDayKey(item.at);
     if (key && key !== prev) {
       out.push({ kind: "dia", dayKey: key, presentismo: presentismoPorDia.get(key) ?? null });
@@ -798,10 +800,11 @@ export function MovDayHeader({
       type={collapsible ? "button" : undefined}
       onClick={onToggle}
       className={cn(
-        "cj-tarjeta flex w-full items-center gap-2 px-4 py-3.5 text-left",
+        "cj-dia flex w-full items-center gap-2 px-4 py-3.5 text-left",
         collapsible && "transition active:scale-[0.99]",
       )}
     >
+      <CalendarDays aria-hidden className="cj-violeta size-5 shrink-0 self-start" />
       <div className="min-w-0 flex-1">
         <div className="cj-texto text-[15px] font-semibold">{movDayLabel(dayKey)}</div>
         {detalle && <div className="cj-suave mt-0.5 text-[12.5px]">{detalle}</div>}
@@ -855,16 +858,16 @@ export function renderCollapsibleDays(
     }
   }
   const out: React.ReactNode[] = [];
-  let firstDay = true;
+  let semana: string | null = null;
   let group: { key: string; header: React.ReactNode; items: React.ReactNode[]; open: boolean } | null = null;
   const flush = () => {
     if (!group) return;
     const g = group;
     out.push(
-      <div key={`grupo-${g.key}`}>
+      <div key={`grupo-${g.key}`} className="cj-jornada">
         {g.header}
         {g.open && g.items.length > 0 && (
-          <div className="mt-2 space-y-2">{g.items}</div>
+          <div className="mt-2 space-y-2 px-1.5">{g.items}</div>
         )}
       </div>,
     );
@@ -875,7 +878,18 @@ export function renderCollapsibleDays(
       flush();
       const stored = collapse.state[`${collapse.scope}:${e.dayKey}`];
       const isOpen = stored ?? false;
-      firstDay = false;
+      const lunes = inicioDeSemana(e.dayKey);
+      // El separador va solo al cambiar de semana, no arriba de la primera.
+      if (semana && lunes !== semana) {
+        out.push(
+          <div key={`semana-${lunes}`} role="separator" className="cj-semana flex items-center gap-3 pb-1 pt-5">
+            <span className="cj-linea flex-1 border-t" />
+            <span className="cj-suave text-[11.5px] font-bold uppercase tracking-[0.08em]">{rangoDeSemana(e.dayKey)}</span>
+            <span className="cj-linea flex-1 border-t" />
+          </div>,
+        );
+      }
+      semana = lunes;
       const n = counts.get(e.dayKey) ?? 0;
       const resumen = resumenDelDia(porDia.get(e.dayKey) ?? []);
       resumen.total += propinasPorDia[e.dayKey] ?? 0;
