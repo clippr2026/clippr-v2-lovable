@@ -1,16 +1,19 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Clock, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Clock, User, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { CollectForm } from "@/components/cash-register/cobrar-pendiente";
+import { CollectForm, CollectManyForm } from "@/components/cash-register/cobrar-pendiente";
+import { deudasPorCliente } from "@/lib/cobro-deudas";
+import { cn } from "@/lib/utils";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 type Deuda = {
   id: string;
+  client_id: string | null;
   client_name: string | null;
   service_name: string | null;
   total: number | null;
@@ -28,7 +31,9 @@ export function PendientesDeCobro() {
   const [abierto, setAbierto] = React.useState(false);
   // Deuda que se está cobrando. Se usa la misma ventana que los detalles del Asesor: las otras ventanas de la app
   // quedaban sin responder en el iPhone al abrirse desde esta pantalla.
-  const [cobrando, setCobrando] = React.useState<string | null>(null);
+  const [cobrando, setCobrando] = React.useState<string[] | null>(null);
+  // Cliente desplegado en la lista.
+  const [desplegado, setDesplegado] = React.useState<string | null>(null);
   const consultas = useQueryClient();
   const { data } = useQuery({
     queryKey: ["pendientes-de-cobro", businessId, activeBranchId],
@@ -39,7 +44,7 @@ export function PendientesDeCobro() {
         fetchAllRows<Deuda>((from, to) => {
           let q = supabase
             .from("payments")
-            .select("id,client_name,service_name,total,collected_amount,created_at,employee_id,status,method,branch_id")
+            .select("id,client_id,client_name,service_name,total,collected_amount,created_at,employee_id,status,method,branch_id")
             .eq("business_id", businessId!)
             .in("status", ["pendiente", "parcial"])
             .order("created_at", { ascending: true })
@@ -62,11 +67,31 @@ export function PendientesDeCobro() {
   const deudas = data ?? [];
   if (deudas.length === 0) return null;
   const total = deudas.reduce((s, d) => s + d.saldo, 0);
-  const elegida = deudas.find((d) => d.id === cobrando) ?? null;
+  const clientes = deudasPorCliente(deudas);
+  const elegidas = cobrando ? deudas.filter((d) => cobrando.includes(d.id)) : [];
   const correo = String(session?.user?.email ?? "").trim();
+  const nombres = Object.fromEntries(deudas.filter((d) => d.employee_id).map((d) => [d.employee_id as string, d.profesional ?? ""]));
+  const comoDeuda = (d: (typeof deudas)[number]) => ({ ...d, total: Number(d.total ?? 0), collected_amount: Number(d.collected_amount ?? 0) });
+  const quienCobra = {
+    businessId: businessId!,
+    branchId: activeBranchId,
+    collectedBy: profile?.id ?? "",
+    collectedByName: profile?.full_name || (correo ? correo.split("@")[0] : "Recepción"),
+  };
+  const despuesDeCobrar = () => {
+    setCobrando(null);
+    void consultas.invalidateQueries({ queryKey: ["pendientes-de-cobro"] });
+    void consultas.invalidateQueries({ queryKey: ["monthly-performance"] });
+    void consultas.invalidateQueries({ queryKey: ["monthly-detail"] });
+  };
+  const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  const fecha = (iso: string) =>
+    new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
+
   const cerrar = () => {
     setAbierto(false);
     setCobrando(null);
+    setDesplegado(null);
   };
   return (
     <>
@@ -85,66 +110,78 @@ export function PendientesDeCobro() {
         <SheetContent side="right" hideClose className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
           <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
             <SheetHeader className="min-w-0 space-y-0 text-left">
-              <SheetTitle className="cj-texto text-2xl font-bold">Pendiente de cobro</SheetTitle>
-              <SheetDescription className="cj-suave text-sm">{money(total)} · suma cuando se cobra</SheetDescription>
+              <SheetTitle className="cj-texto text-2xl font-bold">{elegidas.length > 0 ? "Registrar cobro" : "Pendiente de cobro"}</SheetTitle>
+              <SheetDescription className="sr-only">Deudas de clientes y su cobro</SheetDescription>
             </SheetHeader>
             <button type="button" aria-label="Cerrar" onClick={cerrar} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div key={cobrando ?? "lista"} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3">
-            {elegida ? (
+          <div key={cobrando?.join() ?? "lista"} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3">
+            {elegidas.length > 0 ? (
               <>
                 <button type="button" onClick={() => setCobrando(null)} className="cj-suave -ml-1 inline-flex min-h-11 items-center gap-2 px-1 text-sm font-semibold">
                   <ArrowLeft className="size-4" /> Volver a las deudas
                 </button>
-                <CollectForm
-                  key={elegida.id}
-                  debt={{ ...elegida, total: Number(elegida.total ?? 0), collected_amount: Number(elegida.collected_amount ?? 0) }}
-                  employeeName={elegida.profesional ?? "—"}
-                  businessId={businessId!}
-                  branchId={activeBranchId}
-                  collectedBy={profile?.id ?? ""}
-                  collectedByName={profile?.full_name || (correo ? correo.split("@")[0] : "Recepción")}
-                  onBack={() => setCobrando(null)}
-                  onDone={() => {
-                    setCobrando(null);
-                    void consultas.invalidateQueries({ queryKey: ["pendientes-de-cobro"] });
-                    void consultas.invalidateQueries({ queryKey: ["monthly-performance"] });
-                  }}
-                />
+                {elegidas.length === 1 ? (
+                  <CollectForm key={elegidas[0].id} debt={comoDeuda(elegidas[0])} employeeName={elegidas[0].profesional ?? "—"} {...quienCobra} onDone={despuesDeCobrar} />
+                ) : (
+                  <CollectManyForm debts={elegidas.map(comoDeuda)} employeeNameById={nombres} {...quienCobra} onDone={despuesDeCobrar} />
+                )}
               </>
             ) : (
               <>
-                {deudas.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => setCobrando(d.id)}
-                    className="cj-tarjeta flex w-full touch-manipulation items-center justify-between gap-3 px-4 py-3 text-left"
-                  >
-                    <span className="min-w-0">
-                      <span className="cj-texto block truncate text-[15px] font-semibold">{d.client_name || "Cliente"}</span>
-                      <span className="cj-suave block text-[12.5px]">
-                        {[
-                          new Date(d.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }),
-                          d.profesional,
-                          d.service_name,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      {Number(d.collected_amount ?? 0) > 0 && (
-                        <span className="cj-suave block text-[12.5px]">Abonó {money(Number(d.collected_amount))} de {money(Number(d.total ?? 0))}</span>
+                <div className="cj-tarjeta px-4 py-3.5">
+                  <div className="cj-suave text-[13px]">Total pendiente de cobro</div>
+                  <div className="cj-amarillo text-3xl font-bold tabular-nums">{money(total)}</div>
+                  <div className="cj-suave text-[13px]">
+                    {cuantos(clientes.length, "cliente", "clientes")} · {cuantos(deudas.length, "pago pendiente", "pagos pendientes")}
+                  </div>
+                </div>
+                {clientes.map((c) => {
+                  const ver = desplegado === c.clave;
+                  return (
+                    <div key={c.clave} className="cj-tarjeta overflow-hidden">
+                      <button type="button" aria-expanded={ver} onClick={() => setDesplegado(ver ? null : c.clave)} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-3.5 py-3 text-left">
+                        <User className="cj-violeta size-5 shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          <span className="cj-texto block truncate text-[15px] font-semibold">{c.nombre}</span>
+                          <span className="cj-suave block text-[12.5px]">{cuantos(c.deudas.length, "pago pendiente", "pagos pendientes")}</span>
+                        </span>
+                        <span className="cj-amarillo shrink-0 text-base font-bold tabular-nums">{money(c.saldo)}</span>
+                        <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", ver && "rotate-180")} />
+                      </button>
+                      {ver && (
+                        <div className="cj-linea border-t px-3.5 pb-3.5">
+                          {c.deudas.map((d) => (
+                            <button key={d.id} type="button" onClick={() => setCobrando([d.id])} className="cj-linea flex w-full touch-manipulation items-center justify-between gap-3 border-b py-3 text-left">
+                              <span className="min-w-0">
+                                <span className="cj-texto block text-sm font-semibold">{fecha(d.created_at)}</span>
+                                <span className="cj-suave block text-[12.5px]">{[d.profesional, d.service_name].filter(Boolean).join(" · ")}</span>
+                                {Number(d.collected_amount ?? 0) > 0 && (
+                                  <span className="cj-suave block text-[12.5px]">Abonó {money(Number(d.collected_amount))} de {money(Number(d.total ?? 0))}</span>
+                                )}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1">
+                                <span className="cj-amarillo text-sm font-bold tabular-nums">{money(d.saldo)}</span>
+                                <ChevronRight className="cj-violeta size-4" />
+                              </span>
+                            </button>
+                          ))}
+                          {c.deudas.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setCobrando(c.deudas.map((d) => d.id))}
+                              className="cj-cobrar mt-3 flex h-12 w-full touch-manipulation items-center justify-center rounded-full text-sm font-bold"
+                            >
+                              Cobrar todas las deudas
+                            </button>
+                          )}
+                        </div>
                       )}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <span className="cj-amarillo text-base font-bold tabular-nums">{money(d.saldo)}</span>
-                      <ChevronRight className="cj-violeta size-4" />
-                    </span>
-                  </button>
-                ))}
-                <p className="cj-suave text-[12.5px]">Tocá una deuda para cobrarla.</p>
+                    </div>
+                  );
+                })}
               </>
             )}
           </div>

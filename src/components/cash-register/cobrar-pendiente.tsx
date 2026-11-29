@@ -10,6 +10,7 @@ import {
   type PayMethod,
 } from "@/components/cash-register/register-payment";
 import type { Employee } from "@/components/cash-register/use-caja-data";
+import { medioInicial, mediosHabilitados, repartirPago, saldoAbierto } from "@/lib/cobro-deudas";
 
 // ============================================================================
 // Caja → Ingresar dinero → Cobrar pendiente
@@ -314,6 +315,132 @@ function DebtRow({
   );
 }
 
+/** Medios de pago habilitados en la caja del negocio, con transferencia elegida de entrada. */
+function useMedioDePago(businessId: string) {
+  const [medios, setMedios] = React.useState(() => mediosHabilitados(ACTIVE_PAY_METHODS, null));
+  const [elegido, setElegido] = React.useState<PayMethod | null>(null);
+  React.useEffect(() => {
+    let cancelado = false;
+    void supabase
+      .from("business_settings")
+      .select("schedule")
+      .eq("business_id", businessId)
+      .maybeSingle()
+      .then(({ data }) => {
+        const config = ((data?.schedule as Record<string, any> | null)?._caja ?? {}).methods;
+        if (!cancelado) setMedios(mediosHabilitados(ACTIVE_PAY_METHODS, config));
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [businessId]);
+  const metodo = elegido && medios.some((m) => m.id === elegido) ? elegido : (medioInicial(medios) as PayMethod);
+  return { medios, metodo, setMetodo: setElegido };
+}
+
+function CampoImporte({ valor, saldo, onChange }: { valor: number; saldo: number; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <p className="cj-texto mb-1.5 text-sm font-semibold">Importe a cobrar</p>
+      <div className="cj-tarjeta flex h-12 items-center gap-2 rounded-2xl! px-3.5">
+        <span className="cj-suave text-base font-bold">$</span>
+        <input
+          value={valor ? valor.toLocaleString("es-AR") : ""}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 9))}
+          inputMode="numeric"
+          aria-label="Importe a cobrar"
+          className="cj-texto min-w-0 flex-1 bg-transparent text-lg font-extrabold tabular-nums outline-none"
+        />
+        <button type="button" onClick={() => onChange(String(Math.round(saldo)))} className="cj-violeta px-2 py-1 text-xs font-bold">
+          TOTAL
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Medio de pago, casilla de caja y observación: iguales para una deuda o varias. */
+function DatosDelCobro({
+  medios,
+  metodo,
+  onMetodo,
+  fueraDeCaja,
+  onFueraDeCaja,
+  observacion,
+  onObservacion,
+}: {
+  medios: Array<{ id: PayMethod; label: string }>;
+  metodo: PayMethod;
+  onMetodo: (m: PayMethod) => void;
+  fueraDeCaja: boolean;
+  onFueraDeCaja: (v: boolean) => void;
+  observacion: string;
+  onObservacion: (v: string) => void;
+}) {
+  return (
+    <>
+      <div>
+        <p className="cj-texto mb-1.5 text-sm font-semibold">Medio de pago</p>
+        <div className="grid grid-cols-2 gap-2">
+          {medios.map((m) => (
+            <button key={m.id} type="button" aria-pressed={metodo === m.id} onClick={() => onMetodo(m.id)} className="cj-seccion">
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={fueraDeCaja}
+        onClick={() => onFueraDeCaja(!fueraDeCaja)}
+        className="cj-tarjeta flex w-full items-start gap-3 rounded-2xl! px-4 py-3.5 text-left"
+      >
+        <span
+          aria-hidden
+          className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-2", fueraDeCaja ? "border-violet-500 bg-violet-600" : "border-violet-400/50")}
+        >
+          {fueraDeCaja && <Check className="h-3.5 w-3.5" strokeWidth={3} style={{ color: "#ffffff" }} />}
+        </span>
+        <span className="min-w-0">
+          <span className="cj-texto block text-[15px] font-bold leading-6">No ingresar a la caja del día</span>
+          <span className="cj-suave mt-0.5 block text-[13px] leading-snug">Marcá esta opción si el dinero cobrado no se incorpora a la caja de hoy.</span>
+        </span>
+      </button>
+      <div>
+        <label className="cj-texto text-sm font-semibold">Observación (opcional)</label>
+        <input
+          value={observacion}
+          onChange={(e) => onObservacion(e.target.value)}
+          placeholder="Nota interna"
+          className="cj-tarjeta cj-texto mt-1.5 h-12 w-full rounded-2xl! px-3.5 text-sm outline-none"
+        />
+      </div>
+    </>
+  );
+}
+
+function BotonConfirmar({ total, deshabilitado, enviando, onClick }: { total: boolean; deshabilitado: boolean; enviando: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={enviando || deshabilitado}
+      className="cj-cobrar flex h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold transition hover:brightness-110 disabled:opacity-40"
+    >
+      {enviando ? (
+        <>
+          <Loader2 className="size-4 animate-spin" /> Registrando…
+        </>
+      ) : (
+        <>
+          {total ? "Confirmar cobro total" : "Confirmar cobro parcial"} <Check className="size-4" />
+        </>
+      )}
+    </button>
+  );
+}
+
 export function CollectForm({
   debt,
   employeeName,
@@ -331,12 +458,13 @@ export function CollectForm({
   collectedBy: string;
   collectedByName?: string | null;
   onDone: (result: { newStatus: string; amount: number }) => void;
-  onBack: () => void;
+  /** Sin esto no se muestra el botón de volver (la pantalla que lo usa ya tiene el suyo). */
+  onBack?: () => void;
 }) {
   const saldo = Math.max(0, debt.total - debt.collected_amount);
   const [amountStr, setAmountStr] = React.useState(String(Math.round(saldo)));
-  const [method, setMethod] = React.useState<PayMethod>("cash");
-  const [fundsSource, setFundsSource] = React.useState<"caja" | "externo">("caja");
+  const { medios, metodo, setMetodo } = useMedioDePago(businessId);
+  const [fueraDeCaja, setFueraDeCaja] = React.useState(false);
   const [observations, setObservations] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const idempotencyKeyRef = React.useRef<string>(crypto.randomUUID());
@@ -360,13 +488,13 @@ export function CollectForm({
         branchId,
         paymentId: debt.id,
         amount,
-        method,
+        method: metodo,
         collectedBy,
         collectedByName,
         observations: observations.trim() || null,
         receiptPath: null,
         idempotencyKey: idempotencyKeyRef.current,
-        fundsSource,
+        fundsSource: fueraDeCaja ? "externo" : "caja",
       });
       toast.success(
         result.new_status === "cobrado"
@@ -383,139 +511,173 @@ export function CollectForm({
 
   return (
     <div className="space-y-3.5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 text-sm font-semibold text-white/80 hover:bg-white/10"
-      >
-        <ArrowLeft className="size-3.5" /> Volver a la lista
-      </button>
+      {onBack && (
+        <button type="button" onClick={onBack} className="cj-suave inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold">
+          <ArrowLeft className="size-3.5" /> Volver a la lista
+        </button>
+      )}
 
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-1" style={{ background: CARD_LUZ }}>
-        <p className="text-sm font-semibold text-white">{debt.client_name || "Cliente del mostrador"}</p>
-        <p className="text-xs text-white/55">{debt.service_name || "Venta"}</p>
-        <p className="text-[11px] text-white/35">
+      <div className="cj-tarjeta space-y-1 rounded-2xl! p-4">
+        <p className="cj-texto text-sm font-semibold">{debt.client_name || "Cliente del mostrador"}</p>
+        <p className="cj-suave text-xs">{debt.service_name || "Venta"}</p>
+        <p className="cj-suave text-[11px]">
           {fmtDate(debt.created_at)} · {employeeName}
         </p>
-        <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1.5 text-xs">
-          <span className="text-white/60">Total venta</span>
-          <span className="font-semibold text-white">{fmtMoney(debt.total)}</span>
+        <div className="cj-linea mt-1.5 flex items-center justify-between border-t pt-1.5 text-xs">
+          <span className="cj-suave">Total venta</span>
+          <span className="cj-texto font-semibold">{fmtMoney(debt.total)}</span>
         </div>
         {debt.collected_amount > 0 && (
           <div className="flex items-center justify-between text-xs">
-            <span className="text-white/45">Ya abonado</span>
-            <span className="font-semibold text-emerald-300">{fmtMoney(debt.collected_amount)}</span>
+            <span className="cj-suave">Ya abonado</span>
+            <span className="cj-verde font-semibold">{fmtMoney(debt.collected_amount)}</span>
           </div>
         )}
         <div className="flex items-center justify-between text-xs">
-          <span className="text-white/60">Saldo pendiente</span>
-          <span className="font-bold text-amber-200">{fmtMoney(saldo)}</span>
+          <span className="cj-suave">Saldo pendiente</span>
+          <span className="cj-amarillo font-bold">{fmtMoney(saldo)}</span>
         </div>
       </div>
 
       <div>
-        <p className="mb-1.5 text-sm font-semibold text-white">Importe a cobrar</p>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-white/55">
-            $
-          </span>
-          <input
-            value={amount ? amount.toLocaleString("es-AR") : ""}
-            onChange={(e) => setAmountStr(e.target.value.replace(/\D/g, "").slice(0, 9))}
-            inputMode="numeric"
-            className="h-11 w-full rounded-lg border border-emerald-300/30 bg-black/45 pl-8 pr-20 text-left text-lg font-extrabold tabular-nums text-white outline-none focus:border-emerald-300/65 focus:ring-2 focus:ring-emerald-400/20"
-          />
-          <button
-            type="button"
-            onClick={() => setAmountStr(String(Math.round(saldo)))}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/70 hover:bg-white/[0.1]"
-          >
-            TOTAL
-          </button>
+        <CampoImporte valor={amount} saldo={saldo} onChange={setAmountStr} />
+        {!isTotal && amount > 0 && <p className="cj-amarillo mt-1 text-[12px]">Queda {fmtMoney(saldo - amount)} pendiente después de este cobro.</p>}
+      </div>
+
+      <DatosDelCobro
+        medios={medios}
+        metodo={metodo}
+        onMetodo={setMetodo}
+        fueraDeCaja={fueraDeCaja}
+        onFueraDeCaja={setFueraDeCaja}
+        observacion={observations}
+        onObservacion={setObservations}
+      />
+      <BotonConfirmar total={isTotal} deshabilitado={amount <= 0} enviando={submitting} onClick={handleConfirm} />
+    </div>
+  );
+}
+
+/**
+ * Cobro de varias deudas juntas. El importe se reparte de la más antigua a la más reciente y se muestra antes de
+ * confirmar. Cada deuda se registra como su propio cobro (con su profesional y su comisión).
+ */
+export function CollectManyForm({
+  debts,
+  employeeNameById,
+  businessId,
+  branchId,
+  collectedBy,
+  collectedByName,
+  onDone,
+}: {
+  debts: PendingDebt[];
+  employeeNameById: Record<string, string>;
+  businessId: string;
+  branchId: string | null;
+  collectedBy: string;
+  collectedByName?: string | null;
+  /** Se llama siempre que se haya intentado registrar, haya salido todo bien o no. */
+  onDone: () => void;
+}) {
+  const saldo = debts.reduce((s, d) => s + saldoAbierto(d), 0);
+  const [amountStr, setAmountStr] = React.useState(String(Math.round(saldo)));
+  const { medios, metodo, setMetodo } = useMedioDePago(businessId);
+  const [fueraDeCaja, setFueraDeCaja] = React.useState(false);
+  const [observations, setObservations] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  // Una clave por deuda: un doble toque o un reintento no duplica el cobro.
+  const claves = React.useRef(new Map<string, string>());
+
+  const amount = Number(amountStr.replace(/\D/g, "")) || 0;
+  const reparto = repartirPago(debts, amount);
+  const excede = amount > saldo + 0.5;
+
+  async function confirmar() {
+    if (amount <= 0 || excede) {
+      toast.error(excede ? `No podés cobrar más del saldo pendiente (${fmtMoney(saldo)}).` : "Ingresá un importe mayor a $0.");
+      return;
+    }
+    setSubmitting(true);
+    let registrado = 0;
+    let cantidad = 0;
+    try {
+      for (const parte of reparto.filter((r) => r.paga > 0)) {
+        const clave = claves.current.get(parte.deuda.id) ?? crypto.randomUUID();
+        claves.current.set(parte.deuda.id, clave);
+        await collectPendingPayment({
+          businessId,
+          branchId,
+          paymentId: parte.deuda.id,
+          amount: parte.paga,
+          method: metodo,
+          collectedBy,
+          collectedByName,
+          observations: observations.trim() || null,
+          receiptPath: null,
+          idempotencyKey: clave,
+          fundsSource: fueraDeCaja ? "externo" : "caja",
+        });
+        registrado += parte.paga;
+        cantidad += 1;
+      }
+      toast.success(`Cobro registrado · ${fmtMoney(registrado)} en ${cantidad} ${cantidad === 1 ? "deuda" : "deudas"}`);
+    } catch (e) {
+      toast.error(
+        `${(e as Error).message || "No se pudo registrar el cobro"}. ${
+          cantidad > 0 ? `Quedaron registrados ${fmtMoney(registrado)} en ${cantidad} ${cantidad === 1 ? "deuda" : "deudas"}; el resto no.` : ""
+        } Revisá los saldos antes de volver a cobrar.`,
+        { duration: 12000 },
+      );
+    } finally {
+      setSubmitting(false);
+      onDone();
+    }
+  }
+
+  return (
+    <div className="space-y-3.5">
+      <div className="cj-tarjeta rounded-2xl! p-4">
+        <p className="cj-texto text-sm font-semibold">{debts[0]?.client_name || "Cliente"}</p>
+        <div className="mt-1 flex items-center justify-between text-xs">
+          <span className="cj-suave">{debts.length} deudas · saldo pendiente</span>
+          <span className="cj-amarillo font-bold">{fmtMoney(saldo)}</span>
         </div>
-        {!isTotal && amount > 0 && (
-          <p className="mt-1 text-[11px] text-amber-200/70">
-            Queda ${Math.round(saldo - amount).toLocaleString("es-AR")} pendiente después de este cobro.
-          </p>
-        )}
       </div>
 
       <div>
-        <p className="mb-1.5 text-sm font-semibold text-white">Medio de pago</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {ACTIVE_PAY_METHODS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMethod(m.id)}
-              className={cn(
-                "h-11 rounded-full border px-2 text-sm font-semibold transition",
-                method === m.id
-                  ? "border-violet-400/50 bg-violet-500/20 text-violet-100"
-                  : "border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/[0.08]",
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <CampoImporte valor={amount} saldo={saldo} onChange={setAmountStr} />
+        {excede && <p className="cj-rojo mt-1 text-[12px]">Supera el saldo pendiente.</p>}
       </div>
 
-      <div>
-        <p className="mb-1.5 text-sm font-semibold text-white">Dinero en</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {(
-            [
-              ["caja", "Ingresa a caja"],
-              ["externo", "No ingresa a caja"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setFundsSource(id)}
-              className={cn(
-                "h-11 rounded-full border px-2 text-sm font-semibold transition",
-                fundsSource === id
-                  ? "border-violet-400/50 bg-violet-500/20 text-violet-100"
-                  : "border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/[0.08]",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {fundsSource === "externo" && (
-          <p className="mt-1.5 text-xs text-white/55">Cuenta como venta, pero no suma al efectivo ni al dinero en cuenta de la caja.</p>
-        )}
+      <div className="cj-tarjeta rounded-2xl! px-4 py-2">
+        <p className="cj-suave py-1 text-[12px] font-semibold uppercase tracking-wide">Cómo se distribuye</p>
+        {reparto.map((r) => (
+          <div key={r.deuda.id} className="cj-linea flex items-start justify-between gap-3 border-t py-2 text-sm">
+            <div className="min-w-0">
+              <div className="cj-texto font-semibold">{fmtDate(r.deuda.created_at)}</div>
+              <div className="cj-suave truncate text-[12px]">
+                {[employeeNameById[r.deuda.employee_id ?? ""], r.deuda.service_name].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className={cn("font-bold tabular-nums", r.paga > 0 ? "cj-verde" : "cj-suave")}>{fmtMoney(r.paga)}</div>
+              <div className="cj-suave text-[12px]">{r.queda > 0 ? `queda ${fmtMoney(r.queda)}` : "saldada"}</div>
+            </div>
+          </div>
+        ))}
       </div>
 
-      <div>
-        <label className="text-sm font-semibold text-white">Observación (opcional)</label>
-        <input
-          value={observations}
-          onChange={(e) => setObservations(e.target.value)}
-          placeholder="Nota interna"
-          className="mt-1.5 h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm text-white outline-none focus:border-violet-400/50"
-        />
-      </div>
-
-      <button
-        type="button"
-        onClick={handleConfirm}
-        disabled={submitting || amount <= 0}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,#34D399,#10B981)] px-5 text-sm font-bold text-white shadow-[0_0_30px_rgba(16,185,129,0.25)] transition-all hover:brightness-110 disabled:opacity-40"
-      >
-        {submitting ? (
-          <>
-            <Loader2 className="size-4 animate-spin" /> Registrando…
-          </>
-        ) : (
-          <>
-            {isTotal ? "Confirmar cobro total" : "Confirmar cobro parcial"} <Check className="size-4" />
-          </>
-        )}
-      </button>
+      <DatosDelCobro
+        medios={medios}
+        metodo={metodo}
+        onMetodo={setMetodo}
+        fueraDeCaja={fueraDeCaja}
+        onFueraDeCaja={setFueraDeCaja}
+        observacion={observations}
+        onObservacion={setObservations}
+      />
+      <BotonConfirmar total={amount >= Math.round(saldo)} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={confirmar} />
     </div>
   );
 }
