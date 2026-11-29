@@ -41,7 +41,7 @@ const base = (over: Partial<MonthlyRawData> = {}): MonthlyRawData => ({
 });
 
 describe("Rendimiento mensual", () => {
-  it("la facturación cuenta por el mes del servicio: una venta pendiente entra completa y su cobro posterior no se suma otra vez", () => {
+  it("la facturación es lo cobrado: una venta pendiente no suma, tampoco en el mes del servicio", () => {
     const perf = computeMonthlyPerformance(
       "2026-10",
       base({
@@ -51,23 +51,17 @@ describe("Rendimiento mensual", () => {
           pay({ id: "p3", total: 20000, status: "pendiente", employee_id: "emp-b" }),
           pay({ id: "p4", total: 21900, status: "anulado" }),
         ],
-        // se cobraron 8.000 de la venta pendiente (en noviembre, da igual): no suman de nuevo
-        collections: [
-          { id: "c1", payment_id: "p3", amount: 8000, method: "transferencia" },
-          // un cobro de una venta de OTRO mes no cuenta en este
-          { id: "c2", payment_id: "p-de-septiembre", amount: 99999, method: "efectivo" },
-        ],
+        // se cobraron 8.000 de la venta pendiente en noviembre: suman allá, no acá
+        collections: [{ id: "c1", payment_id: "p3", amount: 8000, method: "transferencia" }],
       }),
     );
-    expect(perf.facturacion).toBe(20000 + 25000 + 20000);
+    expect(perf.facturacion).toBe(20000 + 25000);
     expect(perf.ventas).toBe(3);
-    expect(perf.cobrado).toBe(20000 + 25000 + 8000);
+    expect(perf.cobrado).toBe(45000);
     expect(perf.pendienteDeCobro).toBe(12000);
-    // a cada profesional le corresponde la venta completa
-    expect(perf.profesionales.find((p) => p.id === "emp-b")?.facturacion).toBe(20000);
-    // los medios de pago suman la facturación de ventas, con lo no cobrado aparte
-    expect(perf.metodos.reduce((s, m) => s + m.monto, 0)).toBeCloseTo(65000, 5);
-    expect(perf.metodos.find((m) => m.key === "sin_cobrar")?.monto).toBe(12000);
+    expect(perf.profesionales.find((p) => p.id === "emp-b")?.facturacion).toBe(0);
+    expect(perf.metodos.reduce((s, m) => s + m.monto, 0)).toBeCloseTo(45000, 5);
+    expect(perf.metodos.find((m) => m.key === "sin_cobrar")).toBeUndefined();
   });
 
   it("la ganancia resta TODOS los gastos (caja y fondos externos) y separa cuánto fue externo", () => {
@@ -90,7 +84,7 @@ describe("Rendimiento mensual", () => {
     expect(perf.gastosPorTipo[0]).toEqual({ tipo: "Variable", total: 35000 });
   });
 
-  it("lo que se le paga a los profesionales (comisiones de las ventas del mes) se descuenta de la ganancia", () => {
+  it("lo que se le paga a los profesionales (comisiones de lo cobrado) se descuenta de la ganancia", () => {
     const perf = computeMonthlyPerformance(
       "2026-10",
       base({
@@ -102,11 +96,11 @@ describe("Rendimiento mensual", () => {
         expenses: [{ id: "e1", amount: 2000, type: "variable", funds_source: "otros" }],
       }),
     );
-    // cuentan las comisiones de las dos ventas del mes (la pendiente también)
-    expect(perf.comisiones).toBe(18000);
-    expect(perf.pagoProfesionales).toBe(18000);
-    // 40.000 de facturación − 2.000 de gastos − 18.000 de comisiones
-    expect(perf.ganancia).toBe(20000);
+    // la comisión de la venta pendiente no cuenta hasta que se cobre
+    expect(perf.comisiones).toBe(9000);
+    expect(perf.pagoProfesionales).toBe(9000);
+    // 20.000 cobrados − 2.000 de gastos − 9.000 de comisiones
+    expect(perf.ganancia).toBe(9000);
   });
 
   it("los medios de pago reparten una venta con pago múltiple entre sus medios", () => {
@@ -389,6 +383,8 @@ describe("Rendimiento mensual", () => {
   it("la devolución de una seña no es gasto: se informa aparte y no baja la ganancia", () => {
     const raw = base({
       payments: [pay({ id: "p1", total: 100000 })],
+      // la seña entró como ingreso al aprobarse; la devolución la resta
+      senas: [{ id: "s1", type: "ingreso", amount: 8000, method: "cuenta", created_at: "2026-10-09T15:00:00Z" }],
       expenses: [
         { id: "e1", amount: 10000, type: "variable", funds_source: "caja", date: "2026-10-10" },
         { id: "e2", amount: 8000, type: "ocasional", funds_source: "caja", date: "2026-10-11", deposit_id: "dep-1" },

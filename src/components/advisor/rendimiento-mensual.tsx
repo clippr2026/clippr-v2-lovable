@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, ChevronLeft, ChevronRight, Clock, Download, HandCoins, Info, Receipt, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, Download, HandCoins, Info, Receipt, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,7 @@ import {
 } from "@/lib/monthly-performance";
 import { printMonthlyPerformance } from "@/lib/monthly-performance-pdf";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
+import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 const pctText = (n: number) => `${Math.abs(n).toFixed(1).replace(".", ",")}%`;
@@ -293,7 +294,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <Kpi
-              label="Facturación"
+              label="Facturación cobrada"
               Icono={Wallet}
               value={money(perf.facturacion)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.facturacion, comparable!.facturacion) : null} label="" partialStart={prevIsStart} />}
@@ -332,20 +333,10 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
             compDay={compDay}
           />
 
-          {perf.pendienteDeCobro > 0 && (
-            <div className="cj-tarjeta px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <Clock className="cj-amarillo size-5 shrink-0" />
-                <span className="cj-texto flex-1 text-[15px] font-semibold">Pendiente de cobro</span>
-                <span className="cj-amarillo whitespace-nowrap text-lg font-bold tabular-nums">{money(perf.pendienteDeCobro)}</span>
-              </div>
-              <p className="cj-suave mt-1 text-[13px] leading-snug">
-                Ventas realizadas que todavía no fueron cobradas. Cuentan en la facturación del mes; en caja entran el día en que se cobren.
-              </p>
-            </div>
-          )}
         </>
       )}
+      {/* Deudas de cualquier mes: siguen acá hasta que se cobren. */}
+      <PendientesDeCobro />
       <button
         type="button"
         onClick={exportPdf}

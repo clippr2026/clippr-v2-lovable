@@ -1,15 +1,11 @@
 // Rendimiento mensual del negocio — Asesor IA → Rendimiento.
 //
-// La facturación cuenta por el mes en que se HIZO el servicio (devengado): una venta
-// pendiente/parcial entra completa en el mes de la venta, aunque se cobre después, y
-// ese cobro posterior no se vuelve a sumar en otro mes. Una anulada/reembolsada nunca suma,
-// y los gastos cuentan TODOS (Caja del día y Fondos externos), porque la
-// ganancia del mes es plata que realmente se gastó. Lo que se le paga a los
-// profesionales (comisiones de las ventas del mes, neto de los descuentos o
-// ajustes de puntualidad) también se descuenta de la ganancia. Los productos
-// que un profesional retira del inventario "a cuenta" (adelanto con nota
-// "Retiro de stock: …") son un ingreso del mes en que se retiran — la plata
-// entra recién cuando se le descuenta en la liquidación, pero la venta es del mes.
+// Los resultados económicos cuentan lo EFECTIVAMENTE cobrado en el mes, en la fecha de cada pago (ver
+// ingresos-cobrados.ts): lo pendiente no suma ni resta comisión hasta que se cobra. Las ventas, el ticket y los
+// clientes atendidos siguen contando por la fecha del servicio. Los gastos cuentan TODOS (descontados de caja o no).
+// Lo que se les paga a los profesionales (comisiones de lo cobrado, neto de puntualidad) se descuenta de la ganancia.
+// Los productos que un profesional retira del inventario "a cuenta" (adelanto con nota "Retiro de stock: …") son un
+// ingreso del mes en que se retiran.
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import {
@@ -18,6 +14,14 @@ import {
   isCountableCajaPayment,
   type PaymentSplitRaw,
 } from "@/lib/caja-cierre";
+import {
+  comisionesDelMes,
+  ingresosDelMes,
+  type CobroDelMes,
+  type ComisionHabilitada,
+  type Ingreso,
+  type SenaDelMes,
+} from "@/lib/ingresos-cobrados";
 
 export type MonthlyPaymentRow = {
   id: string;
@@ -32,6 +36,7 @@ export type MonthlyPaymentRow = {
   client_id: string | null;
   client_name: string | null;
   created_at: string;
+  payment_collections?: unknown;
 };
 export type MonthlyCollectionRow = {
   id: string;
@@ -47,6 +52,7 @@ export type MonthlyExpenseRow = {
   date?: string | null;
   // Si el gasto es la devolución de una seña (el ingreso original de esa seña nunca fue una venta del mes).
   deposit_id?: string | null;
+  payment_method?: string | null;
 };
 export type MonthlyConsumoRow = {
   id: string;
@@ -54,7 +60,7 @@ export type MonthlyConsumoRow = {
   professional_id: string | null;
   advanced_at?: string | null;
 };
-export type MonthlyCommissionRow = { sale_id: string | null; professional_id: string | null; amount: number | null };
+export type MonthlyCommissionRow = { sale_id: string | null; professional_id: string | null; amount: number | null; settlement_run_id?: string | null };
 export type MonthlyAttendanceRow = {
   employee_id: string | null;
   status: string | null;
@@ -67,6 +73,12 @@ export type MonthlyRawData = {
   // Cobros (payment_collections) de las ventas pendientes/parcial DEL MES, se hayan
   // cobrado cuando se hayan cobrado.
   collections: MonthlyCollectionRow[];
+  // Pagos cobrados EN el mes (por su fecha), de ventas de este mes o de anteriores.
+  collectionsMes?: CobroDelMes[];
+  // Comisiones habilitadas EN el mes por cobros de ventas que habían quedado pendientes.
+  commissionEvents?: ComisionHabilitada[];
+  // Señas aprobadas (y devueltas) en el mes.
+  senas?: SenaDelMes[];
   expenses: MonthlyExpenseRow[];
   commissions: MonthlyCommissionRow[];
   attendance: MonthlyAttendanceRow[];
@@ -91,11 +103,13 @@ export type MonthlyProfessional = {
 
 export type MonthlyPerformance = {
   monthKey: string;
-  // Facturación = lo vendido en el mes (cobrado o no) + los consumos de profesionales. Las propinas NO entran
-  // (son plata del cliente para el profesional, igual que en el total cobrado de Caja).
+  // Facturación cobrada = lo que entró en el mes (ventas cobradas, pagos de deudas, señas) + los consumos de
+  // profesionales. Las propinas NO entran (son plata del cliente para el profesional).
   facturacion: number;
-  // Cuánto de lo vendido en el mes ya se cobró.
+  // La facturación cobrada sin los consumos.
   cobrado: number;
+  ingresos: Ingreso[];
+  comisionesDetalle: Array<{ sale_id: string; professional_id: string; amount: number; liquidada: boolean }>;
   ventas: number;
   ticket: number;
   clientes: number;
@@ -109,7 +123,7 @@ export type MonthlyPerformance = {
   // Productos que los profesionales retiraron "a cuenta" (se les descuenta al liquidar).
   consumosProfesionales: number;
   consumosCount: number;
-  // Ganancia = facturación (cobrado + consumos) − gastos − pago a profesionales.
+  // Ganancia = facturación cobrada − gastos − pago a profesionales.
   ganancia: number;
   margen: number | null;
   comisiones: number;
@@ -184,6 +198,9 @@ export function truncateRawToDay(raw: MonthlyRawData, day: number): MonthlyRawDa
     commissions: raw.commissions.filter((c) => c.sale_id && ids.has(c.sale_id)),
     attendance: raw.attendance.filter((a) => (dayOfDate(a.date) ?? 99) <= day),
     consumos: raw.consumos.filter((c) => (dayOfIso(c.advanced_at) ?? 99) <= day),
+    collectionsMes: (raw.collectionsMes ?? []).filter((c) => (dayOfIso(c.collected_at) ?? 99) <= day),
+    commissionEvents: (raw.commissionEvents ?? []).filter((c) => (dayOfIso(c.collected_at) ?? 99) <= day),
+    senas: (raw.senas ?? []).filter((c) => (dayOfIso(c.created_at) ?? 99) <= day),
   };
 }
 
@@ -253,18 +270,19 @@ const EXPENSE_TYPE_LABEL: Record<string, string> = {
 export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData): MonthlyPerformance {
   // Todas las ventas del mes salvo las anuladas/reembolsadas.
   const ventasMes = raw.payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado");
-  const countable = ventasMes.filter((p) => isCountableCajaPayment(p.status));
-  const pendientes = ventasMes.filter((p) => !isCountableCajaPayment(p.status));
-  const pendienteIds = new Set(pendientes.map((p) => p.id));
-
   const paymentTotal = (p: MonthlyPaymentRow) => Number(p.total ?? p.amount ?? 0);
   const ventasTotal = ventasMes.reduce((s, p) => s + paymentTotal(p), 0);
-  const cobradoPagos = countable.reduce((s, p) => s + paymentTotal(p), 0);
-  // Solo los cobros de ventas pendientes/parcial de este mes (nunca de ventas de otro mes).
-  const cobros = raw.collections.filter((c) => c.payment_id && pendienteIds.has(c.payment_id));
-  const cobradoCobranzas = cobros.reduce((s, c) => s + Number(c.amount ?? 0), 0);
-  const cobrado = cobradoPagos + cobradoCobranzas;
-  const sinCobrar = Math.max(0, ventasTotal - cobrado);
+  const cobrosMes = raw.collectionsMes ?? [];
+  const idsConCobros = new Set(cobrosMes.map((c) => String(c.payment_id)));
+  // Lo que falta cobrar de las ventas de este mes (informativo: no suma en ningún resultado).
+  const sinCobrar = ventasMes
+    .filter((p) => !isCountableCajaPayment(p.status))
+    .reduce((s, p) => {
+      const cobros = [...raw.collections.filter((c) => c.payment_id === p.id), ...cobrosMes.filter((c) => c.payment_id === p.id)];
+      const unicos = new Map(cobros.map((c) => [c.id, Number(c.amount ?? 0)]));
+      return s + Math.max(0, paymentTotal(p) - [...unicos.values()].reduce((a, b) => a + b, 0));
+    }, 0);
+  const countable = ventasMes.filter((p) => isCountableCajaPayment(p.status));
   const ventas = ventasMes.length;
   const ticket = ventas > 0 ? Math.round(ventasTotal / ventas) : 0;
   const propinas = countable.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
@@ -283,9 +301,11 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   let gastosExternos = 0;
   const porTipo = new Map<string, number>();
   let devolucionesSena = 0;
+  const devoluciones: MonthlyExpenseRow[] = [];
   for (const e of raw.expenses) {
     const amount = Number(e.amount ?? 0);
     if (e.deposit_id) {
+      devoluciones.push(e);
       devolucionesSena += amount;
       continue;
     }
@@ -296,23 +316,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   }
   const gastosCaja = gastosTotal - gastosExternos;
 
-  // Medios de pago: mismo reparto que el cierre (splits → un monto por medio).
-  const metodosMap = new Map<string, number>();
-  for (const p of countable) {
-    const dist = distributeCobroByMethod(
-      paymentTotal(p),
-      0,
-      p.method ?? p.payment_method,
-      Array.isArray(p.splits) ? p.splits : null,
-    );
-    for (const [key, v] of Object.entries(dist)) metodosMap.set(key, (metodosMap.get(key) ?? 0) + v.monto);
-  }
-  for (const c of cobros) {
-    const dist = distributeCobroByMethod(Number(c.amount ?? 0), 0, c.method, null);
-    for (const [key, v] of Object.entries(dist)) metodosMap.set(key, (metodosMap.get(key) ?? 0) + v.monto);
-  }
-  // Lo vendido y todavía no cobrado va aparte, para que los medios sumen la facturación de ventas.
-  if (sinCobrar > 0) metodosMap.set("sin_cobrar", sinCobrar);
+  const entradas = ingresosDelMes({ ventas: raw.payments, cobros: cobrosMes, senas: raw.senas ?? [], devoluciones });
 
   // Por profesional.
   const nombre = new Map(raw.employees.map((e) => [e.id, e.full_name || "Profesional"]));
@@ -335,20 +339,22 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     return row;
   };
   for (const p of ventasMes) {
-    if (!p.employee_id) continue;
-    const r = proOf(p.employee_id);
-    r.facturacion += paymentTotal(p);
-    r.ventas += 1;
+    if (p.employee_id) proOf(p.employee_id).ventas += 1;
+  }
+  for (const i of entradas.ingresos) {
+    if (i.employee_id) proOf(i.employee_id).facturacion += i.monto;
   }
 
-  // Comisión: de las ventas del mes (la misma base que la facturación).
-  const ventaIds = new Set(ventasMes.map((p) => p.id));
+  const comisionesDetalle = comisionesDelMes({
+    ventas: raw.payments,
+    cobros: cobrosMes,
+    comisiones: raw.commissions,
+    habilitadas: raw.commissionEvents ?? [],
+  });
   let comisiones = 0;
-  for (const c of raw.commissions) {
-    if (!c.sale_id || !ventaIds.has(c.sale_id) || !c.professional_id) continue;
-    const amount = Number(c.amount ?? 0);
-    comisiones += amount;
-    proOf(c.professional_id).comision += amount;
+  for (const c of comisionesDetalle) {
+    comisiones += c.amount;
+    proOf(c.professional_id).comision += c.amount;
   }
   for (const a of raw.attendance) {
     if (!a.employee_id) continue;
@@ -361,7 +367,8 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   const descuentoPuntualidad = raw.attendance.reduce((s, a) => s + Number(a.discount_amount_applied ?? 0), 0);
   const pagoProfesionales = comisiones - descuentoPuntualidad;
   const consumosProfesionales = raw.consumos.reduce((s, c) => s + Number(c.amount ?? 0), 0);
-  const facturacion = ventasTotal + consumosProfesionales;
+  const facturacion = entradas.total + consumosProfesionales;
+  const cobrado = entradas.total;
   const ganancia = facturacion - gastosTotal - pagoProfesionales;
   const margen = facturacion > 0 ? (ganancia / facturacion) * 100 : null;
 
@@ -373,6 +380,8 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     monthKey,
     facturacion,
     cobrado,
+    ingresos: entradas.ingresos,
+    comisionesDetalle,
     ventas,
     ticket,
     clientes: clientesSet.size,
@@ -390,13 +399,13 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     pagoProfesionales,
     consumosProfesionales,
     consumosCount: raw.consumos.length,
-    metodos: [...metodosMap.entries()].map(([key, monto]) => ({ key, monto })).sort((a, b) => b.monto - a.monto),
+    metodos: entradas.metodos,
     profesionales: [...pro.values()].sort((a, b) => b.facturacion - a.facturacion),
     pendienteDeCobro,
     representative: !partialStart,
     partialStart,
     startDate: raw.startDate ?? null,
-    hasData: ventas > 0 || gastosTotal > 0 || consumosProfesionales > 0,
+    hasData: ventas > 0 || gastosTotal > 0 || consumosProfesionales > 0 || entradas.ingresos.length > 0,
   };
 }
 
@@ -441,7 +450,7 @@ export async function fetchMonthlyRawData(
   const payments = await fetchAllRows<MonthlyPaymentRow>((from, to) => {
     let q = supabase
       .from("payments")
-      .select("id,total,amount,tip_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at")
+      .select("id,total,amount,tip_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,payment_collections(id)")
       .eq("business_id", businessId)
       .gte("created_at", startIso)
       .lte("created_at", endIso)
@@ -463,6 +472,87 @@ export async function fetchMonthlyRawData(
     return respuestas.flatMap((r) => ((r.data ?? []) as T[]));
   };
 
+  const delMes = Promise.all([
+    // Pagos cobrados en el mes, con su venta (que puede ser de un mes anterior).
+    fetchAllRows<any>((from, to) => {
+      let q = supabase
+        .from("payment_collections")
+        .select(
+          "id,payment_id,amount,method,collected_at,payments(id,status,total,amount,method,payment_method,employee_id,client_id,client_name,service_name,items,promotion_name,original_amount,discount,appointment_id,created_at)",
+        )
+        .eq("business_id", businessId)
+        .gte("collected_at", startIso)
+        .lte("collected_at", endIso)
+        .order("id", { ascending: true });
+      if (branchFilter) q = q.or(branchFilter);
+      return q.range(from, to) as any;
+    }),
+    // Comisiones habilitadas por esos cobros.
+    fetchAllRows<any>((from, to) =>
+      supabase
+        .from("commission_collection_events" as any)
+        .select("id,amount,collected_at,commission_records(sale_id,professional_id,settlement_run_id,payments(status,branch_id))")
+        .eq("business_id", businessId)
+        .gte("collected_at", startIso)
+        .lte("collected_at", endIso)
+        .order("id", { ascending: true })
+        .range(from, to) as any,
+    ),
+    // Señas: cuentan el día en que se aprueban (y restan el día en que se devuelven).
+    fetchAllRows<any>((from, to) => {
+      let q = supabase
+        .from("cash_movements" as any)
+        .select("id,type,amount,method,created_at,deposit_id")
+        .eq("business_id", businessId)
+        .not("deposit_id", "is", null)
+        .gte("created_at", startIso)
+        .lte("created_at", endIso)
+        .order("id", { ascending: true });
+      if (branchFilter) q = q.or(branchFilter);
+      return q.range(from, to) as any;
+    }),
+  ]).then(async ([cobros, eventos, movimientos]) => {
+    // De qué profesional es cada seña (el del turno señado). Si no se puede leer, queda sin profesional.
+    const profPorDeposito = new Map<string, string>();
+    try {
+      const ids = Array.from(new Set(movimientos.map((m: any) => m.deposit_id as string)));
+      const depositos = await pedirPorLotes<{ id: string; appointment_id: string | null }>(ids, (lote) =>
+        supabase.from("appointment_deposits" as any).select("id,appointment_id").in("id", lote) as any,
+      );
+      const turnos = await pedirPorLotes<{ id: string; employee_id: string | null }>(
+        depositos.map((d) => d.appointment_id).filter(Boolean) as string[],
+        (lote) => supabase.from("appointments").select("id,employee_id").in("id", lote),
+      );
+      const porTurno = new Map(turnos.map((t) => [t.id, t.employee_id]));
+      for (const d of depositos) {
+        const e = d.appointment_id ? porTurno.get(d.appointment_id) : null;
+        if (e) profPorDeposito.set(d.id, e);
+      }
+    } catch {
+      profPorDeposito.clear();
+    }
+    const uno = (x: any) => (Array.isArray(x) ? x[0] : x) ?? null;
+    return {
+      collectionsMes: cobros.map((c: any) => ({ ...c, venta: uno(c.payments) })) as CobroDelMes[],
+      commissionEvents: eventos
+        .map((e: any) => {
+          const r = uno(e.commission_records);
+          const venta = uno(r?.payments);
+          return {
+            amount: e.amount,
+            collected_at: e.collected_at,
+            sale_id: r?.sale_id ?? null,
+            professional_id: r?.professional_id ?? null,
+            liquidada: Boolean(r?.settlement_run_id),
+            sale_status: venta?.status ?? null,
+            branch_id: venta?.branch_id ?? null,
+          };
+        })
+        .filter((e: any) => !branchId || !e.branch_id || e.branch_id === branchId) as ComisionHabilitada[],
+      senas: movimientos.map((m: any) => ({ ...m, employee_id: profPorDeposito.get(m.deposit_id) ?? null })) as SenaDelMes[],
+    };
+  });
+
   const [collections, expenses, commissions, attendance, consumos, employeesRes, startDate] = await Promise.all([
     // Cobros de las ventas pendientes/parcial de ESTE mes, se hayan cobrado cuando se hayan cobrado.
     pedirPorLotes<MonthlyCollectionRow>(pendientesIds, (lote) =>
@@ -471,7 +561,7 @@ export async function fetchMonthlyRawData(
     fetchAllRows<MonthlyExpenseRow>((from, to) => {
       let q = supabase
         .from("expenses")
-        .select("id,amount,type,funds_source,date,deposit_id")
+        .select("id,amount,type,funds_source,date,deposit_id,payment_method")
         .eq("business_id", businessId)
         .gte("date", firstDay)
         .lte("date", lastDay)
@@ -481,7 +571,7 @@ export async function fetchMonthlyRawData(
     }),
     // Comisiones de las ventas del mes.
     pedirPorLotes<MonthlyCommissionRow>(ventaIds, (lote) =>
-      supabase.from("commission_records" as any).select("sale_id,professional_id,amount").eq("business_id", businessId).in("sale_id", lote) as any,
+      supabase.from("commission_records" as any).select("sale_id,professional_id,amount,settlement_run_id").eq("business_id", businessId).in("sale_id", lote) as any,
     ),
     // Puntualidad y retiros de stock: si estas tablas no existen/fallan, el resto igual se muestra.
     fetchAllRows<MonthlyAttendanceRow>((from, to) =>
@@ -509,10 +599,14 @@ export async function fetchMonthlyRawData(
     fetchBusinessStartDateCached(businessId),
   ]);
   const employees = employeesRes.data;
+  const { collectionsMes, commissionEvents, senas } = await delMes;
 
   return {
     payments,
     collections,
+    collectionsMes,
+    commissionEvents,
+    senas,
     expenses,
     commissions,
     attendance,

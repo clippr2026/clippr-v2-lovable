@@ -492,12 +492,31 @@ export function computeMonthlyDetail(
   const sales = raw.payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado");
   const pending = sales.filter((p) => p.status === "pendiente" || p.status === "parcial");
   const total = sales.reduce((s, p) => s + payTotal(p), 0);
+  // Facturación del detalle: lo cobrado, en la fecha de cada pago (las ventas, el ticket y los clientes siguen por
+  // la fecha del servicio).
+  const ventaPorId = new Map(raw.payments.map((p) => [p.id, p]));
+  const cobradas = perf.ingresos.map((i, n) => {
+    const venta = ((i.sale_id ? ventaPorId.get(i.sale_id) : undefined) ?? i.venta ?? null) as DetailPayment | null;
+    const esSena = i.tipo === "sena" || i.tipo === "devolucion";
+    return {
+      ...(venta ?? {}),
+      id: `${i.sale_id ?? i.tipo}-${n}`,
+      employee_id: i.employee_id,
+      total: i.monto,
+      amount: i.monto,
+      created_at: i.fecha,
+      tip_amount: 0,
+      items: esSena ? null : venta?.items,
+      service_name: esSena ? (i.tipo === "sena" ? "Señas" : "Señas devueltas") : venta?.service_name,
+      promotion_name: esSena ? null : venta?.promotion_name,
+    } as unknown as DetailPayment;
+  });
 
   // ── Servicios / productos ──
   const svc = new Map<string, { value: number; count: number }>();
   let ventasServicios = 0;
   let ventasProductos = 0;
-  for (const p of sales) {
+  for (const p of cobradas) {
     for (const l of linesOf(p)) {
       if (l.isProduct) {
         ventasProductos += l.amount;
@@ -511,17 +530,33 @@ export function computeMonthlyDetail(
     }
   }
 
+  const svcVentas = new Map<string, { value: number; count: number }>();
+  for (const p of sales) {
+    for (const l of linesOf(p)) {
+      if (l.isProduct) continue;
+      const cur = svcVentas.get(l.name) ?? { value: 0, count: 0 };
+      cur.value += l.amount;
+      cur.count += l.qty;
+      svcVentas.set(l.name, cur);
+    }
+  }
+
   const nameOf = new Map(perf.profesionales.map((p) => [p.id, p.name]));
   const proName = (id: string | null) => (id ? nameOf.get(id) ?? "Profesional" : "Sin profesional");
 
   const porProf = new Map<string, { value: number; count: number }>();
-  for (const p of sales) {
-    const k = proName(p.employee_id);
-    const cur = porProf.get(k) ?? { value: 0, count: 0 };
-    cur.value += payTotal(p);
-    cur.count += 1;
-    porProf.set(k, cur);
-  }
+  const porProfVentas = new Map<string, { value: number; count: number }>();
+  const sumarProf = (m: Map<string, { value: number; count: number }>, lista: DetailPayment[]) => {
+    for (const p of lista) {
+      const k = proName(p.employee_id);
+      const cur = m.get(k) ?? { value: 0, count: 0 };
+      cur.value += payTotal(p);
+      cur.count += 1;
+      m.set(k, cur);
+    }
+  };
+  sumarProf(porProf, cobradas);
+  sumarProf(porProfVentas, sales);
 
   // ── Promos ──
   const promos = new Map<string, { value: number; count: number; extra: number }>();
@@ -531,7 +566,7 @@ export function computeMonthlyDetail(
     const fromOriginal = Number(p.original_amount ?? 0) - payTotal(p);
     return Math.max(0, fromOriginal > 0 ? fromOriginal : Number(p.discount ?? 0));
   };
-  for (const p of sales) {
+  for (const p of cobradas) {
     const name = (p.promotion_name ?? "").trim();
     const disc = discountOf(p);
     descuentoTotal += disc;
@@ -550,13 +585,15 @@ export function computeMonthlyDetail(
 
   // ── Días / fechas / franjas ──
   const comBySale = new Map<string, number>();
-  for (const c of raw.commissions) {
+  for (const c of perf.comisionesDetalle) {
     if (c.sale_id) comBySale.set(c.sale_id, (comBySale.get(c.sale_id) ?? 0) + Number(c.amount ?? 0));
   }
   const dias = byWeekday(sales, comBySale, habitualBarbers(sales, raw));
-  const { best, worst } = pickBestWorst(dias);
+  const diasCobrados = byWeekday(cobradas, comBySale, habitualBarbers(cobradas, raw));
+  const { best, worst } = pickBestWorst(diasCobrados);
+  const fechasVentas = new Set(sales.map((p) => arDateKey(p.created_at)));
   const fechasMap = new Map<string, DateRow>();
-  for (const p of sales) {
+  for (const p of cobradas) {
     const key = arDateKey(p.created_at);
     const cur = fechasMap.get(key) ?? { date: key, total: 0, ventas: 0 };
     cur.total += payTotal(p);
@@ -582,17 +619,21 @@ export function computeMonthlyDetail(
     const h = arHour(p.created_at);
     return h < 13 ? FRANJAS[0] : h < 18 ? FRANJAS[1] : FRANJAS[2];
   };
-  const franjas = new Map<string, { value: number; count: number }>();
-  for (const p of sales) {
-    const k = franjaOf(p);
-    const cur = franjas.get(k) ?? { value: 0, count: 0 };
-    cur.value += payTotal(p);
-    cur.count += 1;
-    franjas.set(k, cur);
-  }
-  const porFranja = [...franjas.entries()]
-    .map(([label, v]) => ({ label, value: v.value, count: v.count }))
-    .sort((a, b) => FRANJAS.indexOf(a.label) - FRANJAS.indexOf(b.label));
+  const enFranjas = (lista: DetailPayment[]) => {
+    const franjas = new Map<string, { value: number; count: number }>();
+    for (const p of lista) {
+      const k = franjaOf(p);
+      const cur = franjas.get(k) ?? { value: 0, count: 0 };
+      cur.value += payTotal(p);
+      cur.count += 1;
+      franjas.set(k, cur);
+    }
+    return [...franjas.entries()]
+      .map(([label, v]) => ({ label, value: v.value, count: v.count }))
+      .sort((a, b) => FRANJAS.indexOf(a.label) - FRANJAS.indexOf(b.label));
+  };
+  const porFranja = enFranjas(cobradas);
+  const franjaVentas = enFranjas(sales);
   const propinas = sales.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
 
   // ── Gastos ──
@@ -631,14 +672,17 @@ export function computeMonthlyDetail(
   let liquidada = 0;
   let comServ = 0;
   let comProd = 0;
-  const saleIds = new Set(sales.map((p) => p.id));
-  for (const c of raw.commissions) {
-    if (!c.sale_id || !saleIds.has(c.sale_id) || !c.professional_id) continue;
-    const a = Number(c.amount ?? 0);
+  const registro = new Map(raw.commissions.map((c) => [c.sale_id, c]));
+  for (const c of perf.comisionesDetalle) {
+    const a = c.amount;
     comisionTotal += a;
-    if (c.settlement_run_id) liquidada += a;
-    comServ += Number(c.amount_services ?? 0);
-    comProd += Number(c.amount_products ?? 0);
+    if (c.liquidada) liquidada += a;
+    // Reparto entre servicios y productos en la proporción de la comisión de esa venta.
+    const r = registro.get(c.sale_id);
+    const entero = Number(r?.amount ?? 0);
+    const parte = entero > 0 ? a / entero : 0;
+    comServ += Number(r?.amount_services ?? 0) * parte;
+    comProd += Number(r?.amount_products ?? 0) * parte;
     const cur = comPorPro.get(c.professional_id) ?? { com: 0, svc: 0, prod: 0 };
     cur.com += a;
     comPorPro.set(c.professional_id, cur);
@@ -670,7 +714,7 @@ export function computeMonthlyDetail(
   }
   const filas = perf.profesionales
     .map((pr) => {
-      const com = comPorPro.get(pr.id)?.com ?? pr.comision;
+      const com = comPorPro.get(pr.id)?.com ?? 0;
       const adv = advByPro.get(pr.id) ?? { adel: 0, cons: 0 };
       const pagoNeto = com - pr.descuentoPuntualidad;
       return {
@@ -777,7 +821,7 @@ export function computeMonthlyDetail(
       porPromo: groupRows(promos),
       sinPromo,
       descuentoTotal,
-      porDiaSemana: dias,
+      porDiaSemana: diasCobrados,
       mejorDia: best,
       peorDia: worst,
       porQuincena,
@@ -832,12 +876,12 @@ export function computeMonthlyDetail(
       sinTurno: sinTurnoCount,
       combos: sales.filter(comboOf).length,
       conProducto,
-      porServicio: groupRows(svc).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
-      porProfesional: groupRows(porProf).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })).sort((a, b) => b.value - a.value),
+      porServicio: groupRows(svcVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
+      porProfesional: groupRows(porProfVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })).sort((a, b) => b.value - a.value),
       porDiaSemana: dias,
-      porFranja: porFranja.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
-      promedioPorDia: avg(sales.length, fechasMap.size),
-      diasConVentas: fechasMap.size,
+      porFranja: franjaVentas.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
+      promedioPorDia: avg(sales.length, fechasVentas.size),
+      diasConVentas: fechasVentas.size,
       mejorDia: [...dias].filter((d) => d.dias > 0).sort((a, b) => b.ventas / b.dias - a.ventas / a.dias)[0] ?? mejor.best,
     },
     ticket: {

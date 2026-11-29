@@ -23,7 +23,7 @@ const int = (n: number) => Math.round(n).toLocaleString("es-AR");
 const dateLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 
 const TITLES: Record<DetalleKind, string> = {
-  facturacion: "Facturación",
+  facturacion: "Facturación cobrada",
   gastos: "Gastos",
   profesionales: "Comisiones",
   ventas: "Ventas",
@@ -197,7 +197,7 @@ function FacturacionView({ d, perf, prev, vsLabel, prevDet }: ViewProps) {
   return (
     <div className="space-y-5">
       <StatGrid twoCols>
-        <Stat label="Facturación" value={money(f.total)} sub={<Delta cur={perf.facturacion} prev={prev?.facturacion ?? null} label={vsLabel} />} />
+        <Stat label="Facturación cobrada" value={money(f.total)} sub={<Delta cur={perf.facturacion} prev={prev?.facturacion ?? null} label={vsLabel} />} />
         <Stat
           label="Servicios"
           value={money(f.ventasServicios)}
@@ -340,7 +340,7 @@ function FacturacionView({ d, perf, prev, vsLabel, prevDet }: ViewProps) {
         )}
       </Block>
 
-      <Block title="Por franja horaria" hint="Según la hora en que se registró el cobro.">
+      <Block title="Por franja horaria" hint="Lo cobrado, según la hora de cada pago.">
         <Bars rows={f.porFranja} sub={(r, t) => `${r.count} ventas ${sharePct(r, t)}`} color="bg-fuchsia-400/70" />
       </Block>
 
