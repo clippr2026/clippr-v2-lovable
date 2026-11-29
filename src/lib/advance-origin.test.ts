@@ -100,7 +100,7 @@ describe("Origen del adelanto: textos y reglas de pantalla", () => {
     expect(advanceAffectsCaja("externo")).toBe(false);
   });
 
-  it("el formulario descuenta de la caja salvo que se marque «No descontar de la caja del día»", () => {
+  it("el formulario descuenta de la caja salvo que se marque «Pagar fuera de la caja del día»", () => {
     const src = readSrc("src/routes/cash-register.tsx");
     const form = src.slice(src.indexOf("function AdelantoModal("), src.indexOf("function ProfesionalesTab("));
     expect(form).not.toContain("Origen del adelanto");
@@ -112,7 +112,7 @@ describe("Origen del adelanto: textos y reglas de pantalla", () => {
   it("con la caja del día cerrada el adelanto no puede salir de la caja", () => {
     const src = readSrc("src/routes/cash-register.tsx");
     expect(src).toContain('cajaCerrada || adelantoForm.source === "externo" ? "externo" : "caja"');
-    expect(readSrc("src/components/cash-register/origen-caja.tsx")).toContain("disabled={cajaCerrada}");
+    expect(readSrc("src/components/cash-register/origen-caja.tsx")).toContain("if (cajaCerrada) {");
   });
 
   it("el retiro de stock a cuenta de adelanto no mueve plata de la caja (origen externo)", () => {

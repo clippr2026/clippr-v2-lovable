@@ -57,7 +57,7 @@ describe("Pagar una liquidación — origen y bloqueos en pantalla", () => {
     expect(src).toMatch(/p_funds_source: liquidarFunds \|\| "externo"/);
   });
 
-  it("usa la casilla «No descontar de la caja del día»; con la caja cerrada queda marcada y no deja descontar", () => {
+  it("usa la casilla «Pagar fuera de la caja del día»; con la caja cerrada muestra un aviso y no deja descontar", () => {
     const ventana = src.slice(src.indexOf("title={`Liquidar a "), src.indexOf("{pendingCierresBlock &&"));
     expect(ventana).toContain("<NoDescontarCaja");
     expect(ventana).toContain('externo={liquidarFunds !== "caja"}');

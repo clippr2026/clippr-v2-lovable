@@ -3745,7 +3745,7 @@ function AdelantoModal({
   onRegistrado: () => void;
 }) {
   const money = (value: number) => `$${Math.round(value).toLocaleString("es-AR")}`;
-  // source: "caja" (sale de la caja del día, por defecto) o "externo" (casilla «No descontar de la caja del
+  // source: "caja" (sale de la caja del día, por defecto) o "externo" (casilla «Pagar fuera de la caja del
   // día»; con la caja cerrada es el único posible). Ver src/lib/advance-origin.ts.
   const [adelantoForm, setAdelantoForm] = React.useState<{
     amount: string;
@@ -6903,7 +6903,7 @@ function NuevoGastoTab({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  // Orden: tipo → nombre → monto → medio de pago → «No descontar de la caja del día» → nota
+  // Orden: tipo → nombre → monto → medio de pago → «Pagar fuera de la caja del día» → nota
   // (opcional). Tipo y nombre reemplazan a las categorías viejas (Alquiler,
   // Insumos…), que siguen en los gastos históricos sin tocarse.
   const [form, setForm] = React.useState<{

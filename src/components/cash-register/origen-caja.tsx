@@ -1,11 +1,15 @@
-import { Check } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Origen del dinero de un gasto o adelanto. Desmarcado: sale de la caja del día según el medio de pago.
 // Marcado: fondos externos (no toca Efectivo en caja, Dinero digital ni el cierre, y no es un ingreso de caja).
 
-export const DESCRIPCION_NO_DESCONTAR = "Marcá esta opción si el pago se realiza con dinero que no forma parte de la recaudación de hoy.";
-export const DESCRIPCION_CAJA_CERRADA = "La caja del día está cerrada: el pago se registra sin descontar de ella.";
+// Con la caja cerrada no hay nada que decidir: en lugar de la casilla se muestra un aviso.
+
+export const TITULO_FUERA_DE_CAJA = "Pagar fuera de la caja del día";
+export const DESCRIPCION_FUERA_DE_CAJA = "El pago no afectará la recaudación de hoy.";
+export const TITULO_CAJA_CERRADA = "Caja del día cerrada";
+export const DESCRIPCION_CAJA_CERRADA = "El pago se registrará sin modificar el cierre de caja.";
 
 export function NoDescontarCaja({
   externo,
@@ -16,16 +20,26 @@ export function NoDescontarCaja({
   cajaCerrada?: boolean;
   onChange: (externo: boolean) => void;
 }) {
-  const marcado = externo || cajaCerrada;
+  if (cajaCerrada) {
+    return (
+      <div role="note" className="flex w-full items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-left">
+        <Lock aria-hidden className="cj-violeta mt-0.5 h-5 w-5 shrink-0" />
+        <span className="min-w-0">
+          <span className="block text-[15px] font-bold leading-6 text-white">{TITULO_CAJA_CERRADA}</span>
+          <span className="mt-1 block text-[13px] font-medium leading-snug text-white/60">{DESCRIPCION_CAJA_CERRADA}</span>
+        </span>
+      </div>
+    );
+  }
+  const marcado = externo;
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={marcado}
-      disabled={cajaCerrada}
       onClick={() => onChange(!externo)}
       className={cn(
-        "flex w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition disabled:cursor-not-allowed",
+        "flex w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition",
         marcado ? "border-violet-400/60 bg-violet-500/15" : "border-white/10 bg-white/[0.04]",
       )}
     >
@@ -39,10 +53,8 @@ export function NoDescontarCaja({
         {marcado && <Check className="h-3.5 w-3.5" strokeWidth={3} style={{ color: "#ffffff" }} />}
       </span>
       <span className="min-w-0">
-        <span className="block whitespace-nowrap text-[15px] font-bold leading-6 text-white">No descontar de la caja del día</span>
-        <span className="mt-1 block text-[13px] font-medium leading-snug text-white/60">
-          {cajaCerrada ? DESCRIPCION_CAJA_CERRADA : DESCRIPCION_NO_DESCONTAR}
-        </span>
+        <span className="block text-[15px] font-bold leading-6 text-white">{TITULO_FUERA_DE_CAJA}</span>
+        <span className="mt-1 block text-[13px] font-medium leading-snug text-white/60">{DESCRIPCION_FUERA_DE_CAJA}</span>
       </span>
     </button>
   );
