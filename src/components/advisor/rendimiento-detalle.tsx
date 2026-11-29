@@ -25,7 +25,7 @@ const dateLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 const TITLES: Record<DetalleKind, string> = {
   facturacion: "Facturación",
   gastos: "Gastos",
-  profesionales: "Pago a profesionales",
+  profesionales: "Comisiones",
   ventas: "Ventas",
   ticket: "Ticket promedio",
   clientes: "Clientes atendidos",
@@ -404,7 +404,7 @@ function ProfesionalesView({ d, perf, prev, vsLabel }: ViewProps) {
     <div className="space-y-5">
       <StatGrid>
         <Stat
-          label="Pago a profesionales"
+          label="Comisiones"
           value={money(perf.pagoProfesionales)}
           sub={<Delta cur={perf.pagoProfesionales} prev={prev?.pagoProfesionales ?? null} label={vsLabel} />}
         />

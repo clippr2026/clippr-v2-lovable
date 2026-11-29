@@ -224,14 +224,14 @@ function AdvisorRoute() {
       <div className="app-premium-shell">
         <div className="pointer-events-none absolute left-1/2 top-[-120px] z-[-1] h-[620px] w-screen -translate-x-1/2 bg-[radial-gradient(circle_at_17%_4%,rgb(139_92_246_/_0.34),transparent_38%),radial-gradient(circle_at_76%_0%,rgb(79_125_255_/_0.30),transparent_36%),radial-gradient(circle_at_46%_96%,rgb(255_123_229_/_0.14),transparent_50%)] [-webkit-mask-image:linear-gradient(#000_55%,transparent)] [mask-image:linear-gradient(#000_55%,transparent)]" />
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <Topbar title="Asesor IA" subtitle="Análisis diario y crecimiento del negocio" />
+          <Topbar title="Asesor IA" subtitle="Estado y crecimiento de tu negocio" />
           {introDone && (
             // Dos pestañas del mismo ancho, centradas. Sin efectos de hover ni desplazamientos: en el celular el primer
             // toque se gastaba en el "hover" y hacía falta tocar dos veces.
             <div className="flex w-full justify-center">
               <div
                 role="tablist"
-                className="grid w-full max-w-sm grid-cols-2 gap-1.5 rounded-full border border-violet-400/35 bg-[#08070f] p-1.5 shadow-[0_0_0_1px_rgba(139,92,246,0.2),0_0_36px_-14px_rgba(139,92,246,0.6)]"
+                className="cj-menu grid w-full max-w-sm grid-cols-2 gap-1.5 rounded-full p-1.5"
               >
                 {(
                   [
@@ -251,12 +251,8 @@ function AdvisorRoute() {
                         setAdvisorTab(t.key);
                         setVerSimulador(false);
                       }}
-                      className={cn(
-                        "flex h-11 touch-manipulation items-center justify-center gap-2 rounded-full text-sm font-bold",
-                        active
-                          ? "border border-violet-300/60 bg-gradient-to-r from-sky-500/25 via-violet-500/30 to-fuchsia-500/25 text-white shadow-[0_0_24px_-8px_rgba(139,92,246,0.9)]"
-                          : "border border-transparent text-white/55",
-                      )}
+                      aria-pressed={active}
+                      className="cj-chip flex h-11 touch-manipulation items-center justify-center gap-2 rounded-full! text-sm!"
                     >
                       <Icon className="h-4 w-4" />
                       {t.label}
@@ -386,8 +382,9 @@ function AdvisorContent({
           {/* Mismo fix que Salud del negocio: overflow-hidden contiene el
               glow decorativo (-inset-x-6) para que no fuerce scroll
               horizontal en toda la página. */}
-          <div className={VENTANA_CLIPPR}>
-            <h2 className={cn(TITULO_CLIPPR, "mb-2.5 px-1")}>Evolución del negocio</h2>
+          {/* Margen abajo: lo último puede quedar por encima de la burbuja de Clippi. */}
+          <div className="pb-16 lg:pb-0">
+            <h2 className="cj-texto px-0.5 text-2xl font-bold tracking-tight">Evolución del negocio</h2>
             <RendimientoMensual monthKey={selectedMonthKey} />
           </div>
           {/* /Evolución */}
@@ -402,7 +399,7 @@ function AdvisorContent({
   );
 }
 
-// Análisis diario: se inicia una vez por día (día de Buenos Aires); el resto de las entradas abren normal.
+// El análisis se inicia una vez por día (día de Buenos Aires); el resto de las entradas abren normal.
 const ANALISIS_DIA_KEY = "clippr_advisor_analisis_dia";
 function analisisHechoHoy(): boolean {
   try {
@@ -419,22 +416,22 @@ function guardarAnalisisHoy() {
   }
 }
 
-// Pantalla de inicio del análisis diario (estilo Clippr).
+// Pantalla de inicio del Asesor IA.
 function AdvisorInicio({ onStart }: { onStart: () => void }) {
   return (
     <div className="relative flex min-h-[calc(100svh-164px-env(safe-area-inset-bottom))] items-center justify-center px-1 py-3 sm:min-h-[68vh]">
-      <div className={cn(VENTANA_CLIPPR, "w-full max-w-md p-5 text-center sm:p-6")}>
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.6rem] border border-violet-300/30 bg-violet-400/10">
-          <Brain className="h-8 w-8 text-violet-200" />
+      <div className="cj-tarjeta w-full max-w-md p-6 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-violet-500/15">
+          <Brain className="cj-violeta h-8 w-8" />
         </div>
-        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-white">Análisis diario</h1>
-        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-white/60">
-          El Asesor IA revisa tus ventas, clientes y agenda para decirte cómo está tu negocio hoy.
+        <h1 className="cj-texto mt-4 font-display text-2xl font-bold tracking-tight">Asesor IA</h1>
+        <p className="cj-suave mx-auto mt-2 max-w-xs text-sm leading-relaxed">
+          Descubrí cómo está tu negocio, identificá oportunidades y tomá mejores decisiones.
         </p>
         <button
           type="button"
           onClick={onStart}
-          className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-sky-400 via-violet-500 to-fuchsia-500 text-base font-bold text-white shadow-[0_0_30px_-8px_rgba(139,92,246,0.9)] transition active:scale-[0.99]"
+          className="fg-principal mt-6 inline-flex h-12 w-full items-center justify-center rounded-full text-base font-bold transition active:scale-[0.99]"
         >
           Iniciar análisis
         </button>
@@ -443,9 +440,8 @@ function AdvisorInicio({ onStart }: { onStart: () => void }) {
   );
 }
 
-// Presentación al entrar al Asesor IA: un avance por porcentaje en estilo Clippr. Cada paso se
-// tilda cuando llegan sus datos reales (con un mínimo de tiempo para que se vea), y la pantalla no se cierra hasta que
-// terminó la carga.
+// Presentación al entrar al Asesor IA. El porcentaje es el avance real: cada paso se tilda cuando llegan sus datos
+// (ventas y agenda llegan juntas) y el diagnóstico, cuando están todos. No avanza solo.
 function AdvisorIntro({
   loaded,
   onDone,
@@ -454,113 +450,58 @@ function AdvisorIntro({
   onDone: () => void;
 }) {
   const pasos = [
-    { label: "Ventas", icon: DollarSign, ok: loaded.ventas },
-    { label: "Clientes", icon: Users, ok: loaded.clientes },
-    { label: "Agenda", icon: CalendarDays, ok: loaded.turnos },
-    { label: "Armando tu panel", icon: Brain, ok: loaded.ventas && loaded.clientes && loaded.turnos },
+    { label: "Analizando ventas", icon: BarChart2, ok: loaded.ventas },
+    { label: "Analizando clientes", icon: Users, ok: loaded.clientes },
+    { label: "Analizando agenda", icon: CalendarDays, ok: loaded.turnos },
+    { label: "Preparando tu diagnóstico", icon: Brain, ok: loaded.ventas && loaded.clientes && loaded.turnos },
   ];
-
-  // Porcentaje gradual (de a 1%): avanza solo hasta donde lo permiten los datos ya cargados — cada paso sin sus
-  // datos frena la barra un poco antes del siguiente tramo — y llega a 100% cuando terminó la carga real.
-  const [pct, setPct] = React.useState(0);
-  let permitidos = 0;
-  while (permitidos < pasos.length && pasos[permitidos].ok) permitidos += 1;
-  const tope = permitidos >= pasos.length ? 100 : Math.min(99, permitidos * 25 + 22);
-  React.useEffect(() => {
-    if (pct >= tope) return;
-    // Rápido mientras los datos ya llegaron (como cuando entrás por segunda vez); lento solo mientras se espera.
-    const demora = pct < permitidos * 25 ? 7 : 30;
-    const id = window.setTimeout(() => setPct((p) => Math.min(p + 1, tope)), demora);
-    return () => window.clearTimeout(id);
-  }, [pct, tope, permitidos]);
-
-  const hechos = pasos.filter((p, i) => p.ok && pct >= (i + 1) * 25).length;
-  const total = pasos.length;
+  const pct = Math.round((pasos.filter((p) => p.ok).length / pasos.length) * 100);
   const terminado = pct >= 100;
 
   React.useEffect(() => {
     if (!terminado) return;
-    const id = window.setTimeout(onDone, 600);
+    // Un instante para ver el 100% antes de mostrar el resultado.
+    const id = window.setTimeout(onDone, 700);
     return () => window.clearTimeout(id);
   }, [terminado, onDone]);
 
-  const luz =
-    "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)";
-
   return (
     <div className="relative flex min-h-[calc(100svh-164px-env(safe-area-inset-bottom))] items-center justify-center px-1 py-3 sm:min-h-[68vh]">
-      <div
-        className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] p-4 sm:p-6"
-        style={{
-          boxShadow:
-            "0 0 0 1px rgba(139,92,246,.35), 0 30px 90px -20px rgba(0,0,0,.9), 0 0 60px -18px rgba(139,92,246,.55)",
-          backgroundImage:
-            "radial-gradient(120% 45% at 85% 0%, rgba(79,125,255,.20), transparent 60%), radial-gradient(110% 50% at 0% 100%, rgba(139,92,246,.22), transparent 62%)",
-        }}
-      >
+      <div className="cj-tarjeta w-full max-w-md p-5 sm:p-6">
         <div className="flex flex-col items-center text-center">
-          <div className="relative mb-3 h-16 w-16 sm:h-20 sm:w-20">
-            <div className="absolute inset-0 scale-[1.5] rounded-full bg-violet-500/25 [-webkit-mask-image:radial-gradient(closest-side,#000,transparent)] [mask-image:radial-gradient(closest-side,#000,transparent)]" />
-            <div className="relative grid h-full w-full place-items-center rounded-[1.6rem] border border-violet-300/30 bg-violet-400/10">
-              <Brain className="h-8 w-8 text-violet-200 sm:h-10 sm:w-10" />
-            </div>
-            <svg className="absolute inset-0 h-full w-full animate-spin" style={{ animationDuration: "3s" }} viewBox="0 0 96 96" fill="none">
-              <circle cx="48" cy="48" r="46" stroke="url(#introRing)" strokeWidth="2" strokeDasharray="72 220" strokeLinecap="round" />
-              <defs>
-                <linearGradient id="introRing" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="rgb(167 139 250)" />
-                  <stop offset="55%" stopColor="rgb(56 189 248)" />
-                  <stop offset="100%" stopColor="transparent" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-          <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">Analizando tu negocio</h2>
-          <p className="mt-1 text-sm text-white/55">Preparando tu diagnóstico…</p>
+          <Brain className="cj-violeta h-10 w-10 animate-pulse" />
+          <h2 className="cj-texto mt-3 font-display text-xl font-bold tracking-tight sm:text-2xl">Analizando tu negocio</h2>
+          <p className="cj-suave mt-1 text-sm">Preparando tu diagnóstico…</p>
         </div>
 
         <div className="mt-5">
-          <div className="mb-1.5 flex justify-center text-sm font-semibold text-white">{pct}%</div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-400 via-violet-500 to-fuchsia-500 shadow-[0_0_24px_rgba(139,92,246,.65)]"
-              style={{ width: `${pct}%` }}
-            />
+          <div className="mb-1.5 flex items-center justify-between text-sm">
+            <span className="cj-suave">Progreso</span>
+            <span className="cj-texto font-bold tabular-nums">{pct}%</span>
+          </div>
+          <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-violet-500/15">
+            <div className="h-full rounded-full bg-violet-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
 
-        <div className="mt-4 space-y-2">
+        <ul className="mt-4 space-y-3.5">
           {pasos.map((item, i) => {
             const Icon = item.icon;
-            const hecho = i < hechos;
-            const actual = i === hechos;
+            // El diagnóstico recién empieza cuando están los tres anteriores.
+            const enCurso = !item.ok && (i < pasos.length - 1 || pasos.slice(0, -1).every((p) => p.ok));
             return (
-              <div
-                key={item.label}
-                className={cn(
-                  "flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 transition-all duration-500",
-                  hecho ? "border-emerald-400/25" : actual ? "border-violet-300/40" : "border-white/10 opacity-55",
-                )}
-                style={{ backgroundImage: luz, backgroundColor: "rgba(255,255,255,0.03)" }}
-              >
-                <span
-                  className={cn(
-                    "grid h-8 w-8 shrink-0 place-items-center rounded-xl ring-1",
-                    hecho ? "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20" : actual ? "bg-violet-400/10 text-violet-200 ring-violet-300/25" : "bg-white/[0.04] text-white/45 ring-white/10",
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className={cn("flex-1 text-sm font-semibold", hecho ? "text-emerald-300" : actual ? "text-white" : "text-white/50")}>
-                  {item.label}
-                  {actual ? "…" : ""}
-                </span>
-                {hecho ? <CheckCircle2 className="h-5 w-5 text-emerald-400" /> : actual ? <Loader2 className="h-5 w-5 animate-spin text-violet-200" /> : null}
-              </div>
+              <li key={item.label} className={cn("flex items-center gap-3", !item.ok && !enCurso && "opacity-55")}>
+                <Icon className="cj-violeta h-5 w-5 shrink-0" />
+                <span className={cn("flex-1 text-sm font-semibold", item.ok ? "cj-texto" : "cj-suave")}>{item.label}</span>
+                {item.ok ? (
+                  <CheckCircle2 className="cj-verde h-5 w-5" />
+                ) : enCurso ? (
+                  <Loader2 className="cj-violeta h-5 w-5 animate-spin" />
+                ) : null}
+              </li>
             );
           })}
-        </div>
-
+        </ul>
       </div>
     </div>
   );

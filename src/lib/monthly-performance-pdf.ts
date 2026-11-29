@@ -81,14 +81,14 @@ export function buildMonthlyPerformanceHtml(
 <div class="hero">
   <div class="muted">Ganancia del mes</div>
   <div class="big ${perf.ganancia >= 0 ? "pos" : "neg"}">${money(perf.ganancia)}</div>
-  <div class="muted">${esc(deltaText(perf.ganancia, prev?.hasData ? prev.ganancia : null, vsLabel))}${perf.margen != null ? ` · Margen ${perf.margen.toFixed(1).replace(".", ",")}%` : ""}</div>
+  <div class="muted">${esc(deltaText(perf.ganancia, prev?.hasData ? prev.ganancia : null, vsLabel))}${perf.margen != null ? ` · Margen de ganancia ${perf.margen.toFixed(1).replace(".", ",")}%` : ""}</div>
   <div style="margin-top:6px">Facturación ${money(perf.facturacion)} − Gastos ${money(perf.gastosTotal)} − Profesionales ${money(perf.pagoProfesionales)} = <b>${money(perf.ganancia)}</b></div>
 </div>
 
 <div class="kpis">
   <div class="kpi"><div class="l">Facturación</div><div class="v">${money(perf.facturacion)}</div><div class="muted">${esc(deltaText(perf.facturacion, prev?.hasData ? prev.facturacion : null, vsLabel))}</div></div>
   <div class="kpi"><div class="l">Gastos</div><div class="v">${money(perf.gastosTotal)}</div></div>
-  <div class="kpi"><div class="l">Pago a profesionales</div><div class="v">${money(perf.pagoProfesionales)}</div><div class="muted">Comisiones ${money(perf.comisiones)}</div></div>
+  <div class="kpi"><div class="l">Comisiones</div><div class="v">${money(perf.pagoProfesionales)}</div><div class="muted">Antes de puntualidad ${money(perf.comisiones)}</div></div>
   <div class="kpi"><div class="l">Ventas</div><div class="v">${perf.ventas}</div><div class="muted">${esc(deltaText(perf.ventas, prev?.hasData ? prev.ventas : null, vsLabel))}</div></div>
   <div class="kpi"><div class="l">Ticket promedio</div><div class="v">${money(perf.ticket)}</div></div>
   <div class="kpi"><div class="l">Clientes atendidos</div><div class="v">${perf.clientes}</div></div>
@@ -99,7 +99,7 @@ export function buildMonthlyPerformanceHtml(
 <h2>Por profesional</h2>
 <table><tr><th>Profesional</th><th class="r">Facturación</th><th class="r">Ventas</th><th class="r">Comisión</th><th class="r">Tardes</th><th class="r">Ausencias</th><th class="r">Desc. puntualidad</th></tr>${profesionales || row("Sin datos", "—")}</table>
 ${perf.pendienteDeCobro > 0 ? `<div class="note">La facturación incluye ${money(perf.pendienteDeCobro)} de ventas de este mes todavía sin cobrar.</div>` : ""}
-<div class="note">La facturación cuenta lo vendido en el mes en que se hizo el servicio, aunque se cobre después (las ventas anuladas quedan afuera). Los gastos incluyen los descontados y los no descontados de caja. El pago a profesionales son las comisiones de las ventas del mes (aunque se cobren después), neto de los descuentos de puntualidad. La facturación incluye los consumos de profesionales (productos retirados del inventario y anotados como adelanto), que cuentan en el mes del retiro aunque se descuenten después en la liquidación. Las propinas no se incluyen en la facturación.</div>
+<div class="note">La facturación cuenta lo vendido en el mes en que se hizo el servicio, aunque se cobre después (las ventas anuladas quedan afuera). Los gastos incluyen los descontados y los no descontados de caja. Las comisiones son las de las ventas del mes (aunque se cobren después), neto de los descuentos de puntualidad. La facturación incluye los consumos de profesionales (productos retirados del inventario y anotados como adelanto), que cuentan en el mes del retiro aunque se descuenten después en la liquidación. Las propinas no se incluyen en la facturación.</div>
 </body></html>`;
 }
 

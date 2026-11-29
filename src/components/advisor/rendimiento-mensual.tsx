@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, Info, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, Clock, Download, HandCoins, Info, Receipt, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +52,7 @@ function DeltaValue({
   const good = masEsMalo ? pct <= 0 : pct >= 0;
   const Icon = pct >= 0 ? TrendingUp : TrendingDown;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", good ? "text-emerald-300" : "text-rose-300")}>
+    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", good ? "cj-verde" : "cj-rojo")}>
       <Icon className="size-4" />
       {pct >= 0 ? "+" : "-"}
       {pctText(pct)}
@@ -61,42 +61,39 @@ function DeltaValue({
   );
 }
 
+// Tarjeta de un indicador: si tiene detalle, toda la tarjeta se toca. «Ver detalle» queda siempre abajo.
 function Kpi({
   label,
   value,
+  Icono,
   sub,
-  tone,
   onDetail,
 }: {
   label: string;
   value: string;
+  Icono: React.ComponentType<{ className?: string }>;
   sub?: React.ReactNode;
-  tone?: "pos" | "neg";
   onDetail?: () => void;
 }) {
+  const Tag = onDetail ? "button" : "div";
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.14),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.1),transparent_65%)]">
-      <div className="text-sm text-white/60">{label}</div>
-      <div
-        className={cn(
-          "mt-0.5 font-display text-2xl font-semibold tabular-nums",
-          tone === "pos" ? "text-emerald-300" : tone === "neg" ? "text-rose-300" : "text-white",
-        )}
-      >
-        {value}
-      </div>
-      {sub && <div className="mt-0.5 text-sm text-white/55">{sub}</div>}
+    <Tag
+      type={onDetail ? "button" : undefined}
+      onClick={onDetail}
+      className={cn("cj-tarjeta flex h-full min-w-0 flex-col items-start p-3.5 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
+    >
+      <Icono className="cj-violeta size-5" />
+      <span className="cj-suave mt-2 text-[13px]">{label}</span>
+      {/* El tamaño acompaña el ancho de la pantalla para que el importe entre entero. */}
+      <span className="cj-texto mt-0.5 max-w-full whitespace-nowrap font-display text-[clamp(1rem,5.2vw,1.5rem)] font-semibold tabular-nums">{value}</span>
+      {sub && <span className="cj-suave mt-0.5 block text-sm">{sub}</span>}
       {onDetail && (
-        <button
-          type="button"
-          onClick={onDetail}
-          className="mt-2 inline-flex touch-manipulation items-center gap-1 text-sm font-semibold text-sky-300"
-        >
-          Ver detalles
-          <ChevronRight className="size-4" />
-        </button>
+        <span className="cj-suave mt-auto flex w-full items-center justify-between pt-2.5 text-[13px] font-semibold">
+          Ver detalle
+          <ChevronRight className="cj-violeta size-4" />
+        </span>
       )}
-    </div>
+    </Tag>
   );
 }
 
@@ -106,9 +103,9 @@ function MargenInfoButton({ open, onToggle }: { open: boolean; onToggle: () => v
     <button
       type="button"
       onClick={onToggle}
-      aria-label="Qué es el margen"
+      aria-label="Qué es el margen de ganancia"
       aria-expanded={open}
-      className="grid size-5 place-items-center rounded-full border border-white/15 text-white/55 transition hover:text-white"
+      className="cj-suave grid size-5 place-items-center rounded-full border border-current"
     >
       <Info className="size-3" />
     </button>
@@ -117,10 +114,10 @@ function MargenInfoButton({ open, onToggle }: { open: boolean; onToggle: () => v
 
 function MargenInfoTexto() {
   return (
-    <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-sm leading-relaxed text-white/75">
-      <b className="text-white">Margen:</b> de cada $100 que facturás, cuánto te queda de ganancia después de pagar los gastos y a los
+    <div className="cj-tarjeta cj-suave mt-2 px-3.5 py-3 text-sm leading-relaxed">
+      <b className="cj-texto">Margen de ganancia:</b> de cada $100 que facturás, cuánto te queda de ganancia después de pagar los gastos y a los
       profesionales. Con 30%, de cada $100 te quedan $30.
-      <div className="mt-2 text-white/50">
+      <div className="mt-2">
         Menos de 15% es ajustado, entre 15% y 30% es sano y más de 30% es muy bueno. Si todavía no cargaste los gastos del mes, el
         margen se ve más alto de lo real.
       </div>
@@ -148,17 +145,17 @@ export function MesSelector({
         onClick={() => onMonthKeyChange(shiftMonth(monthKey, -1))}
         disabled={isOldestMonth}
         aria-label="Mes anterior"
-        className="grid size-9 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:opacity-30"
+        className="cj-tarjeta cj-suave grid size-9 place-items-center rounded-xl! disabled:opacity-30"
       >
         <ChevronLeft className="size-4" />
       </button>
-      <div className="min-w-[10.5rem] text-center text-base font-bold text-white sm:text-lg">{monthLabel(monthKey)}</div>
+      <div className="cj-texto min-w-[10.5rem] text-center text-base font-bold sm:text-lg">{monthLabel(monthKey)}</div>
       <button
         type="button"
         onClick={() => onMonthKeyChange(shiftMonth(monthKey, 1))}
         disabled={isCurrentMonth}
         aria-label="Mes siguiente"
-        className="grid size-9 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:opacity-30"
+        className="cj-tarjeta cj-suave grid size-9 place-items-center rounded-xl! disabled:opacity-30"
       >
         <ChevronRight className="size-4" />
       </button>
@@ -247,47 +244,48 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
   }
 
 
+  const difMargen = canCompare && comparable!.margen != null && perfCmp!.margen != null ? perfCmp!.margen - comparable!.margen : null;
+
   return (
-    <div ref={raiz} className="mx-auto w-full max-w-5xl space-y-4 sm:space-y-5">
+    <div ref={raiz} className="mx-auto w-full max-w-5xl space-y-2.5">
+      {canCompare && (
+        <p className="cj-suave -mt-0.5 px-0.5 text-sm">
+          {isCurrentMonth ? `Comparación del 1 al ${compDay ?? 0} de cada mes` : "Comparación con el mes anterior"}
+        </p>
+      )}
 
       {current.isLoading || !perf ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-16 text-center text-sm text-white/45">
-          Calculando el mes…
-        </div>
+        <div className="cj-tarjeta cj-suave px-4 py-16 text-center text-sm">Calculando el mes…</div>
       ) : current.isError ? (
-        <div className="rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-6 text-sm text-rose-200">
-          No se pudo calcular el mes. Probá de nuevo en un momento.
-        </div>
+        <div className="cj-tarjeta cj-rojo px-4 py-6 text-sm">No se pudo calcular el mes. Probá de nuevo en un momento.</div>
       ) : !perf.hasData ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-16 text-center text-sm text-white/45">
-          No hay ventas ni gastos registrados en {monthLabel(monthKey)}.
-        </div>
+        <div className="cj-tarjeta cj-suave px-4 py-16 text-center text-sm">No hay ventas ni gastos registrados en {monthLabel(monthKey)}.</div>
       ) : (
         <>
           {/* Ganancia — el número principal del mes */}
-          <div className="relative overflow-hidden rounded-2xl border border-emerald-300/25 bg-white/[0.03] p-4 shadow-[0_0_40px_-20px_rgba(45,212,191,0.8)] [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(16,185,129,0.14),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.1),transparent_65%)]">
-            <div className="text-sm text-white/60">Ganancia del mes</div>
-            <div className={cn("font-display text-4xl font-semibold tabular-nums", perf.ganancia >= 0 ? "text-emerald-300" : "text-rose-300")}>
+          <div className={cn("rounded-[20px] border p-4", perf.ganancia >= 0 ? "cj-ganancia" : "cj-perdida")}>
+            <div className="cj-suave text-sm">Ganancia del mes</div>
+            <div className={cn("whitespace-nowrap font-display text-[clamp(1.75rem,9vw,2.5rem)] font-semibold tabular-nums", perf.ganancia >= 0 ? "cj-verde" : "cj-rojo")}>
               {money(perf.ganancia)}
             </div>
             <div className="mt-1">
-              <DeltaValue pct={canCompare ? variationPct(perfCmp!.ganancia, comparable!.ganancia) : null} label="" partialStart={prevIsStart} />
+              <DeltaValue pct={canCompare ? variationPct(perfCmp!.ganancia, comparable!.ganancia) : null} label="vs. mes anterior" partialStart={prevIsStart} />
             </div>
             {perf.margen != null && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-white/10">
-                <span className="flex items-center gap-2 text-sm text-white/70">
-                  Margen
-                  <MargenInfoButton open={margenInfo} onToggle={() => setMargenInfo((v) => !v)} />
-                </span>
-                <span className="flex items-center gap-3">
-                  {canCompare && comparable!.margen != null && perfCmp!.margen != null && (
-                    <span className={cn("text-sm font-semibold", (perfCmp!.margen ?? 0) - comparable!.margen >= 0 ? "text-emerald-300" : "text-rose-300")}>
-                      {(perfCmp!.margen ?? 0) - comparable!.margen >= 0 ? "+" : "-"}
-                      {Math.abs((perfCmp!.margen ?? 0) - comparable!.margen).toFixed(1).replace(".", ",")} pts
-                    </span>
-                  )}
-                  <b className="text-xl tabular-nums text-white">{perf.margen < 0 ? "−" : ""}{pctText(perf.margen)}</b>
-                </span>
+              <div className="cj-linea mt-3 border-t pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="cj-suave flex items-center gap-2 text-sm">
+                    Margen de ganancia
+                    <MargenInfoButton open={margenInfo} onToggle={() => setMargenInfo((v) => !v)} />
+                  </span>
+                  <b className="cj-texto text-xl tabular-nums">{perf.margen < 0 ? "−" : ""}{pctText(perf.margen)}</b>
+                </div>
+                {difMargen != null && (
+                  <div className={cn("mt-0.5 text-right text-sm font-semibold", difMargen >= 0 ? "cj-verde" : "cj-rojo")}>
+                    {difMargen >= 0 ? "+" : "-"}
+                    {Math.abs(difMargen).toFixed(1).replace(".", ",")} puntos porcentuales
+                  </div>
+                )}
               </div>
             )}
             {margenInfo && <MargenInfoTexto />}
@@ -296,30 +294,33 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <Kpi
               label="Facturación"
+              Icono={Wallet}
               value={money(perf.facturacion)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.facturacion, comparable!.facturacion) : null} label="" partialStart={prevIsStart} />}
               onDetail={() => abrirDetalle("facturacion")}
             />
             <Kpi
               label="Gastos"
+              Icono={TrendingDown}
               value={money(perf.gastosTotal)}
               sub={
                 <>
                   <DeltaValue pct={canCompare ? variationPct(perfCmp!.gastosTotal, comparable!.gastosTotal) : null} label="" partialStart={prevIsStart} masEsMalo />
-                  {perf.devolucionesSena > 0 && <div className="mt-0.5">Sin {money(perf.devolucionesSena)} de señas devueltas</div>}
+                  {perf.devolucionesSena > 0 && <span className="mt-0.5 block text-xs">Sin {money(perf.devolucionesSena)} de señas devueltas</span>}
                 </>
               }
               onDetail={() => abrirDetalle("gastos")}
             />
-            <Kpi label="A profesionales" value={money(perf.pagoProfesionales)} onDetail={() => abrirDetalle("profesionales")} />
+            <Kpi label="Comisiones" Icono={HandCoins} value={money(perf.pagoProfesionales)} onDetail={() => abrirDetalle("profesionales")} />
             <Kpi
               label="Ventas"
+              Icono={Receipt}
               value={perf.ventas.toLocaleString("es-AR")}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.ventas, comparable!.ventas) : null} label="" partialStart={prevIsStart} />}
               onDetail={() => abrirDetalle("ventas")}
             />
-            <Kpi label="Ticket promedio" value={money(perf.ticket)} onDetail={() => abrirDetalle("ticket")} />
-            <Kpi label="Clientes atendidos" value={perf.clientes.toLocaleString("es-AR")} onDetail={() => abrirDetalle("clientes")} />
+            <Kpi label="Ticket promedio" Icono={BarChart3} value={money(perf.ticket)} onDetail={() => abrirDetalle("ticket")} />
+            <Kpi label="Clientes atendidos" Icono={Users} value={perf.clientes.toLocaleString("es-AR")} onDetail={() => abrirDetalle("clientes")} />
           </div>
           <DetalleSheet
             kind={detalle}
@@ -331,29 +332,29 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
             compDay={compDay}
           />
 
-          {canCompare && (
-            <p className="px-1 text-sm text-white/50">{isCurrentMonth
-                ? `Los porcentajes comparan el período del 1 al ${compDay ?? 0} de este mes con el mismo período del mes anterior.`
-                : "Los porcentajes comparan con el mes anterior."}</p>
-          )}
           {perf.pendienteDeCobro > 0 && (
-            <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3 text-sm leading-relaxed text-amber-100/90">
-              Incluye <b>{money(perf.pendienteDeCobro)}</b> en ventas pendientes de cobro. Una vez cobradas, se registrarán como ingresos de este mes.
+            <div className="cj-tarjeta px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <Clock className="cj-amarillo size-5 shrink-0" />
+                <span className="cj-texto flex-1 text-[15px] font-semibold">Pendiente de cobro</span>
+                <span className="cj-amarillo whitespace-nowrap text-lg font-bold tabular-nums">{money(perf.pendienteDeCobro)}</span>
+              </div>
+              <p className="cj-suave mt-1 text-[13px] leading-snug">
+                Ventas realizadas que todavía no fueron cobradas. Cuentan en la facturación del mes; en caja entran el día en que se cobren.
+              </p>
             </div>
           )}
         </>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={exportPdf}
-          disabled={!perf?.hasData}
-          className="inline-flex h-11 touch-manipulation items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-5 text-sm font-semibold text-white/85 disabled:opacity-40"
-        >
-          <Download className="size-4" />
-          Exportar PDF
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={exportPdf}
+        disabled={!perf?.hasData}
+        className="cj-tarjeta cj-texto flex h-12 w-full touch-manipulation items-center justify-center gap-2 text-sm font-semibold disabled:opacity-40"
+      >
+        <Download className="size-4" />
+        Exportar informe PDF
+      </button>
     </div>
   );
 }
