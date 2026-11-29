@@ -1,97 +1,71 @@
 import { describe, expect, it } from "vitest";
-import { simularPrecio, type SimuladorInput } from "./simulador-precios";
+import { estimarRiesgo, gruposDeVentas, proyectar, puntoEquilibrio, recomendacion } from "./simulador-precios";
+import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "./service-pricing";
 
-const base: SimuladorInput = {
-  precioActual: 21900, aumento: 1000, ventas30: 258, comision: 0.5, ocupacionAtendida: 47, seFueronPorPrecio: 0,
+const servicio = { id: "s", price: 20000, duration_min: 45, cash_discount: 10 };
+const comisiones: EmployeeCommissionMap = {
+  "*": { s: { mode: "percent", value: "40" } },
+  fijo: { s: { mode: "fixed", value: "5000" } },
+  nada: { s: { mode: "percent", value: "", noCommission: true } },
 };
+const base = (ventasPorProfesional: Record<string, number>, aumento = 1000, overrides: EmployeeServiceOverrideMap = {}) =>
+  gruposDeVentas({ servicio, ventasPorProfesional, aumento, overrides, comisiones });
 
-describe("simulador de precios", () => {
-  it("facturación adicional = ventas × aumento, si nadie se va", () => {
-    expect(simularPrecio(base).facturacionAdicional).toBe(258_000);
+describe("simulador de precios: comisiones reales", () => {
+  it("usa la comisión del servicio con el tope del precio en efectivo, antes y después", () => {
+    const [g] = base({ ana: 10 });
+    expect(g.comisionActual).toBe(7200); // 40% de 18.000
+    expect(g.comisionNueva).toBe(7560); // 40% de 18.900
   });
-  it("la ganancia usa la comisión real, no un porcentaje fijo", () => {
-    const r50 = simularPrecio({ ...base, comision: 0.5 });
-    const r40 = simularPrecio({ ...base, comision: 0.4 });
-    expect(r50.gananciaAdicional).toBe(129_000);
-    expect(r40.gananciaAdicional).toBe(154_800);
-    expect(r50.comisionReal).toBe(true);
+  it("respeta monto fijo, sin comisión y ventas sin profesional", () => {
+    const g = base({ fijo: 2, nada: 3, "": 1 });
+    expect(g.map((x) => [x.comisionActual, x.comisionNueva])).toEqual([[5000, 5000], [0, 0], [0, 0]]);
   });
-  it("sin comisiones registradas usa una referencia y lo marca", () => {
-    const r = simularPrecio({ ...base, comision: null });
-    expect(r.comisionReal).toBe(false);
-    expect(r.gananciaAdicional).toBe(Math.round(258_000 * 0.45));
-  });
-  it("punto de equilibrio: ventas que se pueden perder antes de que no convenga", () => {
-    const r = simularPrecio(base);
-    // 258 × 21.900 / 22.900 = 246,7 → sostener 247 → se pueden perder 11
-    expect(r.puntoEquilibrio).toBe(11);
-    expect(r.puntoEquilibrioPct).toBeCloseTo(4.3, 0);
-  });
-  it("riesgo bajo con aumento chico y sin rechazos por precio", () => {
-    expect(simularPrecio(base).riesgo).toBe("Bajo");
-  });
-  it("clientes que se fueron por el precio suben el riesgo", () => {
-    expect(simularPrecio({ ...base, seFueronPorPrecio: 1 }).riesgo).toBe("Medio");
-    expect(simularPrecio({ ...base, aumento: 3000, seFueronPorPrecio: 3 }).riesgo).toBe("Alto");
-  });
-  it("un aumento grande es riesgo alto aunque la demanda sea alta", () => {
-    expect(simularPrecio({ ...base, aumento: 8000, ocupacionAtendida: 85 }).riesgo).toBe("Alto");
-  });
-  it("con pocas ventas lo avisa y no da riesgo bajo por casualidad", () => {
-    const r = simularPrecio({ ...base, ventas30: 4, aumento: 3000 });
-    expect(r.pocosDatos).toBe(true);
-    expect(r.factores).toContain("pocas ventas para estimar");
-    expect(r.riesgo).not.toBe("Bajo");
+  it("con precio propio, el aumento se suma a ese precio", () => {
+    const overrides: EmployeeServiceOverrideMap = { ana: { s: { useStandardDuration: true, duration_min: "", useStandardPrice: false, price: "30000" } } };
+    const [g] = base({ ana: 1 }, 1000, overrides);
+    expect([g.precioActual, g.precioNuevo]).toEqual([30000, 31000]);
   });
 });
 
-import { mesBaseValido, proyectarMes } from "./simulador-precios";
-
-describe("proyección del próximo mes", () => {
-  it("mismas ventas del mes anterior: sin aumento vs con aumento, y escenarios con pérdida de clientes", () => {
-    const p = proyectarMes({ precioActual: 20000, aumento: 1000, ventasBase: 100, comision: 0.5 });
-    expect(p.sinAumento).toEqual({ ventas: 100, facturacion: 2_000_000 });
-    expect(p.escenarios[0]).toMatchObject({ perdidaPct: 0, ventas: 100, difFacturacion: 100_000, difGanancia: 50_000 });
-    // perdiendo 5%: 95 × 21.000 = 1.995.000 → -5.000 contra no subir
-    expect(p.escenarios[1].difFacturacion).toBe(-5_000);
-    expect(p.escenarios[1].enClientes).toBe(false);
-    expect(p.escenarios[2].difFacturacion).toBeLessThan(0);
+describe("proyección con una sola base", () => {
+  const grupos = base({ ana: 100 });
+  it("separa ingresos adicionales de ganancia adicional", () => {
+    const p = proyectar(grupos);
+    expect(p.difIngresos).toBe(100_000);
+    expect(p.difGanancia).toBe(100_000 - 36_000);
+    expect(p.gananciaActual).toBe(p.ingresosActuales - p.comisionesActuales);
   });
-  it("no se compara contra diciembre (mes de alta demanda)", () => {
-    expect(mesBaseValido("2026-12")).toBe(false);
-    expect(mesBaseValido("2026-11")).toBe(true);
-    expect(mesBaseValido("2027-01")).toBe(true);
+  it("las ventas perdidas salen de la misma base", () => {
+    const p = proyectar(grupos, 5);
+    expect(p.ventasProyectadas).toBe(95);
+    expect(p.ingresosProyectados).toBe(95 * 21000);
+    expect(p.difIngresos).toBe(95 * 21000 - 100 * 20000);
   });
-});
-
-describe("sin aumento", () => {
-  it("con aumento $0 no hay riesgo, aunque se hayan ido clientes por el precio", () => {
-    const r = simularPrecio({ precioActual: 21900, aumento: 0, ventas30: 258, comision: 0.5, ocupacionAtendida: 47, seFueronPorPrecio: 2 });
-    expect(r.riesgo).toBe("Sin aumento");
-    expect(r.facturacionAdicional).toBe(0);
+  it("punto de equilibrio sobre la ganancia", () => {
+    const k = puntoEquilibrio(grupos);
+    expect(proyectar(grupos, k).difGanancia).toBeGreaterThanOrEqual(0);
+    expect(proyectar(grupos, k + 1).difGanancia).toBeLessThan(0);
+  });
+  it("sin ventas no inventa nada", () => {
+    expect(proyectar([]).difIngresos).toBe(0);
+    expect(puntoEquilibrio([])).toBe(0);
   });
 });
 
-describe("la ocupación siempre se nombra entre los factores", () => {
-  it("media, alta y baja", () => {
-    const f = (o: number) => simularPrecio({ precioActual: 21900, aumento: 1000, ventas30: 258, comision: 0.5, ocupacionAtendida: o, seFueronPorPrecio: 0 }).factores.join("|");
-    expect(f(55)).toContain("quienes lo hacen están al 55%");
-    expect(f(80)).toContain("demanda alta: quienes lo hacen están al 80%");
-    expect(f(30)).toContain("quienes lo hacen tienen lugar (30%)");
+describe("riesgo estimado", () => {
+  const r = (extra: Partial<Parameters<typeof estimarRiesgo>[0]> = {}) =>
+    estimarRiesgo({ aumento: 1000, pctAumento: 4.6, ventas: 258, ocupacionAtendida: 47, seFueronPorPrecio: 0, ...extra });
+  it("bajo, medio y alto", () => {
+    expect(r().riesgo).toBe("Bajo");
+    expect(r({ seFueronPorPrecio: 1 }).riesgo).toBe("Medio");
+    expect(r({ pctAumento: 37, ocupacionAtendida: 85 }).riesgo).toBe("Alto");
   });
-});
-
-describe("proyección con pocas ventas", () => {
-  it("con 2 ventas muestra clientes de a uno, no porcentajes que dan lo mismo", () => {
-    const p = proyectarMes({ precioActual: 17500, aumento: 1000, ventasBase: 2, comision: 0.44 });
-    expect(p.escenarios.map((e) => e.perdidaVentas)).toEqual([0, 1, 2]);
-    expect(p.escenarios.every((e) => e.enClientes)).toBe(true);
-    expect(p.escenarios[1].ventas).toBe(1);
-    expect(p.escenarios[1].difFacturacion).toBe(-16_500); // 1 × 18.500 − 2 × 17.500
-    expect(p.escenarios[2].ventas).toBe(0);
+  it("con pocas ventas no da un nivel de riesgo", () => {
+    expect(r({ ventas: 3 }).riesgo).toBe("Sin datos suficientes");
+    expect(recomendacion({ servicio: "Barba", ventas: 3, aumento: 1000, pctAumento: 5.7, riesgo: "Sin datos suficientes", equilibrio: 0 })).toContain("poco para estimar");
   });
-  it("con una sola venta no repite escenarios", () => {
-    const p = proyectarMes({ precioActual: 17500, aumento: 1000, ventasBase: 1, comision: null });
-    expect(p.escenarios.map((e) => e.perdidaVentas)).toEqual([0, 1]);
+  it("sin aumento no hay riesgo", () => {
+    expect(r({ aumento: 0, pctAumento: 0, seFueronPorPrecio: 2 }).riesgo).toBe("Sin aumento");
   });
 });

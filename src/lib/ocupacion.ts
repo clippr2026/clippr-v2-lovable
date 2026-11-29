@@ -19,6 +19,9 @@ export type OcupacionLocal = {
   agendada: number | null;
   atendida: number | null;
   disponible: number;
+  /** Minutos reservados y atendidos, ya con el tope por profesional y día. */
+  minutosAgendados: number;
+  minutosAtendidos: number;
 };
 
 export function ocupacionLocal(filas: OcupacionProfesionalDia[]): OcupacionLocal {
@@ -32,12 +35,46 @@ export function ocupacionLocal(filas: OcupacionProfesionalDia[]): OcupacionLocal
     agendado += Math.min(Math.max(0, f.agendado), d);
     atendido += Math.min(Math.max(0, f.atendido), d);
   }
-  if (disponible <= 0) return { agendada: null, atendida: null, disponible: 0 };
+  if (disponible <= 0) return { agendada: null, atendida: null, disponible: 0, minutosAgendados: 0, minutosAtendidos: 0 };
   return {
     agendada: Math.min(100, Math.round((agendado / disponible) * 100)),
     atendida: Math.min(100, Math.round((atendido / disponible) * 100)),
     disponible,
+    minutosAgendados: agendado,
+    minutosAtendidos: atendido,
   };
+}
+
+export type OcupacionJornada = OcupacionProfesionalDia & {
+  employeeId: string;
+  /** "2026-11-19" */
+  dateKey: string;
+  /** El profesional trabajó ese día: fichó, atendió o tuvo turnos. Los días que no trabajó no cuentan como disponibles. */
+  trabajado: boolean;
+};
+
+export type OcupacionPeriodo = OcupacionLocal & {
+  /** Promedio de cada día de la semana (0 = domingo), solo con jornadas trabajadas. */
+  porDia: Array<{ dow: number; agendada: number; atendida: number }>;
+  porProfesional: Record<string, number>;
+};
+
+/**
+ * Ocupación de un período: la general, la de cada día de la semana y la de cada profesional salen de las MISMAS jornadas
+ * (profesional × día), con el mismo tope por jornada que la Agenda. Así las cifras coinciden entre sí.
+ */
+export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeriodo {
+  const trabajadas = jornadas.filter((j) => j.trabajado && j.disponible > 0);
+  const porDia: OcupacionPeriodo["porDia"] = [];
+  for (let dow = 0; dow < 7; dow += 1) {
+    const r = ocupacionLocal(trabajadas.filter((j) => new Date(`${j.dateKey}T12:00:00`).getDay() === dow));
+    if (r.agendada != null && r.atendida != null) porDia.push({ dow, agendada: r.agendada, atendida: r.atendida });
+  }
+  const porProfesional: Record<string, number> = {};
+  for (const id of new Set(trabajadas.map((j) => j.employeeId))) {
+    porProfesional[id] = ocupacionLocal(trabajadas.filter((j) => j.employeeId === id)).atendida ?? 0;
+  }
+  return { ...ocupacionLocal(trabajadas), porDia, porProfesional };
 }
 
 export const OCUPACION_EJEMPLO =

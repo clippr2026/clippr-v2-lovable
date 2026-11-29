@@ -1,69 +1,138 @@
-// Simulador de precios del Gerente IA. Separa lo que SE CALCULA (facturación y ganancia adicional, punto de equilibrio)
-// de lo que se ESTIMA (riesgo, que depende de supuestos: Clippr no sabe cuántos clientes se van a perder).
+// Simulador de precios del Asesor IA. Separa lo que SE CALCULA (ingresos, comisiones y ganancia sobre una base de ventas
+// y las comisiones configuradas) de lo que se ESTIMA (el riesgo: Clippr no sabe cuántos clientes se van a perder).
+// El resultado, la pérdida de ventas y el punto de equilibrio usan la MISMA base.
+import {
+  computeCommissionAmount,
+  resolveServicePricing,
+  type EmployeeCommissionMap,
+  type EmployeeServiceOverrideMap,
+  type ResolvableService,
+} from "@/lib/service-pricing";
 
-export type SimuladorInput = {
+/** Ventas del período de un mismo profesional, con su precio y comisión por venta antes y después del aumento. */
+export type GrupoVentas = {
+  ventas: number;
   precioActual: number;
+  precioNuevo: number;
+  comisionActual: number;
+  comisionNueva: number;
+};
+
+/**
+ * Arma la base de la simulación de un servicio: las ventas de cada profesional (clave "" = sin profesional), a su precio
+ * (propio o del catálogo) y con la comisión que le corresponde según lo configurado por servicio y profesional
+ * (incluido el tope por precio en efectivo). El aumento se suma al precio de cada uno.
+ */
+export function gruposDeVentas({
+  servicio,
+  ventasPorProfesional,
+  aumento,
+  overrides,
+  comisiones,
+}: {
+  servicio: ResolvableService;
+  ventasPorProfesional: Record<string, number>;
   aumento: number;
-  /** Ventas cobradas del servicio en los últimos 30 días. */
-  ventas30: number;
-  /** Comisión efectiva del servicio (0 a 1), de las comisiones reales; null si no hay datos. */
-  comision: number | null;
+  overrides: EmployeeServiceOverrideMap;
+  comisiones: EmployeeCommissionMap | null;
+}): GrupoVentas[] {
+  const nuevo: ResolvableService = { ...servicio, price: Number(servicio.price ?? 0) + aumento };
+  return Object.entries(ventasPorProfesional)
+    .filter(([, ventas]) => ventas > 0)
+    .map(([empId, ventas]) => {
+      const id = empId || null;
+      const antes = resolveServicePricing(servicio, id, overrides);
+      // Si tiene precio propio, el aumento se suma a ese precio.
+      const propio = id ? overrides[id]?.[servicio.id] : undefined;
+      const overridesNuevos =
+        id && antes.priceOverridden && propio
+          ? { ...overrides, [id]: { ...overrides[id], [servicio.id]: { ...propio, price: String(antes.price + aumento) } } }
+          : overrides;
+      const despues = resolveServicePricing(nuevo, id, overridesNuevos);
+      const comision = (precio: number, tope: number | null) => {
+        if (!id) return 0;
+        const c = computeCommissionAmount([{ amount: precio, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {});
+        return c.pctAmount + c.fixedAmount;
+      };
+      return {
+        ventas,
+        precioActual: antes.price,
+        precioNuevo: antes.price + aumento,
+        comisionActual: comision(antes.price, antes.commissionCapPrice),
+        comisionNueva: comision(antes.price + aumento, despues.commissionCapPrice),
+      };
+    });
+}
+
+export type Proyeccion = {
+  ventasActuales: number;
+  ventasProyectadas: number;
+  ingresosActuales: number;
+  ingresosProyectados: number;
+  comisionesActuales: number;
+  comisionesProyectadas: number;
+  /** Ingresos menos comisiones. No descuenta otros costos. */
+  gananciaActual: number;
+  gananciaProyectada: number;
+  difIngresos: number;
+  difGanancia: number;
+};
+
+/** Proyección mensual contra no subir el precio. Las ventas perdidas se descuentan en proporción entre profesionales. */
+export function proyectar(grupos: GrupoVentas[], perdidas = 0): Proyeccion {
+  const suma = (f: (g: GrupoVentas) => number) => grupos.reduce((s, g) => s + g.ventas * f(g), 0);
+  const ventas = grupos.reduce((s, g) => s + g.ventas, 0);
+  const quedan = Math.max(0, ventas - Math.max(0, perdidas));
+  const parte = ventas > 0 ? quedan / ventas : 0;
+  const ingresosActuales = Math.round(suma((g) => g.precioActual));
+  const comisionesActuales = Math.round(suma((g) => g.comisionActual));
+  const ingresosProyectados = Math.round(suma((g) => g.precioNuevo) * parte);
+  const comisionesProyectadas = Math.round(suma((g) => g.comisionNueva) * parte);
+  const gananciaActual = ingresosActuales - comisionesActuales;
+  const gananciaProyectada = ingresosProyectados - comisionesProyectadas;
+  return {
+    ventasActuales: ventas,
+    ventasProyectadas: quedan,
+    ingresosActuales,
+    ingresosProyectados,
+    comisionesActuales,
+    comisionesProyectadas,
+    gananciaActual,
+    gananciaProyectada,
+    difIngresos: ingresosProyectados - ingresosActuales,
+    difGanancia: gananciaProyectada - gananciaActual,
+  };
+}
+
+/** Ventas que se pueden perder al mes sin ganar menos que hoy (sobre la ganancia después de comisiones). */
+export function puntoEquilibrio(grupos: GrupoVentas[]): number {
+  const total = grupos.reduce((s, g) => s + g.ventas, 0);
+  let k = 0;
+  while (k < total && proyectar(grupos, k + 1).difGanancia >= 0) k += 1;
+  return k;
+}
+
+export type NivelRiesgo = "Sin aumento" | "Sin datos suficientes" | "Bajo" | "Medio" | "Alto";
+
+/** Con menos ventas que esto en el período no se estima un nivel de riesgo. */
+export const VENTAS_MINIMAS_RIESGO = 10;
+
+/** Riesgo orientativo según el tamaño del aumento y las señales de demanda y de rechazo al precio. */
+export function estimarRiesgo(i: {
+  aumento: number;
+  pctAumento: number;
+  ventas: number;
   /** Ocupación atendida de los profesionales que hacen este servicio (0-100), null si no se sabe. */
   ocupacionAtendida: number | null;
-  /** Clientes que se fueron por el precio en los últimos 30 días. */
+  /** Clientes que se fueron por el precio en el período. */
   seFueronPorPrecio: number;
-};
-
-export type NivelRiesgo = "Sin aumento" | "Bajo" | "Medio" | "Alto";
-
-export type SimuladorResultado = {
-  precioNuevo: number;
-  pctAumento: number;
-  /** Facturación adicional por mes si NINGÚN cliente deja de venir. */
-  facturacionAdicional: number;
-  /** Lo que queda después de la comisión (no suma costos: un aumento no los cambia). */
-  gananciaAdicional: number;
-  /** true si la ganancia usa la comisión real; false si es una referencia por falta de datos. */
-  comisionReal: boolean;
-  comisionUsada: number;
-  /** Ventas que se pueden perder al mes antes de que el aumento deje de convenir (cálculo exacto). */
-  puntoEquilibrio: number;
-  puntoEquilibrioPct: number;
-  /** Riesgo estimado y los factores que lo componen (orientativo). */
-  riesgo: NivelRiesgo;
-  factores: string[];
-  pocosDatos: boolean;
-};
-
-/** Con menos ventas que esto, la proyección se muestra en clientes (de a uno) y no en porcentaje. */
-export const POCAS_VENTAS_ESCENARIO = 20;
-
-/** Comisión de referencia cuando no hay comisiones registradas del servicio. */
-export const COMISION_REFERENCIA = 0.55;
-
-export function simularPrecio(i: SimuladorInput): SimuladorResultado {
-  const precioNuevo = i.precioActual + i.aumento;
-  const pctAumento = i.precioActual > 0 ? (i.aumento / i.precioActual) * 100 : 0;
-  const facturacionAdicional = Math.max(0, Math.round(i.ventas30 * i.aumento));
-  const comisionReal = i.comision != null;
-  const comisionUsada = Math.min(1, Math.max(0, i.comision ?? COMISION_REFERENCIA));
-  const gananciaAdicional = Math.round(facturacionAdicional * (1 - comisionUsada));
-
-  // Punto de equilibrio: con comisión proporcional al precio, la ganancia por venta es proporcional al precio, así que se
-  // pueden perder ventas hasta que ventas × precio nuevo = ventas actuales × precio actual.
-  const sostenidas = precioNuevo > 0 ? Math.ceil((i.ventas30 * i.precioActual) / precioNuevo) : i.ventas30;
-  const puntoEquilibrio = Math.max(0, i.ventas30 - sostenidas);
-  const puntoEquilibrioPct = i.ventas30 > 0 ? (puntoEquilibrio / i.ventas30) * 100 : 0;
-
-  // Riesgo estimado (puntos): tamaño del aumento + señales de demanda y de rechazo al precio.
+}): { riesgo: NivelRiesgo; factores: string[] } {
+  if (i.aumento <= 0) return { riesgo: "Sin aumento", factores: [] };
   const factores: string[] = [];
-  let pts = pctAumento <= 5 ? 0 : pctAumento <= 10 ? 1 : pctAumento <= 15 ? 2 : pctAumento <= 20 ? 3 : pctAumento <= 30 ? 4 : 6;
-  factores.push(`aumento de ${pctAumento.toFixed(1).replace(".", ",")}%`);
-  if (i.seFueronPorPrecio >= 3) {
-    pts += 2;
-    factores.push(`${i.seFueronPorPrecio} clientes se fueron por el precio`);
-  } else if (i.seFueronPorPrecio >= 1) {
-    pts += 1;
+  let pts = i.pctAumento <= 5 ? 0 : i.pctAumento <= 10 ? 1 : i.pctAumento <= 15 ? 2 : i.pctAumento <= 20 ? 3 : i.pctAumento <= 30 ? 4 : 6;
+  factores.push(`aumento de ${i.pctAumento.toFixed(1).replace(".", ",")}%`);
+  if (i.seFueronPorPrecio >= 1) {
+    pts += i.seFueronPorPrecio >= 3 ? 2 : 1;
     factores.push(`${i.seFueronPorPrecio === 1 ? "1 cliente se fue" : `${i.seFueronPorPrecio} clientes se fueron`} por el precio`);
   }
   if (i.ocupacionAtendida != null) {
@@ -74,73 +143,27 @@ export function simularPrecio(i: SimuladorInput): SimuladorResultado {
       pts += 1;
       factores.push(`quienes lo hacen tienen lugar (${i.ocupacionAtendida}%)`);
     } else {
-      // Ocupación media: no suma ni resta riesgo, pero se nombra para que se vea que se tuvo en cuenta.
       factores.push(`quienes lo hacen están al ${i.ocupacionAtendida}%`);
     }
   }
-  const pocosDatos = i.ventas30 < 10;
-  if (pocosDatos) {
-    pts += 1;
-    factores.push("pocas ventas para estimar");
-  }
-  // Sin aumento no hay nada que arriesgar.
-  if (i.aumento <= 0) {
-    return { precioNuevo, pctAumento, facturacionAdicional, gananciaAdicional, comisionReal, comisionUsada, puntoEquilibrio, puntoEquilibrioPct, riesgo: "Sin aumento", factores: [], pocosDatos };
-  }
+  if (i.ventas < VENTAS_MINIMAS_RIESGO) return { riesgo: "Sin datos suficientes", factores };
   let riesgo: NivelRiesgo = pts <= 1 ? "Bajo" : pts <= 3 ? "Medio" : "Alto";
   // Un cliente que ya se fue por el precio es una señal real: nunca queda en riesgo bajo.
   if (i.seFueronPorPrecio >= 1 && riesgo === "Bajo") riesgo = "Medio";
-  return { precioNuevo, pctAumento, facturacionAdicional, gananciaAdicional, comisionReal, comisionUsada, puntoEquilibrio, puntoEquilibrioPct, riesgo, factores, pocosDatos };
+  return { riesgo, factores };
 }
 
-export type EscenarioMes = {
-  /** Ventas que se pierden respecto del mes base: 0, 5% y 10% (o 0, 1 y 2 ventas si hay pocas). */
-  perdidaPct: number;
-  /** Ventas perdidas en este escenario. */
-  perdidaVentas: number;
-  /** true cuando son pocas ventas y el escenario se cuenta en clientes y no en porcentaje. */
-  enClientes: boolean;
-  ventas: number;
-  facturacion: number;
-  /** Cuánto más (o menos) factura respecto de no subir el precio. */
-  difFacturacion: number;
-  /** Cuánto más (o menos) queda después de la comisión respecto de no subir el precio. */
-  difGanancia: number;
-};
-
-/**
- * Proyección del próximo mes con las mismas ventas del mes anterior completo. `perdidaPct` son los escenarios en los que
- * se van clientes. Compara siempre contra no subir el precio (mismas ventas × precio actual).
- */
-export function proyectarMes(i: { precioActual: number; aumento: number; ventasBase: number; comision: number | null }): {
-  sinAumento: { ventas: number; facturacion: number };
-  escenarios: EscenarioMes[];
-} {
-  const c = Math.min(1, Math.max(0, i.comision ?? COMISION_REFERENCIA));
-  const precioNuevo = i.precioActual + i.aumento;
-  const base = i.ventasBase * i.precioActual;
-  // Con pocas ventas un porcentaje no tiene sentido (5% de 2 ventas es 0,1): se cuentan clientes, de a uno.
-  const enClientes = i.ventasBase < POCAS_VENTAS_ESCENARIO;
-  const perdidas = enClientes
-    ? [...new Set([0, 1, 2].map((n) => Math.min(n, i.ventasBase)))]
-    : [0, Math.round(i.ventasBase * 0.05), Math.round(i.ventasBase * 0.1)];
-  const escenarios = perdidas.map((perdidaVentas): EscenarioMes => {
-    const ventas = i.ventasBase - perdidaVentas;
-    const facturacion = ventas * precioNuevo;
-    return {
-      perdidaPct: enClientes ? (i.ventasBase > 0 ? (perdidaVentas / i.ventasBase) * 100 : 0) : perdidaVentas === 0 ? 0 : Math.round((perdidaVentas / i.ventasBase) * 100),
-      perdidaVentas,
-      enClientes,
-      ventas,
-      facturacion,
-      difFacturacion: Math.round(facturacion - base),
-      difGanancia: Math.round((facturacion - base) * (1 - c)),
-    };
-  });
-  return { sinAumento: { ventas: i.ventasBase, facturacion: Math.round(base) }, escenarios };
-}
-
-/** El mes anterior no se usa de base cuando fue diciembre: es un mes de alta demanda y no representa un mes normal. */
-export function mesBaseValido(mesAnteriorKey: string): boolean {
-  return mesAnteriorKey.slice(5, 7) !== "12";
+/** Texto de la recomendación, sin presentar la estimación como una certeza. */
+export function recomendacion(i: { servicio: string; ventas: number; aumento: number; pctAumento: number; riesgo: NivelRiesgo; equilibrio: number }): string {
+  if (i.ventas <= 0) return `No hay ventas de ${i.servicio} en los últimos 30 días: todavía no se puede estimar.`;
+  if (i.aumento <= 0) return "Elegí un aumento para ver cuánto podrías ganar.";
+  const margen =
+    i.equilibrio > 0
+      ? `no ganás menos que hoy mientras no se pierdan más de ${i.equilibrio} ${i.equilibrio === 1 ? "venta" : "ventas"} al mes`
+      : "con una sola venta menos ya ganarías menos que hoy";
+  if (i.riesgo === "Sin datos suficientes") {
+    return `Hay solo ${i.ventas} ${i.ventas === 1 ? "venta" : "ventas"} en el período, poco para estimar cómo responderán los clientes. Según la cuenta, ${margen}. Revisalo después de un mes.`;
+  }
+  if (i.riesgo === "Alto") return `Un aumento de ${i.pctAumento.toFixed(0)}% de una vez es grande. Conviene uno menor o en dos etapas; ${margen}.`;
+  return `Con ${i.ventas} ventas al mes, ${margen}.${i.riesgo === "Medio" ? " Subilo y controlá las ventas durante un mes." : ""}`;
 }

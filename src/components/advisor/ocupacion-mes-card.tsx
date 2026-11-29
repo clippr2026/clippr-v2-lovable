@@ -1,85 +1,79 @@
-import { Gauge } from "lucide-react";
-import type { FranjaOcupacion } from "@/lib/decisiones-negocio";
-import { TARJETA_CLIPPR, TITULO_CLIPPR, VENTANA_CLIPPR } from "@/components/advisor/estilo-clippr";
+import * as React from "react";
+import { Gauge, Info } from "lucide-react";
+import type { OcupacionPeriodo } from "@/lib/ocupacion";
 
-// Mismo semáforo que la Agenda: rojo hasta 49%, amarillo de 50 a 69 y verde desde 70.
-const colorOcupacion = (pct: number) => (pct >= 70 ? "#22c55e" : pct >= 50 ? "#facc15" : "#ef4444");
-const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+// Mismo semáforo que la Agenda para la atendida: rojo hasta 49%, amarillo de 50 a 69 y verde desde 70.
+const tonoAtendida = (pct: number) =>
+  pct >= 70 ? { texto: "cj-verde", barra: "bg-emerald-400" } : pct >= 50 ? { texto: "cj-amarillo", barra: "bg-amber-400" } : { texto: "cj-rojo", barra: "bg-rose-400" };
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 
-/**
- * Ocupación del mes: agendado (tiempo reservado) y atendido (servicios cobrados, con o sin turno), y el promedio de cada
- * día de la semana en que se abre (lunes a domingo, solo los días con horario). Mismo cálculo que la Agenda.
- */
-export function OcupacionMesCard({
-  agendada,
-  atendida,
-  franjas,
-}: {
-  agendada: number | null;
-  atendida: number | null;
-  franjas?: FranjaOcupacion[];
-}) {
-  const porDia = ORDEN_SEMANA.map((dow) => {
-    const fs = (franjas ?? []).filter((f) => f.dow === dow && f.disponible > 0);
-    const disponible = fs.reduce((n, f) => n + f.disponible, 0);
-    if (disponible <= 0) return null;
-    return {
-      dow,
-      agendado: Math.min(100, Math.round((fs.reduce((n, f) => n + f.agendado, 0) / disponible) * 100)),
-      atendido: Math.min(100, Math.round((fs.reduce((n, f) => n + f.atendido, 0) / disponible) * 100)),
-    };
-  }).filter((d): d is { dow: number; agendado: number; atendido: number } => d != null);
-
+function Barra({ pct, clase }: { pct: number; clase: string }) {
   return (
-    <div className={VENTANA_CLIPPR}>
-      <div className="mb-2.5 flex items-center gap-2 px-1">
-        <Gauge className="h-4 w-4 text-sky-300" />
-        <h2 className={TITULO_CLIPPR}>Ocupación del mes</h2>
-      </div>
-      <div className={`${TARJETA_CLIPPR} sm:p-5`}>
-        <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ["Agendado", agendada],
-              ["Atendido", atendida],
-            ] as const
-          ).map(([nombre, valor]) => (
-            <div key={nombre} className="rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
-              <div className="text-sm text-white/60">{nombre}</div>
-              <div className="text-3xl font-bold tabular-nums text-white">{valor == null ? "—" : `${valor}%`}</div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full" style={{ width: `${valor ?? 0}%`, background: colorOcupacion(valor ?? 0) }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        {porDia.length > 0 && (
-          <div className="mt-4">
-            {/* Los títulos se escriben una sola vez; cada día lleva solo sus dos barras. */}
-            <div className="grid grid-cols-[6rem_1fr_1fr] gap-3 pb-1 text-sm text-white/55">
-              <span>Por día</span>
-              <span>Agendado</span>
-              <span>Atendido</span>
-            </div>
-            <div className="space-y-2.5">
-              {porDia.map((d) => (
-                <div key={d.dow} className="grid grid-cols-[6rem_1fr_1fr] items-center gap-3 text-sm">
-                  <span className="font-semibold capitalize text-white/85">{DIAS[d.dow]}</span>
-                  {([d.agendado, d.atendido] as const).map((valor, idx) => (
-                    <div key={idx}>
-                      <div className="text-right font-semibold tabular-nums text-white">{valor}%</div>
-                      <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full" style={{ width: `${valor}%`, background: colorOcupacion(valor) }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
+      <div className={`h-full rounded-full ${clase}`} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
     </div>
+  );
+}
+
+/** Ocupación del mes: agendada y atendida, en general y por día de la semana, sobre las mismas jornadas. */
+export function OcupacionMesCard({ ocupacion }: { ocupacion: OcupacionPeriodo | null }) {
+  const [info, setInfo] = React.useState(false);
+  const agendada = ocupacion?.agendada ?? null;
+  const atendida = ocupacion?.atendida ?? null;
+  const porDia = ORDEN_SEMANA.map((dow) => ocupacion?.porDia.find((d) => d.dow === dow)).filter((d): d is OcupacionPeriodo["porDia"][number] => !!d);
+  return (
+    <section className="cj-tarjeta p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
+          <Gauge className="cj-violeta size-5" /> Ocupación del mes
+        </h2>
+        <button type="button" aria-label="Cómo se calcula la ocupación" aria-expanded={info} onClick={() => setInfo((v) => !v)} className="grid size-11 shrink-0 touch-manipulation place-items-center">
+          <Info className="cj-violeta size-5" />
+        </button>
+      </div>
+      {info && (
+        <p className="cj-suave mb-2 text-[13px] leading-snug">
+          Agendada: tiempo reservado. Atendida: tiempo de los servicios realizados, en la fecha de la atención. Las dos se miden
+          sobre el horario de cada profesional (sin descansos ni bloqueos) en los días que trabajó, hasta ayer.
+        </p>
+      )}
+      <div className="mt-1 grid grid-cols-2">
+        <div className="pr-3">
+          <div className="cj-suave text-sm">Agendada</div>
+          <div className="cj-violeta text-3xl font-bold tabular-nums">{agendada == null ? "—" : `${agendada}%`}</div>
+          <Barra pct={agendada ?? 0} clase="bg-violet-500" />
+        </div>
+        <div className="cj-linea border-l pl-3">
+          <div className="cj-suave text-sm">Atendida</div>
+          <div className={`${atendida == null ? "cj-texto" : tonoAtendida(atendida).texto} text-3xl font-bold tabular-nums`}>{atendida == null ? "—" : `${atendida}%`}</div>
+          <Barra pct={atendida ?? 0} clase={tonoAtendida(atendida ?? 0).barra} />
+        </div>
+      </div>
+      {porDia.length > 0 && (
+        <div className="cj-linea mt-4 border-t pt-3">
+          <div className="cj-suave grid grid-cols-[5.5rem_1fr_1fr] gap-3 pb-1 text-[13px]">
+            <span>Por día</span>
+            <span className="text-right">Agendada</span>
+            <span className="text-right">Atendida</span>
+          </div>
+          <div className="space-y-2.5">
+            {porDia.map((d) => (
+              <div key={d.dow} className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-3 text-sm">
+                <span className="cj-texto font-semibold">{DIAS[d.dow]}</span>
+                <div>
+                  <div className="cj-violeta text-right font-semibold tabular-nums">{d.agendada}%</div>
+                  <Barra pct={d.agendada} clase="bg-violet-500" />
+                </div>
+                <div>
+                  <div className={`${tonoAtendida(d.atendida).texto} text-right font-semibold tabular-nums`}>{d.atendida}%</div>
+                  <Barra pct={d.atendida} clase={tonoAtendida(d.atendida).barra} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

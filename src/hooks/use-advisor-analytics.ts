@@ -20,6 +20,7 @@ import { useClientsData } from "@/hooks/use-clients-data";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { comparableUptoDay, loadMonthlyPerformance, shiftMonth, type MonthlyPerformance } from "@/lib/monthly-performance";
 import { fetchAllRows } from "@/lib/supabase-paginate";
+import { ocupacionDelPeriodo, type OcupacionPeriodo } from "@/lib/ocupacion";
 import { computeHabitualRetention, computeHealthScore, computeNewClientRetention, type HealthScore } from "@/lib/health-score";
 import { countRecovery, type RecoveryCounts } from "@/lib/client-recovery";
 import {
@@ -73,6 +74,8 @@ export type AdvisorMonthSnapshot = {
   minutesAvailable: number;
   /** Ocupación agendada (tiempo reservado sobre el disponible, con tope por profesional y día); null sin horarios. */
   agendadaPct: number | null;
+  /** Ocupación del mes en minutos, solo con jornadas trabajadas: general, por día de la semana y por profesional. */
+  ocupacion: OcupacionPeriodo;
   /** Ocupación por franja (día de la semana y hora): minutos disponibles, reservados y atendidos, con tope por profesional y hora. */
   franjas: Franja[];
   franjasDia: FranjaDia[];
@@ -156,6 +159,7 @@ type RawPayment = {
   client_name: string | null;
   client_id: string | null;
   created_at: string;
+  appointment_id?: string | null;
   // Detalle ítem por ítem de la venta (servicio o producto de catálogo).
   items?: Array<{ name?: string | null; amount?: number | null; qty?: number | null; is_catalog?: boolean }> | null;
   employee_id?: string | null;
@@ -173,6 +177,7 @@ type RawAppt = {
 };
 
 type RawExpense = { amount: number | null; date: string | null };
+type RawFichaje = { employee_id: string | null; clock_in_at: string };
 type RawEmployee = { id: string; full_name: string; is_active?: boolean | null };
 type RawCatalogItem = { id: string; name: string; price: number | null; duration_min: number | null };
 
@@ -205,6 +210,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   employees: RawEmployee[];
   catalog: RawCatalogItem[];
   schedule: unknown;
+  fichajes: RawFichaje[];
 }> {
   const sinceDate = `${shiftMonth(cajaDateKeyBA().slice(0, 7), -MONTHS_OF_HISTORY)}-01`;
   const sinceIso = new Date(`${sinceDate}T00:00:00-03:00`).toISOString();
@@ -216,7 +222,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   const paymentsPromise = fetchAllRows<RawPayment>((from, to) => {
     let q = supabase
       .from("payments")
-      .select("id,total,amount,service_name,client_name,client_id,created_at,items,employee_id")
+      .select("id,total,amount,service_name,client_name,client_id,created_at,items,employee_id,appointment_id")
       .eq("business_id", businessId)
       .gte("created_at", sinceIso)
       .not("status", "in", "(anulado,reembolsado)")
@@ -277,6 +283,19 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
     (error: Error) => ({ data: [] as RawExpense[], error: { message: error.message } }),
   );
 
+  // Fichajes: dicen qué días trabajó cada profesional. Si no se pueden leer, la jornada se reconoce igual por sus
+  // ventas y turnos.
+  const fichajesPromise = fetchAllRows<RawFichaje>((from, to) => {
+    let q = supabase
+      .from("work_sessions" as any)
+      .select("id,employee_id,clock_in_at")
+      .eq("business_id", businessId)
+      .gte("clock_in_at", sinceIso)
+      .order("id", { ascending: true });
+    if (branchFilter) q = q.or(branchFilter);
+    return q.range(from, to) as any;
+  }).catch(() => [] as RawFichaje[]);
+
   const scheduleRes = await supabase
     .from("business_settings")
     .select("schedule")
@@ -310,10 +329,11 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
     employees: empRes.error ? [] : ((empRes.data ?? []) as RawEmployee[]),
     catalog: catRes.error ? [] : ((catRes.data ?? []) as RawCatalogItem[]),
     schedule: scheduleRes.error ? null : ((scheduleRes.data as any)?.schedule ?? null),
+    fichajes: await fichajesPromise,
   };
 }
 
-type CapacityData = { employees: RawEmployee[]; catalog: RawCatalogItem[]; ctx: CapacityContext };
+type CapacityData = { employees: RawEmployee[]; catalog: RawCatalogItem[]; ctx: CapacityContext; fichajes?: RawFichaje[] };
 
 function buildMonthSnapshot(
   monthKey: string,
@@ -463,8 +483,6 @@ function buildMonthSnapshot(
   const franjasMapa = new Map<string, Franja>();
   const franjasDiaMapa = new Map<string, FranjaDia>();
   let usedCappedTotal = 0;
-  let reservadoTope = 0;
-  let disponibleMinutos = 0;
   const employeeLoad = activeEmployees.map((e) => {
     const porDia = dailySlotsForEmployee(
       { ctx: capacityData.ctx, monthKey, cutoffDay, fromDay, blocks, slotMinutesByEmployee },
@@ -520,8 +538,6 @@ function buildMonthSnapshot(
     let usedCapped = 0;
     for (const d of porDia) {
       usedCapped += Math.min(usedByEmployeeDay.get(`${e.id}|${d.dateKey}`) ?? 0, d.slots);
-      reservadoTope += Math.min(minutosUnidos(reservadoPorDia.get(`${e.id}|${d.dateKey}`) ?? []), d.minutes);
-      disponibleMinutos += d.minutes;
     }
     usedCappedTotal += usedCapped;
     const daysFull = porDia.filter((d) => d.slots > 0 && (usedByEmployeeDay.get(`${e.id}|${d.dateKey}`) ?? 0) / d.slots >= DIA_LLENO).length;
@@ -543,7 +559,36 @@ function buildMonthSnapshot(
     };
   });
   const used = usedCappedTotal;
-  const agendadaPct = disponibleMinutos > 0 ? Math.min(100, Math.round((reservadoTope / disponibleMinutos) * 100)) : null;
+  // Atención por profesional y día, en la fecha en que se atendió: la del turno si la venta viene de uno (una venta
+  // cargada o cobrada después no es una atención nueva de ese otro día).
+  const inicioDeTurno = new Map(appts.map((a) => [a.id, a.starts_at]));
+  const atendidoPorDia = new Map<string, number>();
+  for (const p of payments) {
+    if (!p.employee_id || !activeIds.has(p.employee_id)) continue;
+    const cuando = (p.appointment_id ? inicioDeTurno.get(p.appointment_id) : undefined) ?? p.created_at;
+    const dia = baParts(cuando).dateKey;
+    if (dia.slice(0, 7) !== monthKey) continue;
+    const lines = Array.isArray(p.items) ? p.items.filter((it) => it && !it.is_catalog) : [];
+    const entries = lines.length > 0
+      ? lines.map((it) => ({ name: String(it.name ?? "").trim(), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 }))
+      : [{ name: (p.service_name ?? "").trim(), qty: 1 }];
+    const minutos = soldMinutesForEmployee(p.employee_id, entries, capacityData.catalog, capacityData.ctx.serviceOverrides, slotMinutesByEmployee[p.employee_id] ?? DEFAULT_SLOT_MINUTES);
+    const k = `${p.employee_id}|${dia}`;
+    atendidoPorDia.set(k, (atendidoPorDia.get(k) ?? 0) + minutos);
+  }
+  const fichados = new Set(
+    (capacityData.fichajes ?? []).filter((f) => f.employee_id).map((f) => `${f.employee_id}|${baParts(f.clock_in_at).dateKey}`),
+  );
+  const ocupacion = ocupacionDelPeriodo(
+    activeEmployees.flatMap((e) =>
+      dailySlotsForEmployee({ ctx: capacityData.ctx, monthKey, cutoffDay, fromDay, blocks, slotMinutesByEmployee }, e.id).map((d) => {
+        const k = `${e.id}|${d.dateKey}`;
+        const agendado = minutosUnidos(reservadoPorDia.get(k) ?? []);
+        const atendido = atendidoPorDia.get(k) ?? 0;
+        return { employeeId: e.id, dateKey: d.dateKey, disponible: d.minutes, agendado, atendido, trabajado: fichados.has(k) || atendido > 0 || agendado > 0 };
+      }),
+    ),
+  );
   // Minutos realizados: cada servicio con su duración (la del profesional si la tiene); si falta en el catálogo, la
   // duración típica del profesional.
   let minutesDone = 0;
@@ -556,7 +601,7 @@ function buildMonthSnapshot(
       slotMinutesByEmployee[e.id] ?? DEFAULT_SLOT_MINUTES,
     );
   }
-  const occupancy = totalSlots > 0 ? Math.min(100, Math.round((used / totalSlots) * 100)) : 0;
+  const occupancy = ocupacion.atendida ?? 0;
   const freeSlots = Math.max(0, totalSlots - used);
 
   return {
@@ -577,7 +622,8 @@ function buildMonthSnapshot(
     startDate: perf ? perf.startDate : null,
     totalSlots,
     usedSlots: used,
-    agendadaPct,
+    agendadaPct: ocupacion.agendada,
+    ocupacion,
     franjas: [...franjasMapa.values()],
     franjasDia: [...franjasDiaMapa.values()],
     employeeLoad,
@@ -697,8 +743,8 @@ export function useAdvisorAnalytics(
       };
     }
 
-    const { payments, appts, expenses, employees, catalog, schedule } = data;
-    const capacityData: CapacityData = { employees, catalog, ctx: parseCapacityContext(schedule) };
+    const { payments, appts, expenses, employees, catalog, schedule, fichajes } = data;
+    const capacityData: CapacityData = { employees, catalog, ctx: parseCapacityContext(schedule), fichajes };
 
     // Solo el mes elegido se arma completo (con la ocupación por franja); los otros meses del historial, apenas con su
     // actividad.
@@ -777,8 +823,8 @@ export function useAdvisorAnalytics(
             pagoProfesionales: currentPerf.pagoProfesionales,
             ganancia: currentPerf.ganancia,
             margen: currentPerf.margen,
-            turnosRealizados: current.usedSlots,
-            turnosDisponibles: current.totalSlots,
+            minutosAtendidos: current.ocupacion.minutosAtendidos,
+            minutosDisponibles: current.ocupacion.disponible,
             ocupacionAgendada: current.agendadaPct,
             turnosCancelados: current.cancellations,
             turnosNoAsistio: current.noShows,
@@ -799,47 +845,6 @@ export function useAdvisorAnalytics(
     const recovery = countRecovery(clients);
     const inactiveClients = recovery.paraRecuperar;
     const vipCount = clients.filter((c) => c.vipTag === "vip").length;
-
-    // Ocupación de cada profesional: servicios realmente vendidos ÷ SU capacidad (horario,
-    // descanso y duración de sus servicios). Antes se contaban solo los turnos de la Agenda,
-    // y los cobros sin turno no figuraban.
-    const employeesRanked = (current?.employeeLoad ?? [])
-      .filter((e) => e.capacity > 0 && e.used > 0)
-      .map((e) => ({ name: e.name, count: e.used / e.capacity }))
-      .sort((a, b) => b.count - a.count);
-    const topEmployee = employeesRanked[0] ?? null;
-    const bottomEmployee = employeesRanked.length > 1 ? employeesRanked[employeesRanked.length - 1] : null;
-
-    const serviceUsage = new Map<string, { count: number; revenue: number }>();
-    payments
-      .filter((p) => monthKeyOf(p.created_at) === analysisKey)
-      .forEach((p) => {
-        // Por ítem de la venta (no por el texto del cobro, que mezcla combos como
-        // "Corte + Barba" o "Corte / Cepita"): cuenta cada servicio una vez y su monto.
-        const lines = Array.isArray(p.items) ? p.items.filter((it) => it && !it.is_catalog) : [];
-        if (lines.length > 0) {
-          for (const it of lines) {
-            const name = String(it.name ?? "").trim() || "Servicio";
-            const entry = serviceUsage.get(name) ?? { count: 0, revenue: 0 };
-            entry.count += Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1;
-            entry.revenue += Number(it.amount ?? 0);
-            serviceUsage.set(name, entry);
-          }
-          return;
-        }
-        const name = (p.service_name ?? "").trim() || "Servicio";
-        const entry = serviceUsage.get(name) ?? { count: 0, revenue: 0 };
-        entry.count += 1;
-        entry.revenue += Number(p.total ?? p.amount ?? 0);
-        serviceUsage.set(name, entry);
-      });
-    const servicesSorted = Array.from(serviceUsage.entries());
-    const topSoldService = servicesSorted.length > 0
-      ? servicesSorted.sort((a, b) => b[1].count - a[1].count)[0]
-      : null;
-    const topProfitService = servicesSorted.length > 0
-      ? servicesSorted.sort((a, b) => b[1].revenue - a[1].revenue)[0]
-      : null;
 
     const products = catalog.filter((c) => c.duration_min == null);
     const productNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
@@ -875,47 +880,8 @@ export function useAdvisorAnalytics(
     const slotsTo75 = current ? Math.max(0, Math.ceil(current.totalSlots * 0.75) - current.usedSlots) : 0;
     const potentialAt75 = current ? slotsTo75 * current.ticket : 0;
 
-    // Día más tranquilo: entre los días de la semana que el local abre (según los horarios), el que menos factura
-    // por jornada. Lo cobrado un día cerrado (una seña, una venta suelta) no cuenta ni hace que ese día califique.
-    const openDatesByDow = current?.openDatesByDow ?? {};
-    const ingresoPorDow = new Map<number, number>();
-    for (const p of payments) {
-      if (monthKeyOf(p.created_at) !== analysisKey) continue;
-      const fecha = new Date(p.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
-      const dow = new Date(`${fecha}T12:00:00`).getDay();
-      ingresoPorDow.set(dow, (ingresoPorDow.get(dow) ?? 0) + Number(p.total ?? p.amount ?? 0));
-    }
-    const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-    const diasPromedio = Object.entries(openDatesByDow)
-      .filter(([, fechas]) => fechas > 0)
-      .map(([dow, fechas]) => ({ dow: Number(dow), avg: (ingresoPorDow.get(Number(dow)) ?? 0) / fechas }));
-    const diaTranquilo = diasPromedio.length >= 2 ? diasPromedio.reduce((m, v) => (v.avg < m.avg ? v : m)) : null;
-    const diaRentable = diasPromedio.length >= 2 ? diasPromedio.reduce((m, v) => (v.avg > m.avg ? v : m)) : null;
-
     // Horario más y menos pedido: turnos atendidos por hora de inicio en el mes analizado.
     const turnosPorHora = new Map<number, number>();
-    const gastoPorCliente = new Map<string, { name: string; total: number; visitas: number }>();
-    const ingresoPorProfesional = new Map<string, number>();
-    const idsClientes = new Set(clients.map((c) => c.id));
-    for (const p of payments) {
-      if (monthKeyOf(p.created_at) !== analysisKey) continue;
-      const monto = Number(p.total ?? p.amount ?? 0);
-      const nombre = (p.client_name ?? "").trim();
-      const claveCliente = p.client_id ?? nombre.toLowerCase();
-      // Ventas por orden de llegada (sin ficha ni nombre real, "sin turno"): no son un cliente.
-      // La ficha genérica ("Sin agendar") no está entre los clientes: sus ventas tampoco cuentan como un cliente.
-      const anonimo =
-        nombre === "" ||
-        nombre.toLowerCase() === "sin turno" ||
-        (!!p.client_id && !idsClientes.has(p.client_id));
-      if (claveCliente && !anonimo) {
-        const e = gastoPorCliente.get(claveCliente) ?? { name: nombre || "Cliente", total: 0, visitas: 0 };
-        e.total += monto;
-        e.visitas += 1;
-        gastoPorCliente.set(claveCliente, e);
-      }
-      if (p.employee_id) ingresoPorProfesional.set(p.employee_id, (ingresoPorProfesional.get(p.employee_id) ?? 0) + monto);
-    }
     // Por hora de INICIO de los turnos atendidos del mes (no por la hora del cobro): un turno de las 11 que termina a las
     // 12:15 cuenta a las 11.
     for (const a of data.appts) {
@@ -938,71 +904,7 @@ export function useAdvisorAnalytics(
       }
     }
     const franja = (h: number) => `${h} a ${h + 1} h`;
-    const clienteTop = [...gastoPorCliente.values()].sort((a, b) => b.total - a.total)[0] ?? null;
-    const empleadoNombres = new Map(data.employees.map((e) => [e.id, e.full_name]));
-    const profesionalTop =
-      [...ingresoPorProfesional.entries()]
-        .filter(([id]) => empleadoNombres.has(id))
-        .sort((a, b) => b[1] - a[1])[0] ?? null;
-    const nuevosCount = clients.filter((c) => c.grupo === "nuevo").length;
-    const turnosCancelados = (current?.cancellations ?? 0) + (current?.noShows ?? 0);
-    const turnosTotales = turnosCancelados + (current?.doneCount ?? 0);
-
     const radiografia: RadiografiaItem[] = [
-      {
-        key: "recuperar",
-        label: "Clientes para recuperar",
-        value: String(inactiveClients),
-        tone: inactiveClients > 0 ? "warn" : "good",
-      },
-      {
-        key: "turnos-vacios",
-        label: "Turnos vacíos en los días trabajados",
-        value: String(freeSlotsMonth),
-        tone: freeSlotsMonth > 0 ? "warn" : "good",
-      },
-      {
-        key: "prof-top",
-        label: "Profesional con mayor ocupación",
-        value: topEmployee ? topEmployee.name : "—",
-        detail: topEmployee ? `${Math.round(topEmployee.count * 100)}% de ocupación` : undefined,
-        tone: topEmployee ? "good" : "neutral",
-      },
-      {
-        key: "prof-bottom",
-        label: "Profesional con menor ocupación",
-        value: bottomEmployee ? bottomEmployee.name : "—",
-        detail: bottomEmployee ? `${Math.round(bottomEmployee.count * 100)}% de ocupación` : undefined,
-        tone: bottomEmployee ? "warn" : "neutral",
-      },
-      {
-        key: "servicio-top",
-        label: "Servicio más vendido",
-        value: topSoldService ? topSoldService[0] : "—",
-        detail: topSoldService ? `${topSoldService[1].count} ventas` : undefined,
-        tone: topSoldService ? "neutral" : "neutral",
-      },
-      {
-        key: "servicio-rentable",
-        label: "Servicio más rentable",
-        value: topProfitService ? topProfitService[0] : "—",
-        detail: topProfitService ? `${fmtMoney(topProfitService[1].revenue)} facturados` : undefined,
-        tone: topProfitService ? "good" : "neutral",
-      },
-      {
-        key: "dia-rentable",
-        label: "Día más rentable",
-        value: diaRentable ? DIAS_SEMANA[diaRentable.dow] : "—",
-        detail: diaRentable ? `${fmtMoney(diaRentable.avg)} por día` : undefined,
-        tone: diaRentable ? "good" : "neutral",
-      },
-      {
-        key: "dia-tranquilo",
-        label: "Día más tranquilo",
-        value: diaTranquilo ? DIAS_SEMANA[diaTranquilo.dow] : "—",
-        detail: diaTranquilo ? `${fmtMoney(diaTranquilo.avg)} por día` : undefined,
-        tone: diaTranquilo ? "warn" : "neutral",
-      },
       {
         key: "hora-top",
         label: "Horario más pedido",
@@ -1016,46 +918,6 @@ export function useAdvisorAnalytics(
         value: horaBottom ? franja(horaBottom.hora) : "—",
         detail: horaBottom ? `${horaBottom.n} turnos en el mes` : undefined,
         tone: horaBottom ? "warn" : "neutral",
-      },
-      {
-        key: "prof-factura",
-        label: "Profesional que más facturó",
-        value: profesionalTop ? (empleadoNombres.get(profesionalTop[0]) ?? "—") : "—",
-        detail: profesionalTop ? `${fmtMoney(profesionalTop[1])} en el mes` : undefined,
-        tone: profesionalTop ? "good" : "neutral",
-      },
-      {
-        key: "cliente-top",
-        label: "Cliente que más gastó",
-        value: clienteTop ? clienteTop.name : "—",
-        detail: clienteTop ? `${fmtMoney(clienteTop.total)} · ${clienteTop.visitas} visita${clienteTop.visitas === 1 ? "" : "s"}` : undefined,
-        tone: clienteTop ? "good" : "neutral",
-      },
-      {
-        key: "clientes-nuevos",
-        label: "Clientes nuevos (últimos 30 días)",
-        value: String(nuevosCount),
-        tone: nuevosCount > 0 ? "good" : "neutral",
-      },
-      {
-        key: "cancelaciones",
-        label: "Cancelaciones y no asistencias",
-        value: String(turnosCancelados),
-        detail: turnosTotales > 0 ? `${Math.round((turnosCancelados / turnosTotales) * 100)}% de los turnos` : undefined,
-        tone: turnosCancelados === 0 ? "good" : turnosTotales > 0 && turnosCancelados / turnosTotales >= 0.15 ? "bad" : "warn",
-      },
-      {
-        key: "productos",
-        label: "Venta de productos",
-        value: productSharePct != null ? fmtMoney(productRevenue) : "—",
-        detail: productSharePct != null ? `${String(productSharePct).replace(".", ",")}% de la facturación` : undefined,
-        tone: productSharePct == null ? "neutral" : productSharePct >= PRODUCT_TARGET_PCT ? "good" : "warn",
-      },
-      {
-        key: "vip",
-        label: "Clientes VIP",
-        value: String(vipCount),
-        tone: vipCount > 0 ? "good" : "neutral",
       },
     ];
 

@@ -58,6 +58,7 @@ const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 const lin = (x: number, x0: number, x1: number) => clamp((x - x0) / (x1 - x0));
 const pctTxt = (n: number) => `${Math.round(n)}%`;
 const pctTxt1 = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")}%`;
+const horas = (min: number) => Math.round(min / 60).toLocaleString("es-AR");
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 
 // ─────────────────────────── Escalas ───────────────────────────
@@ -87,9 +88,9 @@ export type HealthInput = {
   ganancia: number | null;
   margen: number | null;
 
-  /** Ocupación real: turnos realizados contra turnos disponibles (la duración del turno es la de cada profesional). */
-  turnosRealizados: number;
-  turnosDisponibles: number;
+  /** Ocupación atendida: minutos de servicios atendidos (con tope por jornada) sobre los minutos de las jornadas trabajadas. */
+  minutosAtendidos: number;
+  minutosDisponibles: number;
   /** Ocupación agendada (tiempo reservado sobre el disponible), solo informativa. */
   ocupacionAgendada: number | null;
   turnosCancelados: number;
@@ -180,7 +181,7 @@ export function computeHealthScore(i: HealthInput): HealthScore {
   // 3. Ocupación real de agenda (25)
   {
     const nominal = 25;
-    if (i.turnosDisponibles <= 0) {
+    if (i.minutosDisponibles <= 0) {
       indicators.push({
         key: "ocupacion", label: "Ocupación atendida", max: nominal, evaluable: 0, pts: null, state: "insuficiente",
         valueText: "Sin horarios cargados",
@@ -190,7 +191,7 @@ export function computeHealthScore(i: HealthInput): HealthScore {
         datos: [],
       });
     } else {
-      const pct = (i.turnosRealizados / i.turnosDisponibles) * 100;
+      const pct = (i.minutosAtendidos / i.minutosDisponibles) * 100;
       const pts = Math.round(pointsOcupacion(pct));
       indicators.push({
         key: "ocupacion", label: "Ocupación atendida", max: nominal, evaluable: nominal, pts, state: "calculado",
@@ -199,8 +200,8 @@ export function computeHealthScore(i: HealthInput): HealthScore {
         period: i.periodoLabel,
         escala: ESCALA_OCUPACION,
         datos: [
-          `Turnos realizados: ${i.turnosRealizados.toLocaleString("es-AR")}`,
-          `Turnos disponibles: ${i.turnosDisponibles.toLocaleString("es-AR")}`,
+          `Horas atendidas: ${horas(i.minutosAtendidos)}`,
+          `Horas disponibles en jornadas trabajadas: ${horas(i.minutosDisponibles)}`,
           `Ocupación atendida: ${pctTxt1(Math.min(100, pct))}`,
           ...(i.ocupacionAgendada != null ? [`Ocupación agendada: ${i.ocupacionAgendada}%`] : []),
           `Cancelaciones: ${i.turnosCancelados}`,

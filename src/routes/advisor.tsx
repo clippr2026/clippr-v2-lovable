@@ -17,9 +17,9 @@ import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { monthBounds, monthLabel as monthLabelES, shiftMonth } from "@/lib/monthly-performance";
 import { MesSelector, RendimientoMensual } from "@/components/advisor/rendimiento-mensual";
 import { ClientesPerdidosCard } from "@/components/advisor/clientes-perdidos-card";
-import { mesBaseValido, proyectarMes, simularPrecio } from "@/lib/simulador-precios";
+import { RadiografiaSection } from "@/components/advisor/indicadores-destacados";
+import { SimuladorPrecios } from "@/components/advisor/simulador-precios-panel";
 import { OcupacionMesCard } from "@/components/advisor/ocupacion-mes-card";
-import { TARJETA_CLIPPR, TITULO_CLIPPR, VENTANA_CLIPPR } from "@/components/advisor/estilo-clippr";
 import { MEASURABLE_CHANNELS } from "@/lib/acquisition-channels";
 import { AcquisitionChannelIcon } from "@/components/acquisition-channel-icon";
 import { DateRangePicker, type DateRange } from "@/components/date-range-picker";
@@ -43,6 +43,7 @@ import {
   DollarSign,
   TrendingDown,
   ChevronDown,
+  Gauge,
   ChevronLeft,
   ArrowRight,
   Activity,
@@ -144,24 +145,6 @@ const INFO_CONTENT = {
 
 // Íconos por clave de indicador de la Radiografía del local (los valores
 // reales vienen de useAdvisorAnalytics).
-const RADIOGRAFIA_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  recuperar: Users,
-  "turnos-vacios": CalendarDays,
-  "prof-top": TrendingUp,
-  "prof-bottom": TrendingDown,
-  "dia-rentable": CalendarDays,
-  "dia-tranquilo": CalendarDays,
-  "hora-top": Clock,
-  "hora-bottom": Clock,
-  "prof-factura": Crown,
-  "cliente-top": Crown,
-  "clientes-nuevos": Users,
-  cancelaciones: CalendarX,
-  "servicio-top": Scissors,
-  "servicio-rentable": Gem,
-  productos: Package,
-  vip: Crown,
-};
 
 const RADAR_STYLES: Record<
   "ok" | "warn" | "alert" | "bad",
@@ -292,7 +275,7 @@ function AdvisorContent({
   introDone: boolean;
   setIntroDone: (v: boolean) => void;
 }) {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const [iniciado, setIniciado] = React.useState(false);
   const finishIntro = React.useCallback(() => {
     guardarAnalisisHoy();
@@ -308,7 +291,6 @@ function AdvisorContent({
   React.useEffect(() => {
     if (analytics.entry.error) setIntroDone(true);
   }, [analytics.entry.error, setIntroDone]);
-  const healthTone = analytics.health != null ? getHealthTone(analytics.health) : getHealthTone(0);
   const healthHeadline =
     analytics.health == null
       ? "Sin datos suficientes"
@@ -353,10 +335,9 @@ function AdvisorContent({
       {advisorTab === "acciones" && verSimulador && (
         <SimuladorPrecios
           businessId={businessId}
-          ticket={analytics.current?.ticket ?? 0}
-          clientes={analytics.current?.clientsServed ?? 0}
-          ocupacionAtendida={analytics.current?.hasData ? analytics.current.occupancy : null}
-          cargaProfesionales={analytics.current?.employeeLoad ?? []}
+          branchId={activeBranchId}
+          ocupacionLocal={analytics.current?.hasData ? analytics.current.occupancy : null}
+          ocupacionPorProfesional={analytics.current?.ocupacion?.porProfesional ?? {}}
           onBack={() => setVerSimulador(false)}
         />
       )}
@@ -370,7 +351,6 @@ function AdvisorContent({
           onMonthKeyChange={setSelectedMonthKey}
           minMonthKey={shiftMonth(currentMonthKey, -(ADVISOR_MONTHS_SELECTABLE - 1))}
           animatedHealth={animatedHealth}
-          healthTone={healthTone}
           healthHeadline={healthHeadline}
         />
       )}
@@ -548,35 +528,6 @@ function getTodayKey() {
   return date.toISOString().slice(0, 10);
 }
 
-function getHealthTone(health: number) {
-  if (health >= 85)
-    return {
-      label: "Excelente",
-      message: "Tu negocio está funcionando muy bien. Mantené el ritmo actual.",
-      text: "text-emerald-400",
-      bar: "from-emerald-500 to-primary",
-    };
-  if (health >= 70)
-    return {
-      label: "Bueno",
-      message: "Tu negocio está saludable, aunque todavía hay oportunidades de crecimiento.",
-      text: "text-lime-300",
-      bar: "from-lime-400 to-primary",
-    };
-  if (health >= 50)
-    return {
-      label: "Regular",
-      message: "Hay indicadores que requieren atención para mejorar el rendimiento.",
-      text: "text-cyan-300",
-      bar: "from-cyan-400 to-accent",
-    };
-  return {
-    label: "Crítico",
-    message: "Tu negocio necesita acciones urgentes para recuperar su rendimiento.",
-    text: "text-red-400",
-    bar: "from-red-500 to-cyan-400",
-  };
-}
 
 function GlassCard({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
@@ -808,138 +759,6 @@ type ProfSimResult = {
   explicacionFacturacion: string;
 };
 
-type ServicioReal = {
-  id: string;
-  nombre: string;
-  precio: number;
-  mensual: number; // ventas cobradas del servicio en los últimos 30 días
-  /** Comisión efectiva (0 a 1) de las ventas de los últimos 30 días; null si no hay comisiones registradas. */
-  comision: number | null;
-  /** Ventas cobradas y comisión efectiva del MES ANTERIOR completo (base de la proyección del próximo mes). */
-  ventasMesAnt: number;
-  comisionMesAnt: number | null;
-  /** Ventas de los últimos 30 días del servicio, por profesional (id → cantidad). */
-  porProfesional: Record<string, number>;
-};
-
-function useServicesData(businessId: string | null | undefined) {
-  const [servicios, setServicios] = React.useState<ServicioReal[]>([]);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    if (!businessId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      try {
-        // Load active services from price_catalog (duration_min != null → es servicio)
-        const { data: catalog } = await supabase
-          .from("price_catalog")
-          .select("id,name,price,duration_min")
-          .eq("business_id", businessId)
-          .eq("active", true)
-          .not("duration_min", "is", null)
-          .order("name");
-
-        if (cancelled) return;
-
-        // Ventas COBRADAS por servicio y la comisión real de esas ventas: últimos 30 días (para el resultado) y mes anterior
-        // completo (base de la proyección del próximo mes). Se baja una sola vez la ventana que cubre a las dos.
-        const mesAnt = shiftMonth(cajaDateKeyBA().slice(0, 7), -1);
-        const limitesAnt = monthBounds(mesAnt);
-        const desde30 = new Date(Date.now() - 30 * 86_400_000);
-        const desde = new Date(Math.min(desde30.getTime(), limitesAnt.start.getTime())).toISOString();
-        const { data: ventas } = await supabase
-          .from("payments")
-          .select("id,total,amount,items,service_name,created_at,employee_id")
-          .eq("business_id", businessId)
-          .gte("created_at", desde)
-          .not("status", "in", "(anulado,reembolsado,pendiente)");
-        if (cancelled) return;
-
-        const ids = (ventas ?? []).map((v) => v.id as string);
-        const lotes: string[][] = [];
-        for (let k = 0; k < ids.length; k += 150) lotes.push(ids.slice(k, k + 150));
-        const respuestas = await Promise.all(
-          lotes.map((l) => supabase.from("commission_records" as any).select("sale_id,amount").in("sale_id", l)),
-        );
-        if (cancelled) return;
-        const comisionPorVenta = new Map<string, number>();
-        for (const r of respuestas) for (const c of ((r.data ?? []) as any[])) comisionPorVenta.set(c.sale_id, (comisionPorVenta.get(c.sale_id) ?? 0) + Number(c.amount ?? 0));
-
-        const agregar = (incluir: (creado: number) => boolean) => {
-          const cuenta: Record<string, number> = {};
-          const ingreso: Record<string, number> = {};
-          const comision: Record<string, number> = {};
-          const prof: Record<string, Record<string, number>> = {};
-          for (const v of (ventas ?? []) as any[]) {
-            if (!incluir(new Date(v.created_at).getTime())) continue;
-            const lineas = Array.isArray(v.items) ? v.items.filter((it: any) => it && !it.is_catalog) : [];
-            const entradas = lineas.length > 0
-              ? lineas.map((it: any) => ({ name: String(it.name ?? ""), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 }))
-              : [{ name: String(v.service_name ?? ""), qty: 1 }];
-            const total = Number(v.total ?? v.amount ?? 0);
-            const com = comisionPorVenta.get(v.id) ?? 0;
-            // Ventas con varios servicios: la comisión se reparte en partes iguales entre sus líneas.
-            for (const e of entradas) {
-              const key = e.name.toLowerCase().trim();
-              if (!key) continue;
-              cuenta[key] = (cuenta[key] ?? 0) + e.qty;
-              ingreso[key] = (ingreso[key] ?? 0) + total / entradas.length;
-              comision[key] = (comision[key] ?? 0) + com / entradas.length;
-              if (v.employee_id) {
-                prof[key] = prof[key] ?? {};
-                prof[key][v.employee_id] = (prof[key][v.employee_id] ?? 0) + e.qty;
-              }
-            }
-          }
-          return { cuenta, ingreso, comision, prof };
-        };
-        const tasa = (g: ReturnType<typeof agregar>, key: string) =>
-          (g.ingreso[key] ?? 0) > 0 && (g.comision[key] ?? 0) > 0 ? Math.min(1, g.comision[key] / g.ingreso[key]) : null;
-        const g30 = agregar((t) => t >= desde30.getTime());
-        const gAnt = agregar((t) => t >= limitesAnt.start.getTime() && t <= limitesAnt.end.getTime());
-
-        const mapped: ServicioReal[] = (catalog ?? []).map((s) => {
-          const key = (s.name ?? "").toLowerCase().trim();
-          return {
-            id: s.id,
-            nombre: s.name,
-            precio: Number(s.price ?? 0),
-            mensual: g30.cuenta[key] ?? 0,
-            comision: tasa(g30, key),
-            ventasMesAnt: gAnt.cuenta[key] ?? 0,
-            comisionMesAnt: tasa(gAnt, key),
-            porProfesional: g30.prof[key] ?? {},
-          };
-        });
-
-        setServicios(mapped);
-      } catch {
-        // silently fail — component will show empty state
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [businessId]);
-
-  return { servicios, loading };
-}
-
-
-
-
-
-
 const PRIORITY_META: Record<
   RecommendationPriority,
   { label: string; emoji: string; chip: string }
@@ -962,44 +781,42 @@ const PRIORITY_META: Record<
 
 
 // ─────────────────────── Salud del negocio (Gerente IA) ───────────────────────
-const ESTADO_CHIP: Record<"parcial" | "insuficiente", { text: string; cls: string }> = {
-  parcial: { text: "Parcial", cls: "border-amber-300/30 bg-amber-300/10 text-amber-200" },
-  insuficiente: { text: "Datos insuficientes", cls: "border-white/15 bg-white/[0.05] text-white/55" },
-};
+const ICONO_INDICADOR = { rentabilidad: TrendingUp, retencion: Users, ocupacion: Gauge } as const;
+
+const tonoPuntos = (ratio: number) =>
+  ratio >= 0.7 ? { texto: "cj-verde", barra: "bg-emerald-400" } : ratio >= 0.4 ? { texto: "cj-amarillo", barra: "bg-amber-400" } : { texto: "cj-rojo", barra: "bg-rose-400" };
 
 function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
   const [open, setOpen] = React.useState(false);
   const ratio = ind.pts != null ? ind.pts / ind.max : 0;
-  const barra = ratio >= 0.7 ? "bg-emerald-400/80" : ratio >= 0.4 ? "bg-amber-300/80" : "bg-rose-400/80";
-  const chip = ind.state === "calculado" ? null : ESTADO_CHIP[ind.state];
+  const tono = tonoPuntos(ratio);
+  const Icon = ICONO_INDICADOR[ind.key];
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-white/[0.03]">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full px-3 py-2.5 text-left">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-base font-semibold text-white">{ind.label}</span>
-          <span className="shrink-0 text-sm tabular-nums text-white/85">
-            {ind.pts != null ? (
-              <>
-                {ind.pts} <span className="text-white/40">/ {ind.max}</span>
-              </>
-            ) : (
-              <span className="text-white/45">— / {ind.max}</span>
-            )}
+    <div className="cj-linea border-t">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full touch-manipulation items-start gap-3 py-3 text-left">
+        <Icon className="cj-violeta mt-0.5 size-5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="cj-texto text-[15px] font-semibold">{ind.label}</span>
+            <span className={cn("shrink-0 text-sm font-bold tabular-nums", ind.pts != null ? tono.texto : "cj-suave")}>
+              {ind.pts ?? "—"} / {ind.max}
+            </span>
           </span>
-        </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-          {ind.pts != null && <div className={cn("h-full rounded-full", barra)} style={{ width: `${Math.min(100, ratio * 100)}%` }} />}
-        </div>
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-sm text-white/65">
-          <span className="min-w-0 truncate">{ind.valueText}</span>
-          {chip && <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold", chip.cls)}>{chip.text}</span>}
-        </div>
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-violet-500/15">
+            {ind.pts != null && <span className={cn("block h-full rounded-full", tono.barra)} style={{ width: `${Math.min(100, ratio * 100)}%` }} />}
+          </span>
+          <span className="cj-suave mt-1 block text-[13px] leading-snug">
+            {ind.valueText}
+            {ind.state !== "calculado" && <b className="cj-amarillo"> · {ind.state === "parcial" ? "Parcial" : "Datos insuficientes"}</b>}
+          </span>
+        </span>
+        <ChevronDown className={cn("cj-suave mt-0.5 size-5 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="space-y-2 border-t border-white/[0.07] px-3 py-3 text-sm leading-relaxed text-white/75">
+        <div className="cj-suave space-y-2 pb-3 pl-8 text-sm leading-relaxed">
           {ind.datos.length > 0 && (
             <div>
-              <b className="text-white">Datos que se usaron:</b>
+              <b className="cj-texto">Datos que se usaron:</b>
               <ul className="mt-1 list-disc space-y-0.5 pl-4">
                 {ind.datos.map((d) => (
                   <li key={d}>{d}</li>
@@ -1008,11 +825,11 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
             </div>
           )}
           <p>
-            <b className="text-white">Puntos obtenidos:</b>{" "}
+            <b className="cj-texto">Puntos obtenidos:</b>{" "}
             {ind.pts != null ? `${ind.pts} de ${ind.max}${ind.evaluable < ind.max ? ` (se pudieron evaluar ${ind.evaluable})` : ""}` : "todavía no se puede evaluar"}
           </p>
           <p>
-            <b className="text-white">Máximo:</b> {ind.escala}
+            <b className="cj-texto">Máximo:</b> {ind.escala}
           </p>
         </div>
       )}
@@ -1023,124 +840,43 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
 function SaludSection({
   analytics,
   animatedHealth,
-  healthTone,
   healthHeadline,
 }: {
   analytics: AdvisorAnalytics;
   animatedHealth: number;
-  healthTone: { text: string; bar: string };
   healthHeadline: string;
 }) {
   const score = analytics.healthScore;
-  const tarjeta = `${TARJETA_CLIPPR} p-4`;
+  const tono = analytics.health == null ? "cj-suave" : analytics.health >= 65 ? "cj-verde" : analytics.health >= 50 ? "cj-amarillo" : "cj-rojo";
+  const largo = 2 * Math.PI * 84;
   return (
-    <div className={VENTANA_CLIPPR}>
-      <h2 className={cn(TITULO_CLIPPR, "relative mb-3 mt-1 text-center")}>Salud del negocio</h2>
-      {analytics.analysisNote && <p className="relative mb-3 px-2 text-xs leading-snug text-amber-200/80">{analytics.analysisNote}</p>}
-      <div className="relative grid gap-3 md:grid-cols-2">
-        <section className={tarjeta}>
-          <div className="mt-4 flex items-center gap-4">
-            <div className="relative grid shrink-0 place-items-center">
-              <svg width="118" height="118" viewBox="0 0 200 200" className="-rotate-90">
-                <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" />
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="84"
-                  fill="none"
-                  stroke="url(#healthGrad)"
-                  strokeWidth="16"
-                  strokeLinecap="round"
-                  strokeDasharray={`${2 * Math.PI * 84}`}
-                  strokeDashoffset={`${2 * Math.PI * 84 * (1 - animatedHealth / 100)}`}
-                  className="transition-all duration-700"
-                />
-                <defs>
-                  <linearGradient id="healthGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#4ade80" />
-                    <stop offset="100%" stopColor="#818cf8" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div className="absolute flex flex-col items-center">
-                <span className={cn("font-display text-4xl font-semibold leading-none tabular-nums", healthTone.text)}>
-                  {score?.total == null ? "—" : Math.round(score.total * (analytics.health ? animatedHealth / analytics.health : 1))}
-                </span>
-                <span className="mt-0.5 text-[11px] text-white/45">de {score?.partial ? score.available : 100}</span>
-              </div>
-            </div>
-            <div className="min-w-0">
-              <div className={cn("text-xl font-semibold leading-tight", healthTone.text)}>{healthHeadline}</div>
-              {analytics.health == null && (
-                <p className="mt-1 text-xs leading-relaxed text-white/60">Todavía no hay datos para calcular la salud del negocio.</p>
-              )}
-              {score?.requiereAtencion && (
-                <span className="mt-1 inline-block rounded-full border border-rose-300/30 bg-rose-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
-                  Requiere atención
-                </span>
-              )}
-            </div>
+    <section className="cj-tarjeta px-4 pt-4">
+      <h2 className="cj-texto text-lg font-bold">Salud del negocio</h2>
+      {analytics.analysisNote && <p className="cj-amarillo mt-1 text-[13px] leading-snug">{analytics.analysisNote}</p>}
+      <div className="flex items-center gap-4 py-4">
+        <div className="relative grid shrink-0 place-items-center">
+          <svg width="112" height="112" viewBox="0 0 200 200" className="-rotate-90">
+            <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(139,92,246,0.15)" strokeWidth="16" />
+            <circle cx="100" cy="100" r="84" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" strokeDasharray={largo} strokeDashoffset={largo * (1 - animatedHealth / 100)} className={tono} />
+          </svg>
+          <div className="absolute flex flex-col items-center">
+            <span className={cn("font-display text-4xl font-semibold leading-none tabular-nums", tono)}>{score?.total == null ? "—" : Math.round(score.total)}</span>
+            <span className="cj-suave mt-0.5 text-[11px]">de {score?.partial ? score.available : 100}</span>
           </div>
-          {score && score.partial && (
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-              {score.partial && (
-                <span className={cn("rounded-full border px-2.5 py-1 font-semibold", ESTADO_CHIP.parcial.cls)}>
-                  Resultado parcial: se pudieron evaluar {score.available} de 100 puntos
-                </span>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className={tarjeta}>
-          <div className="text-base font-semibold text-white">Cómo se arma el puntaje</div>
-          <div className="mt-3 space-y-2">
-            {score ? (
-              score.indicators.map((ind) => <IndicadorSalud key={ind.key} ind={ind} />)
-            ) : (
-              <p className="text-sm text-white/55">Todavía no hay datos para calcular la salud del negocio.</p>
-            )}
-          </div>
-        </section>
+        </div>
+        <div className="min-w-0">
+          <div className={cn("text-xl font-semibold leading-tight", tono)}>{healthHeadline}</div>
+          {score?.partial && <p className="cj-amarillo mt-1 text-[13px] leading-snug">Resultado parcial: se pudieron evaluar {score.available} de 100 puntos</p>}
+          {score?.requiereAtencion && <p className="cj-rojo mt-1 text-[13px] font-semibold">Requiere atención</p>}
+        </div>
       </div>
-    </div>
-  );
-}
-
-// Radiografía del equipo: solo lo que NO está ya en Salud, Radar o Análisis (clientes para recuperar, turnos vacíos).
-function RadiografiaSection({ analytics }: { analytics: AdvisorAnalytics }) {
-  // Lista simple: un dato por fila. Sin cancelaciones (ya están en el detalle de Ocupación) ni ocupación por profesional.
-  const items = analytics.radiografia.filter(
-    (i) => !["recuperar", "turnos-vacios", "prof-top", "prof-bottom", "cancelaciones"].includes(i.key),
-  );
-  const colorValor = (tone: string) =>
-    tone === "good" ? "text-emerald-300" : tone === "warn" ? "text-amber-300" : tone === "bad" ? "text-rose-300" : "text-white";
-  return (
-    <div className={VENTANA_CLIPPR}>
-      <h2 className={cn(TITULO_CLIPPR, "mb-2.5 px-1")}>Equipo, servicios y clientes</h2>
-      <div className={cn(TARJETA_CLIPPR, "divide-y divide-white/10 !p-0")}>
-        {items.map((item) => {
-          const Icon = RADIOGRAFIA_ICONS[item.key as keyof typeof RADIOGRAFIA_ICONS] ?? Activity;
-          return (
-            <div key={item.key} className="flex items-center gap-3 px-3.5 py-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.06] ring-1 ring-white/10">
-                <Icon className={cn("h-4 w-4", colorValor(item.tone))} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm text-white/60">{item.label}</div>
-                <div className={cn("break-words text-base font-bold leading-snug", colorValor(item.tone))}>{item.value}</div>
-                {item.detail && <div className="break-words text-sm font-semibold leading-snug text-white/70">{item.detail}</div>}
-              </div>
-            </div>
-          );
-        })}
-        {!analytics.hasAnyData && (
-          <p className="px-3.5 py-3 text-sm text-white/60">
-            Todavía no hay datos suficientes. A medida que se registren turnos y cobros, esto se completa solo.
-          </p>
-        )}
-      </div>
-    </div>
+      <h3 className="cj-texto pb-1 text-[15px] font-bold">Indicadores de salud</h3>
+      {score ? (
+        score.indicators.map((ind) => <IndicadorSalud key={ind.key} ind={ind} />)
+      ) : (
+        <p className="cj-suave pb-4 text-sm">Todavía no hay datos para calcular la salud del negocio.</p>
+      )}
+    </section>
   );
 }
 
@@ -1152,30 +888,24 @@ type GrowthManagerTabProps = {
   onMonthKeyChange: (k: string) => void;
   minMonthKey: string;
   animatedHealth: number;
-  healthTone: { text: string; bar: string };
   healthHeadline: string;
 };
 
-function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMonthKey, onMonthKeyChange, minMonthKey, animatedHealth, healthTone, healthHeadline }: GrowthManagerTabProps) {
+function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMonthKey, onMonthKeyChange, minMonthKey, animatedHealth, healthHeadline }: GrowthManagerTabProps) {
   // Diagnóstico: salud + radar arriba; clientes para recuperar y radiografía del equipo al final. Nada se repite con Análisis.
   const diagnostico = (
     <>
       <SaludSection
         analytics={analytics}
         animatedHealth={animatedHealth}
-        healthTone={healthTone}
         healthHeadline={healthHeadline}
       />
     </>
   );
   const detalleFinal = (
     <>
-      <RadiografiaSection analytics={analytics} />
-      <OcupacionMesCard
-        agendada={analytics.current?.agendadaPct ?? null}
-        atendida={analytics.current?.hasData ? analytics.current.occupancy : null}
-        franjas={analytics.current?.franjas}
-      />
+      <RadiografiaSection monthKey={selectedMonthKey} horarios={analytics.radiografia} />
+      <OcupacionMesCard ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null} />
       <ClientesPerdidosCard
         businessId={businessId}
         monthKey={selectedMonthKey}
@@ -1194,729 +924,17 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
   }
 
   return (
-    <div className="mt-6 space-y-8">
+    // El margen de abajo deja ver el final sin que lo tapen Clippi ni la barra inferior.
+    <div className="mt-5 space-y-6 pb-28">
       {diagnostico}
 
       {detalleFinal}
 
-      <button
-        type="button"
-        onClick={onOpenSimulador}
-        className="flex h-12 w-full items-center gap-3 rounded-full border border-violet-400/45 bg-[#08070f] px-4 text-left shadow-[0_0_0_1px_rgba(139,92,246,0.25),0_0_30px_-12px_rgba(139,92,246,0.7)] transition active:scale-[0.99] [background-image:radial-gradient(120%_120%_at_85%_0%,rgba(79,125,255,0.18),transparent_60%),radial-gradient(110%_120%_at_0%_100%,rgba(139,92,246,0.2),transparent_62%)]"
-      >
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-300/30">
-          <DollarSign className="h-4 w-4" />
-        </span>
-        <span className="flex-1 text-sm font-semibold text-white">Simulador de precios</span>
-        <ArrowRight className="h-4 w-4 text-white/60" />
+      <button type="button" onClick={onOpenSimulador} className="cj-tarjeta flex min-h-14 w-full touch-manipulation items-center gap-3 px-3.5 text-left active:scale-[0.99]">
+        <DollarSign className="cj-violeta size-5 shrink-0" />
+        <span className="cj-texto flex-1 text-[15px] font-semibold">Simulador de precios</span>
+        <ArrowRight className="cj-suave size-5" />
       </button>
     </div>
   );
-}
-
-// ══════════════════════════════════════════════════════════════════════════
-//  LABORATORIO DE DECISIONES — 7 simuladores para barberías y peluquerías.
-//  Reemplaza la experiencia de "Simuladores". Cálculos deterministas e
-//  instantáneos con datos reales donde existen (servicios, clientes, agenda,
-//  horarios) + supuestos claros y editables. No toca el resto de la app.
-// ══════════════════════════════════════════════════════════════════════════
-
-const LAB_PRODUCT_MARGIN = 0.55; // los productos suelen dejar más margen
-
-type LabBucket = { count: number; value: number; ticket: number };
-
-type LabData = {
-  loading: boolean;
-  avgTicket: number;
-  monthlyClients: number;
-  monthlyVisits: number;
-  avgTurnosPerDay: number;
-  openDaysPerWeek: number;
-  sundayOpen: boolean;
-  inactivos: number;
-  inactivosValue: number;
-  services: ServicioReal[];
-  // ── señales nuevas (Gerente IA) ──
-  openHour: number; // hora real de apertura (de la agenda efectiva)
-  closeHour: number; // hora real de cierre
-  inact46: LabBucket; // inactivos 46–75 días
-  lost76: LabBucket; // perdidos 76+ días
-  avgFrequencyDays: number; // frecuencia promedio de visita
-  segActivos: number;
-  segVip: number;
-  segNuevos: number;
-  productBuyerPct: number | null; // % real de clientes que compran productos
-  productAvgPrice: number; // precio promedio real de productos del catálogo
-  sellsProducts: boolean;
-  payingClients: number;
-  // Datos crudos por cliente para el simulador de Publicidad (agrupa/filtra por
-  // su propio rango de fechas, no por el período fijo del resto de LabData).
-  clients: {
-    acquisitionSource: string | null;
-    acquisitionSourceCustom: string | null;
-    acquisitionCapturedAt: string | null;
-    spent: number;
-    visits: number;
-  }[];
-};
-
-const LAB_DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-
-// Estados que cuentan como turno efectivamente realizado (espejo del motor).
-const DONE_STATUSES = ["completed", "charged"];
-
-// Metadata visual por nivel de recomendación de LabPrecios (score → estilo).
-const nivelMeta = {
-  recomendado: {
-    emoji: "✅",
-    label: "Recomendado",
-    cls: "border-emerald-400/30 bg-emerald-400/[0.14]",
-    titleCls: "text-emerald-300",
-    dot: "bg-emerald-400",
-    icon: CheckCircle2,
-  },
-  progresivo: {
-    emoji: "🟦",
-    label: "Aplicar progresivamente",
-    cls: "border-cyan-400/30 bg-cyan-400/[0.08]",
-    titleCls: "text-cyan-300",
-    dot: "bg-cyan-400",
-    icon: TrendingUp,
-  },
-  evaluar: {
-    emoji: "🟡",
-    label: "Evaluar con cuidado",
-    cls: "border-amber-400/30 bg-amber-400/[0.08]",
-    titleCls: "text-amber-300",
-    dot: "bg-amber-400",
-    icon: CircleHelp,
-  },
-  no_recomendado: {
-    emoji: "🔴",
-    label: "No recomendado todavía",
-    cls: "border-rose-400/30 bg-rose-400/[0.08]",
-    titleCls: "text-rose-300",
-    dot: "bg-rose-400",
-    icon: AlertTriangle,
-  },
-  alto_riesgo: {
-    emoji: "⚠️",
-    label: "Alto riesgo",
-    cls: "border-orange-400/30 bg-orange-400/[0.08]",
-    titleCls: "text-orange-300",
-    dot: "bg-orange-400",
-    icon: AlertTriangle,
-  },
-};
-
-function useLabData(
-  businessId: string | null | undefined,
-  fallbackTicket: number,
-  fallbackClients: number,
-): LabData {
-  const clientsQuery = useClientsData(businessId ?? null, { staleTime: 60_000 });
-  const { servicios, loading: loadingServices } = useServicesData(businessId);
-  const [appts, setAppts] = React.useState<
-    { starts_at: string; status: string; client_id: string | null }[]
-  >([]);
-  const [openDays, setOpenDays] = React.useState<boolean[]>([
-    false,
-    true,
-    true,
-    true,
-    true,
-    true,
-    false,
-  ]);
-  const [productAvgPrice, setProductAvgPrice] = React.useState(0);
-  const [sellsProducts, setSellsProducts] = React.useState(false);
-  const [payBuyerPct, setPayBuyerPct] = React.useState<number | null>(null);
-  const [payingClients, setPayingClients] = React.useState(0);
-  const [loadingExtra, setLoadingExtra] = React.useState(true);
-
-  React.useEffect(() => {
-    if (!businessId) {
-      setLoadingExtra(false);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      setLoadingExtra(true);
-      const since = new Date();
-      since.setDate(since.getDate() - 30);
-      const since90 = new Date();
-      since90.setDate(since90.getDate() - 90);
-      try {
-        const [apptRes, settRes, prodRes, payRes] = await Promise.all([
-          supabase
-            .from("appointments")
-            .select("starts_at,status,client_id")
-            .eq("business_id", businessId)
-            .gte("starts_at", since.toISOString()),
-          supabase
-            .from("business_settings")
-            .select("schedule")
-            .eq("business_id", businessId)
-            .maybeSingle(),
-          // Productos reales del catálogo (duration_min IS NULL → producto)
-          supabase
-            .from("price_catalog")
-            .select("name,price")
-            .eq("business_id", businessId)
-            .eq("active", true)
-            .is("duration_min", null),
-          // Ventas reales para medir cuántos clientes compran productos
-          supabase
-            .from("payments")
-            .select("client_id,service_name,items,paid_at")
-            .eq("business_id", businessId)
-            .gte("paid_at", since90.toISOString()),
-        ]);
-        if (cancelled) return;
-        setAppts(
-          apptRes.error
-            ? []
-            : ((apptRes.data ?? []) as {
-                starts_at: string;
-                status: string;
-                client_id: string | null;
-              }[]),
-        );
-        const schedule = (
-          settRes.data as { schedule?: Record<string, { enabled?: boolean }> } | null
-        )?.schedule;
-        if (schedule && typeof schedule === "object") {
-          setOpenDays(LAB_DAY_KEYS.map((k) => schedule[k]?.enabled !== false && !!schedule[k]));
-        }
-
-        // ── Productos del catálogo ──
-        const prods = (prodRes.error ? [] : (prodRes.data ?? [])) as {
-          name: string | null;
-          price: number | null;
-        }[];
-        const productNames = new Set(
-          prods.map((p) => (p.name ?? "").trim().toLowerCase()).filter(Boolean),
-        );
-        if (!cancelled) {
-          setSellsProducts(productNames.size > 0);
-          setProductAvgPrice(
-            prods.length > 0
-              ? Math.round(prods.reduce((s, p) => s + Number(p.price ?? 0), 0) / prods.length)
-              : 0,
-          );
-        }
-
-        // ── % real de clientes que compran productos ──
-        if (!payRes.error && productNames.size > 0) {
-          const pays = (payRes.data ?? []) as {
-            client_id: string | null;
-            service_name: string | null;
-            items: unknown;
-            paid_at: string | null;
-          }[];
-          const buyers = new Set<string>();
-          const payers = new Set<string>();
-          for (const p of pays) {
-            const cid = p.client_id;
-            if (cid) payers.add(cid);
-            // Nombres de líneas: items jsonb si existe, sino service_name de la fila
-            const lineNames: string[] = [];
-            if (Array.isArray(p.items)) {
-              for (const it of p.items as Record<string, unknown>[]) {
-                const nm = (it?.service_name ?? it?.name ?? "") as string;
-                if (nm) lineNames.push(nm.trim().toLowerCase());
-              }
-            }
-            if (lineNames.length === 0 && p.service_name) {
-              lineNames.push(p.service_name.trim().toLowerCase());
-            }
-            if (cid && lineNames.some((n) => productNames.has(n))) buyers.add(cid);
-          }
-          if (!cancelled) {
-            setPayingClients(payers.size);
-            setPayBuyerPct(
-              payers.size > 0 ? Math.round((buyers.size / payers.size) * 100) : 0,
-            );
-          }
-        } else if (!cancelled) {
-          setPayBuyerPct(null);
-        }
-      } catch {
-        /* degradar con elegancia */
-      } finally {
-        if (!cancelled) setLoadingExtra(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [businessId]);
-
-  const clients = clientsQuery.data ?? [];
-  const totalVisits = clients.reduce((s, c) => s + c.visits, 0);
-  const totalSpent = clients.reduce((s, c) => s + c.spent, 0);
-  const svcAvg =
-    servicios.length > 0
-      ? Math.round(servicios.reduce((s, x) => s + x.precio, 0) / servicios.length)
-      : 0;
-  const avgTicket =
-    totalVisits > 0 ? Math.round(totalSpent / totalVisits) : svcAvg || fallbackTicket;
-
-  const done = appts.filter((a) => DONE_STATUSES.includes(a.status));
-  const monthlyVisits = done.length || Math.round(fallbackClients * 1.5);
-  const monthlyClients =
-    new Set(done.map((a) => a.client_id).filter(Boolean)).size || fallbackClients;
-
-  const inactivosList = clients.filter(
-    (c) => c.visits >= 1 && (c.lastVisitDays ?? 0) >= 45 && (c.lastVisitDays ?? 0) < 180,
-  );
-  const inactivos = inactivosList.length;
-  const inactivosValue = inactivosList.reduce(
-    (s, c) => s + (c.visits > 0 ? Math.round(c.spent / c.visits) : avgTicket),
-    0,
-  );
-
-  // ── Buckets de recuperación: inactivos (46–75 d) vs perdidos (76+ d) ──
-  const clientTicket = (c: Client) =>
-    c.visits > 0 ? Math.round(c.spent / c.visits) : avgTicket;
-  const buildBucket = (pred: (c: Client) => boolean): LabBucket => {
-    const list = clients.filter((c) => c.visits >= 1 && pred(c));
-    const value = list.reduce((s, c) => s + clientTicket(c), 0);
-    return {
-      count: list.length,
-      value,
-      ticket: list.length > 0 ? Math.round(value / list.length) : avgTicket,
-    };
-  };
-  const inact46 = buildBucket(
-    (c) => (c.lastVisitDays ?? 0) >= 46 && (c.lastVisitDays ?? 0) <= 75,
-  );
-  const lost76 = buildBucket((c) => (c.lastVisitDays ?? 0) >= 76);
-
-  // ── Frecuencia promedio de visita (días entre cortes) ──
-  const visitsPerClientMonth = monthlyClients > 0 ? monthlyVisits / monthlyClients : 0;
-  const avgFrequencyDays =
-    visitsPerClientMonth > 0 ? Math.max(5, Math.round(30 / visitsPerClientMonth)) : 30;
-
-  // ── Segmentos para oportunidad de productos ──
-  const segActivos = clients.filter((c) => c.visits >= 1 && (c.lastVisitDays ?? 999) <= 30).length;
-  const segNuevos = clients.filter((c) => c.visits <= 1).length;
-  const spents = clients.map((c) => c.spent).sort((a, b) => b - a);
-  const vipThreshold = spents.length > 0 ? spents[Math.floor(spents.length * 0.2)] ?? 0 : 0;
-  const segVip = clients.filter((c) => c.visits >= 2 && c.spent >= vipThreshold && c.spent > 0).length;
-
-  // ── Hora real de apertura/cierre desde la agenda efectiva ──
-  const hoursDone = done
-    .map((a) => new Date(a.starts_at).getHours())
-    .filter((h) => Number.isFinite(h));
-  const openHour = hoursDone.length > 0 ? Math.min(...hoursDone) : 9;
-  const closeHour = hoursDone.length > 0 ? Math.max(...hoursDone) + 1 : 20;
-
-  const openDaysPerWeek = openDays.filter(Boolean).length || 6;
-  const sundayOpen = openDays[0] === true;
-  const avgTurnosPerDay = Math.max(1, Math.round(monthlyVisits / (openDaysPerWeek * 4.3)));
-
-  return {
-    loading: clientsQuery.isLoading || loadingServices || loadingExtra,
-    avgTicket,
-    monthlyClients,
-    monthlyVisits,
-    avgTurnosPerDay,
-    openDaysPerWeek,
-    sundayOpen,
-    inactivos,
-    inactivosValue,
-    services: servicios,
-    openHour,
-    closeHour,
-    inact46,
-    lost76,
-    avgFrequencyDays,
-    segActivos,
-    segVip,
-    segNuevos,
-    productBuyerPct: payBuyerPct,
-    productAvgPrice: productAvgPrice || Math.round(avgTicket * 0.45),
-    sellsProducts,
-    payingClients,
-    clients: clients.map((c) => ({
-      acquisitionSource: c.acquisitionSource ?? null,
-      acquisitionSourceCustom: c.acquisitionSourceCustom ?? null,
-      acquisitionCapturedAt: c.acquisitionCapturedAt ?? null,
-      spent: c.spent,
-      visits: c.visits,
-    })),
-  };
-}
-
-// ── Bloques visuales compartidos ───────────────────────────────────────────
-
-
-
-
-
-// ── Señales del simulador (compartidas) ─────────────────────────────
-
-type LabSignal = { label: string; value: React.ReactNode; tone?: "neutral" | "alert" | "good" };
-
-function LabSignals({ items }: { items: LabSignal[] }) {
-  const toneCls: Record<string, string> = {
-    neutral: "text-white/90",
-    alert: "text-rose-200",
-    good: "text-emerald-200",
-  };
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map((it, i) => (
-        <div key={i} className="rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5">
-          <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">
-            {it.label}
-          </div>
-          <div className={cn("mt-1 text-lg font-extrabold leading-none tabular-nums", toneCls[it.tone ?? "neutral"])}>
-            {it.value}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ── Simuladores ────────────────────────────────────────────────────────────
-
-
-// ── SUBIR PRECIOS ──────────────────────────────────────────────────────────
-function LabPrecios({
-  data,
-  ocupacionLocal,
-  cargaProfesionales,
-  seFueronPorPrecio,
-}: {
-  data: LabData;
-  ocupacionLocal: number | null;
-  cargaProfesionales: Array<{ id: string; used: number; capacity: number }>;
-  seFueronPorPrecio: Record<string, number>;
-}) {
-  const services = data.services.length > 0 ? data.services : [];
-  const [svcId, setSvcId] = React.useState<string | null>(null);
-  const svc = services.find((s) => s.id === svcId) ?? services[0] ?? null;
-  const [aumento, setAumento] = React.useState(1000);
-
-  if (data.loading) return <LabSkeleton />;
-  if (services.length === 0) {
-    return (
-      <LabEmpty text="Todavía no hay servicios cargados con precio. Cargá tus servicios (Corte, Corte + Barba, Color…) en Configuración para simular aumentos reales." />
-    );
-  }
-
-  const precioActual = svc?.precio ?? 0;
-  const mensual = svc?.mensual ?? 0;
-  // Ocupación de quienes hacen ESTE servicio: la ocupación atendida de cada profesional, ponderada por cuánto lo vende
-  // (lo que limita al servicio es el lugar que tienen ellos, no el del local entero). Sin ventas por profesional, se
-  // usa la del local.
-  let sumaPeso = 0;
-  let sumaOcup = 0;
-  for (const [empId, ventasEmp] of Object.entries(svc?.porProfesional ?? {})) {
-    const c = cargaProfesionales.find((x) => x.id === empId);
-    if (!c || c.capacity <= 0) continue;
-    sumaPeso += ventasEmp;
-    sumaOcup += ventasEmp * Math.min(100, (c.used / c.capacity) * 100);
-  }
-  const ocupacionAtendida = sumaPeso > 0 ? Math.round(sumaOcup / sumaPeso) : ocupacionLocal;
-  const r = simularPrecio({
-    precioActual,
-    aumento,
-    ventas30: mensual,
-    comision: svc?.comision ?? null,
-    ocupacionAtendida,
-    seFueronPorPrecio: seFueronPorPrecio[(svc?.nombre ?? "").toLowerCase().trim()] ?? 0,
-  });
-  const { precioNuevo, pctAumento: pct, facturacionAdicional: facturacion, gananciaAdicional: utilidad, puntoEquilibrio: perdibles } = r;
-  const riesgoLabel = r.riesgo;
-  const sinAumento = r.riesgo === "Sin aumento";
-  const riesgoChip =
-    sinAumento ? "border-white/15 bg-white/[0.05] text-white/60" : r.riesgo === "Alto" ? "border-rose-300/35 bg-rose-400/10 text-rose-200" : r.riesgo === "Medio" ? "border-amber-300/35 bg-amber-300/10 text-amber-200" : "border-emerald-300/35 bg-emerald-400/10 text-emerald-200";
-  const nivel: keyof typeof nivelMeta =
-    r.riesgo === "Alto" ? "alto_riesgo" : r.riesgo === "Medio" ? (pct <= 12 ? "evaluar" : "progresivo") : "recomendado";
-  const verdict = sinAumento
-    ? "Elegí un aumento para ver cuánto podrías ganar y qué riesgo tendría."
-    : mensual === 0
-      ? `No hay ventas de ${svc?.nombre} en los últimos 30 días: la estimación no es confiable.`
-      : r.riesgo === "Alto"
-        ? `Un ${pct.toFixed(0)}% de aumento es mucho de una vez. Mejor un aumento menor o en dos etapas.`
-        : perdibles > 0
-          ? `Con ${mensual} ventas al mes, el aumento sigue conviniendo si no se pierden más de ${perdibles}.`
-          : `Con ${mensual} ${mensual === 1 ? "venta" : "ventas"} al mes, si se va un solo cliente el aumento ya no conviene.`;
-
-  // Proyección del próximo mes con las mismas ventas del MES ANTERIOR completo. Si ese mes fue diciembre (alta demanda),
-  // no se compara.
-  const mesAnteriorKey = shiftMonth(cajaDateKeyBA().slice(0, 7), -1);
-  const baseValida = mesBaseValido(mesAnteriorKey);
-  const proyeccion =
-    baseValida && (svc?.ventasMesAnt ?? 0) > 0
-      ? proyectarMes({ precioActual, aumento, ventasBase: svc?.ventasMesAnt ?? 0, comision: svc?.comisionMesAnt ?? null })
-      : null;
-  const maxAumento = Math.max(5000, Math.round(precioActual));
-  const meta = nivelMeta[nivel];
-  const VeredictoIcon = meta.icon;
-
-  const sinVentas = mensual === 0;
-  return (
-    <div className="space-y-3">
-      {/* 1. Simular: servicio, aumento y precio nuevo */}
-      <div className={TARJETA_CLIPPR}>
-        <span className="block text-sm font-semibold text-white/70">Servicio</span>
-        <SelectorServicio
-          opciones={services.map((x) => ({ id: x.id, nombre: x.nombre }))}
-          valor={svc?.id ?? ""}
-          onChange={setSvcId}
-        />
-
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <span className="text-sm font-semibold text-white/70">Aumento</span>
-          <span className="text-right leading-none">
-            <span className="text-3xl font-extrabold text-cyan-200">+{fmtAR(aumento)}</span>
-            <span className="ml-2 text-base font-bold text-cyan-100/80">{pct.toFixed(1).replace(".", ",")}%</span>
-          </span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={maxAumento}
-          step={100}
-          value={aumento}
-          onChange={(e) => setAumento(Number(e.target.value))}
-          aria-label="Aumento de precio"
-          className="mt-3 h-2 w-full accent-cyan-400"
-        />
-
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10">
-          <div>
-            <div className="text-sm text-white/60">Precio actual</div>
-            <div className="text-xl font-bold tabular-nums text-white">{fmtAR(precioActual)}</div>
-          </div>
-          <ArrowRight className="h-5 w-5 shrink-0 text-white/40" />
-          <div className="text-right">
-            <div className="text-sm text-emerald-100/70">Precio nuevo</div>
-            <div className="text-xl font-bold tabular-nums text-emerald-300">{fmtAR(precioNuevo)}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Resultado: lo que ganás por mes y el riesgo */}
-      <div className={cn(TARJETA_CLIPPR, "border-cyan-300/25 shadow-[0_0_40px_-18px_rgba(34,211,238,0.6)]")}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-base font-semibold text-white">Resultado</span>
-          <span className={cn("rounded-full border px-3 py-1 text-sm font-bold", riesgoChip)}>{sinAumento ? "Sin aumento" : `Riesgo ${riesgoLabel.toLowerCase()}`}</span>
-        </div>
-        <div className="mt-3 text-sm text-white/60">Facturás de más por mes</div>
-        <div className="text-4xl font-extrabold tabular-nums leading-tight text-cyan-200">+{fmtAR(facturacion)}</div>
-        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-white/10 pt-3">
-          <span className="text-sm text-white/60">Te queda de ganancia</span>
-          <span className="text-xl font-bold tabular-nums text-emerald-300">+{fmtAR(utilidad)}</span>
-        </div>
-      </div>
-
-      {/* 3. Próximo mes: qué pasa si se van clientes */}
-      <div className={TARJETA_CLIPPR}>
-        <div className="text-base font-semibold text-white">Si se van clientes</div>
-        {!baseValida ? (
-          <p className="mt-2 text-sm leading-relaxed text-white/60">No se compara contra diciembre: es un mes de alta demanda.</p>
-        ) : proyeccion == null ? (
-          <p className="mt-2 text-sm leading-relaxed text-white/60">
-            No hay ventas de {svc?.nombre} en {monthLabelES(mesAnteriorKey)} para proyectar.
-          </p>
-        ) : (
-          <>
-            <p className="mt-1 text-sm text-white/55">Con las {proyeccion.sinAumento.ventas} ventas de {monthLabelES(mesAnteriorKey)}, contra no subir.</p>
-            <div className="mt-3 space-y-2">
-              {proyeccion.escenarios.map((e) => (
-                <div key={e.perdidaVentas} className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10">
-                  <span className="text-sm font-semibold text-white">
-                    {e.perdidaVentas === 0
-                      ? "Nadie se va"
-                      : e.enClientes
-                        ? e.perdidaVentas === 1
-                          ? "Se va 1 cliente"
-                          : `Se van ${e.perdidaVentas} clientes`
-                        : `Se va el ${e.perdidaPct}% (${e.perdidaVentas})`}
-                  </span>
-                  <span className="text-right">
-                    <span className={cn("block text-lg font-bold tabular-nums", e.difFacturacion >= 0 ? "text-emerald-300" : "text-rose-300")}>
-                      {e.difFacturacion >= 0 ? "+" : "-"}
-                      {fmtAR(Math.abs(e.difFacturacion))}
-                    </span>
-                    <span className={cn("block text-sm tabular-nums", e.difGanancia >= 0 ? "text-emerald-200/80" : "text-rose-200/80")}>
-                      ganancia {e.difGanancia >= 0 ? "+" : "-"}
-                      {fmtAR(Math.abs(e.difGanancia))}
-                    </span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* 4. Veredicto breve */}
-      <div className={cn("rounded-2xl border px-4 py-3.5", meta.cls)}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-base font-semibold text-white">
-            <VeredictoIcon className={cn("h-5 w-5", meta.titleCls)} /> Veredicto
-          </span>
-          <span className={cn("rounded-full bg-white/10 px-3 py-1 text-sm font-bold", meta.titleCls)}>{meta.label}</span>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-white/85">{verdict}</p>
-      </div>
-    </div>
-  );
-}
-
-// ── RECUPERAR CLIENTES ─────────────────────────────────────────────────────
-
-// ── VENTA DE PRODUCTOS ─────────────────────────────────────────────────────
-const PRODUCT_TARGETS = [6, 10, 15, 20, 25];
-
-
-// ── FIDELIZACIÓN ───────────────────────────────────────────────────────────
-
-function LabSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
-      ))}
-    </div>
-  );
-}
-
-function LabEmpty({ text }: { text: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center text-sm text-white/60">
-      {text}
-    </div>
-  );
-}
-
-// Desplegable de servicios en estilo Clippr (el nativo del celular abre una ventana blanca que no combina).
-function SelectorServicio({
-  opciones,
-  valor,
-  onChange,
-}: {
-  opciones: Array<{ id: string; nombre: string }>;
-  valor: string;
-  onChange: (id: string) => void;
-}) {
-  const [abierto, setAbierto] = React.useState(false);
-  const actual = opciones.find((o) => o.id === valor) ?? opciones[0];
-  return (
-    <div className="relative mt-1.5">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={abierto}
-        onClick={() => setAbierto((v) => !v)}
-        className="flex h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-xl border border-violet-300/30 bg-white/[0.05] px-3 text-left text-sm font-semibold text-white"
-      >
-        <span className="truncate">{actual?.nombre ?? "—"}</span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-white/60 transition-transform", abierto && "rotate-180")} />
-      </button>
-      {abierto && (
-        <>
-          <div className="fixed inset-0 z-40" aria-hidden onClick={() => setAbierto(false)} />
-          <ul
-            role="listbox"
-            className="absolute left-0 right-0 top-12 z-50 max-h-64 overflow-y-auto rounded-2xl border border-violet-400/45 bg-[#08070f] p-1.5 shadow-[0_0_0_1px_rgba(139,92,246,0.3),0_24px_60px_-12px_rgba(0,0,0,0.9),0_0_40px_-14px_rgba(139,92,246,0.6)] [background-image:radial-gradient(120%_60%_at_85%_0%,rgba(79,125,255,0.18),transparent_60%),radial-gradient(110%_60%_at_0%_100%,rgba(139,92,246,0.2),transparent_62%)]"
-          >
-            {opciones.map((o) => {
-              const activo = o.id === (actual?.id ?? "");
-              return (
-                <li key={o.id} role="option" aria-selected={activo}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange(o.id);
-                      setAbierto(false);
-                    }}
-                    className={cn(
-                      "flex min-h-11 w-full touch-manipulation items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold",
-                      activo ? "bg-violet-500/20 text-white" : "text-white/75",
-                    )}
-                  >
-                    <CheckCircle2 className={cn("h-4 w-4 shrink-0", activo ? "text-emerald-300" : "text-transparent")} />
-                    <span className="min-w-0">{o.nombre}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
-
-function SimuladorPrecios({
-  businessId,
-  ticket,
-  clientes,
-  ocupacionAtendida,
-  cargaProfesionales,
-  onBack,
-}: {
-  businessId: string | null | undefined;
-  ticket: number;
-  clientes: number;
-  ocupacionAtendida: number | null;
-  cargaProfesionales: Array<{ id: string; used: number; capacity: number }>;
-  onBack: () => void;
-}) {
-  const data = useLabData(businessId, ticket, clientes);
-  // Clientes que se fueron por el precio en los últimos 30 días, por servicio (botón "Se fue" de la Agenda). Los registros
-  // sin servicio (anteriores a esa pregunta) no se cuentan contra ninguno.
-  const [seFueronPorPrecio, setSeFueronPorPrecio] = React.useState<Record<string, number>>({});
-  React.useEffect(() => {
-    if (!businessId) return;
-    let cancelled = false;
-    void ((supabase.from("clientes_no_atendidos" as any) as any)
-      .select("servicio")
-      .eq("business_id", businessId)
-      .eq("preferencia", "precio")
-      .gte("occurred_at", new Date(Date.now() - 30 * 86_400_000).toISOString()) as PromiseLike<{ data: Array<{ servicio: string | null }> | null; error: unknown }>).then(({ data: filas, error }) => {
-      if (cancelled || error) return;
-      const cuenta: Record<string, number> = {};
-      for (const f of filas ?? []) {
-        const k = (f.servicio ?? "").toLowerCase().trim();
-        if (k) cuenta[k] = (cuenta[k] ?? 0) + 1;
-      }
-      setSeFueronPorPrecio(cuenta);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [businessId]);
-  return (
-    <div className="space-y-3 pb-28">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-4 text-sm font-semibold text-white/80 transition hover:text-white"
-      >
-        <ChevronLeft className="h-4 w-4" /> Volver
-      </button>
-      <div className={VENTANA_CLIPPR}>
-        <div className="mb-3 flex items-center gap-2 px-1">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-300/30">
-            <DollarSign className="h-4 w-4" />
-          </span>
-          <h2 className={TITULO_CLIPPR}>Simulador de precios</h2>
-        </div>
-        <LabPrecios data={data} ocupacionLocal={ocupacionAtendida} cargaProfesionales={cargaProfesionales} seFueronPorPrecio={seFueronPorPrecio} />
-      </div>
-    </div>
-  );
-}
-
-function fmtDemandARS(n: number): string {
-  return `$${Math.round(n).toLocaleString("es-AR")}`;
 }
