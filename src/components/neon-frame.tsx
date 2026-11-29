@@ -22,12 +22,12 @@ export function NeonFrame({
 }) {
   const [c1, c2, c3] = colors;
   const spin =
-    mode === "loop" ? "neonSpin 2.8s linear infinite" : mode === "intro" ? "neonSpinOnce 2.6s cubic-bezier(.2,.7,.2,1) 1 forwards" : "none";
+    mode === "loop" ? "neonSpin 2.8s linear infinite" : mode === "intro" ? "neonSpinOnce 1.6s cubic-bezier(.2,.7,.2,1) 1 forwards" : "none";
   const glow =
-    mode === "loop" ? "neonGlowLoop 2.2s ease-in-out infinite" : mode === "intro" ? "neonGlowIntro 2.6s ease-out 1 forwards" : "none";
+    mode === "loop" ? "neonGlowLoop 2.2s ease-in-out infinite" : mode === "intro" ? "neonGlowIntro 1.6s ease-out 1 forwards" : "none";
   return (
     <div
-      className={cn("relative rounded-[1.7rem] p-[3px] sm:rounded-[1.9rem]", className)}
+      className={cn("neon-marco relative rounded-[1.7rem] p-[3px] sm:rounded-[1.9rem]", className)}
       style={
         plain
           ? { background: "rgba(255,255,255,0.18)" }
@@ -43,7 +43,7 @@ export function NeonFrame({
         @keyframes neonSpinOnce { from { transform: rotate(0deg); } to { transform: rotate(720deg); } }
         @keyframes neonGlowLoop { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
         @keyframes neonGlowIntro { 0% { filter: brightness(1.6); } 100% { filter: brightness(1); } }
-        @media (prefers-reduced-motion: reduce) { .neon-spin { animation: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .neon-spin, .neon-marco { animation: none !important; } }
       `}</style>
       {!plain && mode !== "static" && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">

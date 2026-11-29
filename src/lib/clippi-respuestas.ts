@@ -160,7 +160,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("portada", "Cambiar portada y logo", ["como cambio la foto de portada", "subir el logo", "cambiar el banner", "foto del local en la pagina"],
     "En Configuración → Página de reservas tocá la portada o la foto de perfil para cambiarlas; arrastrá en la vista previa para encuadrar. Es el mismo banner que ves en Inicio.", config("branding", "Ir a Página de reservas")),
   t("diseno", "Colores y diseño de la página", ["cambiar los colores de mi web", "poner neon", "efectos de entrada", "tipo de letra de la pagina", "fondo blanco en la pagina"],
-    "En Configuración → Página de reservas → Diseño elegís apariencia, color principal, estilo de fondo, iluminación, decoración y tipografía. Los efectos de entrada están en Efectos.", config("branding", "Ir a Página de reservas")),
+    "En Configuración → Página de reservas → Diseño elegís apariencia, color principal, estilo de fondo, iluminación, decoración y tipografía. La animación de entrada está en Efectos.", config("branding", "Ir a Página de reservas")),
   t("url", "Cambiar nombre o dirección web", ["cambiar el nombre del negocio", "cambiar la url publica", "cambiar el link de la pagina"],
     "En Configuración → Página de reservas → Información del negocio editás el nombre y el enlace de reservas.", config("branding", "Ir a Página de reservas")),
   t("anuncio", "Publicar un anuncio", ["como escribo un anuncio", "avisar algo en mi pagina", "mensaje arriba del logo", "borrar el anuncio"],

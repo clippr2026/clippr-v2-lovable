@@ -9,7 +9,7 @@ export type EntryEffectKey =
 
 export const ENTRY_EFFECTS: { key: Exclude<EntryEffectKey, "none">; label: string }[] = [
   { key: "neon", label: "Neón" },
-  { key: "fade", label: "Aparecer suave" },
+  { key: "fade", label: "Aparición suave" },
   { key: "zoom", label: "Zoom" },
   { key: "pulso", label: "Pulso de luz" },
   { key: "deslizar", label: "Deslizar" },
@@ -24,6 +24,19 @@ export const ENTRY_EFFECTS: { key: Exclude<EntryEffectKey, "none">; label: strin
   { key: "vibrar", label: "Vibrar" },
   { key: "oscilar", label: "Oscilar" },
 ];
+
+// Los que se pueden elegir hoy, en el orden de la pantalla. El resto sigue funcionando
+// para el negocio que ya lo tenía, hasta que elija otro.
+const VIGENTES: EntryEffectKey[] = ["none", "fade", "zoom", "deslizar", "enfoque", "pulso", "neon", "flotar", "cortina"];
+
+export function efectoLabel(key: EntryEffectKey): string {
+  return ENTRY_EFFECTS.find((e) => e.key === key)?.label ?? "Sin efecto";
+}
+
+/** Tarjetas a mostrar: las vigentes y, si el negocio tenía una retirada, también esa. */
+export function efectosElegibles(...enUso: EntryEffectKey[]): EntryEffectKey[] {
+  return [...VIGENTES, ...Array.from(new Set(enUso)).filter((k) => !VIGENTES.includes(k))];
+}
 
 const EFFECT_KEYS = new Set<string>(["none", ...ENTRY_EFFECTS.map((e) => e.key)]);
 
@@ -70,27 +83,27 @@ export function avatarFxStyle(effect: EntryEffectKey, play: boolean): React.CSSP
   if (!play) return {};
   switch (effect) {
     case "fade":
-      return { animation: "fxFadeUp 1.1s ease-out both" };
+      return { animation: "fxFadeUp .7s ease-out both" };
     case "zoom":
-      return { animation: "fxPop .9s cubic-bezier(.2,.8,.2,1.2) both" };
+      return { animation: "fxPop .65s cubic-bezier(.2,.8,.2,1.2) both" };
     case "pulso":
-      return { animation: "fxHeart 1.1s ease-in-out 3" };
+      return { animation: "fxHeart .75s ease-in-out 2" };
     case "deslizar":
-      return { animation: "fxSlideUp .9s cubic-bezier(.2,.8,.2,1) both" };
+      return { animation: "fxSlideUp .65s cubic-bezier(.2,.8,.2,1) both" };
     case "rebote":
       return { animation: "fxBounce 1.1s ease-out both" };
     case "giro":
       return { animation: "fxSpin 1s cubic-bezier(.2,.8,.2,1) both" };
     case "enfoque":
-      return { animation: "fxBlur 1.3s ease-out both" };
+      return { animation: "fxBlur .75s ease-out both" };
     case "destello":
       return { animation: "fxFlash 1.3s ease-out both" };
     case "flotar":
-      return { animation: "fxFloat 2s ease-in-out 2" };
+      return { animation: "fxFloat 1.3s ease-in-out 1" };
     case "elastico":
       return { animation: "fxElastic 1.2s ease-out both" };
     case "cortina":
-      return { animation: "fxFade 1.2s ease-out .3s both" };
+      return { animation: "fxFade .7s ease-out .15s both" };
     case "revelar":
       return { animation: "fxReveal 1.1s ease-out both" };
     case "brillo":
@@ -105,12 +118,12 @@ export function avatarFxStyle(effect: EntryEffectKey, play: boolean): React.CSSP
 }
 export function coverFxStyle(effect: EntryEffectKey, play: boolean): React.CSSProperties {
   if (!play) return {};
-  if (effect === "fade") return { animation: "fxFade 1.3s ease-out both" };
-  if (effect === "zoom") return { animation: "fxCoverZoom 2s cubic-bezier(.2,.7,.2,1) both" };
-  if (effect === "deslizar") return { animation: "fxSlideDown .9s cubic-bezier(.2,.8,.2,1) both" };
-  if (effect === "enfoque") return { animation: "fxBlur 1.3s ease-out both" };
+  if (effect === "fade") return { animation: "fxFade .7s ease-out both" };
+  if (effect === "zoom") return { animation: "fxCoverZoom 1.1s cubic-bezier(.2,.7,.2,1) both" };
+  if (effect === "deslizar") return { animation: "fxSlideDown .65s cubic-bezier(.2,.8,.2,1) both" };
+  if (effect === "enfoque") return { animation: "fxBlur .75s ease-out both" };
   if (effect === "destello") return { animation: "fxFlash 1.3s ease-out both" };
-  if (effect === "cortina") return { animation: "fxCurtain 1.2s cubic-bezier(.7,0,.2,1) both" };
+  if (effect === "cortina") return { animation: "fxCurtain .8s cubic-bezier(.7,0,.2,1) both" };
   if (effect === "revelar") return { animation: "fxReveal 1.4s ease-out both" };
   return {};
 }
@@ -122,7 +135,7 @@ export function CoverSweep({ effect, play }: { effect: EntryEffectKey; play: boo
         className="fx-anim absolute inset-y-0 left-0 w-1/3"
         style={{
           background: "linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)",
-          animation: "fxSweep 1.6s ease-in-out .3s 1 both",
+          animation: "fxSweep 1.1s ease-in-out .15s 1 both",
         }}
       />
     </div>

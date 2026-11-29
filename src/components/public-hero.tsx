@@ -143,7 +143,7 @@ export function PublicHero(p: PublicHeroProps) {
             ) : null}
             <div
               data-pos-kind="cover"
-              className={`relative ${p.small ? "aspect-[11/3.6] sm:aspect-[5/1]" : COVER_ASPECT_CLASS} overflow-hidden ${p.small ? "rounded-[1.5rem]" : "rounded-[2rem]"} border border-white/20`}
+              className={`fx-anim relative ${p.small ? "aspect-[11/3.6] sm:aspect-[5/1]" : COVER_ASPECT_CLASS} overflow-hidden ${p.small ? "rounded-[1.5rem]" : "rounded-[2rem]"} border border-white/20`}
               style={{
                 ...(p.entryEffect !== "zoom" ? coverFxStyle(p.entryEffect, p.playFx) : {}),
                 background: "linear-gradient(90deg, var(--c-primary), var(--c-secondary))",

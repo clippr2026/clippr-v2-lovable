@@ -12,7 +12,8 @@ import { createPortal } from "react-dom";
 import { PUBLIC_NEONS, normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { PUBLIC_DECORS, normalizePublicDecor, type PublicDecorKey } from "@/components/public-decor";
 import { PUBLIC_BACKGROUNDS, normalizePublicBg, pageBackground, type PublicBgKey } from "@/lib/public-theme";
-import { ENTRY_EFFECTS, normalizeEntryEffect, type EntryEffectKey } from "@/components/entry-effects";
+import { normalizeEntryEffect, type EntryEffectKey } from "@/components/entry-effects";
+import { EfectosEntrada } from "@/components/settings/efectos-entrada";
 import { PublicPagePreview } from "@/components/settings/public-page-preview";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -464,6 +465,8 @@ export function BrandingSection() {
   const [decor, setDecor] = useState<PublicDecorKey>("none");
   const [neonKey, setNeonKey] = useState<PublicNeonKey>("ambos");
   const [effectNonce, setEffectNonce] = useState(0);
+  // Efecto que tenía el negocio al abrir la pantalla.
+  const [efectoGuardado, setEfectoGuardado] = useState<EntryEffectKey>("neon");
   const [showAdvancedColors, setShowAdvancedColors] = useState(false);
   const [benefits, setBenefits] = useState<Benefit[]>([]);
   // Campo que se está escribiendo: la vista previa se desplaza hasta el lugar de la página donde se muestra.
@@ -568,6 +571,7 @@ export function BrandingSection() {
       setTheme((cfg.theme as string) === "light" ? "light" : "dark");
       setFontKey(typeof cfg.font === "string" ? cfg.font : "");
       setEntryEffect(normalizeEntryEffect(cfg.entry_effect));
+      setEfectoGuardado(normalizeEntryEffect(cfg.entry_effect));
       setBgStyle(normalizePublicBg(cfg.bg_style));
       setDecor(normalizePublicDecor(cfg.decor));
       setNeonKey(normalizePublicNeon(cfg.neon));
@@ -1716,33 +1720,16 @@ export function BrandingSection() {
       )}
 
       {activeTab === "efectos" && (
-        <Tarjeta titulo="Efectos de entrada">
-          <p className="cj-suave -mt-2 mb-3 text-sm">Tocá uno para elegirlo y verlo en la vista previa.</p>
-          <div className="grid grid-cols-2 gap-2">
-            {ENTRY_EFFECTS.map((fx) => (
-              <button
-                key={fx.key}
-                type="button"
-                aria-pressed={entryEffect === fx.key}
-                onClick={() => {
-                  setEntryEffect(fx.key);
-                  setEffectNonce((n) => n + 1);
-                }}
-                className="pr-opcion rounded-xl px-3 py-2.5 text-sm font-semibold"
-              >
-                {fx.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={entryEffect === "none"}
-              onClick={() => setEntryEffect("none")}
-              className="pr-opcion rounded-xl px-3 py-2.5 text-sm font-semibold"
-            >
-              Sin efecto
-            </button>
-          </div>
-        </Tarjeta>
+        <EfectosEntrada
+          efecto={entryEffect}
+          efectoGuardado={efectoGuardado}
+          color={colors.primary}
+          onElegir={(efecto) => {
+            setEntryEffect(efecto);
+            // Con la vista previa abierta, además se reproduce allí.
+            if (efecto !== "none") setEffectNonce((n) => n + 1);
+          }}
+        />
       )}
 
       {activeTab === "colores" && (
