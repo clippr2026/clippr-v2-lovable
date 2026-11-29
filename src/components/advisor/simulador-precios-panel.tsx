@@ -126,7 +126,7 @@ export function SimuladorPrecios({
   }, [businessId, branchId]);
 
   return (
-    <div className="space-y-3 pb-28">
+    <div className="mt-5 space-y-3 pb-28">
       <div className="flex items-center gap-3">
         <button type="button" aria-label="Volver" onClick={onBack} className="cj-tarjeta cj-texto flex h-11 touch-manipulation items-center gap-1 rounded-full! pl-2.5 pr-4 text-sm font-semibold">
           <ChevronLeft className="size-5" /> Volver
