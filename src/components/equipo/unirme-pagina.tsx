@@ -126,6 +126,16 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     await cargar();
   }
 
+  async function retirar() {
+    if (!window.confirm("¿Cancelar tu solicitud? Para volver a pedirlo vas a necesitar una invitación nueva.")) return;
+    setOcupado(true);
+    setError(null);
+    const { error: err } = await rpc("withdraw_team_invitation", { p_code: code });
+    setOcupado(false);
+    if (err) return setError(errorInvitacion(err.message));
+    salir();
+  }
+
   async function registrar(e: React.FormEvent) {
     e.preventDefault();
     const correo = email.trim().toLowerCase();
@@ -233,6 +243,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 <p className="text-2xl font-bold">Solicitud enviada</p>
                 <p className="text-base cj-suave">El negocio debe aprobar tu incorporación al equipo.</p>
                 <button type="button" onClick={() => void cargar()} className={principal}>Actualizar estado</button>
+                <button type="button" disabled={ocupado} onClick={() => void retirar()} className="cj-rojo h-10 w-full text-sm font-semibold disabled:opacity-50">Cancelar solicitud</button>
               </div>
             ) : vista.status === "accepted" ? (
               <div className="space-y-3 text-center">
@@ -278,7 +289,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 <button type="button" onClick={() => setRegistrando(true)} className={botonSecundario}>Crear mi cuenta</button>
               </>
             )}
-            {error && vista.status === "pending" ? <p className="text-center text-sm font-semibold cj-rojo">{error}</p> : null}
+            {error && (vista.status === "pending" || vista.status === "awaiting") ? <p className="text-center text-sm font-semibold cj-rojo">{error}</p> : null}
           </>
         )}
       </div>
