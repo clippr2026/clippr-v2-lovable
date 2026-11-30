@@ -1,11 +1,11 @@
 import * as React from "react";
-import { Building2 } from "lucide-react";
+import { Building2, Unlink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { StartShell } from "@/components/auth/start-shell";
 import { botonPrincipal, botonSecundario, IngresarCodigo, tarjetaSolida } from "@/components/equipo/ingresar-codigo";
 import { NOMBRE_ROL, nombrePuesto, type Puesto } from "@/lib/puestos";
-import { errorInvitacion, limpiarCodigo, mostrarCodigo } from "@/lib/invitaciones";
+import { codigoDeTexto, errorInvitacion, olvidarInvitacion, recordarInvitacion } from "@/lib/invitaciones";
 
 type Vista = {
   status: "pending" | "awaiting" | "accepted" | "rejected" | "cancelled" | "expired" | "used" | "invalid";
@@ -23,19 +23,26 @@ const campo =
   "h-14 w-full min-w-0 rounded-2xl border border-white/10 bg-black/30 px-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
 const principal = botonPrincipal;
 
+// Motivo por el que una invitación no se puede usar.
+const NO_DISPONIBLE: Record<string, string> = {
+  invalid: "No encontramos esa invitación.",
+  expired: "La invitación venció.",
+  used: "La invitación ya fue utilizada o dejó de estar vigente.",
+  cancelled: "La invitación fue cancelada.",
+  rejected: "El negocio no aprobó esta solicitud.",
+};
+
 const MENSAJE: Record<string, string> = {
   awaiting: "Pendiente de aprobación. El negocio tiene que confirmar tu incorporación.",
   accepted: "Ya sos parte del equipo. Entrá a Clippr con tu cuenta.",
-  rejected: "El negocio no aprobó esta invitación.",
-  cancelled: "Esta invitación fue cancelada. Pedí una nueva.",
-  expired: "Esta invitación venció. Pedí una nueva.",
-  used: "Esta invitación ya se usó o se canceló. Pedí una nueva.",
-  invalid: "No encontramos esa invitación. Revisá el código.",
 };
 
 export function UnirmePagina({ codigo }: { codigo?: string }) {
   const { session, user, loading, signOut } = useAuth();
-  const code = limpiarCodigo(codigo ?? "");
+  // El código solo se usa por dentro: no se muestra en pantalla.
+  const code = codigoDeTexto(codigo ?? "") ?? "";
+  const [otroCodigo, setOtroCodigo] = React.useState(false);
+  const [quiereAceptar, setQuiereAceptar] = React.useState(false);
   const [vista, setVista] = React.useState<Vista | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [aviso, setAviso] = React.useState<string | null>(null);
@@ -50,7 +57,11 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     if (!code) return;
     const { data, error: err } = await rpc("team_invitation_preview", { p_code: code });
     if (err) return setError(errorInvitacion(err.message));
-    setVista(data as Vista);
+    const nueva = data as Vista;
+    // Se recuerda mientras haga falta entrar o registrarse; después ya no.
+    if (nueva.status === "pending") recordarInvitacion(code);
+    else olvidarInvitacion();
+    setVista(nueva);
   }, [code]);
 
   React.useEffect(() => {
@@ -103,10 +114,42 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     if (!data.session) setAviso(`Te enviamos un correo a ${correo}. Confirmalo y volvé a abrir este enlace (vence a los 30 minutos de creado).`);
   }
 
-  if (!code) {
+  if (!codigo || otroCodigo) {
     return (
       <StartShell solido>
         <IngresarCodigo />
+      </StartShell>
+    );
+  }
+
+  const salir = () => {
+    olvidarInvitacion();
+    window.location.assign("/");
+  };
+  const otro = () => {
+    olvidarInvitacion();
+    setOtroCodigo(true);
+    try {
+      window.history.replaceState(null, "", "/unirme");
+    } catch {
+      /* la dirección queda como estaba */
+    }
+  };
+
+  if (!code || (vista && vista.status in NO_DISPONIBLE)) {
+    return (
+      <StartShell solido>
+        <div className={`${tarjetaSolida} space-y-4 p-6 text-center text-white`}>
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-[#2a2145] text-violet-300">
+            <Unlink className="h-9 w-9" />
+          </span>
+          <h1 className="text-2xl font-bold">Invitación no disponible</h1>
+          <p className="text-base text-white/65">
+            {NO_DISPONIBLE[code ? vista!.status : "invalid"]} Solicitá una nueva invitación al negocio para unirte al equipo.
+          </p>
+          <button type="button" onClick={salir} className={principal}>Volver a Clippr</button>
+          <button type="button" onClick={otro} className="h-11 w-full text-sm font-semibold text-violet-200">Ingresar otro código</button>
+        </div>
       </StartShell>
     );
   }
@@ -123,7 +166,6 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 {vista.logo_url ? <img src={vista.logo_url} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-9 w-9" />}
               </span>
               <h1 className="mt-3 text-2xl font-bold">{vista.business_name ?? "Invitación"}</h1>
-              <p className="mt-1 text-sm tracking-[0.18em] text-white/45">{mostrarCodigo(code)}</p>
             </div>
             {vista.role ? (
               <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#0b0a12] px-4">
@@ -164,13 +206,17 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 <button type="submit" disabled={ocupado} className={principal}>{ocupado ? "Creando…" : "Crear cuenta"}</button>
                 <button type="button" onClick={() => setRegistrando(false)} className="h-11 w-full text-sm font-semibold text-white/60">Volver</button>
               </form>
+            ) : !quiereAceptar ? (
+              <button type="button" onClick={() => setQuiereAceptar(true)} className={principal}>Aceptar invitación</button>
             ) : (
               <>
+                <p className="text-center text-sm text-white/60">Para aceptarla, entrá con tu cuenta o creá una.</p>
                 <button type="button" onClick={() => window.location.assign(`/login?volver=${encodeURIComponent(volver)}`)} className={principal}>Ya tengo cuenta</button>
                 <button type="button" onClick={() => setRegistrando(true)} className={botonSecundario}>Crear mi cuenta</button>
               </>
             )}
             {error && vista.status === "pending" ? <p className="text-center text-sm font-semibold text-rose-300">{error}</p> : null}
+            <button type="button" onClick={otro} className="h-11 w-full text-sm font-semibold text-white/55">Ingresar otro código</button>
           </>
         )}
       </div>

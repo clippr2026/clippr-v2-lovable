@@ -17,11 +17,48 @@ export const limpiarCodigo = (texto: string) => texto.toUpperCase().replace(/[^A
 
 export const mostrarCodigo = (codigo: string) => (codigo.length === 10 ? `${codigo.slice(0, 5)}-${codigo.slice(5)}` : codigo);
 
-/** Código dentro de lo que se escribió, pegó o escaneó (un enlace de invitación o el código suelto). */
+// Los códigos usan 10 letras y números sin los que se confunden (I, O, 0, 1).
+const CODIGO = /^[A-HJ-NP-Z2-9]{10}$/;
+
+/**
+ * Código dentro de lo que se escribió, pegó o escaneó: un enlace de invitación o el código suelto
+ * (admite guion y espacios). Un texto cualquiera no se recorta para convertirlo en código.
+ */
 export function codigoDeTexto(texto: string): string | null {
   const enlace = /unirme\?(?:[^\s#]*&)?c=([A-Za-z0-9-]+)/.exec(texto);
-  const codigo = limpiarCodigo(enlace ? enlace[1] : texto);
-  return codigo.length === 10 && (enlace || !/[:/.]/.test(texto)) ? codigo : null;
+  const limpio = (enlace ? enlace[1] : texto.trim()).toUpperCase().replace(/[\s-]/g, "");
+  return CODIGO.test(limpio) ? limpio : null;
+}
+
+// La invitación abierta se recuerda mientras la persona se registra o inicia sesión.
+const CLAVE = "clippr:invitacion";
+const DURACION = 24 * 60 * 60 * 1000;
+type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const almacen = (): Almacen | null => (typeof window === "undefined" ? null : window.localStorage);
+
+export function recordarInvitacion(codigo: string, a: Almacen | null = almacen(), ahora = Date.now()) {
+  try {
+    a?.setItem(CLAVE, JSON.stringify({ codigo, desde: ahora }));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+export function olvidarInvitacion(a: Almacen | null = almacen()) {
+  try {
+    a?.removeItem(CLAVE);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+export function invitacionRecordada(a: Almacen | null = almacen(), ahora = Date.now()): string | null {
+  try {
+    const dato = JSON.parse(a?.getItem(CLAVE) ?? "null") as { codigo?: string; desde?: number } | null;
+    return dato?.codigo && CODIGO.test(dato.codigo) && ahora - (dato.desde ?? 0) < DURACION ? dato.codigo : null;
+  } catch {
+    return null;
+  }
 }
 
 /** "29:05"; null cuando ya venció. */

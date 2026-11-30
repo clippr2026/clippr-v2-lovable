@@ -4,7 +4,7 @@ import jsQR from "jsqr";
 import { Building2, KeyRound, ScanLine, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { NOMBRE_ROL } from "@/lib/puestos";
-import { codigoDeTexto, ESTADO_INVITACION, limpiarCodigo, type EstadoInvitacion } from "@/lib/invitaciones";
+import { codigoDeTexto, ESTADO_INVITACION, type EstadoInvitacion } from "@/lib/invitaciones";
 
 export const tarjetaSolida = "rounded-3xl border border-white/10 bg-[#121019]";
 export const botonPrincipal = "h-14 w-full rounded-full bg-[#6d3fd1] text-lg font-semibold !text-white transition active:scale-[0.99] disabled:opacity-50";
@@ -113,14 +113,17 @@ export function IngresarCodigo() {
         <p className="text-base text-white/65">Ingresá el código de invitación que recibiste.</p>
         <input
           value={texto}
-          // También se puede pegar el enlace entero.
-          onChange={(e) => setTexto(codigoDeTexto(e.target.value) ?? limpiarCodigo(e.target.value))}
+          // También se puede pegar el enlace entero. Lo que no sea un código queda tal cual, sin recortar.
+          onChange={(e) => setTexto(codigoDeTexto(e.target.value) ?? e.target.value.toUpperCase().slice(0, 200))}
           placeholder="Código de invitación"
           aria-label="Código de invitación"
           autoCapitalize="characters"
           autoComplete="off"
           className="h-14 w-full rounded-full border border-white/15 bg-[#0b0a12] px-5 text-center text-xl font-bold tracking-[0.18em] text-white placeholder:text-base placeholder:font-semibold placeholder:tracking-normal placeholder:text-white/40 focus:border-violet-400/60 focus:outline-none"
         />
+        {!codigo && texto.replace(/[\s-]/g, "").length > 10 ? (
+          <p className="text-center text-sm font-semibold text-amber-300">Eso no es un código de invitación. Son 10 caracteres, o pegá el enlace.</p>
+        ) : null}
         <button type="submit" disabled={!codigo} className={botonPrincipal}>Continuar</button>
         <div className="flex items-center gap-3 text-sm font-semibold text-white/45">
           <span className="h-px flex-1 bg-white/10" />o<span className="h-px flex-1 bg-white/10" />
