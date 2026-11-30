@@ -34,12 +34,13 @@ const NO_DISPONIBLE: Record<string, string> = {
 };
 
 export function UnirmePagina({ codigo }: { codigo?: string }) {
-  const { session, user, loading, signOut } = useAuth();
+  const { session, user, businessId, loading, signOut } = useAuth();
   // El código solo se usa por dentro: no se muestra en pantalla.
   const code = codigoDeTexto(codigo ?? "") ?? "";
   const [otroCodigo, setOtroCodigo] = React.useState(false);
   const [verClave, setVerClave] = React.useState(false);
   const enviada = React.useRef(false);
+  const [yaParte, setYaParte] = React.useState(false);
   const [vista, setVista] = React.useState<Vista | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [aviso, setAviso] = React.useState<string | null>(null);
@@ -67,16 +68,21 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
 
   // Quien llegó acá para aceptarla (inició sesión o se registró desde la invitación) no tiene que hacer nada más.
   React.useEffect(() => {
-    if (!session || vista?.status !== "pending" || enviada.current || !debeAceptarSola(code, user?.user_metadata)) return;
+    if (!session || businessId || vista?.status !== "pending" || enviada.current || !debeAceptarSola(code, user?.user_metadata)) return;
     enviada.current = true;
     void (async () => {
       setOcupado(true);
       const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: null });
       setOcupado(false);
-      if (err) return setError(errorInvitacion(err.message));
+      if (err) return fallo(err.message);
       await cargar();
     })();
-  }, [session, vista?.status, code, user?.user_metadata, cargar]);
+  }, [session, businessId, vista?.status, code, user?.user_metadata, cargar]);
+
+  function fallo(mensaje: string) {
+    if (mensaje.includes("ya_sos_parte")) return setYaParte(true);
+    setError(errorInvitacion(mensaje));
+  }
 
   // Recarga completa para tomar el rol y los permisos recién asignados.
   const entrar = React.useCallback(() => window.location.assign("/login"), []);
@@ -113,7 +119,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     setError(null);
     const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: nombre.trim() });
     setOcupado(false);
-    if (err) return setError(errorInvitacion(err.message));
+    if (err) return fallo(err.message);
     await cargar();
   }
 
@@ -201,7 +207,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
         ) : (
           <>
             <div className="text-center">
-              {vista.status === "pending" ? <p className="mb-4 text-xl font-bold leading-snug">Te invitaron a formar parte del equipo</p> : null}
+              {vista.status === "pending" && !(session && (businessId || yaParte)) ? <p className="mb-4 text-xl font-bold leading-snug">Te invitaron a formar parte del equipo</p> : null}
               <span className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-3xl bg-[#2a2145] text-violet-300">
                 {vista.logo_url ? <img src={vista.logo_url} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-9 w-9" />}
               </span>
@@ -232,6 +238,14 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
               </div>
             ) : aviso ? (
               <p className="text-center text-base font-semibold text-amber-200">{aviso}</p>
+            ) : session && (businessId || yaParte) ? (
+              // La cuenta abierta ya está en un equipo: no tiene nada que aceptar.
+              <div className="space-y-3 text-center">
+                <p className="text-2xl font-bold">{yaParte ? "Ya sos parte de este equipo" : "Esta cuenta ya está en un equipo"}</p>
+                <p className="break-words text-base text-white/70">Entraste como {user?.email}. La invitación es para una persona que todavía no está en el equipo.</p>
+                <button type="button" onClick={entrar} className={principal}>Entrar a Clippr</button>
+                <button type="button" onClick={() => { setYaParte(false); void signOut(); }} className={botonSecundario}>Usar otra cuenta</button>
+              </div>
             ) : session ? (
               <>
                 <p className="text-center text-sm text-white/60">Vas a aceptar con {user?.email}</p>
