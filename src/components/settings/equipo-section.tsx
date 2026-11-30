@@ -35,6 +35,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { NOMBRE_ROL, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
+import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -900,7 +901,7 @@ type PersonAccessInfo = {
   expired: boolean;
   resending: boolean;
   onResend: () => void;
-  // Solo administradores/recepcionista: interruptor "Atiendo clientes".
+  // Propietario, socios y administradores: interruptor "Atiende clientes" (el rol Profesional lo tiene siempre).
   atiende?: { on: boolean; onToggle: () => void };
 };
 
@@ -944,9 +945,12 @@ function AtiendeToggle({ atiende }: { atiende: { on: boolean; onToggle: () => vo
       role="switch"
       aria-checked={atiende.on}
       onClick={atiende.onToggle}
-      className="mt-3 flex h-12 w-full items-center justify-between gap-3 rounded-full bg-white/[0.07] pl-5 pr-3 text-left text-base font-semibold ring-1 ring-white/15"
+      className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.07] py-2.5 pl-4 pr-3 text-left ring-1 ring-white/15"
     >
-      Atiendo clientes
+      <span className="min-w-0">
+        <span className="block text-base font-semibold">Atiende clientes</span>
+        <span className="block text-sm text-white/55">Habilita su perfil profesional, agenda, servicios y reseñas</span>
+      </span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", atiende.on ? "bg-emerald-500/80" : "bg-white/20")}>
         <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", atiende.on ? "left-6" : "left-1")} />
       </span>
@@ -1906,13 +1910,20 @@ export function EquipoSection() {
 
     const commission = form.commissionPct ? Number(form.commissionPct) : null;
 
+    // Una sola cuenta por persona: si ese correo ya está en el equipo, se le activa el perfil profesional.
+    const yaEsta = !editingEmp && newPersonAccess ? personaConCorreo(accessUsers, accessForm.email) : null;
+    if (yaEsta && atiende(yaEsta, rows)) {
+      setDlgTab("acceso");
+      return toast.error("Esa persona ya está en el equipo y atiende clientes.");
+    }
+
     if (!editingEmp && newPersonAccess && !accessForm.email.trim()) {
       setAccessTouched(true);
       setDlgTab("acceso");
       return toast.error("Cargá el correo de la persona en la pestaña Acceso");
     }
     // Quien entra por la bolsa de trabajo ya tiene su propia cuenta: no se le define contraseña.
-    if (!editingEmp && newPersonAccess && !joinAfterCreateRef.current && accessForm.password.length < 8) {
+    if (!editingEmp && newPersonAccess && !yaEsta && !joinAfterCreateRef.current && accessForm.password.length < 8) {
       setAccessTouched(true);
       setDlgTab("acceso");
       return toast.error("La contraseña debe tener al menos 8 caracteres");
@@ -2354,7 +2365,12 @@ export function EquipoSection() {
         const member = accessUsers.find((u) => u.id === linkMemberId);
         if (member) await linkAccessToBarber(member, newId);
       }
-      if (newPersonAccess) {
+      if (yaEsta) {
+        if (await linkAccessToBarber(yaEsta, newId)) toast.success("Ya estaba en el equipo: se activó su perfil profesional.");
+        setNewPersonAccess(null);
+        setOpen(false);
+        await load();
+      } else if (newPersonAccess) {
         // Un solo "Guardar": ya se creó el barbero, ahora se crea su acceso y se envía la invitación.
         const invite = await inviteTeamMember({
           action: "create",
@@ -3051,7 +3067,7 @@ export function EquipoSection() {
     clearOverride();
     // Si es el usuario actual, se refresca su perfil para que aparezca/desaparezca "Profesionales".
     window.dispatchEvent(new Event("clippr:profile-link-updated"));
-    toast.success(employeeId ? "Listo: ahora atendés clientes." : "Dejaste de atender clientes. Tu perfil de barbero se conserva.");
+    toast.success(employeeId ? "Listo: ahora atiende clientes." : "Dejó de atender clientes. Su perfil se conserva.");
     return true;
   }
 
@@ -3205,7 +3221,41 @@ export function EquipoSection() {
       expired,
       resending: resendingAccessId === user.id,
       onResend: () => resendAccessInvite(user.id),
+      atiende:
+        user.role === "profesional"
+          ? undefined
+          : { on: atiendeOverride[user.id] ?? atiende(user, rows), onToggle: () => void cambiarAtiende(user) },
     };
+  }
+
+  // Encender: recupera su perfil anterior o pide elegir / crear uno. Apagar: oculta el perfil sin borrar nada.
+  async function cambiarAtiende(user: AccessUser) {
+    if (linkSaving) return;
+    if (!atiende(user, rows)) {
+      const anterior = perfilAnterior(user, rows, accessUsers);
+      if (!anterior) {
+        const libre = rows.some((emp) => !accessByEmployeeId.has(emp.id) && !esPerfilApagado(emp, accessUsers));
+        if (!libre) return startNewBarberFor(user);
+        setLinkChoice("new");
+        setLinkBarberFor(user);
+        return;
+      }
+      if (await linkAccessToBarber(user, anterior.id)) {
+        if (anterior.is_active === false) await toggleOnline(anterior);
+        await load();
+      }
+      return;
+    }
+    const ficha = rows.find((emp) => emp.id === user.employee_id);
+    if (!ficha) return;
+    if (!window.confirm(`¿${user.name || "Esta persona"} deja de atender clientes? No aparecerá en la Agenda ni en las reservas. Su historial y sus reseñas se conservan.`)) return;
+    if (!(await linkAccessToBarber(user, null))) return;
+    if (ficha.is_active !== false) await toggleOnline(ficha);
+    if (user.auth_user_id) {
+      const { error } = await supabase.from("employees").update({ user_id: user.auth_user_id }).eq("id", ficha.id);
+      if (error) toast.error("No se pudo guardar el vínculo con su perfil");
+    }
+    await load();
   }
 
   function toggleUserPermission(userId: string, key: PermissionKey) {
@@ -3521,7 +3571,7 @@ export function EquipoSection() {
                   onEdit={user.role === "admin_general" ? () => setAskAtiendeFor(user) : () => editAccessUser(user)}
                 />
               ))}
-            {rows.filter((emp) => emp.id !== principalBarberRow?.id).map(renderBarberCard)}
+            {rows.filter((emp) => emp.id !== principalBarberRow?.id && !esPerfilApagado(emp, accessUsers)).map(renderBarberCard)}
           </div>
         )}
       </div>
@@ -3576,7 +3626,7 @@ export function EquipoSection() {
                 >
                   <span>
                     <span className="block text-base font-semibold">Atiende clientes</span>
-                    <span className="block text-sm text-muted-foreground">Aparece en la Agenda y cobra</span>
+                    <span className="block text-sm text-muted-foreground">Habilita su perfil profesional, agenda, servicios y reseñas</span>
                   </span>
                   <span
                     className={cn(
@@ -3625,7 +3675,8 @@ export function EquipoSection() {
               className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-xl font-bold">¿Atendés clientes?</div>
+              <div className="text-xl font-bold">¿Atiende clientes?</div>
+              <p className="mt-1 text-sm text-muted-foreground">Habilita su perfil profesional, agenda, servicios y reseñas.</p>
               <div className="mt-5 flex items-center gap-2">
                 <button
                   type="button"
@@ -3658,20 +3709,20 @@ export function EquipoSection() {
               className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-lg font-semibold">Atiendo clientes</div>
-              <p className="mt-1 text-sm text-muted-foreground">Elegí tu perfil de barbero. Podés dejar de atender cuando quieras sin perder nada.</p>
+              <div className="text-lg font-semibold">Atiende clientes</div>
+              <p className="mt-1 text-sm text-muted-foreground">Elegí su perfil profesional o creá uno. Se puede apagar cuando quieras sin perder nada.</p>
               <div className="mt-4 space-y-2">
                 {rows
-                  .filter((emp) => !accessByEmployeeId.has(emp.id))
+                  .filter((emp) => !accessByEmployeeId.has(emp.id) && !esPerfilApagado(emp, accessUsers))
                   .map((emp) => (
                     <label key={emp.id} className="flex cursor-pointer items-center gap-3 rounded-xl bg-white/[0.04] p-3 text-sm ring-1 ring-white/10">
                       <input type="radio" name="link-barber" checked={linkChoice === emp.id} onChange={() => setLinkChoice(emp.id)} className="accent-sky-400" />
-                      <span>{emp.full_name || emp.name || "Barbero"} <span className="text-xs text-muted-foreground">· sin cuenta asociada</span></span>
+                      <span>{emp.full_name || emp.name || "Profesional"} <span className="text-xs text-muted-foreground">· sin cuenta asociada</span></span>
                     </label>
                   ))}
                 <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-white/[0.04] p-3 text-sm ring-1 ring-white/10">
                   <input type="radio" name="link-barber" checked={linkChoice === "new"} onChange={() => setLinkChoice("new")} className="accent-sky-400" />
-                  <span>Crear mi perfil de barbero</span>
+                  <span>Crear un perfil profesional</span>
                 </label>
               </div>
               <div className="mt-5 flex items-center gap-2">
