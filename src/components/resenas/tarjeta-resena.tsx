@@ -7,9 +7,6 @@ import { cn } from "@/lib/utils";
 import { formatReviewDate } from "@/components/public-reviews";
 import { MOTIVOS_DENUNCIA } from "@/lib/resenas-negocio";
 
-/** El botón del negocio se enciende cuando la base vuelva a aceptar su respuesta. */
-const NEGOCIO_RESPONDE = false;
-
 export type DatosResena = {
   id: string;
   client_name: string;
@@ -84,7 +81,7 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
     setMotivo("");
     setPanel("denunciar");
   };
-  const puedeResponder = r.status === "published" && (como === "professional" || NEGOCIO_RESPONDE);
+  const puedeResponder = r.status === "published";
 
   return (
     <article className="cj-tarjeta p-3.5">

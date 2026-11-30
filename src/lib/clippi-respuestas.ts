@@ -170,7 +170,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("sena-revisar", "Aprobar un comprobante de seña", ["un cliente mando el comprobante", "aprobar seña", "rechazar seña", "seña pendiente", "reembolso pendiente"],
     "Cuando hay señas por revisar aparece un aviso en Caja: tocá «Revisar» para aprobarlas o rechazarlas. Los reembolsos pendientes aparecen igual.", caja("resumen")),
   t("resenas", "Reseñas y reputación", ["ver opiniones de clientes", "mostrar mi puntaje en la pagina", "ocultar mis reseñas", "borrar una resena"],
-    "En Configuración → Reseñas y reputación ves todas las opiniones, podés denunciarlas y elegís si se muestran en tu página. No se pueden borrar ni elegir una por una. Responde cada profesional desde Mi panel → Mis reseñas.", config("resenas", "Ir a Reseñas y reputación")),
+    "En Configuración → Reseñas y reputación ves todas las opiniones, respondés en nombre del negocio, podés denunciarlas y elegís si se muestran en tu página. No se pueden borrar ni elegir una por una. Cada profesional responde las suyas desde Mi panel → Mis reseñas.", config("resenas", "Ir a Reseñas y reputación")),
   t("bolsa", "Bolsa de trabajo", ["buscar barbero", "publicar oferta de trabajo", "alquilar un sillon", "solicitudes de empleo"],
     "En Configuración → Bolsa de trabajo publicás puestos o alquiler de sillón y recibís solicitudes.", config("bolsa", "Ir a Bolsa de trabajo")),
 
