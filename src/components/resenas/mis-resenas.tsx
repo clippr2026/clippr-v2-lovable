@@ -7,6 +7,7 @@ import { ResumenPuntaje } from "@/components/resenas/resumen-puntaje";
 import { resumenResenas, type Filtros, type ResenaNegocio } from "@/lib/resenas-negocio";
 import { MIS_FILTROS, filtrarMisResenas, type MiResena, type MisFiltros } from "@/lib/mis-resenas";
 import { textoCantidad } from "@/lib/texto-resenas";
+import { useResenaDestacada } from "@/hooks/use-resena-destacada";
 
 const POR_PAGINA = 20;
 
@@ -16,6 +17,7 @@ export function MisResenas() {
   const [error, setError] = React.useState(false);
   const [filtros, setFiltros] = React.useState<MisFiltros>(MIS_FILTROS);
   const [cuantas, setCuantas] = React.useState(POR_PAGINA);
+  const destacada = useResenaDestacada();
 
   React.useEffect(() => {
     let cancelado = false;
@@ -46,7 +48,8 @@ export function MisResenas() {
     );
 
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
-  const filtradas = filtrarMisResenas(lista, filtros, hoy);
+  const una = destacada.id ? lista.filter((r) => r.id === destacada.id) : [];
+  const filtradas = una.length ? una : filtrarMisResenas(lista, filtros, hoy);
   const filtrar = (c: Partial<MisFiltros>) => {
     setFiltros((f) => ({ ...f, ...c }));
     setCuantas(POR_PAGINA);
@@ -61,7 +64,11 @@ export function MisResenas() {
         <SelectClippr opciones={[{ id: "todo", label: "Siempre" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
         <SelectClippr opciones={[{ id: "0", label: "Todas ★" }, ...[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: n === 1 ? "1 estrella" : `${n} estrellas` }))]} valor={String(filtros.estrellas)} onChange={(v) => filtrar({ estrellas: Number(v) })} />
       </div>
-      <p className="cj-suave text-xs">{textoCantidad(filtradas.length)}</p>
+      {una.length ? (
+        <button type="button" onClick={destacada.verTodas} className="pr-agregar h-11 w-full rounded-xl text-sm font-bold">Ver todas las reseñas</button>
+      ) : (
+        <p className="cj-suave text-xs">{textoCantidad(filtradas.length)}</p>
+      )}
       {filtradas.slice(0, cuantas).map((r) => (
         <TarjetaResena
           key={r.id}

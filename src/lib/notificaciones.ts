@@ -3,13 +3,15 @@ import { findAllPendingCierres } from "@/lib/caja-cierre";
 import { agruparDeudas } from "@/lib/deudas-clientes";
 import { getTodayFichajeSummary } from "@/lib/fichaje";
 import type { PermKey } from "@/hooks/use-auth";
+import { avisosDeResenas, type ResenaNueva } from "@/lib/aviso-resena";
 
 // Centro de notificaciones. Todo sale de los datos reales del negocio (no hay una tabla de notificaciones):
 // · Importantes: SOLO lo que pide atención o una acción (seña por aprobar, caja sin cerrar,
-//   saldo pendiente de un cliente, solicitud de un profesional, liquidación sin pagar, profesional que no fichó a horario, stock bajo).
+//   saldo pendiente de un cliente, solicitud de un profesional, liquidación sin pagar, profesional que no fichó a horario, stock bajo)
+//   y las reseñas nuevas.
 //   La campanita cuenta únicamente estos, sin leer.
 // · Actividad: lo informativo (turnos reservados, reservas online confirmadas, cancelaciones, señas aprobadas, cobros, fichajes,
-//   gastos, cierres, liquidaciones, reseñas).
+//   gastos, cierres, liquidaciones).
 // Cada aviso respeta la sucursal activa (cuando el dato la tiene) y los permisos del usuario.
 // Leído / no leído se guarda en el dispositivo, por negocio.
 
@@ -74,6 +76,35 @@ function porSucursal<Q extends { or: (f: string) => Q }>(q: Q, branchId: string 
 export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno } = ctx;
   const tareas: Array<Promise<Aviso[]>> = [];
+
+  // Reseñas nuevas: las del negocio (quien lo administra) y las propias (quien las recibió).
+  tareas.push(
+    (async () => {
+      const inicio = desde(DIAS_ACTIVIDAD);
+      const [negocio, propias] = await Promise.all([
+        esDueno || puede("configuracion")
+          ? seguro<ResenaNueva>(async () => {
+              const { data, error } = await (supabase.from("reviews" as any) as any)
+                .select("id,client_name,rating,comment,created_at")
+                .eq("business_id", businessId)
+                .in("status", ["published", "pending"])
+                .eq("source", "page")
+                .gte("created_at", inicio)
+                .order("created_at", { ascending: false })
+                .limit(LIMITE);
+              if (error) throw error;
+              return (data ?? []) as ResenaNueva[];
+            })
+          : Promise.resolve([] as ResenaNueva[]),
+        seguro<ResenaNueva>(async () => {
+          const { data, error } = await (supabase as any).rpc("my_reviews_detail").gte("created_at", inicio).eq("status", "published").limit(LIMITE);
+          if (error) throw error;
+          return (data ?? []) as ResenaNueva[];
+        }),
+      ]);
+      return avisosDeResenas(negocio, propias);
+    })(),
+  );
 
   if (puede("senas") || puede("caja")) {
     tareas.push(
@@ -472,29 +503,6 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
             to: "/cash-register",
             search: { tab: "resumen" },
           }));
-      }),
-    );
-  }
-
-  if (esDueno || puede("configuracion")) {
-    tareas.push(
-      seguro(async () => {
-        const { data, error } = await (supabase.from("reviews" as any) as any)
-          .select("id,client_name,rating,comment,created_at")
-          .eq("business_id", businessId)
-          .gte("created_at", inicio)
-          .order("created_at", { ascending: false })
-          .limit(LIMITE);
-        if (error) throw error;
-        return ((data ?? []) as any[]).map((r) => ({
-          id: `act-resena-${r.id}`,
-          tipo: "resena" as const,
-          titulo: "Nueva reseña",
-          detalle: `${r.client_name || "Un cliente"} · ${"★".repeat(Math.max(0, Math.min(5, Number(r.rating) || 0)))}${r.comment ? ` · ${r.comment}` : ""}`,
-          fecha: r.created_at,
-          to: "/settings",
-          search: { section: "resenas" },
-        }));
       }),
     );
   }

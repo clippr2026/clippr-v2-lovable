@@ -1,5 +1,5 @@
 import { MisResenas } from "@/components/resenas/mis-resenas";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { estiloEstado } from "@/lib/estado-visual";
 import React, { useMemo, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -103,6 +103,11 @@ import {
 } from "@/lib/service-pricing";
 
 export const Route = createFileRoute("/professionals")({
+  // ?tab=resenas&resena=… abre «Mis reseñas» (lo usan los avisos).
+  validateSearch: (search: Record<string, unknown>): { tab?: string; resena?: string } => ({
+    ...(typeof search.tab === "string" ? { tab: search.tab } : {}),
+    ...(typeof search.resena === "string" ? { resena: search.resena } : {}),
+  }),
   component: ProfessionalsPage,
 });
 
@@ -229,6 +234,10 @@ function ProfessionalsPage() {
   const { data: professionals = [], isLoading } = useProfessionals(businessId, activeBranchId);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("turnos");
+  const pestanaPedida = useRouterState({ select: (s) => (s.location.search as { tab?: string; resena?: string }) });
+  useEffect(() => {
+    if (pestanaPedida.tab === "resenas") setTab("resenas");
+  }, [pestanaPedida.tab, pestanaPedida.resena]);
   // Always start on "hoy" — never remember last session's range
   const initialToday = useMemo(() => getPresetRange("hoy"), []);
   const [range, setRange] = useState<RangeKey>("hoy");

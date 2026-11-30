@@ -553,7 +553,9 @@ function SettingsPage() {
 
 export const Route = createFileRoute("/settings")({
   // ?section=bolsa abre esa sección directo (lo usan las tarjetas de Inicio).
-  validateSearch: (search: Record<string, unknown>): { section?: string } =>
-    typeof search.section === "string" ? { section: search.section } : {},
+  validateSearch: (search: Record<string, unknown>): { section?: string; resena?: string } => ({
+    ...(typeof search.section === "string" ? { section: search.section } : {}),
+    ...(typeof search.resena === "string" ? { resena: search.resena } : {}),
+  }),
   component: SettingsPage,
 });

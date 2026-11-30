@@ -3,6 +3,8 @@ import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUp, Check, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { ModeracionResenas, type ColaModeracion } from "@/components/resenas/moderacion-resenas";
 import { bandeja, cerrarConsulta, esPedidoDeAsesor, mensajesDe, responder, textoCierre, type ConsultaBandeja, type ConsultaEstado, type ConsultaMensaje } from "@/lib/soporte";
 
 export const Route = createFileRoute("/clippr")({
@@ -60,9 +62,33 @@ function PanelClippr() {
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-3 py-4">
-        <Consultas />
+        <Secciones />
       </main>
     </div>
+  );
+}
+
+const pedirDenuncias = async () => {
+  const { data, error } = await (supabase as any).rpc("review_moderation_queue");
+  if (error) throw error;
+  return data as ColaModeracion;
+};
+
+function Secciones() {
+  const [seccion, setSeccion] = React.useState<"consultas" | "denuncias">("consultas");
+  const denuncias = useActualizado<ColaModeracion>(pedirDenuncias);
+  const pendientes = denuncias.dato?.pendientes.length ?? 0;
+  return (
+    <>
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+        {(["consultas", "denuncias"] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={seccion === s} onClick={() => setSeccion(s)} className={`h-10 rounded-full text-sm font-semibold ${seccion === s ? "bg-violet-600 text-white" : "text-white/60"}`}>
+            {s === "consultas" ? "Consultas" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
+          </button>
+        ))}
+      </div>
+      {seccion === "consultas" ? <Consultas /> : <ModeracionResenas cola={denuncias.dato} error={denuncias.error} recargar={() => void denuncias.recargar()} />}
+    </>
   );
 }
 

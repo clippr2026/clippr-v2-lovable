@@ -8,6 +8,7 @@ import { SelectClippr } from "@/components/ui/select-clippr";
 import { textoCantidad } from "@/lib/texto-resenas";
 import { TarjetaResena } from "@/components/resenas/tarjeta-resena";
 import { ResumenPuntaje } from "@/components/resenas/resumen-puntaje";
+import { useResenaDestacada } from "@/hooks/use-resena-destacada";
 import {
   SIN_FILTROS,
   claveProfesional,
@@ -36,6 +37,7 @@ export function ResenasSection() {
   const [visibilidad, setVisibilidad] = useState<Visibilidad>({ negocio: true, profesionales: true });
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
   const [cuantas, setCuantas] = useState(POR_PAGINA);
+  const destacada = useResenaDestacada();
 
   const cargar = useCallback(async () => {
     if (!businessId) return;
@@ -122,6 +124,8 @@ export function ResenasSection() {
     />
   );
 
+  const una = destacada.id ? lista.find((r) => r.id === destacada.id) : undefined;
+
   if (cargando)
     return (
       <div className="grid place-items-center py-16">
@@ -155,14 +159,22 @@ export function ResenasSection() {
 
       <ResumenPuntaje {...resumen} />
 
-      {pendientes.length > 0 ? (
+      {una ? (
+        <section className="space-y-2">
+          <h2 className="cj-texto text-base font-bold">Reseña del aviso</h2>
+          {tarjeta(una)}
+          <button type="button" onClick={destacada.verTodas} className="pr-agregar h-11 w-full rounded-xl text-sm font-bold">Ver todas las reseñas</button>
+        </section>
+      ) : null}
+
+      {!una && pendientes.length > 0 ? (
         <section className="space-y-2">
           <h2 className="cj-texto text-base font-bold">Pendientes ({pendientes.length})</h2>
           {pendientes.map(tarjeta)}
         </section>
       ) : null}
 
-      <section className="space-y-2">
+      <section className={una ? "hidden" : "space-y-2"}>
         <h2 className="cj-texto text-base font-bold">Reseñas recibidas</h2>
         <div className="grid grid-cols-2 gap-2">
           <SelectClippr className="col-span-2" opciones={[{ id: "", label: "Todos los profesionales" }, ...profesionales]} valor={filtros.profesional} onChange={(v) => filtrar({ profesional: v })} />
