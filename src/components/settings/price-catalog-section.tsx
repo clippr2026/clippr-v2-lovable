@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
 import { estadoStock } from "@/lib/estado-stock";
+import { MAX_DESCRIPCION_PRODUCTO } from "@/lib/productos-recomendados";
 import {
   Upload,
   Plus,
@@ -1261,13 +1262,13 @@ function PriceEditorModal({
                         placeholder="Ej: 20"
                       />
                     </Campo>
-                    <Campo label="Descripción corta">
+                    <Campo label={`Descripción corta (${form.miniDesc.length}/${MAX_DESCRIPCION_PRODUCTO})`}>
                       <input
                         value={form.miniDesc}
                         disabled={!form.bookingShow}
                         onChange={(e) => setForm({ ...form, miniDesc: e.target.value })}
                         className={campoCls}
-                        maxLength={60}
+                        maxLength={MAX_DESCRIPCION_PRODUCTO}
                         placeholder="Ej: Fijación fuerte, acabado mate"
                       />
                     </Campo>
@@ -2386,7 +2387,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       reservable: isService ? serviceReservableMap[row.id] !== false : true,
       bookingShow: !isService && cfg?.show === true,
       bookingOffer: !isService ? cfg?.offer ?? "none" : "none",
-      miniDesc: !isService ? cfg?.miniDesc ?? "" : "",
+      miniDesc: !isService ? (cfg?.miniDesc ?? "").slice(0, MAX_DESCRIPCION_PRODUCTO) : "",
       image: imageMap[row.id] ?? "",
       imagePosition: imagePositionMap[row.id] ?? "50% 50%",
       description: isService ? descriptionMap[row.id] ?? "" : "",

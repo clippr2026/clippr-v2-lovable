@@ -3,6 +3,8 @@
 // filtran por sucursal, se ordenan como en el catálogo y se toman como máximo tres.
 
 export const MAX_DESTACADOS = 3;
+// Descripción corta: se ve completa en la tarjeta sin agrandarla.
+export const MAX_DESCRIPCION_PRODUCTO = 40;
 
 export type ProductoRecomendado = {
   id: string;

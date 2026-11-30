@@ -25,7 +25,6 @@ import {
   MessageCircle,
   Phone,
   Scissors,
-  ShieldCheck,
   ShoppingBag,
   UserRound,
   UsersRound,
@@ -1838,7 +1837,7 @@ function PublicBookingPage() {
         .public-booking { background: var(--page-bg); color: var(--text); }
         .public-booking .booking-card { background: var(--card-bg) !important; border-color: var(--border) !important; color: var(--text) !important; }
         .public-booking[data-neon="todo"] :is(.booking-card, .booking-shell) { border-color: var(--c-secondary) !important; box-shadow: 0 0 0 1px var(--c-secondary), 0 0 14px color-mix(in oklch, var(--c-secondary) 75%, transparent), 0 0 34px color-mix(in oklch, var(--c-primary) 45%, transparent), inset 0 0 14px color-mix(in oklch, var(--c-secondary) 22%, transparent) !important; }
-        .public-booking[data-neon="todo"] :is(.booking-card, .booking-shell) :is([class*="border-white"], [class*="rounded-2xl"][class*="border"], [class*="rounded-[1.5rem]"][class*="border"], input, select, textarea) { border-color: color-mix(in oklch, var(--c-primary) 80%, white) !important; box-shadow: 0 0 8px color-mix(in oklch, var(--c-primary) 65%, transparent), inset 0 0 8px color-mix(in oklch, var(--c-primary) 18%, transparent); }
+        .public-booking[data-neon="todo"] :is(.booking-card, .booking-shell) :is([class*="border-white"], [class*="rounded-2xl"][class*="border"], [class*="rounded-[1.5rem]"][class*="border"], input, select, textarea):not([data-sin-neon] *) { border-color: color-mix(in oklch, var(--c-primary) 80%, white) !important; box-shadow: 0 0 8px color-mix(in oklch, var(--c-primary) 65%, transparent), inset 0 0 8px color-mix(in oklch, var(--c-primary) 18%, transparent); }
         .public-booking .booking-shell { border-radius: 2rem; box-shadow: 0 24px 80px rgba(0,0,0,.22); }
         .public-booking .slot-button { position: relative; overflow: hidden; }
         .public-booking .slot-button:before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); opacity: .85; }
@@ -1990,12 +1989,12 @@ function PublicBookingPage() {
                         <ChevronLeft className="h-5 w-5" />
                       </button>
                     ) : null}
-                    <h2 className="text-2xl font-semibold">
+                    <h2 className={cn("text-2xl font-semibold", step === "products" && "text-[21px] leading-tight sm:text-2xl")}>
                       {step === "services" && "Elegí tus servicios"}
                       {step === "promo" && "¿Tenés algún beneficio?"}
                       {step === "professional" && "Elegí profesional"}
                       {step === "datetime" && "Elegí día y horario"}
-                      {step === "products" && "Productos recomendados"}
+                      {step === "products" && "Completá tu experiencia"}
                       {step === "details" && "Tus datos"}
                     </h2>
                   </div>
@@ -2606,25 +2605,17 @@ function PublicBookingPage() {
               ) : null}
 
               {step === "products" ? (
-                <div className="mt-2">
-                  {/* Sin ícono ni título propios: "Productos recomendados"
-                      ya es el h2 del encabezado compartido del paso, arriba
-                      de este bloque — repetirlo acá era redundante y le
-                      restaba altura de pantalla al mobile. */}
-                  <p className="text-center text-sm text-white/55 sm:text-base">Sumalos a tu turno y retiralos en el local.</p>
+                // data-sin-neon: en este paso el neón queda solo en la tarjeta exterior, no en cada borde interno.
+                <div className="mt-3" data-sin-neon>
+                  <p className="text-sm text-white/60">Sumá productos a tu turno y retiralos en el local.</p>
+                  {recommendedProducts.some((p) => offerPct(p.offer) > 0) ? (
+                    <p className="mt-2 flex items-center gap-2 text-sm font-semibold" style={{ color: accent }}>
+                      <Gift className="h-4 w-4 shrink-0" /> Descuentos exclusivos por reservar online
+                    </p>
+                  ) : null}
 
-                  {/* Píldora de oferta */}
-                  <div className="mt-2 flex justify-center">
-                    <span
-                      className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold"
-                      style={{ background: `color-mix(in oklch, ${accent} 12%, transparent)`, color: accent }}
-                    >
-                      <Gift className="h-4 w-4" /> Oferta exclusiva por reservar tu turno online
-                    </span>
-                  </div>
-
-                  {/* Una fila por producto (nunca más de 3): imagen, nombre, descripción corta, precio y descuento. */}
-                  <div className="mt-3 space-y-2.5">
+                  {/* Una fila baja por producto (nunca más de 3). */}
+                  <div className="mt-3 space-y-2">
                     {recommendedProducts.slice(0, 3).map((product) => {
                       const added = selectedProductIds.includes(product.id);
                       const pct = offerPct(product.offer);
@@ -2632,7 +2623,7 @@ function PublicBookingPage() {
                         <div
                           key={product.id}
                           className={cn(
-                            "flex gap-3 rounded-3xl border p-2.5 transition",
+                            "flex items-center gap-3 rounded-2xl border p-2.5 transition",
                             added ? "border-transparent bg-white/[0.06]" : "border-white/10 bg-white/[0.03]",
                           )}
                           style={added ? { boxShadow: `0 0 0 1.5px ${accent}` } : undefined}
@@ -2642,65 +2633,65 @@ function PublicBookingPage() {
                             src={product.image}
                             alt={product.name}
                             position={product.image_position}
-                            className="aspect-square w-24 shrink-0 self-start rounded-2xl bg-white/[0.04] sm:w-28"
-                            fallback={<ShoppingBag className="h-8 w-8 text-white/30" />}
+                            className="h-[72px] w-[72px] shrink-0 rounded-xl bg-white/[0.04]"
+                            fallback={<ShoppingBag className="h-6 w-6 text-white/30" />}
                           />
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <p className="break-words text-base font-semibold leading-tight">{product.name}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-[15px] font-semibold leading-tight">{product.name}</p>
                             {product.description ? (
-                              <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-white/55">{product.description}</p>
+                              <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-white/55">{product.description}</p>
                             ) : null}
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="text-lg font-bold text-white">{formatMoney(productFinalPrice(product))}</span>
-                              {pct > 0 ? (
-                                <>
-                                  <span className="text-sm text-white/40 line-through">{formatMoney(product.price)}</span>
-                                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-black !text-white" style={{ color: "#fff" }}>
-                                    {pct}% OFF
-                                  </span>
-                                </>
-                              ) : null}
+                            <div className="mt-1 flex items-end justify-between gap-2">
+                              <div className="min-w-0 leading-tight">
+                                <p className="text-base font-bold text-white">{formatMoney(productFinalPrice(product))}</p>
+                                {pct > 0 ? (
+                                  <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs">
+                                    <span className="text-white/40 line-through">{formatMoney(product.price)}</span>
+                                    <span className="font-bold text-emerald-500">−{pct}%</span>
+                                  </p>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                aria-pressed={added}
+                                onClick={() => toggleProduct(product.id)}
+                                className={cn(
+                                  "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-bold transition hover:brightness-110",
+                                  added && "bg-emerald-600",
+                                )}
+                                style={
+                                  added
+                                    ? { color: "#ffffff" }
+                                    : { background: `color-mix(in oklch, ${accent} 24%, transparent)`, color: isLight ? "#111827" : "#ffffff" }
+                                }
+                              >
+                                {added ? "✓ Agregado" : "+ Agregar"}
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              aria-pressed={added}
-                              onClick={() => toggleProduct(product.id)}
-                              className={cn(
-                                "mt-2 self-end rounded-full px-5 py-2 text-sm font-bold transition hover:brightness-110",
-                                added && "bg-emerald-500",
-                              )}
-                              style={added ? { color: "#ffffff" } : accentFill(accent, accentButtonText)}
-                            >
-                              {added ? "✓ Agregado" : "+ Agregar"}
-                            </button>
                           </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Mensaje opcional */}
-                  <div className="mt-3 flex justify-center">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/60">
-                      <ShieldCheck className="h-4 w-4" style={{ color: accent }} />
-                      Es totalmente opcional. Podés continuar sin agregar productos.
-                    </span>
-                  </div>
-
-                  {/* Botones */}
-                  <div className="mt-2 flex gap-3">
-                    <Button
-                      onClick={() => { setSelectedProductIds([]); setStep("details"); }}
-                      className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] py-4 font-semibold text-white hover:bg-white/[0.08]"
-                    >
-                      Omitir
-                    </Button>
+                  {/* Botón fijo abajo mientras se recorre la lista. */}
+                  <div
+                    className="sticky bottom-0 z-20 -mx-5 -mb-5 mt-3 rounded-b-[2rem] px-5 pt-2.5 sm:-mx-6 sm:-mb-6 sm:px-6"
+                    style={{
+                      background: isLight ? "#ffffff" : "#121017",
+                      paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))",
+                    }}
+                  >
+                    <p className="mb-2 text-center text-xs text-white/55">Agregar productos es opcional.</p>
                     <Button
                       onClick={() => setStep("details")}
-                      className="flex-1 rounded-2xl py-4 font-bold hover:brightness-110"
+                      className="w-full rounded-2xl py-6 font-bold hover:brightness-110"
                       style={publicButtonStyle(accent, accentButtonText)}
                     >
-                      Continuar
+                      {selectedProducts.length === 0
+                        ? "Continuar sin productos"
+                        : `Continuar con ${selectedProducts.length} ${selectedProducts.length === 1 ? "producto" : "productos"}`}
+                      <ChevronRight className="ml-1.5 h-4 w-4" />
                     </Button>
                   </div>
                 </div>
