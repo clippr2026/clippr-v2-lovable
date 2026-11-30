@@ -133,8 +133,8 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
     "Guardá el servicio y después elegí qué profesionales lo hacen y en qué horarios. En Equipo cada barbero puede usar el valor del local o uno propio.", config("servicios", "Ir a Servicios")),
 
   // ───── Equipo ─────
-  n("equipo-roles", "Roles disponibles", "que puede hacer un recepcionista|diferencia entre administrador general y local|que roles hay",
-    "Hay administrador general (acceso completo), administrador local (gestión de la sucursal) y accesos para el trabajo diario como recepción o profesional. Cada permiso se puede ajustar.", config("equipo", "Ir a Equipo")),
+  n("equipo-roles", "Roles disponibles", "que puede hacer un recepcionista|que puede hacer un administrador|que roles hay",
+    "Hay cuatro roles: Propietario (todo, incluida la suscripción), Socio (todo menos la suscripción), Administrador (según sus permisos) y Profesional. El puesto de trabajo es informativo.", config("equipo", "Ir a Equipo")),
   n("equipo-invitacion", "No le llegó la invitación", "reenviar invitacion|la invitacion vencio|el empleado no recibio el mail|activar acceso del barbero",
     "En Configuración → Equipo abrí la persona → Acceso y reenviá la invitación. Que revise spam. También podés generar una contraseña de 8 caracteres o más.", config("equipo", "Ir a Equipo")),
   n("equipo-quitar-acceso", "Quitar el acceso a la app", "que no pueda entrar mas|suspender usuario|desvincular cuenta",

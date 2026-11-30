@@ -34,6 +34,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { NOMBRE_ROL, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -650,6 +651,7 @@ type AccessUser = {
   branch_id?: string | null;
   created_at?: string | null;
   last_invited_at?: string | null;
+  job_title?: Puesto | null;
 };
 
 // Ventana de vigencia de la invitación, solo para decidir si mostrar
@@ -673,17 +675,12 @@ type AccessFormState = {
   status: "active" | "inactive";
   employee_id: string | null;
   branch_id: string | null;
+  job_title: Puesto | null;
   // Contraseña que define quien administra (vacía = no se cambia / se envía invitación).
   password: string;
 };
 
-export const ROLE_LABEL_BY_ID: Record<RolePermissionId, string> = {
-  admin_general: "Admin. General",
-  socio: "Socio",
-  admin_local: "Administrador Local",
-  recepcionista: "Recepcionista",
-  profesional: "Profesional",
-};
+export const ROLE_LABEL_BY_ID = NOMBRE_ROL as Record<RolePermissionId, string>;
 
 const EMPTY_ACCESS_FORM: AccessFormState = {
   name: "",
@@ -692,6 +689,7 @@ const EMPTY_ACCESS_FORM: AccessFormState = {
   status: "active",
   employee_id: null,
   branch_id: null,
+  job_title: null,
   password: "",
 };
 
@@ -828,28 +826,22 @@ const ROLE_PERMISSION_OPTIONS: {
 }[] = [
   {
     id: "admin_general",
-    label: "Admin. General",
+    label: "Propietario",
     icon: "👑",
-    desc: "Administrador principal del negocio.",
+    desc: "Acceso completo al negocio, incluida la suscripción.",
     locked: true,
   },
   {
     id: "socio",
     label: "Socio",
     icon: "🤝",
-    desc: "Acceso completo por defecto, editable.",
+    desc: "Acceso completo, excepto la suscripción.",
   },
   {
     id: "admin_local",
-    label: "Administrador Local",
+    label: "Administrador",
     icon: "🏢",
-    desc: "Gestión operativa de la sucursal.",
-  },
-  {
-    id: "recepcionista",
-    label: "Recepcionista",
-    icon: "💼",
-    desc: "Agenda, caja y clientes.",
+    desc: "Gestiona el negocio según los permisos asignados.",
   },
   {
     id: "profesional",
@@ -902,6 +894,7 @@ function normalizePermissionMap(value: unknown): PermissionMap {
 // Estado del acceso de una persona (para las etiquetas de la lista unificada).
 type PersonAccessInfo = {
   roleLabel: string;
+  puesto?: string | null;
   badge: { label: string; cls: string } | null;
   email: string;
   expired: boolean;
@@ -915,15 +908,17 @@ function AccessChips({ access, hideRole }: { access: PersonAccessInfo; hideRole?
   // El estado "Acceso activo" es lo normal: solo se muestra lo que merece atención.
   const badge = access.badge && access.badge.label !== "Acceso activo" ? access.badge : null;
   const showRole = !hideRole && access.roleLabel !== "Profesional" && access.roleLabel !== badge?.label;
+  const showPuesto = !!access.puesto && access.puesto !== access.roleLabel;
   return (
     <div className="mt-2 space-y-2">
-      {(showRole || badge || access.expired) && (
+      {(showRole || showPuesto || badge || access.expired) && (
         <div className="flex flex-wrap items-center gap-2">
           {showRole && (
             <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-sm font-semibold text-violet-200 ring-1 ring-violet-400/30">
               {access.roleLabel}
             </span>
           )}
+          {showPuesto && <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-sm font-semibold text-white/70 ring-1 ring-white/15">{access.puesto}</span>}
           {badge && <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1", badge.cls)}>{badge.label}</span>}
           {access.expired && (
             <button
@@ -1060,7 +1055,7 @@ function AccessPersonCard({
     >
       <div className="flex items-center gap-3">
         <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-violet-500/20 text-xl font-semibold text-violet-100 ring-2 ring-violet-400/40">
-          {access.roleLabel === "Recepcionista" ? <Monitor className="h-8 w-8" /> : (title[0] || "A").toUpperCase()}
+          {access.puesto === "Recepcionista" ? <Monitor className="h-8 w-8" /> : (title[0] || "A").toUpperCase()}
         </div>
         <div className="min-w-0 flex-1 truncate text-xl font-semibold text-white">{title}</div>
       </div>
@@ -1302,27 +1297,11 @@ export function EquipoSection() {
     AccessUser[] | undefined
   > => {
     if (!businessId) return undefined;
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from("team_members")
-      .select(
-        "id, auth_user_id, full_name, email, role, status, professional_id, branch_id, permissions, created_at, last_invited_at",
-      )
+      .select("*")
       .eq("business_id", businessId)
       .order("created_at", { ascending: true });
-    // Si la migración de last_invited_at todavía no corrió en producción,
-    // no se debe romper la carga de todo el equipo por eso — se reintenta
-    // sin esa columna (el badge "Venció" no aparece hasta que exista).
-    if (error && /last_invited_at/i.test(error.message ?? "")) {
-      const retry = await supabase
-        .from("team_members")
-        .select(
-          "id, auth_user_id, full_name, email, role, status, professional_id, branch_id, permissions, created_at",
-        )
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: true });
-      data = retry.data as typeof data;
-      error = retry.error;
-    }
     if (error) {
       toast.error("Error cargando accesos: " + error.message);
       return undefined;
@@ -1342,11 +1321,13 @@ export function EquipoSection() {
           : rawStatus === "suspended"
             ? "suspended"
             : "invited";
-      const role: RolePermissionId = ROLE_PERMISSION_OPTIONS.some(
-        (o) => o.id === r.role,
-      )
-        ? (r.role as RolePermissionId)
-        : "profesional";
+      // El rol anterior "recepcionista" ahora es Administrador con puesto Recepcionista.
+      const role: RolePermissionId =
+        r.role === "recepcionista"
+          ? "admin_local"
+          : ROLE_PERMISSION_OPTIONS.some((o) => o.id === r.role)
+            ? (r.role as RolePermissionId)
+            : "profesional";
       return {
         id: String(r.id),
         auth_user_id: (r.auth_user_id as string | null) ?? null,
@@ -1358,6 +1339,7 @@ export function EquipoSection() {
         branch_id: (r.branch_id as string | null) ?? null,
         created_at: (r.created_at as string | null) ?? null,
         last_invited_at: (r.last_invited_at as string | null) ?? null,
+        job_title: puestoDe({ role: r.role as string | null, job_title: r.job_title as string | null }),
       };
     });
     const perms: Record<string, PermissionMap> = {};
@@ -1949,6 +1931,7 @@ export function EquipoSection() {
       if (!linkedAccess) return accessForm.email.trim() !== "";
       if (accessForm.email.trim().toLowerCase() !== linkedAccess.email.trim().toLowerCase()) return true;
       if (linkedAccess.status !== "invited" && (accessForm.status === "inactive") !== (linkedAccess.status === "suspended")) return true;
+      if (accessForm.job_title !== (linkedAccess.job_title ?? null)) return true;
       const base = userPermissions[linkedAccess.id] ?? DEFAULT_ROLE_PERMISSIONS[linkedAccess.role];
       return ALL_PERMISSION_KEYS.some((key) => Boolean(base[key]) !== Boolean(accessPermissionsForm[key]));
     })();
@@ -2542,6 +2525,7 @@ export function EquipoSection() {
         setAccessForm({
           ...EMPTY_ACCESS_FORM,
           role: "profesional",
+          job_title: "profesional",
           employee_id: emp.id,
           branch_id: emp.branch_id ?? null,
         });
@@ -2791,6 +2775,7 @@ export function EquipoSection() {
       email,
       full_name: name,
       role: accessForm.role,
+      job_title: accessForm.job_title,
       status:
         editingAccessUserId &&
         accessUsers.find((user) => user.id === editingAccessUserId)?.status ===
@@ -2824,7 +2809,7 @@ export function EquipoSection() {
       if (previousEmail && jornadaEmailKey(previousEmail) !== jornadaEmailKey(email)) {
         await setJornadaRecepcion(businessId, previousEmail, false);
       }
-      if (accessForm.role === "recepcionista") {
+      if (accessForm.job_title === "recepcionista") {
         await setJornadaRecepcion(businessId, email, jornadaRecepcion);
       } else if (jornadaMap[jornadaEmailKey(email)]) {
         await setJornadaRecepcion(businessId, email, false);
@@ -2894,6 +2879,7 @@ export function EquipoSection() {
       status: user.status === "suspended" ? "inactive" : "active",
       employee_id: user.employee_id ?? null,
       branch_id: user.branch_id ?? null,
+      job_title: user.job_title ?? null,
     });
     setAccessPermissionsForm(
       userPermissions[user.id] ?? DEFAULT_ROLE_PERMISSIONS[user.role],
@@ -3119,7 +3105,7 @@ export function EquipoSection() {
     }));
     setNewPersonAccess("profesional");
     setEditingAccessUserId(null);
-    setAccessForm({ ...EMPTY_ACCESS_FORM, role: "profesional", email: email as string, name: req.full_name, branch_id: activeBranchId ?? null });
+    setAccessForm({ ...EMPTY_ACCESS_FORM, role: "profesional", job_title: "profesional", email: email as string, name: req.full_name, branch_id: activeBranchId ?? null });
     setAccessPermissionsForm(DEFAULT_ROLE_PERMISSIONS.profesional);
     setSelectedPermRole("profesional");
     setAccessTouched(false);
@@ -3182,7 +3168,7 @@ export function EquipoSection() {
       openNew();
       setNewPersonAccess(chooserRole);
       setEditingAccessUserId(null);
-      setAccessForm({ ...EMPTY_ACCESS_FORM, role: chooserRole, branch_id: activeBranchId ?? null });
+      setAccessForm({ ...EMPTY_ACCESS_FORM, role: chooserRole, job_title: chooserRole === "profesional" ? "profesional" : null, branch_id: activeBranchId ?? null });
       setAccessPermissionsForm(DEFAULT_ROLE_PERMISSIONS[chooserRole]);
       setSelectedPermRole(chooserRole);
       setAccessTouched(false);
@@ -3199,8 +3185,9 @@ export function EquipoSection() {
   function accessInfoFor(user: AccessUser, linkedEmployee: boolean): PersonAccessInfo {
     const isPrincipal = user.id === principalAdminId;
     const expired = isInviteExpired(user);
+    // El propietario principal ya se identifica con su rol: no lleva otra etiqueta.
     const badge = isPrincipal
-      ? { label: "Admin. General", cls: "bg-violet-500/15 text-violet-200 ring-violet-400/30" }
+      ? null
       : user.status === "active"
         ? { label: "Acceso activo", cls: "bg-emerald-500/10 text-emerald-300 ring-emerald-400/20" }
         : user.status === "invited"
@@ -3212,6 +3199,7 @@ export function EquipoSection() {
             : null;
     return {
       roleLabel: ROLE_LABEL_BY_ID[user.role],
+      puesto: nombrePuesto(user.job_title ?? null),
       badge,
       email: user.email,
       expired,
@@ -3364,6 +3352,38 @@ export function EquipoSection() {
   function renderAccessFormCore(opts?: { emailAction?: React.ReactNode }) {
     return (
       <>
+        <DlgSection title="Puesto de trabajo" icon={UserPlus} tone="violet">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Puesto de trabajo">
+            {[{ id: null, nombre: "Sin asignar" }, ...PUESTOS].map((p) => {
+              const activo = accessForm.job_title === p.id;
+              return (
+                <button
+                  key={p.nombre}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  onClick={() => setAccessForm((f) => ({ ...f, job_title: p.id }))}
+                  className={cn(
+                    "h-10 rounded-full px-4 text-sm font-semibold ring-1",
+                    activo ? "bg-violet-600 text-white ring-violet-400/60" : "bg-white/[0.04] text-white/70 ring-white/10",
+                  )}
+                >
+                  {p.nombre}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-sm text-white/55">Es informativo: los permisos se definen aparte.</p>
+          {accessForm.job_title === "recepcionista" && accessForm.role !== "profesional" && (
+            <PermissionToggleRow
+              icon={CalendarPlus}
+              title="Registrar su jornada"
+              description="Inicia y cierra su día desde su Inicio."
+              on={jornadaRecepcion}
+              onChange={setJornadaRecepcionForm}
+            />
+          )}
+        </DlgSection>
         <DlgSection title="Datos del acceso" icon={Mail} tone="sky">
           <Field label="Correo" icon={Mail}>
             <div className="flex items-center gap-2">
@@ -3472,7 +3492,7 @@ export function EquipoSection() {
           onClick={() => setAddChooserOpen(true)}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-base font-semibold text-white shadow-lg shadow-sky-500/25"
         >
-          <Plus className="h-4 w-4" /> Agregar persona
+          <Plus className="h-4 w-4" /> Agregar al equipo
         </button>
         </div>
 
@@ -3528,9 +3548,9 @@ export function EquipoSection() {
               className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-xl font-bold">Agregar persona</div>
+              <div className="text-xl font-bold">Agregar al equipo</div>
               <div className="mt-4 flex flex-wrap gap-2">
-                {(["profesional", "admin_local", "socio", "recepcionista"] as RolePermissionId[]).map((role) => (
+                {(["socio", "admin_local", "profesional"] as RolePermissionId[]).map((role) => (
                   <button
                     key={role}
                     type="button"
@@ -3542,7 +3562,7 @@ export function EquipoSection() {
                         : "bg-white/[0.04] text-white/70 ring-white/10",
                     )}
                   >
-                    {role === "profesional" ? "Barbero" : ROLE_LABEL_BY_ID[role]}
+                    {ROLE_LABEL_BY_ID[role]}
                   </button>
                 ))}
               </div>
@@ -3749,15 +3769,6 @@ export function EquipoSection() {
                     </div>
                   )}
 
-                  {accessForm.role === "recepcionista" && (
-                    <PermissionToggleRow
-                      icon={CalendarPlus}
-                      title="Registrar su jornada"
-                      description="Inicia y cierra su día desde su Inicio."
-                      on={jornadaRecepcion}
-                      onChange={setJornadaRecepcionForm}
-                    />
-                  )}
                 </DlgSection>
 
                 {renderAccessFormCore()}
@@ -4180,7 +4191,7 @@ export function EquipoSection() {
                       <Field label="Rol">
                         <div className="flex items-center gap-2 rounded-xl bg-violet-400/10 px-3 py-2.5 text-sm font-semibold ring-1 ring-violet-300/25">
                           <ShieldCheck className="h-4 w-4 text-violet-200" />
-                          {newPersonAccess === "profesional" ? "Barbero" : ROLE_LABEL_BY_ID[newPersonAccess]}
+                          {ROLE_LABEL_BY_ID[newPersonAccess]}
                         </div>
                       </Field>
                       {renderAccessFormCore()}

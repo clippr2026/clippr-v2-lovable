@@ -22,7 +22,7 @@ import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
-import { ROLE_LABEL_BY_ID } from "@/components/settings/equipo-section";
+import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
 import { BranchSelector } from "@/components/branch-selector";
 import { ColorModeToggle } from "@/components/color-mode";
 import {
@@ -77,10 +77,7 @@ const MOBILE_NAV_ORDER_RECEPCIONISTA: PermKey[] = [
 // Etiquetas de rol para el menú de perfil. Los roles de equipo (Admin.
 // General, Socio, etc.) vienen de Configuración → Equipo → Accesos; "owner"
 // es el dueño de la cuenta que creó el negocio (no pasa por team_members).
-const ROLE_LABELS: Record<string, string> = {
-  owner: "Propietario",
-  ...ROLE_LABEL_BY_ID,
-};
+const ROLE_LABELS: Record<string, string> = NOMBRE_ROL;
 
 function Brand() {
   return (
@@ -524,14 +521,14 @@ function MobileBottomNavSkeleton() {
 // no hay nada que elegir. La usan la barra y el AppShell (para no reservar el
 // espacio de la barra cuando no aparece).
 export function useMobileNavItems() {
-  const { permissions, profile, loading } = useAuth();
+  const { permissions, profile, jobTitle, loading } = useAuth();
   const isOwner = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   const isProfessional = profile?.role === "profesional" || !!profile?.employee_id;
 
   const order =
     profile?.role === "profesional"
       ? MOBILE_NAV_ORDER_PROFESIONAL
-      : profile?.role === "recepcionista"
+      : esRecepcion({ role: profile?.role, job_title: jobTitle })
         ? MOBILE_NAV_ORDER_RECEPCIONISTA
         : MOBILE_NAV_ORDER_DEFAULT;
 

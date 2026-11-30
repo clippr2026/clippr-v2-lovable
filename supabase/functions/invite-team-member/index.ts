@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { motivoRechazo, nivelDe, permisosSegunRol, puedeCambiarClave, PUESTOS, type Nivel } from "../_shared/team-rules.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 
@@ -52,7 +53,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const ADMIN_ROLES = new Set(["owner", "admin_general", "socio", "admin_local"]);
 
 // Reenvío: mínimo tiempo entre dos invitaciones al mismo acceso, para que
 // nadie (ni por error, ni a propósito) le spamee la casilla a la persona
@@ -74,6 +74,11 @@ function json(body: unknown, status = 200): Response {
 // rompería el alta de accesos, que es justamente lo que no podemos romper.
 // Estos helpers reintentan sin la columna en ese caso puntual, degradando
 // sin cortar el flujo (sin cooldown hasta que la columna exista).
+function isMissingJobTitleColumn(error: { message?: string } | null | undefined): boolean {
+  const msg = (error?.message ?? "").toLowerCase();
+  return msg.includes("job_title") && (msg.includes("column") || msg.includes("schema cache"));
+}
+
 function isMissingLastInvitedAtColumn(error: { message?: string } | null | undefined): boolean {
   const msg = (error?.message ?? "").toLowerCase();
   return msg.includes("last_invited_at") && (msg.includes("column") || msg.includes("schema cache"));
@@ -84,6 +89,10 @@ async function insertTeamMember(
   payload: Record<string, unknown>,
 ) {
   let { error } = await admin.from("team_members").insert(payload);
+  if (error && isMissingJobTitleColumn(error)) {
+    const { job_title: _sin, ...resto } = payload;
+    return insertTeamMember(admin, resto);
+  }
   if (error && isMissingLastInvitedAtColumn(error)) {
     const { last_invited_at: _drop, ...rest } = payload;
     ({ error } = await admin.from("team_members").insert(rest));
@@ -98,6 +107,10 @@ async function updateTeamMember(
   payload: Record<string, unknown>,
 ) {
   let { error } = await admin.from("team_members").update(payload).eq("id", id).eq("business_id", businessId);
+  if (error && isMissingJobTitleColumn(error)) {
+    const { job_title: _sin, ...resto } = payload;
+    ({ error } = await admin.from("team_members").update(resto).eq("id", id).eq("business_id", businessId));
+  }
   if (error && isMissingLastInvitedAtColumn(error)) {
     const { last_invited_at: _drop, ...rest } = payload;
     ({ error } = await admin.from("team_members").update(rest).eq("id", id).eq("business_id", businessId));
@@ -137,58 +150,51 @@ async function hasProfessionalProfile(admin: SupabaseClient, userId: string): Pr
   return Boolean(data);
 }
 
-async function isAuthorized(
+type Quien = { nivel: Nivel; permisos: Record<string, unknown>; duenoId: string | null; duenoCorreo: string | null };
+
+async function quienEs(
   admin: SupabaseClient,
   callerId: string,
   callerEmail: string | null,
   businessId: string,
-): Promise<boolean> {
-  const { data: tm, error: tmErr } = await admin
+): Promise<Quien> {
+  const { data: biz } = await admin.from("businesses").select("owner_id, owner_email").eq("id", businessId).maybeSingle();
+  const duenoId = (biz?.owner_id as string | null) ?? null;
+  let duenoCorreo = ((biz?.owner_email as string | null) ?? "").toLowerCase() || null;
+  if (!duenoCorreo && duenoId) {
+    const { data: cuenta } = await admin.auth.admin.getUserById(duenoId);
+    duenoCorreo = cuenta?.user?.email?.toLowerCase() ?? null;
+  }
+  const esDueno = duenoId === callerId || (!!callerEmail && duenoCorreo === callerEmail.toLowerCase());
+
+  const { data: tm, error } = await admin
     .from("team_members")
-    .select("role, status")
+    .select("role, status, permissions")
     .eq("business_id", businessId)
     .eq("auth_user_id", callerId)
     .maybeSingle();
+  console.log("[authz] dueño:", esDueno, "| team_member:", tm?.role, tm?.status, "| err:", error?.message ?? null);
 
-  console.log("[authz] team_member:", JSON.stringify(tm), "| err:", tmErr?.message ?? null);
-  if (tm && !["suspended", "deleted", "removed", "inactive"].includes(String(tm.status ?? "")) && ADMIN_ROLES.has(String(tm.role))) {
-    return true;
-  }
+  return {
+    nivel: nivelDe(esDueno, tm),
+    permisos: (tm?.permissions as Record<string, unknown> | null) ?? {},
+    duenoId,
+    duenoCorreo,
+  };
+}
 
-  const { data: prof, error: profErr } = await admin
-    .from("profiles")
-    .select("business_id, role")
-    .eq("id", callerId)
-    .maybeSingle();
-
-  console.log("[authz] profile:", JSON.stringify(prof), "| err:", profErr?.message ?? null);
-  if (prof?.business_id === businessId) {
-    const role = String(prof.role ?? "owner");
-    if (role === "owner" || ADMIN_ROLES.has(role)) return true;
-  }
-
-  const { data: biz, error: bizErr } = await admin
-    .from("businesses")
-    .select("*")
-    .eq("id", businessId)
-    .maybeSingle();
-
-  console.log("[authz] businesses row:", JSON.stringify(biz), "| err:", bizErr?.message ?? null);
-  if (biz) {
-    const row = biz as Record<string, unknown>;
-    const idCols = ["owner_id", "user_id", "created_by"];
-    const emailCols = ["owner_email", "email"];
-
-    if (idCols.some((c) => row[c] != null && String(row[c]) === callerId)) return true;
-    if (
-      callerEmail &&
-      emailCols.some((c) => row[c] != null && String(row[c]).toLowerCase() === callerEmail.toLowerCase())
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+// Datos de la persona sobre la que se actúa, para aplicar las reglas.
+function comoObjetivo(
+  fila: { role?: unknown; auth_user_id?: unknown; email?: unknown },
+  quien: Quien,
+  callerId: string,
+) {
+  const correo = String(fila.email ?? "").toLowerCase();
+  return {
+    role: (fila.role as string | null) ?? null,
+    esDueno: (!!quien.duenoId && fila.auth_user_id === quien.duenoId) || (!!quien.duenoCorreo && correo === quien.duenoCorreo),
+    esUnoMismo: fila.auth_user_id === callerId,
+  };
 }
 
 // Un usuario de Auth queda creado apenas se manda la invitación —
@@ -272,8 +278,8 @@ Deno.serve(async (req) => {
     console.log("[invite] action:", action, "| callerId:", callerId, "| email:", callerEmail, "| businessId:", businessId);
     if (!businessId) return json({ error: "business_id requerido" }, 400);
 
-    const authorized = await isAuthorized(admin, callerId, callerEmail, businessId);
-    if (!authorized) return json({ error: "No tenés permisos sobre este negocio" }, 403);
+    const quien = await quienEs(admin, callerId, callerEmail, businessId);
+    if (quien.nivel === "ninguno") return json({ error: "No tenés permisos sobre este negocio" }, 403);
 
     if (action === "delete") {
       const memberId = String(body.member_id ?? "");
@@ -288,6 +294,8 @@ Deno.serve(async (req) => {
 
       if (targetErr) return json({ error: targetErr.message }, 400);
       if (!target) return json({ error: "El acceso no existe" }, 404);
+      const noPuede = motivoRechazo({ nivel: quien.nivel, objetivo: comoObjetivo(target, quien, callerId), permisosPropios: quien.permisos });
+      if (noPuede) return json({ error: noPuede }, 403);
 
       const { data: principal } = await admin
         .from("team_members")
@@ -359,7 +367,7 @@ Deno.serve(async (req) => {
 
       const { data: target, error: targetErr } = await admin
         .from("team_members")
-        .select("id, email, full_name, status, auth_user_id, last_invited_at")
+        .select("id, email, full_name, role, status, auth_user_id, last_invited_at")
         .eq("id", memberId)
         .eq("business_id", businessId)
         .maybeSingle();
@@ -370,7 +378,7 @@ Deno.serve(async (req) => {
         // Reintento sin last_invited_at si la migración todavía no corrió.
         const retry = await admin
           .from("team_members")
-          .select("id, email, full_name, status, auth_user_id")
+          .select("id, email, full_name, role, status, auth_user_id")
           .eq("id", memberId)
           .eq("business_id", businessId)
           .maybeSingle();
@@ -379,6 +387,8 @@ Deno.serve(async (req) => {
       }
 
       if (!targetRow) return json({ error: "El acceso no existe" }, 404);
+      const noPuede = motivoRechazo({ nivel: quien.nivel, objetivo: comoObjetivo(targetRow, quien, callerId), permisosPropios: quien.permisos });
+      if (noPuede) return json({ error: noPuede }, 403);
       if (targetRow.status !== "invited" || !targetRow.auth_user_id) {
         return json({ error: "Esta persona ya activó su cuenta." }, 400);
       }
@@ -416,7 +426,10 @@ Deno.serve(async (req) => {
     const email = String(body.email ?? "").trim().toLowerCase();
     const role = String(body.role ?? "profesional");
     const fullName = body.full_name ? String(body.full_name).trim() : null;
-    const permissions = body.permissions ?? {};
+    const permissions = permisosSegunRol(role, (body.permissions ?? {}) as Record<string, unknown>);
+    // El puesto es informativo; solo se toca si viene en el pedido.
+    const puesto = PUESTOS.includes(String(body.job_title)) ? String(body.job_title) : null;
+    const conPuesto = "job_title" in body ? { job_title: puesto } : {};
     const professionalId = body.professional_id ?? null;
     const branchId = body.branch_id ?? null;
     const reqStatus = body.status ?? null;
@@ -425,6 +438,12 @@ Deno.serve(async (req) => {
       return json({ error: "La contraseña debe tener al menos 8 caracteres." }, 400);
     }
     let passwordApplied = false;
+
+    // Nadie más que el propietario puede crear o mover un acceso hacia la cuenta del propietario.
+    const correoDelDueno = !!email && email === quien.duenoCorreo;
+    if (correoDelDueno && quien.nivel !== "propietario") {
+      return json({ error: "Solo el propietario puede modificar su propio acceso." }, 403);
+    }
 
     if (action === "update") {
       const memberId = String(body.member_id ?? "");
@@ -435,12 +454,20 @@ Deno.serve(async (req) => {
       // si cambia, saber qué identidad de Auth hay que desvincular.
       const { data: currentRow, error: currentErr } = await admin
         .from("team_members")
-        .select("email, auth_user_id, status")
+        .select("email, auth_user_id, status, role")
         .eq("id", memberId)
         .eq("business_id", businessId)
         .maybeSingle();
       if (currentErr) return json({ error: currentErr.message }, 400);
       if (!currentRow) return json({ error: "El acceso no existe" }, 404);
+      const noPuede = motivoRechazo({
+        nivel: quien.nivel,
+        objetivo: comoObjetivo(currentRow, quien, callerId),
+        rolNuevo: role,
+        permisosNuevos: permissions,
+        permisosPropios: quien.permisos,
+      });
+      if (noPuede) return json({ error: noPuede }, 403);
 
       const currentEmail = String(currentRow.email ?? "").trim().toLowerCase();
       const emailChanged = Boolean(email) && email !== currentEmail;
@@ -450,6 +477,7 @@ Deno.serve(async (req) => {
         permissions,
         professional_id: professionalId,
         branch_id: branchId,
+        ...conPuesto,
       };
       if (fullName !== null) update.full_name = fullName;
 
@@ -551,8 +579,18 @@ Deno.serve(async (req) => {
             .eq("auth_user_id", authId)
             .neq("id", memberId)
             .limit(1);
-          if ((otherMemberships?.length ?? 0) > 0) {
-            return json({ error: "Esta cuenta se usa en otro acceso: no se puede cambiar su contraseña desde acá." }, 409);
+          const { data: propios } = await admin.from("businesses").select("id").eq("owner_id", authId).limit(1);
+          const { data: cuenta } = await admin.auth.admin.getUserById(authId);
+          const permitido = puedeCambiarClave(
+            {
+              negocioDeAlta: cuenta?.user?.user_metadata?.business_id,
+              otrosAccesos: otherMemberships?.length ?? 0,
+              negociosPropios: propios?.length ?? 0,
+            },
+            businessId,
+          );
+          if (!permitido) {
+            return json({ error: "Esa cuenta es personal o se usa en otro acceso: la contraseña la cambia su dueño desde «Olvidé mi contraseña»." }, 409);
           }
           const { error: pwErr } = await admin.auth.admin.updateUserById(authId, { password, email_confirm: true });
           if (pwErr) return json({ error: "No se pudo cambiar la contraseña: " + pwErr.message }, 400);
@@ -583,10 +621,18 @@ Deno.serve(async (req) => {
     }
 
     if (!email) return json({ error: "Email requerido" }, 400);
+    const noPuedeCrear = motivoRechazo({
+      nivel: quien.nivel,
+      objetivo: null,
+      rolNuevo: role,
+      permisosNuevos: permissions,
+      permisosPropios: quien.permisos,
+    });
+    if (noPuedeCrear) return json({ error: noPuedeCrear }, 403);
 
     const { data: existing, error: existingErr } = await admin
       .from("team_members")
-      .select("id, status, auth_user_id")
+      .select("id, status, auth_user_id, role, email")
       .eq("business_id", businessId)
       .ilike("email", email)
       .maybeSingle();
@@ -597,6 +643,14 @@ Deno.serve(async (req) => {
       const existingStatus = String(existing.status ?? "").toLowerCase();
 
       if (["deleted", "removed", "suspended", "inactive"].includes(existingStatus)) {
+        const noPuede = motivoRechazo({
+          nivel: quien.nivel,
+          objetivo: comoObjetivo(existing, quien, callerId),
+          rolNuevo: role,
+          permisosNuevos: permissions,
+          permisosPropios: quien.permisos,
+        });
+        if (noPuede) return json({ error: noPuede }, 403);
         let authUserId: string | null = existing.auth_user_id as string | null;
         let isConfirmed = false;
         let justSentInvite = false;
@@ -638,6 +692,7 @@ Deno.serve(async (req) => {
           permissions,
           professional_id: professionalId,
           branch_id: branchId,
+          ...conPuesto,
           status: isConfirmed ? "active" : "invited",
           ...(justSentInvite ? { last_invited_at: new Date().toISOString() } : {}),
         });
@@ -687,6 +742,7 @@ Deno.serve(async (req) => {
       permissions,
       professional_id: professionalId,
       branch_id: branchId,
+      ...conPuesto,
       status: isConfirmed ? "active" : "invited",
       ...(justSentInvite ? { last_invited_at: new Date().toISOString() } : {}),
     });

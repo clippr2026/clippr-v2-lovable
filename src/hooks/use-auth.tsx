@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase, type Profile } from "@/integrations/supabase/client";
+import { puestoDe, type Puesto } from "@/lib/puestos";
 
 
 export type PermKey =
@@ -104,6 +105,8 @@ type AuthState = {
   session: Session | null;
   user: User | null;
   profile: Profile | null;
+  // Puesto de trabajo de la persona (informativo; sale de su acceso al equipo).
+  jobTitle: Puesto | null;
   businessId: string | null;
   signIn: (email: string, password: string, remember?: boolean) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -134,13 +137,14 @@ const AuthCtx = React.createContext<AuthState | undefined>(undefined);
  * 1) busca profile by id → 2) busca business por owner_id/owner_email/user_id
  * → 3) si no existe, crea uno → 4) upsert profile con business_id.
  */
-async function resolveBusinessId(user: User): Promise<{ businessId: string | null; profile: Profile; teamPermissions: Record<PermKey, boolean> | null }> {
+async function resolveBusinessId(user: User): Promise<{ businessId: string | null; profile: Profile; teamPermissions: Record<PermKey, boolean> | null; jobTitle?: Puesto | null }> {
   const uid = user.id;
   const email = user.email ?? null;
 
   // Las lecturas que no dependen una de otra salen todas juntas (antes eran 4 viajes seguidos a la base: perfil,
   // equipo por uid, equipo por correo y negocio). El resultado y las reglas son los mismos de siempre.
-  const TM_COLS_PRE = "id, email, role, permissions, status, business_id, full_name, professional_id";
+  // "*" para incluir el puesto (job_title) sin depender de que la columna ya exista.
+  const TM_COLS_PRE = "*";
   const settle = async <T,>(p: PromiseLike<T>): Promise<T | null> => {
     try {
       return await p;
@@ -184,8 +188,8 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
     business_id: string | null;
     full_name: string | null;
     professional_id: string | null;
+    job_title?: string | null;
   };
-  const TM_COLS = "id, email, role, permissions, status, business_id, full_name, professional_id";
   let teamMember: TeamMemberRow | null = null;
   try {
     // 1) Por auth_user_id (enlace ya realizado en un login anterior).
@@ -370,7 +374,7 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
     console.warn("[AUTH] profile upsert:", (e as Error).message);
   }
 
-  return { businessId: bizId, profile: profileData, teamPermissions };
+  return { businessId: bizId, profile: profileData, teamPermissions, jobTitle: memberActive ? puestoDe(teamMember) : null };
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -380,6 +384,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
   const [rolePermissions, setRolePermissions] = React.useState<Record<string, Record<string, boolean>> | null>(null);
   const [teamPermissions, setTeamPermissions] = React.useState<Record<PermKey, boolean> | null>(null);
+  const [jobTitle, setJobTitle] = React.useState<Puesto | null>(null);
   const [branches, setBranches] = React.useState<Branch[]>([]);
   const [branchesLoading, setBranchesLoading] = React.useState(true);
   const [activeBranchId, setActiveBranchIdState] = React.useState<string | null>(null);
@@ -486,7 +491,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const s = sessionRef.current;
       if (!s?.user) return;
       try {
-        const { profile: prof, teamPermissions: tp } = await resolveBusinessId(s.user);
+        const { profile: prof, teamPermissions: tp, jobTitle: puesto } = await resolveBusinessId(s.user);
+        setJobTitle(puesto ?? null);
         setProfile(prof);
         setTeamPermissions(tp);
       } catch (e) {
@@ -507,7 +513,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSession(s);
     if (s?.user) {
       try {
-        const { businessId: biz, profile: prof, teamPermissions: tp } = await resolveBusinessId(s.user);
+        const { businessId: biz, profile: prof, teamPermissions: tp, jobTitle: puesto } = await resolveBusinessId(s.user);
+        setJobTitle(puesto ?? null);
         setBusinessId(biz);
         setProfile(prof);
         setTeamPermissions(tp);
@@ -667,6 +674,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     session,
     user: session?.user ?? null,
     profile,
+    jobTitle,
     businessId,
     signIn,
     signOut,

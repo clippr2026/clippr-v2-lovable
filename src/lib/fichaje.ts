@@ -1,3 +1,4 @@
+import { esRecepcion } from "@/lib/puestos";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DAY_KEYS,
@@ -243,12 +244,11 @@ export async function getTodayFichajeSummary(
       .eq("branch_id", branchId)
       .eq("is_active", true),
     getJornadaRecepcionMap(businessId),
-    // Recepcionistas: ficharon con su usuario (no tienen ficha de empleado).
+    // Recepción: ficha con su usuario (no tiene ficha de empleado). Se filtra por puesto más abajo.
     supabase
       .from("team_members")
-      .select("auth_user_id,full_name,email,role,status,branch_id")
-      .eq("business_id", businessId)
-      .eq("role", "recepcionista"),
+      .select("*")
+      .eq("business_id", businessId),
   ]);
 
   // Última sesión de hoy por profesional — si fichó entrada/salida más de
@@ -273,7 +273,10 @@ export async function getTodayFichajeSummary(
   const activos = (employees ?? []) as { id: string; full_name: string | null }[];
   // Recepcionistas con "Registrar su jornada" encendido (Equipo → Accesos):
   // aparecen entre los que ficharon o los pendientes, igual que el equipo.
-  for (const m of (members ?? []) as {
+  const recepcion = ((members ?? []) as { role?: string | null; job_title?: string | null }[]).filter(
+    (x) => x.role !== "profesional" && esRecepcion(x),
+  );
+  for (const m of recepcion as unknown as {
     auth_user_id: string | null;
     full_name: string | null;
     email: string | null;

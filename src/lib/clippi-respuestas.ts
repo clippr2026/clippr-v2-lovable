@@ -116,7 +116,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
 
   // ───── Equipo ─────
   t("equipo-agregar", "Sumar un barbero", ["entro un empleado nuevo", "como agrego un profesional", "dar de alta un peluquero", "invitar a mi equipo"],
-    "En Configuración → Equipo tocá «Agregar persona», completá sus datos, horarios y servicios, y si va a entrar a la app cargá su correo en Acceso.", config("equipo", "Ir a Equipo")),
+    "En Configuración → Equipo tocá «Agregar al equipo», completá sus datos, horarios y servicios, y si va a entrar a la app cargá su correo en Acceso.", config("equipo", "Ir a Equipo")),
   t("equipo-permisos", "Permisos del equipo", ["que no vean la caja", "limitar lo que ve un empleado", "dar acceso a recepcion", "cambiar el rol", "hacer administrador a alguien"],
     "En Configuración → Equipo abrí la persona → Acceso: elegí su rol y qué pantallas y acciones puede usar.", config("equipo", "Ir a Equipo")),
   t("equipo-baja", "Dar de baja a un barbero", ["un empleado se fue", "como elimino un profesional", "borrar un barbero", "quitar acceso a alguien"],

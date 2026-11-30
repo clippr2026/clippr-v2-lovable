@@ -3,15 +3,9 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { NOMBRE_ROL } from "@/lib/puestos";
 
-const ROLE_LABEL: Record<string, string> = {
-  owner: "Dueño",
-  admin_general: "Admin. General",
-  admin_local: "Admin local",
-  socio: "Socio",
-  recepcionista: "Recepcionista",
-  profesional: "Profesional",
-};
+const ROLE_LABEL = NOMBRE_ROL;
 
 // Arriba a la derecha: con sesión muestra el perfil (avatar con menú); sin sesión, "Iniciar sesión" y "Registrarse".
 export function AccountButton() {

@@ -2,6 +2,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, LogIn, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { esRecepcion } from "@/lib/puestos";
 import { useAuth } from "@/hooks/use-auth";
 import { getJornadaRecepcionMap, jornadaEmailKey } from "@/lib/jornada-recepcion";
 
@@ -15,14 +16,14 @@ function hora(iso: string) {
 // Accesos: "Iniciar jornada" y "Cerrar jornada" guardan su horario. No
 // bloquea ni habilita nada para los demás y nunca genera un descuento.
 export function JornadaRecepcionCard({ businessId, branchId }: { businessId: string | null; branchId: string | null }) {
-  const { profile, session } = useAuth();
+  const { profile, session, jobTitle } = useAuth();
   const userId = session?.user?.id ?? null;
   const email = jornadaEmailKey(session?.user?.email);
   const [enabled, setEnabled] = React.useState(false);
   const [current, setCurrent] = React.useState<Session | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  const isRecepcionista = profile?.role === "recepcionista";
+  const isRecepcionista = profile?.role !== "profesional" && esRecepcion({ role: profile?.role, job_title: jobTitle });
 
   const load = React.useCallback(async () => {
     if (!businessId || !userId || !email) return;
