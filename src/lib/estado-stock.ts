@@ -10,3 +10,9 @@ export function estadoStock(stock: unknown, aviso: unknown, critico: unknown): E
   if (min > 0 && actual <= min) return "bajo";
   return "ok";
 }
+
+export function textoStock(stock: unknown): string {
+  const actual = Number(stock ?? 0);
+  if (actual <= 0) return "Sin stock";
+  return actual === 1 ? "1 unidad" : `${actual} unidades`;
+}

@@ -9,8 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
-import { estadoStock } from "@/lib/estado-stock";
-import { MAX_DESCRIPCION_PRODUCTO } from "@/lib/productos-recomendados";
+import { estadoStock, textoStock } from "@/lib/estado-stock";
+import { MAX_DESCRIPCION_PRODUCTO, MAX_DESTACADOS } from "@/lib/productos-recomendados";
 import {
   Upload,
   Plus,
@@ -1351,6 +1351,10 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const [promoIds, setPromoIds] = useState<string[]>([]);
   // Fila con el menú de opciones abierto.
   const [menuFila, setMenuFila] = useState<string | null>(null);
+  const [huecoTitulo, setHuecoTitulo] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHuecoTitulo(document.getElementById("ajuste-accion"));
+  }, []);
   // Momento en que se apoyó el dedo sobre una tarjeta: distingue un toque de "mantener apretado".
   const inicioToque = useRef(0);
   useEffect(() => {
@@ -2616,6 +2620,25 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     }, 150);
   }
 
+  // Destacar en la reserva desde el menú de la tarjeta (mismo dato que el interruptor del editor).
+  function destacarProducto(row: PriceRow) {
+    const actual = bookingConfig[row.id];
+    const mostrar = !actual?.show;
+    const otros = visibleRows.filter((r) => r.id !== row.id && bookingConfig[r.id]?.show).length;
+    if (mostrar && otros >= MAX_DESTACADOS) {
+      toast.error("Tenés 3 de 3 productos destacados. Desactivá uno para destacar otro");
+      return;
+    }
+    setBookingConfig((current) => ({
+      ...current,
+      [row.id]: { ...(current[row.id] ?? { offer: "none", miniDesc: "" }), show: mostrar },
+    }));
+    markSettingsDirty();
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("clippr:save-settings", { detail: { section: "catalogo", silent: true } }));
+    }, 150);
+  }
+
   // Eliminar siempre hace baja lógica (price_catalog.deleted_at), nunca un
   // DELETE físico — así se puede eliminar cualquier ítem, tenga o no
   // historial (turnos, ventas, comisiones, liquidaciones), sin romper esas
@@ -2898,7 +2921,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     (c) => c,
     handleCategoriesReorderChange,
     handleCategoriesReorderEnd,
-    isService ? "x" : "xy",
+    "x",
     1.04,
   );
   // Mismo mecanismo de arrastre que categoryReorder de arriba, pero para la
@@ -3058,19 +3081,30 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     load();
   }
 
+  const botonAgregar = (
+    <button type="button" onClick={() => openNew()} className="pr-guardar grid h-9 w-9 shrink-0 place-items-center rounded-full transition active:scale-95" aria-label="Agregar">
+      <Plus className="h-4.5 w-4.5" strokeWidth={2.5} />
+    </button>
+  );
+
   return (
     <>
       {/* Oculto en mobile: el drill-down de Configuración ya muestra "←
           Servicios"/"← Catálogo" arriba — repetirlo acá era redundante.
           Desktop no tiene ese header, sigue siendo la única referencia. */}
-      <div className="hidden lg:block">
-        <h2 className="text-xl font-display font-semibold">
-          {isService ? "Servicios" : "Catálogo"}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {isService ? "Servicios que ofrecés." : "Productos para la venta."}
-        </p>
+      <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-3">
+        <div>
+          <h2 className="text-xl font-display font-semibold">
+            {isService ? "Servicios" : "Catálogo"}
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {isService ? "Servicios que ofrecés." : "Productos para la venta."}
+          </p>
+        </div>
+        {!isService && ready ? botonAgregar : null}
       </div>
+      {/* Celular: el + va arriba a la derecha, al lado del título "Catálogo". */}
+      {!isService && ready && huecoTitulo ? createPortal(botonAgregar, huecoTitulo) : null}
 
       <div className="pr-editor overflow-visible">
         {!ready ? (
@@ -3090,15 +3124,15 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           <div className="relative min-w-0 flex-1">
             <div
               ref={catScrollRef}
-              className={cn(isService && "overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
+              // Catálogo: el borde derecho se desvanece para que no se vea un nombre cortado en seco.
+              className={cn("overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !isService && "[-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]")}
             >
-              <div className={cn("flex items-center gap-0.5", !isService && "flex-wrap py-1.5")}>
+              <div className={cn("flex w-max items-center gap-0.5", !isService && "py-1 pr-7")}>
                 <button
                   type="button"
                   onClick={() => selectCategory(TODOS)}
                   className={cn(
                     "flex shrink-0 items-center whitespace-nowrap rounded-t-lg px-3 py-2.5 text-base font-medium select-none",
-                    !isService && "rounded-lg px-2.5 py-1.5 text-sm",
                     activeCat === TODOS ? "bg-white/5 text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -3121,7 +3155,6 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         active
                           ? "bg-white/5 text-foreground"
                           : "text-muted-foreground hover:text-foreground",
-                        !isService && "max-w-full rounded-lg",
                         categoryReorder.draggingId === category &&
                           "z-50 rounded-lg bg-white/10 text-foreground shadow-[0_8px_22px_-6px_rgba(139,92,246,0.6)] ring-2 ring-violet-400/60",
                         hoverTarget &&
@@ -3132,7 +3165,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         type="button"
                         onClick={() => selectCategory(category)}
                         title={category}
-                        className={cn("flex items-center whitespace-nowrap px-3 py-2.5 text-base font-medium select-none", !isService && "px-2.5 py-1.5 text-sm")}
+                        className="flex items-center whitespace-nowrap px-3 py-2.5 text-base font-medium select-none"
                       >
                         {category}
                       </button>
@@ -3144,6 +3177,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             </div>
           </div>
 
+          {isService ? (
           <div className="flex shrink-0 items-center justify-end gap-1.5 pl-2 pr-0">
             {/* Abre el selector "Agregar servicio" / "Agregar categoría" —
                 antes este botón abría directo el modal de alta de ítem. */}
@@ -3156,6 +3190,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
               <Plus className="h-4.5 w-4.5" strokeWidth={2.5} />
             </button>
           </div>
+          ) : null}
         </div>
 
         {filtered.length === 0 ? (
@@ -3234,8 +3269,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                       {(() => {
                         const estado = estadoStock(row.stock, row.stock_min, row.stock_critical);
                         return (
-                          <span className={cn("text-sm font-semibold", estado === "bajo" ? "cj-amarillo" : estado === "ok" ? "cj-suave" : "cj-rojo")}>
-                            {estado === "agotado" ? "Sin stock" : `Stock ${Number(row.stock ?? 0)}`}
+                          <span className={cn("text-sm font-semibold", estado === "agotado" ? "cj-rojo" : estado === "ok" ? "cj-verde" : "cj-amarillo")}>
+                            {textoStock(row.stock)}
                           </span>
                         );
                       })()}
@@ -3243,7 +3278,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   )}
                   <div className={cn("text-sm font-semibold", row.active !== false ? "cj-verde" : "cj-suave")}>
                     {row.active !== false ? "Activo" : "Inactivo"}
-                    {!isService && bookingConfig[row.id]?.show ? <span className="cj-amarillo"> · Destacado</span> : null}
+                    {!isService && bookingConfig[row.id]?.show ? (
+                      <span className="cj-amarillo">
+                        {" · "}
+                        <Star className="inline h-3.5 w-3.5 -translate-y-px fill-current" /> Destacado
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div data-sin-editar className="relative -mr-1.5 shrink-0">
@@ -3257,6 +3297,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         {!isService ? (
                           <button type="button" role="menuitem" onClick={() => { setMenuFila(null); openEdit(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
                             <Pencil className="h-4 w-4" /> Editar
+                          </button>
+                        ) : null}
+                        {!isService ? (
+                          <button type="button" role="menuitem" onClick={() => { setMenuFila(null); destacarProducto(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
+                            <Star className={cn("h-4 w-4", bookingConfig[row.id]?.show && "cj-amarillo fill-current")} /> {bookingConfig[row.id]?.show ? "Quitar destacado" : "Destacar"}
                           </button>
                         ) : null}
                         <button type="button" role="menuitem" onClick={() => { setMenuFila(null); toggle(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">

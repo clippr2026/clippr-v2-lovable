@@ -34,7 +34,7 @@ export function usePointerReorder<T>(
   // lista). Tanto el transform visual como el cálculo de "a qué posición
   // se mueve" quedan atados al mismo eje — así nunca se compara/salta
   // contra la distancia del eje que no debería importar.
-  axis: "x" | "y" | "xy",
+  axis: "x" | "y",
   dragScale = 1.06,
   // Se invoca en cada pointermove mientras hay un drag activo (sin el
   // throttle de MIN_COMMIT_DELTA de abajo, que es solo para decidir cuándo
@@ -154,8 +154,6 @@ export function usePointerReorder<T>(
         // sigue moviendo aunque el dedo esté prácticamente quieto.
         const MIN_COMMIT_DELTA = 16;
         let lastCommitPos = axis === "x" ? startX : startY;
-        let lastCommitX = startX;
-        let lastCommitY = startY;
 
         const handleMove = (moveEvent: PointerEvent) => {
           if (moveEvent.pointerId !== pointerId) return;
@@ -174,8 +172,8 @@ export function usePointerReorder<T>(
 
           const dragNode = nodesRef.current.get(id);
           if (dragNode) {
-            const tx = axis !== "y" ? x - startX : 0;
-            const ty = axis !== "x" ? y - startY : 0;
+            const tx = axis === "x" ? x - startX : 0;
+            const ty = axis === "y" ? y - startY : 0;
             dragNode.style.transform = `translate(${tx}px, ${ty}px) scale(${dragScale})`;
           }
 
@@ -185,8 +183,7 @@ export function usePointerReorder<T>(
           // — decidir si corresponde reordenar — solo se reevalúa si hubo
           // movimiento real desde el último cambio de posición.
           const pos = axis === "x" ? x : y;
-          const avance = axis === "xy" ? Math.hypot(x - lastCommitX, y - lastCommitY) : Math.abs(pos - lastCommitPos);
-          if (avance < MIN_COMMIT_DELTA) return;
+          if (Math.abs(pos - lastCommitPos) < MIN_COMMIT_DELTA) return;
 
           let bestIndex = fromIndex;
           let bestDist = Infinity;
@@ -199,8 +196,9 @@ export function usePointerReorder<T>(
             // Solo se compara en el eje permitido — el otro eje no debe
             // hacer "saltar" el reorden hacia una fila/columna distinta.
             const dist =
-              (axis === "y" ? 0 : (x - (rect.left + rect.width / 2)) ** 2) +
-              (axis === "x" ? 0 : (y - (rect.top + rect.height / 2)) ** 2);
+              axis === "x"
+                ? (x - (rect.left + rect.width / 2)) ** 2
+                : (y - (rect.top + rect.height / 2)) ** 2;
             if (dist < bestDist) {
               bestDist = dist;
               bestIndex = i;
@@ -208,8 +206,6 @@ export function usePointerReorder<T>(
           });
           if (bestIndex !== fromIndex) {
             lastCommitPos = pos;
-            lastCommitX = x;
-            lastCommitY = y;
             const next = [...current];
             const [moved] = next.splice(fromIndex, 1);
             next.splice(bestIndex, 0, moved);
