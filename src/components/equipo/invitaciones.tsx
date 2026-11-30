@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Share2, X } from "lucide-react";
+import { Check, ChevronRight, Copy, Handshake, Share2, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,8 @@ import {
 } from "@/lib/invitaciones";
 
 export type RolInvitable = "socio" | "admin_local" | "profesional";
-export type PedidoInvitacion = { rol: RolInvitable; profesionalId?: string | null; nombre?: string | null; sucursal?: string | null };
+// Sin rol: primero se elige entre los tres.
+export type PedidoInvitacion = { rol?: RolInvitable | null; profesionalId?: string | null; nombre?: string | null; sucursal?: string | null };
 
 type Fila = {
   id: string;
@@ -58,6 +59,12 @@ function Qr({ texto }: { texto: string }) {
   );
 }
 
+const ROLES = [
+  { id: "socio", detalle: "Acceso completo, excepto a la suscripción.", Icono: Handshake },
+  { id: "admin_local", detalle: "Gestiona el negocio según los permisos asignados.", Icono: ShieldCheck },
+  { id: "profesional", detalle: "Gestiona sus turnos, atenciones, comisiones y reseñas.", Icono: UserRound },
+] as const;
+
 const chip = (activo: boolean) =>
   cn("cj-chip h-11 !px-4 !text-sm", activo && "ring-1 ring-violet-400/60");
 
@@ -81,10 +88,10 @@ export function InvitarPersona({
   onClose: () => void;
   onCambio: () => void;
 }) {
-  const [rol, setRol] = React.useState<RolInvitable>(pedido.rol);
+  const [rol, setRol] = React.useState<RolInvitable | null>(pedido.rol ?? null);
   const [puesto, setPuesto] = React.useState<Puesto | null>(pedido.rol === "profesional" ? "profesional" : null);
   const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? sucursales[0]?.id ?? null);
-  const [elegidos, setElegidos] = React.useState<Record<string, boolean>>(() => permisosDe(pedido.rol));
+  const [elegidos, setElegidos] = React.useState<Record<string, boolean>>(() => (pedido.rol ? permisosDe(pedido.rol) : {}));
   const [activa, setActiva] = React.useState<Activa | null>(yaCreada ?? null);
   const [ocupado, setOcupado] = React.useState(false);
   useReloj(!!activa);
@@ -98,6 +105,7 @@ export function InvitarPersona({
   }
 
   async function generar() {
+    if (!rol) return;
     setOcupado(true);
     if (activa) await rpc("cancel_team_invitation", { p_id: activa.id });
     const { data, error } = await rpc("create_team_invitation", {
@@ -144,7 +152,7 @@ export function InvitarPersona({
     <div className="fixed inset-0 z-[10040] flex items-start justify-center overflow-hidden bg-black/85 p-3 pt-[calc(16px+env(safe-area-inset-top,0px))]">
       <div className="cj-hoja pr-editor flex max-h-[calc(100dvh-32px-env(safe-area-inset-top,0px))] w-full max-w-md flex-col overflow-hidden rounded-3xl shadow-2xl">
         <div className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-3">
-          <h3 className="cj-texto min-w-0 flex-1 truncate text-lg font-bold">{pedido.nombre ? `Invitar a ${pedido.nombre}` : "Invitar a una persona"}</h3>
+          <h3 className="cj-texto min-w-0 flex-1 truncate text-lg font-bold">{pedido.nombre ? `Invitar a ${pedido.nombre}` : "Invitar al equipo"}</h3>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="cj-suave -mr-2 grid h-11 w-11 place-items-center rounded-full">
             <X className="h-6 w-6" />
           </button>
@@ -176,16 +184,31 @@ export function InvitarPersona({
                 <button type="button" disabled={ocupado || !resta} onClick={() => void cancelar()} className="pr-opcion cj-rojo h-11 rounded-full text-sm font-semibold disabled:opacity-40">Cancelar invitación</button>
               </div>
             </div>
+          ) : !rol ? (
+            <>
+              <p className="cj-suave px-1 text-sm">Elegí el rol de la persona que querés incorporar.</p>
+              {ROLES.map(({ id, detalle, Icono }) => (
+                <button key={id} type="button" onClick={() => elegirRol(id)} className="cj-tarjeta flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99]">
+                  <span className="pr-campo grid h-12 w-12 shrink-0 place-items-center rounded-xl">
+                    <Icono className="cj-violeta h-6 w-6" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="cj-texto block text-base font-bold">{NOMBRE_ROL[id]}</span>
+                    <span className="cj-suave block text-sm">{detalle}</span>
+                  </span>
+                  <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
+                </button>
+              ))}
+            </>
           ) : (
             <>
               {!pedido.profesionalId ? (
-                <div className="cj-tarjeta p-3.5">
-                  <div className="cj-texto mb-2 text-base font-bold">Rol de acceso</div>
-                  <div className="flex flex-wrap gap-2">
-                    {(["socio", "admin_local", "profesional"] as const).map((r) => (
-                      <button key={r} type="button" aria-pressed={rol === r} onClick={() => elegirRol(r)} className={chip(rol === r)}>{NOMBRE_ROL[r]}</button>
-                    ))}
+                <div className="cj-tarjeta flex items-center justify-between gap-3 p-3.5">
+                  <div className="min-w-0">
+                    <div className="cj-suave text-sm">Rol de acceso</div>
+                    <div className="cj-texto text-base font-bold">{NOMBRE_ROL[rol]}</div>
                   </div>
+                  <button type="button" onClick={() => setRol(null)} className="pr-opcion h-10 shrink-0 rounded-full px-4 text-sm font-semibold">Cambiar</button>
                 </div>
               ) : null}
               <div className="cj-tarjeta p-3.5">
@@ -206,7 +229,7 @@ export function InvitarPersona({
                   </div>
                 </div>
               ) : null}
-              {rol !== "profesional" ? (
+              {rol === "admin_local" ? (
                 <div className="cj-tarjeta p-3.5">
                   <div className="cj-texto mb-2 text-base font-bold">Permisos</div>
                   <div className="flex flex-wrap gap-2">

@@ -1092,8 +1092,6 @@ function AccessPersonCard({
 
 export function EquipoSection() {
   const { businessId, activeBranchId, branches, user: authUser } = useAuth();
-  // "Agregar persona": una sola puerta de entrada (barbero, acceso o las dos cosas).
-  const [addChooserOpen, setAddChooserOpen] = useState(false);
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
   const atiendeAfterAccessRef = useRef(false);
@@ -3554,10 +3552,10 @@ export function EquipoSection() {
         <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setAddChooserOpen(true)}
+          onClick={() => setInvitando({ pedido: { sucursal: activeBranchId ?? null } })}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-base font-semibold text-white shadow-lg shadow-sky-500/25"
         >
-          <Plus className="h-4 w-4" /> Agregar al equipo
+          <Plus className="h-4 w-4" /> Invitar al equipo
         </button>
         </div>
 
@@ -3567,7 +3565,7 @@ export function EquipoSection() {
           </div>
         ) : rows.length === 0 && accessUsers.length === 0 ? (
           <div className="glass rounded-2xl p-10 text-center text-sm text-muted-foreground">
-            Todavía no hay personas en el equipo. Agregá la primera con el botón de arriba.
+            Todavía no hay personas en el equipo. Invitá a la primera con el botón de arriba.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -3614,57 +3612,6 @@ export function EquipoSection() {
           }}
         />
       )}
-
-      {addChooserOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-            onClick={() => setAddChooserOpen(false)}
-          >
-            <div
-              className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="text-xl font-bold">Agregar al equipo</div>
-              <div className="mt-4 space-y-2.5">
-                {[
-                  {
-                    titulo: "Invitar a una persona",
-                    detalle: "Con código QR o enlace. Usa su propia cuenta y vos aprobás.",
-                    accion: () => setInvitando({ pedido: { rol: "profesional", sucursal: activeBranchId ?? null } }),
-                  },
-                  {
-                    titulo: "Agregar profesional sin cuenta",
-                    detalle: "Gestionás su agenda y comisiones. Lo podés invitar más adelante.",
-                    accion: () => openNew(),
-                  },
-                ].map((o) => (
-                  <button
-                    key={o.titulo}
-                    type="button"
-                    onClick={() => {
-                      setAddChooserOpen(false);
-                      o.accion();
-                    }}
-                    className="w-full rounded-2xl bg-white/[0.05] px-4 py-3.5 text-left ring-1 ring-white/12 transition active:scale-[0.99]"
-                  >
-                    <span className="block text-base font-semibold">{o.titulo}</span>
-                    <span className="block text-sm text-muted-foreground">{o.detalle}</span>
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setAddChooserOpen(false)}
-                className="mt-4 h-12 w-full rounded-full bg-white/5 px-4 text-base text-muted-foreground ring-1 ring-white/10"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
 
       {askAtiendeFor &&
         typeof document !== "undefined" &&
