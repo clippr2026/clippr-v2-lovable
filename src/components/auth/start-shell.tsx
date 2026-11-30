@@ -41,7 +41,8 @@ export function StartShell({
               <ArrowLeft className="h-5 w-5" />
             </Link>
           ) : (
-            <span />
+            // Mismo ancho que el hueco de la derecha: así el logo queda centrado.
+            <span className="w-11" />
           )}
           <img src="/clippr-logo-login.webp" alt="Clippr" className="h-12 w-12 object-contain" />
           <span className="w-11" />
