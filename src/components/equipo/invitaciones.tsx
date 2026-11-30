@@ -31,6 +31,7 @@ type Fila = {
   expires_at: string;
   claimed_name: string | null;
   claimed_email: string | null;
+  claimed_avatar?: string | null;
 };
 
 type Activa = { id: string; code: string; expires_at: string };
@@ -301,7 +302,13 @@ export function ListaInvitaciones({
         return (
           <div key={f.id} className="cj-linea border-b py-3 last:border-b-0">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+              {f.claimed_name ? (
+                // Quien envió la solicitud: su foto o, si no tiene, la inicial.
+                <span className="pr-campo grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full text-xl font-bold">
+                  {f.claimed_avatar ? <img src={f.claimed_avatar} alt="" className="h-full w-full object-cover" /> : f.claimed_name.slice(0, 1).toUpperCase()}
+                </span>
+              ) : null}
+              <div className="min-w-0 flex-1">
                 <div className="cj-texto truncate text-base font-semibold">{f.claimed_name ?? detalle}</div>
                 <div className="cj-suave truncate text-sm">{f.claimed_name ? `${detalle} · ${f.claimed_email ?? ""}` : null}</div>
                 <div className={cn("text-sm font-semibold", estado === "awaiting" ? "cj-amarillo" : estado === "accepted" ? "cj-verde" : "cj-suave")}>
