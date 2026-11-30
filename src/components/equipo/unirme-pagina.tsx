@@ -122,9 +122,10 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     );
   }
 
+  // /login lleva a quien ya tiene la sesión abierta a su cuenta; si no la tiene, le pide entrar.
   const salir = () => {
     olvidarInvitacion();
-    window.location.assign("/");
+    window.location.assign("/login");
   };
   const otro = () => {
     olvidarInvitacion();
