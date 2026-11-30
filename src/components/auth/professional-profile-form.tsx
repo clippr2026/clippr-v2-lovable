@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { fmtRating } from "@/lib/rating";
 import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { unificarNombre } from "@/lib/nombre-cuenta";
 import { AvatarCropper } from "@/components/settings/avatar-cropper";
 import { startCardCls, startCardStyle } from "@/components/auth/start-shell";
 
@@ -188,6 +189,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       const row = pub.data as ProfileRow | null;
       if (row) {
         setName(row.full_name);
+        // Cuentas que quedaron con dos nombres distintos: vale el de «Mi perfil».
+        void unificarNombre(supabase, userId, row.full_name).catch(() => {});
         setAvatar(row.avatar_url ?? "");
         setZone(row.zone ?? "");
         setSince(row.experience_since ?? "");
@@ -335,6 +338,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         );
         if (ins.error) return toast.error("No se pudieron guardar tus referencias");
       }
+      await unificarNombre(supabase, userId, f.name).catch(() => false);
       setSavedSnap(makeSnap(f));
       toast.success("Perfil guardado");
     } catch {
@@ -380,7 +384,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       </div>
 
       <label className="block">
-        <Label>Nombre</Label>
+        <Label>Nombre y apellido</Label>
         <span className="relative block">
           <UserRound className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputCls} />
