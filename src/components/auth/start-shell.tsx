@@ -18,7 +18,7 @@ export function StartShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white">
+    <div className={`relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white ${solido ? "cj-hoja cj-texto" : ""}`}>
       <div className={solido ? "hidden" : "pointer-events-none absolute inset-0"}>
         <div
           className="absolute -top-[30%] -left-[18%] h-[780px] w-[780px] rounded-full opacity-35"
@@ -47,7 +47,7 @@ export function StartShell({
           <span className="w-11" />
         </div>
         )}
-        <div className="flex flex-1 flex-col pt-8">{children}</div>
+        <div className={`flex flex-1 flex-col ${solido ? "pt-4" : "pt-8"}`}>{children}</div>
       </div>
     </div>
   );

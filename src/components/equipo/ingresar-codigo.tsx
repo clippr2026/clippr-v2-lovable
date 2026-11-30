@@ -6,9 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { NOMBRE_ROL } from "@/lib/puestos";
 import { codigoDeTexto, ESTADO_INVITACION, type EstadoInvitacion } from "@/lib/invitaciones";
 
-export const tarjetaSolida = "rounded-3xl border border-white/10 bg-[#121019]";
-export const botonPrincipal = "h-14 w-full rounded-full bg-[#6d3fd1] text-lg font-semibold !text-white transition active:scale-[0.99] disabled:opacity-50";
-export const botonSecundario = "flex h-14 w-full items-center justify-center gap-2 rounded-full border border-violet-400/35 text-lg font-semibold text-white";
+export const tarjetaSolida = "cj-tarjeta !rounded-3xl";
+export const botonPrincipal = "pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-[0.99] disabled:opacity-50";
+export const botonSecundario = "pr-opcion cj-texto flex h-12 w-full items-center justify-center gap-2 rounded-full text-base font-semibold";
 
 const irA = (codigo: string) => window.location.assign(`/unirme?c=${codigo}`);
 
@@ -69,22 +69,22 @@ function Escaner({ onCodigo, onCerrar }: { onCodigo: (c: string) => void; onCerr
 
   return createPortal(
     <div className="fixed inset-0 z-[10050] grid place-items-center bg-black/90 p-4">
-      <div className={`${tarjetaSolida} w-full max-w-sm space-y-3 p-4 text-white`}>
+      <div className={`${tarjetaSolida} w-full max-w-sm space-y-3 p-4 cj-texto`}>
         <div className="flex items-center justify-between">
-          <span className="text-lg font-bold !text-white">Escanear QR</span>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 grid h-11 w-11 place-items-center rounded-full !text-white">
+          <span className="text-lg font-bold cj-texto">Escanear QR</span>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 grid h-11 w-11 place-items-center rounded-full cj-texto">
             <X className="h-6 w-6" />
           </button>
         </div>
         {error ? (
-          <p className="rounded-2xl bg-white/[0.06] p-4 text-base !text-white">{error}</p>
+          <p className="rounded-2xl bg-violet-400/10 p-4 text-base cj-texto">{error}</p>
         ) : (
           <div className="relative overflow-hidden rounded-2xl bg-black">
             <video ref={video} muted playsInline className="aspect-square w-full object-cover" />
             <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-white/60" />
           </div>
         )}
-        {otro ? <p className="text-center text-sm !text-amber-300">Ese QR no es una invitación de Clippr.</p> : null}
+        {otro ? <p className="text-center text-sm cj-amarillo">Ese QR no es una invitación de Clippr.</p> : null}
       </div>
     </div>,
     document.body,
@@ -98,19 +98,19 @@ export function IngresarCodigo() {
   return (
     <div className="space-y-4">
       <form
-        className={`${tarjetaSolida} space-y-3 p-5 text-white`}
+        className={`${tarjetaSolida} space-y-3 p-5 cj-texto`}
         onSubmit={(e) => {
           e.preventDefault();
           if (codigo) irA(codigo);
         }}
       >
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#2a2145] text-violet-300">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl pr-campo cj-violeta">
             <KeyRound className="h-6 w-6" />
           </span>
           <h2 className="text-xl font-bold">Unirme a un negocio</h2>
         </div>
-        <p className="text-base text-white/65">Ingresá el código de invitación que recibiste.</p>
+        <p className="text-base cj-suave">Ingresá el código de invitación que recibiste.</p>
         <input
           value={texto}
           // También se puede pegar el enlace entero. Lo que no sea un código queda tal cual, sin recortar.
@@ -119,20 +119,20 @@ export function IngresarCodigo() {
           aria-label="Código de invitación"
           autoCapitalize="characters"
           autoComplete="off"
-          className="h-14 w-full rounded-full border border-white/15 bg-[#0b0a12] px-5 text-center text-xl font-bold tracking-[0.18em] text-white placeholder:text-base placeholder:font-semibold placeholder:tracking-normal placeholder:text-white/40 focus:border-violet-400/60 focus:outline-none"
+          className="h-14 w-full rounded-full pr-campo px-5 text-center text-xl font-bold tracking-[0.18em] cj-texto placeholder:text-base placeholder:font-semibold placeholder:tracking-normal  focus:border-violet-400/60 focus:outline-none"
         />
         {!codigo && texto.replace(/[\s-]/g, "").length > 10 ? (
-          <p className="text-center text-sm font-semibold text-amber-300">Eso no es un código de invitación. Son 10 caracteres, o pegá el enlace.</p>
+          <p className="text-center text-sm font-semibold cj-amarillo">Eso no es un código de invitación. Son 10 caracteres, o pegá el enlace.</p>
         ) : null}
         <button type="submit" disabled={!codigo} className={botonPrincipal}>Continuar</button>
-        <div className="flex items-center gap-3 text-sm font-semibold text-white/45">
-          <span className="h-px flex-1 bg-white/10" />o<span className="h-px flex-1 bg-white/10" />
+        <div className="flex items-center gap-3 text-sm font-semibold cj-suave">
+          <span className="h-px flex-1 bg-violet-400/20" />o<span className="h-px flex-1 bg-violet-400/20" />
         </div>
         <button type="button" onClick={() => setEscaneando(true)} className={botonSecundario}>
-          <ScanLine className="h-5 w-5 text-violet-300" /> Escanear QR
+          <ScanLine className="h-5 w-5 cj-violeta" /> Escanear QR
         </button>
       </form>
-      <p className="px-4 text-center text-sm text-white/55">¿Todavía no tenés una invitación? Solicitásela al negocio al que querés unirte.</p>
+      <p className="px-4 text-center text-sm cj-suave">¿Todavía no tenés una invitación? Solicitásela al negocio al que querés unirte.</p>
       <MisSolicitudes />
       {escaneando ? <Escaner onCodigo={irA} onCerrar={() => setEscaneando(false)} /> : null}
     </div>
@@ -153,16 +153,16 @@ function MisSolicitudes() {
   if (filas.length === 0) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-white">Tus solicitudes</h3>
+      <h3 className="text-lg font-semibold cj-texto">Tus solicitudes</h3>
       {filas.map((f) => (
-        <button key={f.code} type="button" onClick={() => irA(f.code)} className={`${tarjetaSolida} flex w-full items-center gap-3 p-3.5 text-left text-white`}>
-          <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#2a2145] text-violet-300">
+        <button key={f.code} type="button" onClick={() => irA(f.code)} className={`${tarjetaSolida} flex w-full items-center gap-3 p-3.5 text-left cj-texto`}>
+          <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl pr-campo cj-violeta">
             {f.logo_url ? <img src={f.logo_url} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-6 w-6" />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold">{f.business_name}</span>
-            <span className="block truncate text-sm text-white/55">{[NOMBRE_ROL[f.role], f.branch_name].filter(Boolean).join(" · ")}</span>
-            <span className="block text-sm font-semibold text-amber-300">{ESTADO_INVITACION[f.status] ?? f.status}</span>
+            <span className="block truncate text-sm cj-suave">{[NOMBRE_ROL[f.role], f.branch_name].filter(Boolean).join(" · ")}</span>
+            <span className="block text-sm font-semibold cj-amarillo">{ESTADO_INVITACION[f.status] ?? f.status}</span>
           </span>
         </button>
       ))}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Building2, Eye, EyeOff, KeyRound, Mail, Unlink, UserRound } from "lucide-react";
+import { Building2, CircleCheck, Eye, EyeOff, KeyRound, Mail, Unlink, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,7 +21,7 @@ const rpc = (nombre: string, args: Record<string, unknown>) =>
   (supabase as unknown as { rpc: (n: string, a: unknown) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc(nombre, args);
 
 const campo =
-  "h-14 w-full min-w-0 rounded-2xl border border-white/10 bg-black/30 pl-12 pr-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
+  "h-14 w-full min-w-0 rounded-2xl pr-campo pl-12 pr-4 text-lg font-semibold cj-texto  focus:border-violet-400/50 focus:outline-none";
 const principal = botonPrincipal;
 
 // Motivo por el que una invitación no se puede usar.
@@ -34,7 +34,7 @@ const NO_DISPONIBLE: Record<string, string> = {
 };
 
 export function UnirmePagina({ codigo }: { codigo?: string }) {
-  const { session, user, businessId, loading, signOut } = useAuth();
+  const { session, user, profile, businessId, loading, signOut } = useAuth();
   // El código solo se usa por dentro: no se muestra en pantalla.
   const code = codigoDeTexto(codigo ?? "") ?? "";
   const [otroCodigo, setOtroCodigo] = React.useState(false);
@@ -49,6 +49,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   const [nombre, setNombre] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [clave, setClave] = React.useState("");
+  const { nombreCuenta, foto, mismoNegocio } = useCuentaAbierta(user, profile?.full_name, businessId, vista?.business_name);
   const volver = `/unirme?c=${code}`;
 
   const cargar = React.useCallback(async () => {
@@ -114,10 +115,11 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   }, [user]);
 
   async function aceptar() {
-    if (!nombre.trim()) return setError("Ingresá tu nombre.");
+    const elegido = nombreCuenta || nombre.trim();
+    if (!elegido) return setError("Ingresá tu nombre.");
     setOcupado(true);
     setError(null);
-    const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: nombre.trim() });
+    const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: elegido });
     setOcupado(false);
     if (err) return fallo(err.message);
     await cargar();
@@ -174,16 +176,16 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   if (!code || (vista && vista.status in NO_DISPONIBLE)) {
     return (
       <StartShell solido>
-        <div className={`${tarjetaSolida} space-y-4 p-6 text-center text-white`}>
-          <span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-[#2a2145] text-violet-300">
+        <div className={`${tarjetaSolida} space-y-4 p-6 text-center cj-texto`}>
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl pr-campo cj-violeta">
             <Unlink className="h-9 w-9" />
           </span>
           <h1 className="text-2xl font-bold">Invitación no disponible</h1>
-          <p className="text-base text-white/65">
+          <p className="text-base cj-suave">
             {NO_DISPONIBLE[code ? vista!.status : "invalid"]} Solicitá una nueva invitación al negocio para unirte al equipo.
           </p>
           <button type="button" onClick={salir} className={principal}>Volver a Clippr</button>
-          <button type="button" onClick={otro} className="h-11 w-full text-sm font-semibold text-violet-200">Ingresar otro código</button>
+          <button type="button" onClick={otro} className="h-11 w-full text-sm font-semibold cj-violeta">Ingresar otro código</button>
         </div>
       </StartShell>
     );
@@ -201,25 +203,25 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
 
   return (
     <StartShell solido>
-      <div className={`${tarjetaSolida} space-y-4 p-5 text-white`}>
+      <div className={`${tarjetaSolida} space-y-3 p-4 cj-texto`}>
         {!vista || loading ? (
-          <p className="py-6 text-center text-white/60">{error ?? "Cargando invitación…"}</p>
+          <p className="py-6 text-center cj-suave">{error ?? "Cargando invitación…"}</p>
         ) : (
           <>
             <div className="text-center">
-              {vista.status === "pending" && !(session && (businessId || yaParte)) ? <p className="mb-4 text-xl font-bold leading-snug">Te invitaron a formar parte del equipo</p> : null}
-              <span className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-3xl bg-[#2a2145] text-violet-300">
+              {vista.status === "pending" && !(session && (businessId || yaParte)) ? <p className="mb-3 text-xl font-bold leading-snug">Te invitaron a unirte al equipo</p> : null}
+              <span className="mx-auto grid h-16 w-16 place-items-center overflow-hidden rounded-2xl pr-campo cj-violeta">
                 {vista.logo_url ? <img src={vista.logo_url} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-9 w-9" />}
               </span>
-              <h1 className="mt-3 text-2xl font-bold">{vista.business_name ?? "Invitación"}</h1>
+              <h1 className="mt-2 text-xl font-bold">{vista.business_name ?? "Invitación"}</h1>
             </div>
             {vista.role ? (
-              <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#0b0a12] px-4">
+              <dl className="divide-y cj-linea divide-y rounded-2xl pr-campo px-4">
                 {datos
                   .filter(([, valor]) => !!valor)
                   .map(([nombreDato, valor]) => (
-                    <div key={nombreDato} className="flex items-center justify-between gap-3 py-3">
-                      <dt className="text-sm text-white/55">{nombreDato}</dt>
+                    <div key={nombreDato} className="flex items-center justify-between gap-3 py-2.5">
+                      <dt className="text-sm cj-suave">{nombreDato}</dt>
                       <dd className="min-w-0 truncate text-base font-semibold">{valor}</dd>
                     </div>
                   ))}
@@ -228,7 +230,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
             {vista.status === "awaiting" ? (
               <div className="space-y-3 text-center">
                 <p className="text-2xl font-bold">Solicitud enviada</p>
-                <p className="text-base text-white/70">El negocio debe aprobar tu incorporación al equipo.</p>
+                <p className="text-base cj-suave">El negocio debe aprobar tu incorporación al equipo.</p>
                 <button type="button" onClick={() => void cargar()} className={principal}>Actualizar estado</button>
               </div>
             ) : vista.status === "accepted" ? (
@@ -237,33 +239,37 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 <button type="button" onClick={entrar} className={principal}>Entrar a Clippr</button>
               </div>
             ) : aviso ? (
-              <p className="text-center text-base font-semibold text-amber-200">{aviso}</p>
+              <p className="text-center text-base font-semibold cj-amarillo">{aviso}</p>
             ) : session && (businessId || yaParte) ? (
               // La cuenta abierta ya está en un equipo: no tiene nada que aceptar.
               <div className="space-y-3 text-center">
-                <p className="text-2xl font-bold">{yaParte ? "Ya sos parte de este equipo" : "Esta cuenta ya está en un equipo"}</p>
-                <p className="break-words text-base text-white/70">Entraste como {user?.email}. La invitación es para una persona que todavía no está en el equipo.</p>
+                <p className="text-xl font-bold">{yaParte || mismoNegocio ? "Ya formás parte de este equipo" : "Esta cuenta ya está en otro negocio"}</p>
+                <Cuenta nombre={nombreCuenta} correo={user?.email} foto={foto} />
                 <button type="button" onClick={entrar} className={principal}>Entrar a Clippr</button>
                 <button type="button" onClick={() => { setYaParte(false); void signOut(); }} className={botonSecundario}>Usar otra cuenta</button>
               </div>
             ) : session ? (
               <>
-                <p className="text-center text-sm text-white/60">Vas a aceptar con {user?.email}</p>
-                <Campo icono={UserRound} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" maxLength={80} />
+                <div>
+                  <p className="mb-1 text-sm cj-suave">Tu cuenta</p>
+                  <Cuenta nombre={nombreCuenta} correo={user?.email} foto={foto} />
+                </div>
+                {/* Solo se pide el nombre si la cuenta todavía no tiene uno. */}
+                {!nombreCuenta ? <Campo icono={UserRound} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" maxLength={80} /> : null}
                 <button type="button" disabled={ocupado} onClick={() => void aceptar()} className={principal}>{ocupado ? "Enviando…" : "Aceptar invitación"}</button>
-                <button type="button" onClick={() => void signOut()} className="h-11 w-full text-sm font-semibold text-white/60">Usar otra cuenta</button>
+                <button type="button" onClick={() => void signOut()} className="cj-violeta h-10 w-full text-sm font-semibold">Usar otra cuenta</button>
               </>
             ) : registrando ? (
               <form onSubmit={registrar} className="space-y-3">
                 <Campo icono={UserRound} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" autoComplete="name" maxLength={80} />
                 <Campo icono={Mail} value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Tu correo" autoComplete="email" />
                 <Campo icono={KeyRound} value={clave} onChange={(e) => setClave(e.target.value)} type={verClave ? "text" : "password"} placeholder="Elegí una contraseña" autoComplete="new-password">
-                  <button type="button" onClick={() => setVerClave((v) => !v)} aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={verClave} className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-white/60">
+                  <button type="button" onClick={() => setVerClave((v) => !v)} aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={verClave} className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full cj-suave">
                     {verClave ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </Campo>
                 <button type="submit" disabled={ocupado} className={principal}>{ocupado ? "Creando…" : "Crear mi cuenta"}</button>
-                <button type="button" onClick={() => setRegistrando(false)} className="h-11 w-full text-sm font-semibold text-white/60">Volver</button>
+                <button type="button" onClick={() => setRegistrando(false)} className="h-11 w-full text-sm font-semibold cj-suave">Volver</button>
               </form>
             ) : (
               <>
@@ -271,7 +277,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 <button type="button" onClick={() => setRegistrando(true)} className={botonSecundario}>Crear mi cuenta</button>
               </>
             )}
-            {error && vista.status === "pending" ? <p className="text-center text-sm font-semibold text-rose-300">{error}</p> : null}
+            {error && vista.status === "pending" ? <p className="text-center text-sm font-semibold cj-rojo">{error}</p> : null}
           </>
         )}
       </div>
@@ -283,9 +289,66 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
 function Campo({ icono: Icono, children, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icono: typeof Mail }) {
   return (
     <div className="relative">
-      <Icono className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/45" />
+      <Icono className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 cj-suave" />
       <input {...props} className={cn(campo, !!children && "pr-14")} />
       {children}
+    </div>
+  );
+}
+
+/** Nombre y foto reales de la cuenta abierta, y si ya trabaja en el negocio que invita. */
+function useCuentaAbierta(
+  user: { id: string; user_metadata?: Record<string, unknown> } | null | undefined,
+  nombrePerfil: string | null | undefined,
+  businessId: string | null,
+  negocioInvita: string | undefined,
+) {
+  const [foto, setFoto] = React.useState<string | null>(null);
+  const [propio, setPropio] = React.useState<string | null>(null);
+  const userId = user?.id ?? null;
+  React.useEffect(() => {
+    setFoto(null);
+    if (!userId) return;
+    let vigente = true;
+    void (async () => {
+      const buscar = async (tabla: string, columna: string) => {
+        const { data } = await (supabase as any).from(tabla).select("avatar_url").eq(columna, userId).limit(1).maybeSingle();
+        return (data as { avatar_url?: string | null } | null)?.avatar_url || null;
+      };
+      const url = (await buscar("professional_profiles", "user_id")) ?? (await buscar("employees", "user_id")) ?? (await buscar("profiles", "id"));
+      if (vigente) setFoto(url);
+    })().catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [userId]);
+  React.useEffect(() => {
+    setPropio(null);
+    if (!businessId) return;
+    void (async () => {
+      const { data } = await (supabase as any).from("businesses").select("name").eq("id", businessId).maybeSingle();
+      setPropio((data as { name?: string } | null)?.name ?? null);
+    })().catch(() => {});
+  }, [businessId]);
+  const meta = (user?.user_metadata ?? {}) as { full_name?: string };
+  return {
+    nombreCuenta: (meta.full_name || nombrePerfil || "").trim(),
+    foto,
+    mismoNegocio: !!propio && propio === negocioInvita,
+  };
+}
+
+function Cuenta({ nombre, correo, foto }: { nombre: string; correo?: string | null; foto: string | null }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl pr-campo p-3 text-left">
+      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full pr-campo cj-violeta">
+        {foto ? <img src={foto} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        {nombre ? <span className="block truncate text-base font-bold">{nombre}</span> : null}
+        <span className="block truncate text-sm cj-suave">{correo}</span>
+      </span>
+      <CircleCheck className="h-5 w-5 shrink-0 text-emerald-300" />
     </div>
   );
 }
