@@ -136,7 +136,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("equipo-roles", "Roles disponibles", "que puede hacer un recepcionista|que puede hacer un administrador|que roles hay",
     "Hay cuatro roles: Propietario (todo, incluida la suscripción), Socio (todo menos la suscripción), Administrador (según sus permisos) y Profesional. El puesto de trabajo es informativo.", config("equipo", "Ir a Equipo")),
   n("equipo-invitacion", "No le llegó la invitación", "reenviar invitacion|la invitacion vencio|el empleado no recibio el mail|activar acceso del barbero",
-    "Las invitaciones duran 30 minutos y se usan una vez. En Configuración → Equipo tocá «Invitar al equipo» para generar otra y compartila por QR, código o enlace.", config("equipo", "Ir a Equipo")),
+    "Las invitaciones duran 30 minutos y se usan una vez. En Configuración → Equipo tocá «Invitar al equipo» para generar otra: la persona escanea el QR o escribe el código.", config("equipo", "Ir a Equipo")),
   n("equipo-quitar-acceso", "Quitar el acceso a la app", "que no pueda entrar mas|suspender usuario|desvincular cuenta",
     "En Configuración → Equipo → Acceso usá «Quitar acceso». El perfil de barbero y su historial se conservan.", config("equipo", "Ir a Equipo")),
   n("equipo-sin-app", "Un barbero sin cuenta", "agregar profesional sin acceso a clippr|mi empleado no usa la app|barbero sin correo",

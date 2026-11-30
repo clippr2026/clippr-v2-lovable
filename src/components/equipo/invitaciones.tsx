@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, Copy, Handshake, Share2, ShieldCheck, UserRound, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -132,18 +132,13 @@ export function InvitarPersona({
   }
 
   async function copiar() {
+    if (!activa) return;
     try {
-      await navigator.clipboard.writeText(enlace);
-      toast.success("Enlace copiado");
+      await navigator.clipboard.writeText(mostrarCodigo(activa.code));
+      toast.success("Código copiado");
     } catch {
-      toast.error("No se pudo copiar. Compartí el código.");
+      toast.error("No se pudo copiar el código.");
     }
-  }
-
-  async function compartir() {
-    const texto = `Sumate a mi equipo en Clippr (vence en 30 minutos): ${enlace}`;
-    if (navigator.share) return void navigator.share({ text: texto }).catch(() => {});
-    window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   }
 
   return createPortal(
@@ -157,29 +152,38 @@ export function InvitarPersona({
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3">
           {activa ? (
-            <div className="cj-tarjeta space-y-3 p-4 text-center">
+            <div className="cj-tarjeta p-4 text-center">
               {resta ? (
                 <>
+                  <h4 className="cj-texto text-xl font-extrabold">Escaneá para unirte</h4>
+                  <p className="cj-suave mb-3 mt-1 text-sm">Escaneá el QR con la cámara de tu celular.</p>
                   <Qr texto={enlace} />
-                  <div className="cj-texto text-2xl font-extrabold tracking-[0.18em]">{mostrarCodigo(activa.code)}</div>
-                  <p className="cj-suave text-sm">
-                    Vence en <b className="cj-amarillo">{resta}</b>. Se usa una sola vez y después tenés que aprobarla.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => void compartir()} className="pr-guardar flex h-12 items-center justify-center gap-2 rounded-full text-base font-bold">
-                      <Share2 className="h-4 w-4" /> Compartir
-                    </button>
-                    <button type="button" onClick={() => void copiar()} className="pr-opcion flex h-12 items-center justify-center gap-2 rounded-full text-base font-semibold">
-                      <Copy className="h-4 w-4" /> Copiar enlace
+                  <p className="cj-suave mb-1.5 mt-3 text-sm">Código de invitación</p>
+                  <div className="pr-campo flex h-14 items-center gap-2 rounded-2xl pl-4 pr-1.5">
+                    <span className="cj-texto min-w-0 flex-1 text-left text-xl font-extrabold tracking-[0.14em]">{mostrarCodigo(activa.code)}</span>
+                    <button type="button" onClick={() => void copiar()} aria-label="Copiar código" className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
+                      <Copy className="cj-violeta h-5 w-5" />
                     </button>
                   </div>
+                  <p className="cj-suave mt-3 flex items-center justify-center gap-1.5 text-sm">
+                    <Clock className="h-4 w-4" />
+                    <span>
+                      Vence en <b className="cj-amarillo text-base">{resta}</b> · Un solo uso
+                    </span>
+                  </p>
                 </>
               ) : (
                 <p className="cj-texto py-4 text-base font-semibold">La invitación venció.</p>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={ocupado} onClick={() => void generar()} className="pr-opcion h-11 rounded-full text-sm font-semibold">Generar otra</button>
-                <button type="button" disabled={ocupado || !resta} onClick={() => void cancelar()} className="pr-opcion cj-rojo h-11 rounded-full text-sm font-semibold disabled:opacity-40">Cancelar invitación</button>
+              <div className="cj-linea mt-3 flex items-center justify-between gap-3 border-t pt-1">
+                <button type="button" disabled={ocupado} onClick={() => void generar()} className="cj-violeta h-11 text-sm font-semibold disabled:opacity-40">
+                  Generar otro código
+                </button>
+                {resta ? (
+                  <button type="button" disabled={ocupado} onClick={() => void cancelar()} className="cj-rojo h-11 text-sm font-semibold disabled:opacity-40">
+                    Cancelar invitación
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : !rol ? (
