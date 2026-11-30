@@ -14,6 +14,7 @@ export type ResenaNegocio = {
   service_name: string | null;
   branch_id: string | null;
   business_reply: string | null;
+  professional_reply?: string | null;
 };
 
 export type Filtros = { profesional: string; sucursal: string; periodo: "todo" | "30" | "90" | "365"; estrellas: number };

@@ -1,3 +1,4 @@
+import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
@@ -133,6 +134,7 @@ function PendingCard({
           </div>
         </div>
       </div>
+      <ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-base text-white/70">
         {r.zone && (
           <span className="inline-flex items-center gap-1.5">
@@ -443,6 +445,7 @@ export function PostulacionesPanel({
                       </a>
                     )}
                   </div>
+                  <div className="mt-2 empty:hidden"><ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} /></div>
                   {businessId && <AcceptedReferences businessId={businessId} userId={r.user_id} />}
                   </div>
                 ))}
@@ -583,6 +586,7 @@ export function JoinCodeAndRequests({ onAccept, refreshKey }: { onAccept: (req: 
                   </div>
                 </div>
               </div>
+              <div className="mt-2 empty:hidden"><ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} /></div>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"

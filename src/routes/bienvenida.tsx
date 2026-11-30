@@ -7,7 +7,7 @@ import { AccountButton } from "@/components/auth/account-button";
 import { ProfileWwwButton } from "@/components/auth/profile-www-button";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
 import { ProfessionalJoin } from "@/components/auth/professional-join";
-import { ProfessionalResenas } from "@/components/auth/professional-resenas";
+import { MisResenas } from "@/components/resenas/mis-resenas";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
 
 export const Route = createFileRoute("/bienvenida")({
@@ -90,7 +90,7 @@ function BienvenidaPage() {
               <ProfessionalProfileForm onDirtyChange={onDirty} userId={user.id} defaultName={(user.user_metadata as { full_name?: string } | undefined)?.full_name ?? ""} />
             )}
             {tab === "unirme" && <ProfessionalJoin />}
-            {tab === "resenas" && <ProfessionalResenas />}
+            {tab === "resenas" && <MisResenas />}
             {tab === "bolsa" && <ProfessionalActividad />}
           </div>
         </>

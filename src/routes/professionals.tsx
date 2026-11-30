@@ -1,3 +1,4 @@
+import { MisResenas } from "@/components/resenas/mis-resenas";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { estiloEstado } from "@/lib/estado-visual";
 import React, { useMemo, useState, useEffect } from "react";
@@ -7,6 +8,7 @@ import { FichajeProfesionalCard } from "@/components/professionals/fichaje-profe
 import { FichajeAdminSummaryCard } from "@/components/professionals/fichaje-admin-summary-card";
 import { Topbar } from "@/components/topbar";
 import {
+  Star,
   ClipboardList,
   History,
   Clock,
@@ -104,7 +106,7 @@ export const Route = createFileRoute("/professionals")({
   component: ProfessionalsPage,
 });
 
-type TabKey = "turnos" | "historial-pagos" | "historial";
+type TabKey = "turnos" | "historial-pagos" | "historial" | "resenas";
 type RangeKey = "hoy" | "semana" | "mes" | "custom";
 
 function toLocalISODate(date: Date) {
@@ -571,11 +573,12 @@ function ProfessionalsPage() {
           abajo — a diferencia de un margin-top ahí, este padding no puede
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 pb-3">
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-3 pb-3">
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
           { key: "historial-pagos",    label: "Movimientos",           Icon: HandCoins,     tint: "text-amber-300" },
+          { key: "resenas",            label: "Mis reseñas",           Icon: Star,          tint: "text-violet-300" },
         ] as const).map(({ key, label, Icon, tint }) => {
           const isActive = tab === key;
           return (
@@ -584,14 +587,14 @@ function ProfessionalsPage() {
               onClick={() => setTab(key)}
               data-activo={isActive || undefined}
               className={cn(
-                "panel-tab glass rounded-2xl py-4 flex flex-col items-center gap-1.5 transition-all",
+                "panel-tab glass rounded-2xl min-w-0 py-4 flex flex-col items-center gap-1.5 transition-all",
                 isActive
                   ? "ring-1 ring-primary/40 shadow-[0_0_30px_-10px_var(--neon-blue)] bg-white/[0.04]"
                   : "hover:bg-white/[0.04]"
               )}
             >
               <Icon className={cn("h-5 w-5", isActive ? tint : "text-muted-foreground")} />
-              <span className={cn("text-sm font-medium", isActive ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("max-w-full truncate text-xs font-medium sm:text-sm", isActive ? "text-foreground" : "text-muted-foreground")}>
                 {label}
               </span>
             </button>
@@ -617,7 +620,7 @@ function ProfessionalsPage() {
         </div>
       )}
 
-      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && (
+      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && tab !== "resenas" && (
         <div className="flex justify-end -mt-3">
           <DateRangePicker
             from={fromDate}
@@ -778,6 +781,7 @@ function ProfessionalsPage() {
           canConfirmOrObserve={isProfessionalAccess && canOperateSelectedPanel}
         />
       )}
+      {tab === "resenas" && <MisResenas />}
       {tab === "historial" && (
         <HistorialTabs businessId={businessId} empId={empId} />
       )}

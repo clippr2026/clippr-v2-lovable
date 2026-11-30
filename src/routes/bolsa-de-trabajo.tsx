@@ -1,3 +1,4 @@
+import { ComentariosProfesional, type ComentarioProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { RefItem } from "@/components/auth/reference-item";
@@ -33,6 +34,7 @@ type Pro = {
   specialties: string[] | null; bio: string | null; instagram: string | null; nationality: string | null;
   photos: string[] | null; reviews_count: number; reviews_avg: number | null; whatsapp?: string | null; distKm?: number | null;
   refs?: Array<{ n: string; l: string | null; f: string | null; t: string | null; i?: string | null }> | null;
+  reviews?: ComentarioProfesional[] | null;
 };
 
 const TYPES: Record<string, string> = { tiempo_completo: "Tiempo completo", medio_tiempo: "Medio tiempo", por_turnos: "Por turnos" };
@@ -504,6 +506,7 @@ function BolsaPublicaPage() {
                       </div>
                     )}
                   </div>
+                  <ComentariosProfesional cantidad={r.reviews_count} comentarios={r.reviews} userId={r.reviews ? null : r.user_id} />
                   {r.photos && r.photos.length > 0 && (
                     <div className="grid grid-cols-3 gap-2">
                       {r.photos.map((u, idx) => (

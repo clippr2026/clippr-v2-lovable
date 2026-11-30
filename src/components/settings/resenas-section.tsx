@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BadgeCheck, Flag, Info, Loader2, MessageCircle, Star } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/settings/shared";
 import { SelectClippr } from "@/components/ui/select-clippr";
-import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
-import { formatReviewDate } from "@/components/public-reviews";
+import { textoCantidad } from "@/lib/texto-resenas";
+import { TarjetaResena } from "@/components/resenas/tarjeta-resena";
+import { ResumenPuntaje } from "@/components/resenas/resumen-puntaje";
 import {
-  MOTIVOS_DENUNCIA,
   SIN_FILTROS,
   claveProfesional,
   filtrarResenas,
@@ -21,133 +20,10 @@ import {
 } from "@/lib/resenas-negocio";
 
 const POR_PAGINA = 20;
-const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,business_reply";
+const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,business_reply,professional_reply";
 
 function hoyAR(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
-}
-
-function Estrellas({ valor, clase = "h-4 w-4" }: { valor: number; clase?: string }) {
-  return (
-    <span className="inline-flex gap-0.5" aria-label={`${valor} de 5 estrellas`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} className={cn(clase, "fill-current", n > valor && "opacity-25")} style={{ color: "#F5B301" }} />
-      ))}
-    </span>
-  );
-}
-
-const BOTON = "pr-opcion inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-40";
-
-function Resena({ r, denunciada, anterior, onCambio, onDenunciada }: {
-  r: ResenaNegocio;
-  denunciada: boolean;
-  /** El profesional ya no está en el equipo. */
-  anterior: boolean;
-  onCambio: (cambios: Partial<ResenaNegocio>) => void;
-  onDenunciada: () => void;
-}) {
-  const [panel, setPanel] = useState<"responder" | "denunciar" | null>(null);
-  const [texto, setTexto] = useState("");
-  const [motivo, setMotivo] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-
-  async function llamar(funcion: string, datos: Record<string, unknown>) {
-    setOcupado(true);
-    const { error } = await (supabase as any).rpc(funcion, datos);
-    setOcupado(false);
-    if (error) toast.error(error.message || "No se pudo guardar");
-    return !error;
-  }
-  const responder = async () => {
-    const valor = texto.trim();
-    if (!(await llamar("review_reply", { p_review: r.id, p_as: "business", p_text: valor }))) return;
-    onCambio({ business_reply: valor || null });
-    setPanel(null);
-    toast.success(valor ? "Respuesta publicada" : "Respuesta quitada");
-  };
-  const denunciar = async () => {
-    if (!(await llamar("review_report", { p_review: r.id, p_reason: motivo, p_detail: texto.trim() || null }))) return;
-    onDenunciada();
-    setPanel(null);
-    toast.success("Denuncia enviada a Clippr");
-  };
-  const aprobar = async (publicar: boolean) => {
-    if (!(await llamar("review_approve_pending", { p_review: r.id, p_publish: publicar }))) return;
-    onCambio({ status: publicar ? "published" : "hidden" });
-    toast.success(publicar ? "Reseña publicada" : "Reseña no publicada");
-  };
-
-  return (
-    <article className="cj-tarjeta p-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <Estrellas valor={r.rating} />
-        <span className="cj-suave text-xs">{formatReviewDate(r.review_date)}</span>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="cj-texto text-base font-bold">{r.client_name}</span>
-        {r.verified ? (
-          <span className="cj-verde inline-flex items-center gap-1 text-xs font-semibold">
-            <BadgeCheck className="h-3.5 w-3.5" /> Cliente verificado
-          </span>
-        ) : null}
-      </div>
-      <p className="cj-suave text-sm">
-        {r.professional_name ? `Atendido por ${r.professional_name}${anterior ? " (ya no está en el equipo)" : ""}` : "Sin profesional"}
-        {r.service_name ? ` · ${r.service_name}` : ""}
-      </p>
-      {r.comment ? <p className="cj-texto mt-2 break-words text-sm leading-snug">{r.comment}</p> : null}
-      {r.business_reply ? (
-        <div className="cj-linea mt-2.5 border-l-2 pl-3">
-          <p className="cj-violeta text-xs font-semibold">Respuesta del negocio</p>
-          <p className="cj-suave break-words text-sm">{r.business_reply}</p>
-        </div>
-      ) : null}
-      {r.status === "hidden" ? <p className="cj-amarillo mt-2 text-xs font-semibold">No publicada</p> : null}
-      {r.status === "removed" ? <p className="cj-rojo mt-2 text-xs font-semibold">Retirada por Clippr: no cuenta en el puntaje</p> : null}
-
-      <div className="cj-linea mt-3 flex flex-wrap gap-2 border-t pt-3">
-        {r.status === "pending" ? (
-          <>
-            <button type="button" disabled={ocupado} onClick={() => void aprobar(true)} className="pr-guardar h-10 rounded-full px-4 text-sm font-bold">Publicar</button>
-            <button type="button" disabled={ocupado} onClick={() => void aprobar(false)} className={BOTON}>No publicar</button>
-          </>
-        ) : null}
-        {r.status === "published" ? (
-          <button type="button" aria-pressed={panel === "responder"} onClick={() => { setTexto(r.business_reply ?? ""); setPanel(panel === "responder" ? null : "responder"); }} className={BOTON}>
-            <MessageCircle className="h-4 w-4" /> {r.business_reply ? "Editar respuesta" : "Responder"}
-          </button>
-        ) : null}
-        {r.status !== "removed" ? (
-          <button type="button" disabled={denunciada} aria-pressed={panel === "denunciar"} onClick={() => { setTexto(""); setMotivo(""); setPanel(panel === "denunciar" ? null : "denunciar"); }} className={BOTON}>
-            <Flag className="h-4 w-4" /> {denunciada ? "Denunciada" : "Denunciar reseña"}
-          </button>
-        ) : null}
-      </div>
-
-      {panel === "responder" ? (
-        <div className="mt-3 space-y-2">
-          <textarea value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Tu respuesta se ve en la página pública" className="pr-campo min-h-24 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
-          <button type="button" disabled={ocupado || (!texto.trim() && !r.business_reply)} onClick={() => void responder()} className="pr-guardar h-11 w-full rounded-full text-sm font-bold disabled:opacity-40">
-            {!texto.trim() && r.business_reply ? "Quitar respuesta" : "Publicar respuesta"}
-          </button>
-        </div>
-      ) : null}
-      {panel === "denunciar" && !denunciada ? (
-        <div className="mt-3 space-y-2">
-          <p className="cj-texto text-sm font-semibold">¿Por qué la denunciás?</p>
-          <div className="flex flex-wrap gap-2">
-            {MOTIVOS_DENUNCIA.map((m) => (
-              <button key={m.id} type="button" aria-pressed={motivo === m.id} onClick={() => setMotivo(m.id)} className="pr-opcion rounded-full px-3 py-1.5 text-sm font-semibold">{m.label}</button>
-            ))}
-          </div>
-          <textarea value={texto} maxLength={500} onChange={(e) => setTexto(e.target.value)} placeholder="Detalle (opcional)" className="pr-campo min-h-20 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
-          <p className="cj-suave text-xs">La reseña sigue publicada hasta que Clippr la revise.</p>
-          <button type="button" disabled={ocupado || !motivo} onClick={() => void denunciar()} className="pr-guardar h-11 w-full rounded-full text-sm font-bold disabled:opacity-40">Enviar denuncia</button>
-        </div>
-      ) : null}
-    </article>
-  );
 }
 
 export function ResenasSection() {
@@ -236,11 +112,11 @@ export function ResenasSection() {
     setCuantas(POR_PAGINA);
   };
   const tarjeta = (r: ResenaNegocio) => (
-    <Resena
+    <TarjetaResena
       key={r.id}
       r={r}
       denunciada={denunciadas.has(r.id)}
-      anterior={!r.professional_id || !activos.has(r.professional_id)}
+      detalle={`${r.professional_name ? `Atendido por ${r.professional_name}${r.professional_id && activos.has(r.professional_id) ? "" : " (ya no está en el equipo)"}` : "Sin profesional"}${r.service_name ? ` · ${r.service_name}` : ""}`}
       onCambio={(c) => setLista((l) => l.map((x) => (x.id === r.id ? { ...x, ...c } : x)))}
       onDenunciada={() => setDenunciadas((s) => new Set(s).add(r.id))}
     />
@@ -277,26 +153,7 @@ export function ResenasSection() {
         </p>
       </section>
 
-      <section className="cj-tarjeta p-3.5">
-        <div className="flex items-center gap-4">
-          <div className="shrink-0 text-center">
-            <div className="cj-texto text-4xl font-bold leading-none">{resumen.promedio == null ? "—" : textoPromedio(resumen.promedio)}</div>
-            <div className="mt-1.5"><Estrellas valor={Math.round(resumen.promedio ?? 0)} clase="h-3.5 w-3.5" /></div>
-            <div className="cj-suave mt-1 text-xs">{textoCantidad(resumen.cantidad)}</div>
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            {resumen.porEstrella.map((p) => (
-              <div key={p.estrellas} className="flex items-center gap-2">
-                <span className="cj-suave w-6 text-xs tabular-nums">{p.estrellas}★</span>
-                <span className="pr-campo h-2 flex-1 overflow-hidden rounded-full">
-                  <span className="block h-full" style={{ width: `${resumen.cantidad ? (p.cantidad / resumen.cantidad) * 100 : 0}%`, background: "#F5B301" }} />
-                </span>
-                <span className="cj-suave w-7 text-right text-xs tabular-nums">{p.cantidad}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <ResumenPuntaje {...resumen} />
 
       {pendientes.length > 0 ? (
         <section className="space-y-2">
