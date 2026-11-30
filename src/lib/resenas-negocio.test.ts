@@ -31,6 +31,13 @@ describe("reseñas del negocio", () => {
     expect(filtrarResenas(lista, { ...SIN_FILTROS, estrellas: 4 }, hoy).map((x) => x.id)).toEqual(["c"]);
   });
 
+  it("separa las respondidas (por el negocio o el profesional) de las que faltan", () => {
+    const l = [r("n", { business_reply: "ok" }), r("p", { professional_reply: "ok" }), r("s")];
+    const ids = (respuesta: "respondidas" | "sin") => filtrarResenas(l, { ...SIN_FILTROS, respuesta }, "2026-11-29").map((x) => x.id);
+    expect(ids("respondidas")).toEqual(["n", "p"]);
+    expect(ids("sin")).toEqual(["s"]);
+  });
+
   it("la visibilidad está activa salvo que se haya apagado", () => {
     expect(visibilidadResenas(null)).toEqual({ negocio: true, profesionales: true });
     expect(visibilidadResenas({ _reviews: { show_business: false } })).toEqual({ negocio: false, profesionales: true });

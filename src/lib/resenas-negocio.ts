@@ -13,11 +13,17 @@ export type ResenaNegocio = {
   verified: boolean;
   service_name: string | null;
   branch_id: string | null;
+  business_reply?: string | null;
   professional_reply?: string | null;
 };
 
-export type Filtros = { profesional: string; sucursal: string; periodo: "todo" | "30" | "90" | "365"; estrellas: number };
-export const SIN_FILTROS: Filtros = { profesional: "", sucursal: "", periodo: "todo", estrellas: 0 };
+export type Filtros = { profesional: string; sucursal: string; periodo: "todo" | "30" | "90" | "365"; estrellas: number; respuesta: "todas" | "respondidas" | "sin" };
+export const SIN_FILTROS: Filtros = { profesional: "", sucursal: "", periodo: "todo", estrellas: 0, respuesta: "todas" };
+
+/** Respondida: tiene respuesta del negocio o del profesional. */
+export function estaRespondida(r: Pick<ResenaNegocio, "business_reply" | "professional_reply">): boolean {
+  return Boolean(r.business_reply || r.professional_reply);
+}
 
 /** Identifica al profesional aunque ya no esté en el equipo (queda su nombre en la reseña). */
 export function claveProfesional(r: Pick<ResenaNegocio, "professional_id" | "professional_name">): string {
@@ -39,7 +45,8 @@ export function filtrarResenas<T extends ResenaNegocio>(lista: T[], f: Filtros, 
       (!f.profesional || claveProfesional(r) === f.profesional) &&
       (!f.sucursal || r.branch_id === f.sucursal) &&
       (!desde || r.review_date >= desde) &&
-      (!f.estrellas || r.rating === f.estrellas),
+      (!f.estrellas || r.rating === f.estrellas) &&
+      (f.respuesta === "todas" || estaRespondida(r) === (f.respuesta === "respondidas")),
   );
 }
 

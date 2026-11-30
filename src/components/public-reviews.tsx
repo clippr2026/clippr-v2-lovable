@@ -15,6 +15,7 @@ export type PublicReview = {
   featured?: boolean;
   verified?: boolean;
   service_name?: string | null;
+  business_reply?: string | null;
   professional_reply?: string | null;
 };
 
@@ -270,6 +271,12 @@ function ReviewCard({ r, className = "" }: { r: PublicReview; className?: string
       {r.verified ? (
         <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-white/70">
           <BadgeCheck className="h-3.5 w-3.5" style={{ color: "#1DA1F2" }} /> Cliente verificado
+        </div>
+      ) : null}
+      {r.business_reply ? (
+        <div className="mt-2 border-l-2 border-violet-400/60 pl-3">
+          <div className="text-xs font-semibold text-white/70">Respuesta del negocio</div>
+          <p className="break-words text-sm text-white/65">{r.business_reply}</p>
         </div>
       ) : null}
       {r.professional_reply ? (

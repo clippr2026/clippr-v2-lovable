@@ -21,7 +21,7 @@ import {
 } from "@/lib/resenas-negocio";
 
 const POR_PAGINA = 20;
-const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,professional_reply";
+const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,business_reply,professional_reply";
 
 function hoyAR(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
@@ -108,7 +108,8 @@ export function ResenasSection() {
   const hoy = hoyAR();
   const resumen = resumenResenas(lista);
   const pendientes = lista.filter((r) => r.status === "pending");
-  const filtradas = filtrarResenas(lista.filter((r) => r.status !== "pending"), filtros, hoy);
+  const sinPendientes = lista.filter((r) => r.status !== "pending");
+  const filtradas = filtrarResenas(sinPendientes, filtros, hoy);
   const filtrar = (cambios: Partial<Filtros>) => {
     setFiltros((f) => ({ ...f, ...cambios }));
     setCuantas(POR_PAGINA);
@@ -139,8 +140,8 @@ export function ResenasSection() {
         <h2 className="cj-texto pb-1 text-base font-bold">Visibilidad en tu página</h2>
         {(
           [
-            { clave: "negocio", titulo: "Mostrar reputación del negocio", detalle: "Mostrar las estrellas, puntuación y reseñas del establecimiento en la página pública." },
-            { clave: "profesionales", titulo: "Mostrar reputación de los profesionales", detalle: "Mostrar las estrellas, puntuación y reseñas de los profesionales en la página pública del establecimiento." },
+            { clave: "negocio", titulo: "Mostrar reputación del negocio", detalle: "Estrellas y reseñas del local en tu página." },
+            { clave: "profesionales", titulo: "Mostrar reputación de los profesionales", detalle: "Estrellas y reseñas de tu equipo en tu página." },
           ] as const
         ).map((o) => (
           <div key={o.clave} className="cj-linea flex items-center gap-3 border-t py-3">
@@ -158,7 +159,6 @@ export function ResenasSection() {
       </section>
 
       <ResumenPuntaje {...resumen} />
-      <p className="cj-suave text-xs">Cada profesional responde sus reseñas desde Mi panel. Desde acá podés denunciarlas.</p>
 
       {una ? (
         <section className="space-y-2">
@@ -177,15 +177,27 @@ export function ResenasSection() {
 
       <section className={una ? "hidden" : "space-y-2"}>
         <h2 className="cj-texto text-base font-bold">Reseñas recibidas</h2>
-        <div className="grid grid-cols-2 gap-2">
-          <SelectClippr className="col-span-2" opciones={[{ id: "", label: "Todos los profesionales" }, ...profesionales]} valor={filtros.profesional} onChange={(v) => filtrar({ profesional: v })} />
-          {sucursales.length > 1 ? (
-            <SelectClippr className="col-span-2" opciones={[{ id: "", label: "Todas las sucursales" }, ...sucursales.map((s) => ({ id: s.id, label: s.name }))]} valor={filtros.sucursal} onChange={(v) => filtrar({ sucursal: v })} />
-          ) : null}
-          <SelectClippr opciones={[{ id: "todo", label: "Siempre" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
-          <SelectClippr opciones={[{ id: "0", label: "Todas ★" }, ...[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: n === 1 ? "1 estrella" : `${n} estrellas` }))]} valor={String(filtros.estrellas)} onChange={(v) => filtrar({ estrellas: Number(v) })} />
+        <div className="cj-menu flex justify-between gap-1 rounded-full p-1">
+          {(
+            [
+              ["todas", "Todas"],
+              ["respondidas", "Respondidas"],
+              ["sin", "Sin responder"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filtros.respuesta === id} onClick={() => filtrar({ respuesta: id })} className="cj-chip h-8 flex-auto !px-2 !py-0 !text-[0.78rem]">
+              {label} {filtrarResenas(sinPendientes, { ...filtros, respuesta: id }, hoy).length}
+            </button>
+          ))}
         </div>
-        <p className="cj-suave text-xs">{textoCantidad(filtradas.length)}</p>
+        <div className="grid grid-cols-2 gap-1.5">
+          <SelectClippr compact className={sucursales.length > 1 ? "" : "col-span-2"} opciones={[{ id: "", label: "Profesionales" }, ...profesionales]} valor={filtros.profesional} onChange={(v) => filtrar({ profesional: v })} />
+          {sucursales.length > 1 ? (
+            <SelectClippr compact opciones={[{ id: "", label: "Sucursales" }, ...sucursales.map((s) => ({ id: s.id, label: s.name }))]} valor={filtros.sucursal} onChange={(v) => filtrar({ sucursal: v })} />
+          ) : null}
+          <SelectClippr compact opciones={[{ id: "todo", label: "Siempre" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
+          <SelectClippr compact opciones={[{ id: "0", label: "Todas ★" }, ...[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: n === 1 ? "1 estrella" : `${n} estrellas` }))]} valor={String(filtros.estrellas)} onChange={(v) => filtrar({ estrellas: Number(v) })} />
+        </div>
         {filtradas.slice(0, cuantas).map(tarjeta)}
         {filtradas.length === 0 ? <p className="cj-tarjeta cj-suave p-6 text-center text-sm">No hay reseñas con esos filtros.</p> : null}
         {filtradas.length > cuantas ? (

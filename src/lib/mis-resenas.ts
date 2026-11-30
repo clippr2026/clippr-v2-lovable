@@ -14,6 +14,7 @@ export type MiResena = {
   service_name: string | null;
   verified: boolean;
   status: "published" | "removed";
+  business_reply: string | null;
   professional_reply: string | null;
   reported: boolean;
 };
