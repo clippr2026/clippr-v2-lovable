@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { NOMBRE_ROL, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
+import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -970,6 +971,7 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
   onToggleOnline,
   onRemove,
   access,
+  onInvite,
 }: {
   emp: EmployeeRow;
   tintClass: string;
@@ -979,6 +981,7 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
   onToggleOnline: (emp: EmployeeRow) => void;
   onRemove: (emp: EmployeeRow) => void;
   access?: PersonAccessInfo | null;
+  onInvite?: (emp: EmployeeRow) => void;
 }) {
   const displayName = emp.full_name || emp.name || "—";
   return (
@@ -1010,7 +1013,18 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
           <div className="text-base text-white/65">{emp.role?.trim() || "Profesional"}</div>
         </div>
       </div>
-      {access ? <AccessChips access={access} hideRole /> : <div className="mt-2 text-sm text-white/55">Sin acceso a Clippr</div>}
+      {access ? (
+        <AccessChips access={access} hideRole />
+      ) : (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-sm text-white/55">Sin cuenta en Clippr</span>
+          {onInvite ? (
+            <button type="button" onClick={() => onInvite(emp)} className="h-9 shrink-0 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40">
+              Invitar
+            </button>
+          ) : null}
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-3">
         {/* Refleja el único switch "Acepta reservas en línea" del perfil
             (employees.is_active). Un clic acá alterna ese mismo campo, así
@@ -1082,9 +1096,10 @@ export function EquipoSection() {
   const [addChooserOpen, setAddChooserOpen] = useState(false);
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
-  const [chooserRole, setChooserRole] = useState<RolePermissionId>("profesional");
-  const [chooserAtiende, setChooserAtiende] = useState(false);
   const atiendeAfterAccessRef = useRef(false);
+  // Invitación abierta (nueva o ya creada, para volver a ver su QR).
+  const [invitando, setInvitando] = useState<{ pedido: PedidoInvitacion; creada?: { id: string; code: string; expires_at: string } } | null>(null);
+  const [versionInvitaciones, setVersionInvitaciones] = useState(0);
   // Alta de un barbero NUEVO junto con su acceso: rol elegido (Barbero, Socio…). La pestaña
   // "Acceso" muestra el formulario completo y un solo "Guardar" crea el barbero y envía la
   // invitación.
@@ -3016,6 +3031,10 @@ export function EquipoSection() {
   const principalEmployeeId = accessUsers.find((u) => u.id === principalAdminId)?.employee_id ?? null;
   const principalBarberRow = principalEmployeeId ? (rows.find((e) => e.id === principalEmployeeId) ?? null) : null;
 
+  function invitarProfesional(emp: EmployeeRow) {
+    setInvitando({ pedido: { rol: "profesional", profesionalId: emp.id, nombre: emp.full_name || emp.name || null, sucursal: emp.branch_id ?? null } });
+  }
+
   function renderBarberCard(emp: EmployeeRow) {
     const user = accessByEmployeeId.get(emp.id);
     return (
@@ -3029,6 +3048,7 @@ export function EquipoSection() {
         onToggleOnline={toggleOnline}
         onRemove={remove}
         access={user ? accessInfoFor(user, true) : null}
+        onInvite={(p) => invitarProfesional(p)}
       />
     );
   }
@@ -3175,27 +3195,6 @@ export function EquipoSection() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, businessId]);
-
-  function continueAddPerson() {
-    setAddChooserOpen(false);
-    if (chooserRole === "profesional" || chooserAtiende) {
-      // Atiende clientes: primero el perfil del barbero y, al guardarlo, queda abierta su
-      // pestaña "Acceso" con el rol elegido (Barbero, Socio, etc.).
-      openNew();
-      setNewPersonAccess(chooserRole);
-      setEditingAccessUserId(null);
-      setAccessForm({ ...EMPTY_ACCESS_FORM, role: chooserRole, job_title: chooserRole === "profesional" ? "profesional" : null, branch_id: activeBranchId ?? null });
-      setAccessPermissionsForm(DEFAULT_ROLE_PERMISSIONS[chooserRole]);
-      setSelectedPermRole(chooserRole);
-      setAccessTouched(false);
-      return;
-    }
-    // No atiende clientes: solo se completa el acceso.
-    openNewAccessModal();
-    setAccessForm((f) => ({ ...f, role: chooserRole, name: ROLE_LABEL_BY_ID[chooserRole], branch_id: activeBranchId ?? null }));
-    setAccessPermissionsForm(DEFAULT_ROLE_PERMISSIONS[chooserRole]);
-    setSelectedPermRole(chooserRole);
-  }
 
   // Etiqueta de acceso de una persona para la lista unificada.
   function accessInfoFor(user: AccessUser, linkedEmployee: boolean): PersonAccessInfo {
@@ -3536,6 +3535,22 @@ export function EquipoSection() {
           perfil de barbero aparecen igual, y pueden activar "Atiendo clientes". */}
       <div className="-mt-3 space-y-3">
         <JoinCodeAndRequests onAccept={(r) => void acceptJoinRequest(r)} refreshKey={joinRefresh} />
+        {businessId ? (
+          <ListaInvitaciones
+            businessId={businessId}
+            version={versionInvitaciones}
+            onVer={(f) =>
+              setInvitando({
+                pedido: { rol: f.role, profesionalId: f.professional_id, nombre: rows.find((e) => e.id === f.professional_id)?.full_name ?? null },
+                creada: { id: f.id, code: f.code, expires_at: f.expires_at },
+              })
+            }
+            onIncorporado={() => {
+              void load();
+              void loadTeamMembers();
+            }}
+          />
+        ) : null}
         <div className="flex items-center gap-2">
         <button
           type="button"
@@ -3576,6 +3591,19 @@ export function EquipoSection() {
         )}
       </div>
 
+      {invitando && businessId ? (
+        <InvitarPersona
+          businessId={businessId}
+          pedido={invitando.pedido}
+          yaCreada={invitando.creada ?? null}
+          sucursales={(branches ?? []).map((b) => ({ id: b.id, name: b.name }))}
+          permisos={VISIBLE_MAIN_PERMISSION_ITEMS.map((i) => ({ key: i.key, label: i.label }))}
+          permisosDe={(rol) => DEFAULT_ROLE_PERMISSIONS[rol]}
+          onClose={() => setInvitando(null)}
+          onCambio={() => setVersionInvitaciones((n) => n + 1)}
+        />
+      ) : null}
+
       {cropSrc && (
         <AvatarCropper
           src={cropSrc}
@@ -3599,66 +3627,40 @@ export function EquipoSection() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="text-xl font-bold">Agregar al equipo</div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {(["socio", "admin_local", "profesional"] as RolePermissionId[]).map((role) => (
+              <div className="mt-4 space-y-2.5">
+                {[
+                  {
+                    titulo: "Invitar a una persona",
+                    detalle: "Con código QR o enlace. Usa su propia cuenta y vos aprobás.",
+                    accion: () => setInvitando({ pedido: { rol: "profesional", sucursal: activeBranchId ?? null } }),
+                  },
+                  {
+                    titulo: "Agregar profesional sin cuenta",
+                    detalle: "Gestionás su agenda y comisiones. Lo podés invitar más adelante.",
+                    accion: () => openNew(),
+                  },
+                ].map((o) => (
                   <button
-                    key={role}
+                    key={o.titulo}
                     type="button"
-                    onClick={() => setChooserRole(role)}
-                    className={cn(
-                      "h-11 rounded-full px-4 text-base font-semibold ring-1 transition-colors",
-                      chooserRole === role
-                        ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white ring-violet-300/40 shadow-[0_0_18px_-4px_rgba(139,92,246,0.7)]"
-                        : "bg-white/[0.04] text-white/70 ring-white/10",
-                    )}
+                    onClick={() => {
+                      setAddChooserOpen(false);
+                      o.accion();
+                    }}
+                    className="w-full rounded-2xl bg-white/[0.05] px-4 py-3.5 text-left ring-1 ring-white/12 transition active:scale-[0.99]"
                   >
-                    {ROLE_LABEL_BY_ID[role]}
+                    <span className="block text-base font-semibold">{o.titulo}</span>
+                    <span className="block text-sm text-muted-foreground">{o.detalle}</span>
                   </button>
                 ))}
               </div>
-              {chooserRole !== "profesional" && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={chooserAtiende}
-                  onClick={() => setChooserAtiende((v) => !v)}
-                  className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 text-left ring-1 ring-white/10"
-                >
-                  <span>
-                    <span className="block text-base font-semibold">Atiende clientes</span>
-                    <span className="block text-sm text-muted-foreground">Habilita su perfil profesional, agenda, servicios y reseñas</span>
-                  </span>
-                  <span
-                    className={cn(
-                      "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-                      chooserAtiende ? "bg-emerald-500/80" : "bg-white/20",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "absolute top-1 h-5 w-5 rounded-full bg-white transition-all",
-                        chooserAtiende ? "left-6" : "left-1",
-                      )}
-                    />
-                  </span>
-                </button>
-              )}
-              <div className="mt-5 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAddChooserOpen(false)}
-                  className="h-12 flex-1 rounded-full bg-white/5 px-4 text-base text-muted-foreground ring-1 ring-white/10"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={continueAddPerson}
-                  className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white shadow-[0_0_22px_-6px_rgba(139,92,246,0.8)]"
-                >
-                  Continuar
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setAddChooserOpen(false)}
+                className="mt-4 h-12 w-full rounded-full bg-white/5 px-4 text-base text-muted-foreground ring-1 ring-white/10"
+              >
+                Cancelar
+              </button>
             </div>
           </div>,
           document.body,
@@ -4268,15 +4270,16 @@ export function EquipoSection() {
                         </Field>
                       </>
                     )}
-                    {!editingAccessUserId && (
-                      <div className="flex items-start gap-2 rounded-xl bg-violet-400/10 px-3 py-2.5 text-xs leading-relaxed text-violet-100 ring-1 ring-violet-300/20">
-                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
-                        <span>
-                          Este profesional todavía no tiene acceso. Cargá su correo y, al <b>guardar</b>, se envía la invitación.
-                        </span>
+                    {!editingAccessUserId ? (
+                      <div className="space-y-3 rounded-2xl bg-violet-400/10 p-4 text-sm text-violet-100 ring-1 ring-violet-300/20">
+                        <p>Este profesional todavía no tiene cuenta. Invitalo para que use la suya: conserva su historial.</p>
+                        <button type="button" onClick={() => editingEmp && invitarProfesional(editingEmp)} className="h-12 w-full rounded-full bg-violet-600 text-base font-bold text-white">
+                          Invitar a Clippr
+                        </button>
                       </div>
+                    ) : (
+                      renderAccessFormCore({ emailAction: renderQuitarAccesoBtn() })
                     )}
-                    {renderAccessFormCore({ emailAction: renderQuitarAccesoBtn() })}
                     {editingAccessUserId &&
                       accessUsers.find((u) => u.id === editingAccessUserId)?.status === "invited" && (
                         <div className="flex flex-wrap items-center gap-2 pt-1">

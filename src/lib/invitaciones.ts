@@ -1,0 +1,41 @@
+// Invitaciones al equipo (funciones *_team_invitation de la base).
+
+export type EstadoInvitacion = "pending" | "awaiting" | "accepted" | "cancelled" | "rejected" | "expired";
+
+export const ESTADO_INVITACION: Record<EstadoInvitacion, string> = {
+  pending: "Invitación pendiente",
+  awaiting: "Pendiente de aprobación",
+  accepted: "Incorporado",
+  expired: "Invitación vencida",
+  cancelled: "Invitación cancelada",
+  rejected: "Invitación rechazada",
+};
+
+export const enlaceInvitacion = (origen: string, codigo: string) => `${origen}/unirme?c=${codigo}`;
+
+export const limpiarCodigo = (texto: string) => texto.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+
+export const mostrarCodigo = (codigo: string) => (codigo.length === 10 ? `${codigo.slice(0, 5)}-${codigo.slice(5)}` : codigo);
+
+/** "29:05"; null cuando ya venció. */
+export function tiempoRestante(vence: string, ahora = Date.now()): string | null {
+  const segundos = Math.ceil((new Date(vence).getTime() - ahora) / 1000);
+  if (!(segundos > 0)) return null;
+  return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+}
+
+const ERRORES: Record<string, string> = {
+  sin_permiso: "No tenés permiso para esta invitación.",
+  rol_no_permitido: "Solo el propietario o un socio pueden dar ese rol.",
+  permisos_no_permitidos: "No podés dar permisos que no tenés.",
+  invitacion_no_disponible: "La invitación venció, se canceló o ya se usó. Pedí una nueva.",
+  ya_sos_parte: "Esa cuenta ya es parte del equipo.",
+  ya_en_otro_negocio: "Esa cuenta ya trabaja en otro negocio de Clippr. Por ahora cada cuenta puede estar en uno solo.",
+  profesional_con_cuenta: "Ese profesional ya tiene una cuenta vinculada.",
+  no_autenticado: "Iniciá sesión para aceptar la invitación.",
+};
+
+export function errorInvitacion(mensaje: string | null | undefined): string {
+  const clave = Object.keys(ERRORES).find((k) => (mensaje ?? "").includes(k));
+  return clave ? ERRORES[clave] : "No se pudo completar. Probá de nuevo.";
+}

@@ -92,6 +92,9 @@ function LoginPage() {
   React.useEffect(() => {
     if (loading || !session) return;
     const tipo = (user?.user_metadata as { account_type?: string } | undefined)?.account_type;
+    // Si venía de una invitación al equipo, vuelve a ella antes que nada.
+    const invitacion = new URLSearchParams(window.location.search).get("volver");
+    if (invitacion?.startsWith("/unirme?")) return void window.location.replace(invitacion);
     // Profesional/embajador sin negocio todavía: pantalla de bienvenida en vez del panel.
     if (profile?.role === "plataforma") navigate({ to: "/clippr", replace: true });
     else if (!businessId && (tipo === "profesional" || tipo === "embajador")) navigate({ to: "/bienvenida", replace: true });

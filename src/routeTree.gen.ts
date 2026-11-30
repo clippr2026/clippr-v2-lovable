@@ -36,6 +36,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as UnirmeRouteImport } from './routes/unirme'
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
 import { Route as ApiCleanupReceiptsRouteImport } from './routes/api/cleanup-receipts'
 import { Route as ApiIcsRouteImport } from './routes/api/ics'
@@ -185,6 +186,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnirmeRoute = UnirmeRouteImport.update({
+  id: '/unirme',
+  path: '/unirme',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCleanupFichajeSelfiesRoute =
   ApiCleanupFichajeSelfiesRouteImport.update({
     id: '/api/cleanup-fichaje-selfies',
@@ -275,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/unirme': typeof UnirmeRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/unirme': typeof UnirmeRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/unirme': typeof UnirmeRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -401,6 +410,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/unirme'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -442,6 +452,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/unirme'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/unirme'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -525,6 +537,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SetPasswordRoute: typeof SetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  UnirmeRoute: typeof UnirmeRoute
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
   ApiCleanupReceiptsRoute: typeof ApiCleanupReceiptsRoute
   ApiIcsRoute: typeof ApiIcsRoute
@@ -730,6 +743,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unirme': {
+      id: '/unirme'
+      path: '/unirme'
+      fullPath: '/unirme'
+      preLoaderRoute: typeof UnirmeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cleanup-fichaje-selfies': {
       id: '/api/cleanup-fichaje-selfies'
       path: '/api/cleanup-fichaje-selfies'
@@ -846,6 +866,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SetPasswordRoute: SetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  UnirmeRoute: UnirmeRoute,
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,
   ApiCleanupReceiptsRoute: ApiCleanupReceiptsRoute,
   ApiIcsRoute: ApiIcsRoute,
