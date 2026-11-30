@@ -14,7 +14,6 @@ export type DatosResena = {
   review_date: string;
   status: "pending" | "published" | "hidden" | "removed";
   verified: boolean;
-  business_reply: string | null;
   professional_reply?: string | null;
 };
 
@@ -40,7 +39,8 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
   onCambio: (cambios: Partial<DatosResena>) => void;
   onDenunciada: () => void;
 }) {
-  const propia = como === "business" ? r.business_reply : r.professional_reply;
+  // Responde solo el profesional (la reseña se ve en su perfil). El negocio la lee y puede denunciarla.
+  const propia = r.professional_reply;
   const [panel, setPanel] = useState<"responder" | "denunciar" | null>(null);
   const [texto, setTexto] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -55,8 +55,8 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
   }
   const responder = async () => {
     const valor = texto.trim();
-    if (!(await llamar("review_reply", { p_review: r.id, p_as: como, p_text: valor }))) return;
-    onCambio(como === "business" ? { business_reply: valor || null } : { professional_reply: valor || null });
+    if (!(await llamar("review_reply", { p_review: r.id, p_as: "professional", p_text: valor }))) return;
+    onCambio({ professional_reply: valor || null });
     setPanel(null);
     toast.success(valor ? "Respuesta publicada" : "Respuesta quitada");
   };
@@ -88,19 +88,12 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
       </div>
       <p className="cj-suave text-sm">{detalle}</p>
       {r.comment ? <p className="cj-texto mt-2 break-words text-sm leading-snug">{r.comment}</p> : null}
-      {(
-        [
-          ["Respuesta del negocio", r.business_reply],
-          [como === "professional" ? "Tu respuesta" : "Respuesta del profesional", r.professional_reply],
-        ] as const
-      ).map(([titulo, respuesta], n) =>
-        respuesta ? (
-          <div key={n} className="cj-linea mt-2.5 border-l-2 pl-3">
-            <p className="cj-violeta text-xs font-semibold">{titulo}</p>
-            <p className="cj-suave break-words text-sm">{respuesta}</p>
-          </div>
-        ) : null,
-      )}
+      {r.professional_reply ? (
+        <div className="cj-linea mt-2.5 border-l-2 pl-3">
+          <p className="cj-violeta text-xs font-semibold">{como === "professional" ? "Tu respuesta" : "Respuesta del profesional"}</p>
+          <p className="cj-suave break-words text-sm">{r.professional_reply}</p>
+        </div>
+      ) : null}
       {r.status === "hidden" ? <p className="cj-amarillo mt-2 text-xs font-semibold">No publicada</p> : null}
       {r.status === "removed" ? <p className="cj-rojo mt-2 text-xs font-semibold">Retirada por Clippr: no cuenta en el puntaje</p> : null}
 
@@ -111,7 +104,7 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
             <button type="button" disabled={ocupado} onClick={() => void aprobar(false)} className={BOTON}>No publicar</button>
           </>
         ) : null}
-        {r.status === "published" ? (
+        {como === "professional" && r.status === "published" ? (
           <button type="button" aria-pressed={panel === "responder"} onClick={() => { setTexto(propia ?? ""); setPanel(panel === "responder" ? null : "responder"); }} className={BOTON}>
             <MessageCircle className="h-4 w-4" /> {propia ? "Editar respuesta" : "Responder"}
           </button>
@@ -125,7 +118,7 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
 
       {panel === "responder" ? (
         <div className="mt-3 space-y-2">
-          <textarea value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Tu respuesta se ve en la página pública" className="pr-campo min-h-24 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
+          <textarea value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Tu respuesta es pública" className="pr-campo min-h-24 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
           <button type="button" disabled={ocupado || (!texto.trim() && !propia)} onClick={() => void responder()} className="pr-guardar h-11 w-full rounded-full text-sm font-bold disabled:opacity-40">
             {!texto.trim() && propia ? "Quitar respuesta" : "Publicar respuesta"}
           </button>

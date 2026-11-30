@@ -871,7 +871,7 @@ function PublicProfilePage() {
     void (async () => {
       const [rv, st] = await Promise.all([
         (supabase.from("public_reviews" as any) as any)
-          .select("id,professional_id,professional_name,client_name,rating,comment,review_date,verified,service_name,business_reply,professional_reply")
+          .select("id,professional_id,professional_name,client_name,rating,comment,review_date,verified,service_name,professional_reply")
           .eq("business_id", bid)
           .order("review_date", { ascending: false })
           .order("created_at", { ascending: false })

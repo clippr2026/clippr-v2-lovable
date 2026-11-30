@@ -21,7 +21,7 @@ import {
 } from "@/lib/resenas-negocio";
 
 const POR_PAGINA = 20;
-const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,business_reply,professional_reply";
+const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,professional_reply";
 
 function hoyAR(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
@@ -158,6 +158,7 @@ export function ResenasSection() {
       </section>
 
       <ResumenPuntaje {...resumen} />
+      <p className="cj-suave text-xs">Cada profesional responde sus reseñas desde Mi panel. Desde acá podés denunciarlas.</p>
 
       {una ? (
         <section className="space-y-2">

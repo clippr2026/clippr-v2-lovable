@@ -13,7 +13,6 @@ export type ResenaNegocio = {
   verified: boolean;
   service_name: string | null;
   branch_id: string | null;
-  business_reply: string | null;
   professional_reply?: string | null;
 };
 

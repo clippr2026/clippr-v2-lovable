@@ -3,7 +3,7 @@ import { SIN_FILTROS, claveProfesional, filtrarResenas, resumenResenas, visibili
 
 const r = (id: string, extra: Partial<ResenaNegocio> = {}): ResenaNegocio => ({
   id, professional_id: "p1", professional_name: "Dani", client_name: "Ana", rating: 5, comment: null, review_date: "2026-11-20",
-  created_at: "2026-11-20T10:00:00Z", status: "published", source: "page", verified: false, service_name: null, branch_id: "b1", business_reply: null, ...extra,
+  created_at: "2026-11-20T10:00:00Z", status: "published", source: "page", verified: false, service_name: null, branch_id: "b1", ...extra,
 });
 
 describe("reseñas del negocio", () => {
