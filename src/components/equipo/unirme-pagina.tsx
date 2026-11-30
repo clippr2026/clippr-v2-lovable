@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { StartShell } from "@/components/auth/start-shell";
 import { botonPrincipal, botonSecundario, IngresarCodigo, tarjetaSolida } from "@/components/equipo/ingresar-codigo";
 import { NOMBRE_ROL, nombrePuesto, type Puesto } from "@/lib/puestos";
-import { codigoDeCuenta, codigoDeTexto, debeAceptarSola, errorInvitacion, marcarParaAceptar, olvidarInvitacion, recordarInvitacion } from "@/lib/invitaciones";
+import { codigoDeCuenta, codigoDeTexto, debeAceptarSola, errorInvitacion, olvidarInvitacion, recordarInvitacion } from "@/lib/invitaciones";
 
 type Vista = {
   status: "pending" | "awaiting" | "accepted" | "rejected" | "cancelled" | "expired" | "used" | "invalid";
@@ -67,7 +67,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     setVista(nueva);
   }, [code]);
 
-  // Quien llegó acá para aceptarla (inició sesión o se registró desde la invitación) no tiene que hacer nada más.
+  // Quien creó su cuenta desde esta invitación no tiene que hacer nada más.
   React.useEffect(() => {
     if (!session || businessId || vista?.status !== "pending" || enviada.current || !debeAceptarSola(code, user?.user_metadata)) return;
     enviada.current = true;
@@ -95,7 +95,6 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   }, [vista?.status, session, entrar]);
 
   function iniciarSesion() {
-    marcarParaAceptar(code);
     window.location.assign(`/login?volver=${encodeURIComponent(volver)}`);
   }
 
@@ -144,7 +143,6 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     if (clave.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     setOcupado(true);
     setError(null);
-    marcarParaAceptar(code);
     // Cuenta personal: no crea un negocio propio.
     const { data, error: err } = await supabase.auth.signUp({
       email: correo,

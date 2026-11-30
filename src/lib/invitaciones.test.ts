@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codigoDeCuenta, debeAceptarSola, marcarParaAceptar, codigoDeTexto, enlaceInvitacion, errorInvitacion, invitacionRecordada, olvidarInvitacion, recordarInvitacion, limpiarCodigo, mostrarCodigo, tiempoRestante } from "./invitaciones";
+import { codigoDeCuenta, debeAceptarSola, codigoDeTexto, enlaceInvitacion, errorInvitacion, invitacionRecordada, olvidarInvitacion, recordarInvitacion, limpiarCodigo, mostrarCodigo, tiempoRestante } from "./invitaciones";
 
 describe("invitaciones", () => {
   it("arma el enlace y el código", () => {
@@ -19,16 +19,11 @@ describe("invitaciones", () => {
     expect(codigoDeTexto("Adaptartambien")).toBeNull();
     expect(codigoDeTexto("ABCDE 23456")).toBe("ABCDE23456");
   });
-  it("envía sola la solicitud a quien vino a aceptarla", () => {
-    const datos = new Map<string, string>();
-    const a = { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => void datos.set(k, v), removeItem: (k: string) => void datos.delete(k) };
-    expect(debeAceptarSola("ABCDE23456", {}, a)).toBe(false);
-    expect(debeAceptarSola("ABCDE23456", { invitacion: "ABCDE23456" }, a)).toBe(true);
+  it("solo la cuenta creada desde la invitación la envía sola", () => {
+    expect(debeAceptarSola("ABCDE23456", {})).toBe(false);
+    expect(debeAceptarSola("ABCDE23456", { invitacion: "ABCDE23456" })).toBe(true);
+    expect(debeAceptarSola("ABCDE23456", { invitacion: "ZZZZZ99999" })).toBe(false);
     expect(codigoDeCuenta({ invitacion: "cualquier cosa" })).toBeNull();
-    marcarParaAceptar("ABCDE23456", a);
-    expect(debeAceptarSola("ABCDE23456", {}, a)).toBe(true);
-    olvidarInvitacion(a);
-    expect(debeAceptarSola("ABCDE23456", {}, a)).toBe(false);
   });
   it("recuerda la invitación durante el registro", () => {
     const datos = new Map<string, string>();

@@ -46,7 +46,6 @@ export function recordarInvitacion(codigo: string, a: Almacen | null = almacen()
 
 export function olvidarInvitacion(a: Almacen | null = almacen()) {
   try {
-    a?.removeItem("clippr:invitacion-aceptar");
     a?.removeItem(CLAVE);
   } catch {
     /* sin almacenamiento */
@@ -62,30 +61,17 @@ export function invitacionRecordada(a: Almacen | null = almacen(), ahora = Date.
   }
 }
 
-// Quien entra o se registra desde la invitación ya decidió aceptarla: se envía sola al volver.
-const CLAVE_ACEPTAR = "clippr:invitacion-aceptar";
-
-export function marcarParaAceptar(codigo: string, a: Almacen | null = almacen()) {
-  try {
-    a?.setItem(CLAVE_ACEPTAR, codigo);
-  } catch {
-    /* sin almacenamiento */
-  }
-}
-
 /** El código guardado en la cuenta al registrarse sirve aunque el correo se confirme en otro navegador. */
 export function codigoDeCuenta(metadata: unknown): string | null {
   const valor = (metadata as { invitacion?: unknown } | null | undefined)?.invitacion;
   return typeof valor === "string" ? codigoDeTexto(valor) : null;
 }
 
-export function debeAceptarSola(codigo: string, metadata: unknown, a: Almacen | null = almacen()): boolean {
-  try {
-    return a?.getItem(CLAVE_ACEPTAR) === codigo || codigoDeCuenta(metadata) === codigo;
-  } catch {
-    return codigoDeCuenta(metadata) === codigo;
-  }
-}
+/**
+ * Solo la cuenta creada desde la invitación la envía sola. Quien inicia sesión con una cuenta que ya
+ * tenía ve cuál es y confirma con «Aceptar invitación».
+ */
+export const debeAceptarSola = (codigo: string, metadata: unknown) => codigoDeCuenta(metadata) === codigo;
 
 /** "29:05"; null cuando ya venció. */
 export function tiempoRestante(vence: string, ahora = Date.now()): string | null {
