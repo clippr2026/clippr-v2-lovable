@@ -1091,7 +1091,7 @@ function AccessPersonCard({
 }
 
 export function EquipoSection() {
-  const { businessId, activeBranchId, branches, user: authUser } = useAuth();
+  const { businessId, activeBranchId, user: authUser } = useAuth();
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
   const atiendeAfterAccessRef = useRef(false);
@@ -3030,7 +3030,7 @@ export function EquipoSection() {
   const principalBarberRow = principalEmployeeId ? (rows.find((e) => e.id === principalEmployeeId) ?? null) : null;
 
   function invitarProfesional(emp: EmployeeRow) {
-    setInvitando({ pedido: { rol: "profesional", profesionalId: emp.id, nombre: emp.full_name || emp.name || null, sucursal: emp.branch_id ?? null } });
+    setInvitando({ pedido: { rol: "profesional", profesionalId: emp.id, nombre: emp.full_name || emp.name || null, sucursal: emp.branch_id ?? activeBranchId ?? null } });
   }
 
   function renderBarberCard(emp: EmployeeRow) {
@@ -3594,7 +3594,6 @@ export function EquipoSection() {
           businessId={businessId}
           pedido={invitando.pedido}
           yaCreada={invitando.creada ?? null}
-          sucursales={(branches ?? []).map((b) => ({ id: b.id, name: b.name }))}
           permisos={VISIBLE_MAIN_PERMISSION_ITEMS.map((i) => ({ key: i.key, label: i.label }))}
           permisosDe={(rol) => DEFAULT_ROLE_PERMISSIONS[rol]}
           onClose={() => setInvitando(null)}

@@ -72,7 +72,6 @@ const chip = (activo: boolean) =>
 export function InvitarPersona({
   businessId,
   pedido,
-  sucursales,
   permisos,
   permisosDe,
   yaCreada,
@@ -81,7 +80,6 @@ export function InvitarPersona({
 }: {
   businessId: string;
   pedido: PedidoInvitacion;
-  sucursales: { id: string; name: string }[];
   permisos: { key: string; label: string }[];
   permisosDe: (rol: RolInvitable) => Record<string, boolean>;
   yaCreada?: Activa | null;
@@ -90,7 +88,6 @@ export function InvitarPersona({
 }) {
   const [rol, setRol] = React.useState<RolInvitable | null>(pedido.rol ?? null);
   const [puesto, setPuesto] = React.useState<Puesto | null>(pedido.rol === "profesional" ? "profesional" : null);
-  const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? sucursales[0]?.id ?? null);
   const [elegidos, setElegidos] = React.useState<Record<string, boolean>>(() => (pedido.rol ? permisosDe(pedido.rol) : {}));
   const [activa, setActiva] = React.useState<Activa | null>(yaCreada ?? null);
   const [ocupado, setOcupado] = React.useState(false);
@@ -112,7 +109,8 @@ export function InvitarPersona({
       p_business: businessId,
       p_role: rol,
       p_job_title: puesto,
-      p_branch: sucursal,
+      // La sucursal es la elegida en Inicio (o la del perfil que se invita): acá no se pregunta.
+      p_branch: pedido.sucursal ?? null,
       p_permissions: elegidos,
       p_professional: pedido.profesionalId ?? null,
     });
@@ -219,16 +217,6 @@ export function InvitarPersona({
                   ))}
                 </div>
               </div>
-              {sucursales.length > 1 ? (
-                <div className="cj-tarjeta p-3.5">
-                  <div className="cj-texto mb-2 text-base font-bold">Sucursal</div>
-                  <div className="flex flex-wrap gap-2">
-                    {sucursales.map((s) => (
-                      <button key={s.id} type="button" aria-pressed={sucursal === s.id} onClick={() => setSucursal(s.id)} className={chip(sucursal === s.id)}>{s.name}</button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
               {rol === "admin_local" ? (
                 <div className="cj-tarjeta p-3.5">
                   <div className="cj-texto mb-2 text-base font-bold">Permisos</div>
