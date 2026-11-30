@@ -216,7 +216,7 @@ import {
   type HistorialPresentismoRow,
 } from "@/lib/historial-movimientos";
 import { fetchAllRows } from "@/lib/supabase-paginate";
-import { displayResponsable, isRunEffectivelySettled, realNote } from "@/components/liquidaciones/movimiento-format";
+import { displayResponsable, liquidacionesCerradas, realNote } from "@/components/liquidaciones/movimiento-format";
 import { HistorialPanelView } from "@/components/liquidaciones/historial-panel-view";
 import {
   PagoDetalleContent,
@@ -4958,7 +4958,7 @@ function ProfesionalesTab({
   // (ver liqSubTab/HistorialPanelView abajo), nunca a Movimientos — mismo
   // criterio que ya aplica Panel del profesional > Movimientos.
   const closedRunIds = React.useMemo(
-    () => new Set(selectedRuns.filter((r: any) => isRunEffectivelySettled(r)).map((r: any) => r.id)),
+    () => liquidacionesCerradas(selectedRuns),
     [selectedRuns],
   );
   // El corte elegido ("hasta" en Preparar liquidación) acota TODO lo que

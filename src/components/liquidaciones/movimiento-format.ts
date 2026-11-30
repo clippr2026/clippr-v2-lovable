@@ -22,6 +22,19 @@ export function isRunEffectivelySettled(run: { status?: string | null; total_to_
   const remaining = Number(run.total_to_settle ?? 0) - Number(run.amount_paid ?? 0);
   return remaining < SETTLED_TOLERANCE;
 }
+type Liquidacion = Parameters<typeof isRunEffectivelySettled>[0] & { id: string; previous_settlement_run_id?: string | null };
+
+/**
+ * Liquidaciones cuyo contenido ya no es "movimiento pendiente": las saldadas, y las pagadas en parte
+ * cuyo saldo pasó a la liquidación siguiente (queda ahí, no hay que volver a mostrar sus fechas).
+ */
+export function liquidacionesCerradas(runs: Liquidacion[]): Set<string> {
+  const continuadas = new Set(runs.map((r) => r.previous_settlement_run_id).filter(Boolean));
+  return new Set(
+    runs.filter((r) => isRunEffectivelySettled(r) || (Number(r.amount_paid ?? 0) > 0 && continuadas.has(r.id))).map((r) => r.id),
+  );
+}
+
 export function isPaymentFull(balanceAfter: number) {
   return balanceAfter < SETTLED_TOLERANCE;
 }

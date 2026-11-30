@@ -78,7 +78,7 @@ import {
   withDayHeaders,
   StatCard,
 } from "@/components/liquidaciones/unified-row";
-import { money, displayResponsable, isRunEffectivelySettled } from "@/components/liquidaciones/movimiento-format";
+import { money, displayResponsable, liquidacionesCerradas } from "@/components/liquidaciones/movimiento-format";
 import { advanceMethodLabel, advanceOriginLabel } from "@/lib/advance-origin";
 import { HistorialTabs } from "@/components/professionals/historial-tabs";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
@@ -2749,7 +2749,7 @@ function LiquidacionesPanelView({
   // corte) terminaba apareciendo mezclado en Movimientos — lo mismo para
   // cualquier adelanto/ajuste/deducción que ese run ya haya incluido.
   const closedRunIds = React.useMemo(
-    () => new Set(runs.filter((r) => isRunEffectivelySettled(r)).map((r) => r.id)),
+    () => liquidacionesCerradas(runs),
     [runs],
   );
   const openPayments = React.useMemo(
