@@ -16,6 +16,9 @@ import {
   Instagram,
   Star,
   Crown,
+  X,
+  Power,
+  MoreVertical,
   Tag,
   Loader2,
   Pencil,
@@ -480,18 +483,31 @@ function DraggableImageCrop({
 }
 
 const NEW_CATEGORY_OPTION = "__new_category__";
+// Acciones de cada fila del listado.
+const ACCION = "flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap text-sm font-semibold";
 
 // Campo con título grande y claro (estilo Clippr) para la ventana de servicio.
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1.5 text-base font-semibold text-white">{label}</div>
+      <div className="cj-suave mb-1 text-sm font-semibold">{label}</div>
       {children}
     </div>
   );
 }
-const campoCls =
-  "h-12 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
+const campoCls = "pr-campo h-11 w-full min-w-0 rounded-xl px-3 text-base font-semibold outline-none";
+/** Apartado dentro de la tarjeta de datos: título y contenido, separado del anterior por una línea. */
+function Bloque({ titulo, derecha, children }: { titulo: string; derecha?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="cj-linea border-t py-3.5 first:border-t-0">
+      <div className={cn("flex items-center justify-between gap-3", children ? "mb-2.5" : "")}>
+        <h4 className="cj-texto text-base font-bold">{titulo}</h4>
+        {derecha}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 
 // Imagen del servicio/producto: se carga sin vista previa grande; la imagen se mueve arrastrándola directo en el marco.
@@ -512,18 +528,17 @@ function ImagenCampo({
   onRemove: () => void;
   onPosition: (pos: string) => void;
 }) {
-  const pill = "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-base font-semibold transition disabled:opacity-50";
+  const pill = "pr-opcion inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:opacity-50";
   return (
     <>
       {image ? (
         <div className="space-y-3">
-          <div className="text-base font-semibold text-emerald-300">Imagen cargada</div>
           <DraggableImageCrop src={image} alt={alt} value={position} onChange={onPosition} hideHint className="mx-auto max-w-[150px]" />
           <div className="flex flex-wrap items-center gap-2">
-            <ElegirImagen disabled={uploading} onFile={onFile} className={cn(pill, "bg-white/[0.06] text-white/85")}>
+            <ElegirImagen disabled={uploading} onFile={onFile} className={pill}>
               {uploading ? "Subiendo…" : "Cambiar"}
             </ElegirImagen>
-            <button type="button" onClick={onRemove} disabled={uploading} className={cn(pill, "bg-red-500/10 text-red-300")}>
+            <button type="button" onClick={onRemove} disabled={uploading} className={cn(pill, "cj-rojo")}>
               Quitar
             </button>
           </div>
@@ -532,7 +547,7 @@ function ImagenCampo({
         <ElegirImagen
           disabled={uploading}
           onFile={onFile}
-          className="flex h-24 w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.03] text-lg font-semibold text-white/80 disabled:opacity-50"
+          className="pr-agregar flex h-14 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-50"
         >
           {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
           {uploading ? "Subiendo…" : "Cargar imagen"}
@@ -652,7 +667,7 @@ function PriceEditorModal({
   form: PriceForm;
   setForm: (form: PriceForm) => void;
   onClose: () => void;
-  onSave: () => void;
+  onSave: (nuevoId?: string) => Promise<boolean> | void;
   onDelete?: () => void;
   saving: boolean;
   catalogCategories?: string[];
@@ -666,8 +681,23 @@ function PriceEditorModal({
 }) {
   const [uploadingImg, setUploadingImg] = useState(false);
   const [tab, setTab] = useState<"datos" | "profesionales" | "horarios" | "promo">("datos");
+  // Servicio nuevo: las cuatro pestañas se completan antes de guardar. Se les asigna de antemano el id
+  // que va a tener el servicio, quedan montadas (no pierden lo escrito) y se guardan después de crearlo.
+  const [idNuevo, setIdNuevo] = useState("");
+  const [visitadas, setVisitadas] = useState<string[]>([]);
+  const [apis, setApis] = useState<Partial<Record<"profesionales" | "horarios" | "promo", TabSaveApi | null>>>({});
+  const registrar = useMemo(() => {
+    const para = (id: "profesionales" | "horarios" | "promo") => (api: TabSaveApi | null) => setApis((a) => ({ ...a, [id]: api }));
+    return { profesionales: para("profesionales"), horarios: para("horarios"), promo: para("promo") };
+  }, []);
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
-    if (open) setTab("datos");
+    if (!open) return;
+    setTab("datos");
+    setVisitadas([]);
+    setApis({});
+    setMenu(false);
+    setIdNuevo(crypto.randomUUID());
   }, [open]);
   useBodyScrollLock(open);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -683,7 +713,6 @@ function PriceEditorModal({
   // Cambios sin guardar: se compara el formulario contra cómo estaba al abrir.
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [tabApi, setTabApi] = useState<TabSaveApi | null>(null);
   const { businessId: editorBusinessId, activeBranchId: editorBranchId } = useAuth();
   useEffect(() => {
     if (open && isService) prefetchServiceConfig(editorBusinessId, editorBranchId);
@@ -699,13 +728,34 @@ function PriceEditorModal({
   }, [open]);
   if (!open) return null;
   const dirty = snapshot !== null && JSON.stringify(form) !== snapshot;
-  const onTab = isService && tab !== "datos";
+  const esNuevo = isService && mode === "new";
+  const tabApi = isService && tab !== "datos" ? apis[tab] ?? null : null;
+  const onTab = isService && !esNuevo && tab !== "datos";
+  const tabsConCambios = (["profesionales", "horarios", "promo"] as const).filter((id) => apis[id]?.dirty);
   const activeDirty = onTab ? !!tabApi?.dirty : dirty;
   const activeSaving = onTab ? !!tabApi?.saving : saving;
   const handleClose = () => {
-    if ((dirty || !!tabApi?.dirty) && !saving && !activeSaving) setConfirmExit(true);
+    if ((dirty || tabsConCambios.length > 0) && !saving && !activeSaving) setConfirmExit(true);
     else onClose();
   };
+  const guardar = () => {
+    if (onTab) return void tabApi?.save();
+    if (!esNuevo) return void onSave();
+    // Se toman los guardados de las pestañas antes de que la ventana se cierre.
+    const pendientes = tabsConCambios.map((id) => apis[id]!.save);
+    const creado = onSave(idNuevo);
+    if (pendientes.length && creado) {
+      void creado.then(async (ok) => {
+        if (!ok) return toast.error("No se pudo crear el servicio: no se guardaron equipo, días ni promos");
+        for (const guardarPestana of pendientes) await guardarPestana();
+      });
+    }
+  };
+  // Opciones del menú: eliminar la promo abierta, o el servicio / producto (siempre con confirmación).
+  const opciones = [
+    ...(tab === "promo" && tabApi?.onDelete ? [{ texto: "Eliminar promo", accion: tabApi.onDelete }] : []),
+    ...(mode === "edit" && onDelete ? [{ texto: isService ? "Eliminar servicio" : "Eliminar producto", accion: onDelete }] : []),
+  ];
   const title = `${mode === "edit" ? "Editar" : "Nuevo"} ${isService ? "servicio" : "producto"}`;
   // Precio en efectivo: campo manual, sin %. Vacío = sin precio en efectivo
   // distinto (se usa el precio de lista tal cual en toda la app) — por eso
@@ -767,7 +817,7 @@ function PriceEditorModal({
         }}
         placeholder="Nombre de la categoría"
         maxLength={MAX_CATEGORY_NAME_LENGTH}
-        className={inputCls}
+        className={campoCls}
       />
       <div className="flex gap-2">
         <button
@@ -776,14 +826,14 @@ function PriceEditorModal({
             setCreatingCategory(false);
             setNewCategoryName("");
           }}
-          className="rounded-lg bg-white/5 hover:bg-white/10 ring-1 ring-white/10 px-3 py-2 text-sm"
+          className="pr-opcion rounded-full px-4 py-2 text-sm font-semibold"
         >
           Cancelar
         </button>
         <button
           type="button"
           onClick={handleCreateCategory}
-          className="flex-1 rounded-lg bg-gradient-to-r from-sky-400 to-violet-500 text-white font-semibold px-3 py-2 text-sm"
+          className="pr-guardar flex-1 rounded-full px-3 py-2 text-sm font-bold"
         >
           Guardar categoría
         </button>
@@ -812,55 +862,66 @@ function PriceEditorModal({
     // (z-40, sticky/fixed, hermanos de <main> a nivel raíz). Mismo fix que
     // "Agregar profesional" (commit a084001). padding-bottom reserva el
     // alto real del nav inferior (3.5rem + safe-area en mobile).
-    <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-hidden bg-black/85 p-4 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] lg:pb-4 [overscroll-behavior:contain]">
+    <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-hidden bg-black/85 p-3 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] lg:pb-4 [overscroll-behavior:contain]">
       <div
         className={cn(
-          "relative flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] ring-1 ring-white/10 shadow-2xl",
-          // Servicio: alto fijo, así los botones de abajo no suben al cambiar de pestaña.
+          "cj-hoja pr-editor relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl",
+          // Servicio: alto fijo, así el botón de abajo no sube al cambiar de pestaña.
           isService
-            ? "h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-1rem)]"
-            : "max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-1rem)]",
+            ? "h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-1rem)]"
+            : "max-h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:max-h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-1rem)]",
         )}
       >
-        <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-white/5">
-          <h3 className="font-display text-lg font-semibold">{title}</h3>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Cerrar"
-            className="relative z-10 -mr-2 grid h-12 w-12 shrink-0 touch-manipulation place-items-center rounded-full text-white/80 transition hover:bg-white/10 active:bg-white/15"
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+        <div className="flex shrink-0 items-center gap-1 px-4 pb-2 pt-3">
+          <h3 className="cj-texto min-w-0 flex-1 truncate text-lg font-bold">{title}</h3>
+          {opciones.length > 0 ? (
+            <div className="relative">
+              <button type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className="cj-suave grid h-11 w-10 place-items-center rounded-full">
+                <MoreVertical className="h-5 w-5" />
+              </button>
+              {menu ? (
+                <>
+                  <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
+                  <div role="menu" className="cj-menu absolute right-0 top-11 z-20 w-max min-w-48 rounded-2xl p-1.5 shadow-xl">
+                    {opciones.map((o) => (
+                      <button key={o.texto} type="button" role="menuitem" disabled={saving} onClick={() => { setMenu(false); o.accion(); }} className="cj-rojo flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
+                        <Trash2 className="h-4 w-4" /> {o.texto}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          <button type="button" onClick={handleClose} aria-label="Cerrar" className="cj-suave relative -mr-2 grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full">
+            <X className="h-6 w-6" />
           </button>
         </div>
 
         {isService ? (
-          <div className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="cj-menu mx-3 mb-1 grid shrink-0 grid-cols-4 gap-1 rounded-2xl p-1">
             {(
               [
                 ["datos", "Datos", Scissors],
-                ["profesionales", "Profesionales", Users],
+                ["profesionales", "Equipo", Users],
                 ["horarios", "Días", CalendarDays],
-                ["promo", "Promo", Tag],
+                ["promo", "Promos", Tag],
               ] as const
             ).map(([id, label, TabIcon]) => (
               <button
                 key={id}
                 type="button"
+                aria-pressed={tab === id}
                 onClick={() => {
-                  if (tabApi?.dirty) return toast.error("Guardá o cancelá los cambios de esta pestaña antes de cambiar");
+                  if (!esNuevo && tabApi?.dirty && id !== tab) return toast.error("Guardá o cancelá los cambios de esta pestaña antes de cambiar");
                   setTab(id);
+                  if (id !== "datos") setVisitadas((v) => (v.includes(id) ? v : [...v, id]));
+                  scrollRef.current?.scrollTo(0, 0);
                 }}
-                aria-label={label}
-                className={cn(
-                  "inline-flex h-11 items-center justify-center gap-2 rounded-full text-base font-semibold transition",
-                  tab === id ? "shrink-0 bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-white" : "flex-1 bg-white/[0.06] px-3 text-white/65",
-                )}
+                className="cj-chip flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 !rounded-xl !p-0 !text-xs"
               >
-                <TabIcon className="h-5 w-5 shrink-0" />
-                {tab === id && label}
+                <TabIcon className="h-4 w-4 shrink-0" />
+                {label}
               </button>
             ))}
           </div>
@@ -875,26 +936,36 @@ function PriceEditorModal({
             if (el.scrollTop <= 0) el.scrollTop = 1;
             else if (el.scrollTop + el.clientHeight >= el.scrollHeight) el.scrollTop = el.scrollHeight - el.clientHeight - 1;
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 space-y-3 [-webkit-overflow-scrolling:touch]"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 space-y-3 [-webkit-overflow-scrolling:touch]"
         >
-          {isService && tab !== "datos" ? (
-            serviceId ? (
-              tab === "profesionales" ? (
-                <ServiceProfessionalsTab serviceId={serviceId} listPrice={Number(form.price) || 0} cashPrice={Number(form.cashPriceInput) || 0} onRegister={setTabApi} />
-              ) : tab === "horarios" ? (
-                <ServiceScheduleTab serviceId={serviceId} onRegister={setTabApi} />
-              ) : (
-                <ServicePromoTab serviceId={serviceId} serviceName={form.name} listPrice={Number(form.price) || 0} onRegister={setTabApi} />
-              )
-            ) : (
-              <p className="rounded-2xl border border-dashed border-white/15 p-4 text-base text-white/65">
-                Guardá el servicio primero. Después podés elegir profesionales, horarios y promo.
-              </p>
-            )
-          ) : null}
+          {isService
+            ? (["profesionales", "horarios", "promo"] as const)
+                .filter((id) => (esNuevo ? visitadas.includes(id) : tab === id))
+                .map((id) => {
+                  const servicio = serviceId ?? idNuevo;
+                  if (!servicio) return null;
+                  return (
+                    <div key={id} className={tab === id ? "" : "hidden"}>
+                      {id === "profesionales" ? (
+                        <ServiceProfessionalsTab
+                          serviceId={servicio}
+                          listPrice={Number(form.price) || 0}
+                          cashPrice={Number(form.cashPriceInput) || 0}
+                          comisionNueva={esNuevo ? { mode: form.commissionMode, value: form.commissionValue } : undefined}
+                          onRegister={registrar.profesionales}
+                        />
+                      ) : id === "horarios" ? (
+                        <ServiceScheduleTab serviceId={servicio} onRegister={registrar.horarios} />
+                      ) : (
+                        <ServicePromoTab serviceId={servicio} serviceName={form.name} listPrice={Number(form.price) || 0} onRegister={registrar.promo} />
+                      )}
+                    </div>
+                  );
+                })
+            : null}
           {isService && tab !== "datos" ? null : isService ? (
-            <>
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Scissors} tono="sky">Información principal</Titulo>}>
+            <div className="cj-tarjeta px-3.5">
+              <Bloque titulo="Información principal">
                 <div className="space-y-3">
                   <Campo label="Nombre del servicio">
                     <input
@@ -915,19 +986,19 @@ function PriceEditorModal({
                         onChange={(e) => setForm({ ...form, duration: e.target.value })}
                         className={cn(campoCls, "pr-14")}
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base text-white/60">
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base cj-suave">
                         min
                       </span>
                     </div>
                   </Campo>
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Wallet} tono="emerald">Precios</Titulo>}>
+              <Bloque titulo="Precios">
                 <div className="space-y-3">
                   <Campo label="Precio de lista">
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-white/60">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base cj-suave">
                         $
                       </span>
                       <input
@@ -944,9 +1015,9 @@ function PriceEditorModal({
                   </Campo>
                   {cashPriceField}
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Percent} tono="violet">Comisión</Titulo>}>
+              <Bloque titulo="Comisión">
                 <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
                   <SelectClippr
                     opciones={[
@@ -964,9 +1035,9 @@ function PriceEditorModal({
                     className={campoCls}
                   />
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={ImageIcon} tono="rose">Imagen del servicio</Titulo>}>
+              <Bloque titulo="Imagen del servicio">
                 <ImagenCampo
                   image={form.image}
                   position={form.imagePosition}
@@ -982,30 +1053,30 @@ function PriceEditorModal({
                   onRemove={() => setForm({ ...form, image: "", imagePosition: "50% 50%" })}
                   onPosition={(imagePosition) => setForm({ ...form, imagePosition })}
                 />
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Globe} tono="cyan">Reserva online</Titulo>}>
+              <Bloque titulo="Reserva online">
                 <label className="flex items-center justify-between gap-4 cursor-pointer">
-                  <div className="text-lg font-semibold text-white">Se puede reservar online</div>
+                  <div className="cj-texto text-base font-semibold">Se puede reservar online</div>
                   <Toggle
                     on={form.reservable}
                     onChange={(v) => setForm({ ...form, reservable: v })}
                   />
                 </label>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={AlignLeft} tono="amber">Descripción</Titulo>}>
+              <Bloque titulo="Descripción">
                 <textarea
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   className={cn(campoCls, "h-auto min-h-[96px] resize-y py-3")}
                   placeholder="Detalles del servicio (opcional)"
                 />
-              </SectionCard>
-            </>
+              </Bloque>
+            </div>
           ) : (
-            <>
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Package} tono="sky">Información principal</Titulo>}>
+            <div className="cj-tarjeta px-3.5">
+              <Bloque titulo="Información principal">
                 <div className="space-y-3">
                   <Campo label="Nombre del producto">
                     <input
@@ -1018,13 +1089,9 @@ function PriceEditorModal({
                   </Campo>
                   <Campo label="Categoría">{categoryField}</Campo>
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard
-                clippr
-                className="!border-white/20 !bg-white/[0.08]"
-                label={<Titulo icon={Percent} tono="violet">Genera comisión</Titulo>}
-                headerRight={
+              <Bloque titulo="Genera comisión" derecha={
                   <Toggle
                     on={form.commissionOn}
                     onChange={(v) => setForm({ ...form, commissionOn: v, commissionValue: v ? form.commissionValue : "" })}
@@ -1050,13 +1117,13 @@ function PriceEditorModal({
                     />
                   </div>
                 )}
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Wallet} tono="emerald">Precios</Titulo>}>
+              <Bloque titulo="Precios">
                 <div className="space-y-3">
                   <Campo label="Precio de lista">
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-white/60">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base cj-suave">
                         $
                       </span>
                       <input
@@ -1073,11 +1140,11 @@ function PriceEditorModal({
                   </Campo>
                   {cashPriceField}
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Users} tono="violet">Precio para colaboradores</Titulo>}>
+              <Bloque titulo="Precio para colaboradores">
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-white/60">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base cj-suave">
                     $
                   </span>
                   <input
@@ -1094,9 +1161,9 @@ function PriceEditorModal({
                     placeholder="Sin precio especial"
                   />
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={ImageIcon} tono="rose">Imagen del producto</Titulo>}>
+              <Bloque titulo="Imagen del producto">
                 <ImagenCampo
                   image={form.image}
                   position={form.imagePosition}
@@ -1112,9 +1179,9 @@ function PriceEditorModal({
                   onRemove={() => setForm({ ...form, image: "", imagePosition: "50% 50%" })}
                   onPosition={(imagePosition) => setForm({ ...form, imagePosition })}
                 />
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Globe} tono="cyan">Reservas online</Titulo>}>
+              <Bloque titulo="Reservas online">
                 <div className="space-y-4">
                   {(() => {
                     const featuredTotal = featuredOthers + (form.bookingShow ? 1 : 0);
@@ -1123,8 +1190,8 @@ function PriceEditorModal({
                       <>
                         <label className="flex cursor-pointer items-center justify-between gap-4">
                           <div className="min-w-0">
-                            <div className="text-lg font-semibold text-white">Mostrar en la reserva</div>
-                            <div className="text-base text-white/70">Destacados: {featuredTotal} de 3</div>
+                            <div className="cj-texto text-base font-semibold">Mostrar en la reserva</div>
+                            <div className="cj-suave text-sm">Destacados: {featuredTotal} de 3</div>
                           </div>
                           <Toggle
                             on={form.bookingShow}
@@ -1138,7 +1205,7 @@ function PriceEditorModal({
                       </>
                     );
                   })()}
-                  <div className={cn("space-y-3 border-t border-white/10 pt-4 transition-opacity", !form.bookingShow && "pointer-events-none opacity-40")}>
+                  <div className={cn("space-y-3 cj-linea border-t pt-3.5 transition-opacity", !form.bookingShow && "pointer-events-none opacity-40")}>
                     <Campo label="Oferta %">
                       <input
                         type="number"
@@ -1163,12 +1230,12 @@ function PriceEditorModal({
                     </Campo>
                   </div>
                 </div>
-              </SectionCard>
+              </Bloque>
 
-              <SectionCard clippr className="!border-white/20 !bg-white/[0.08]" label={<Titulo icon={Boxes} tono="amber">Stock</Titulo>}>
+              <Bloque titulo="Stock">
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <div className="mb-1.5 text-base font-semibold text-white">Actual</div>
+                    <div className="cj-suave mb-1 text-sm font-semibold">Actual</div>
                     <input
                       type="number"
                       value={form.stock}
@@ -1177,7 +1244,7 @@ function PriceEditorModal({
                     />
                   </div>
                   <div>
-                    <div className="mb-1.5 text-base font-semibold text-amber-300">Aviso</div>
+                    <div className="cj-amarillo mb-1 text-sm font-semibold">Aviso</div>
                     <input
                       type="number"
                       value={form.warnStock}
@@ -1186,7 +1253,7 @@ function PriceEditorModal({
                     />
                   </div>
                   <div>
-                    <div className="mb-1.5 text-base font-semibold text-red-300">Crítico</div>
+                    <div className="cj-rojo mb-1 text-sm font-semibold">Crítico</div>
                     <input
                       type="number"
                       value={form.criticalStock}
@@ -1195,44 +1262,31 @@ function PriceEditorModal({
                     />
                   </div>
                 </div>
-              </SectionCard>
-            </>
+              </Bloque>
+            </div>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pb-1.5 pt-3">
-          {mode === "edit" && onDelete && (
-            <button
-              onClick={onTab && tabApi?.onDelete ? tabApi.onDelete : onDelete}
-              disabled={saving}
-              className="h-12 rounded-2xl border border-red-400/50 bg-red-500/25 px-4 text-base font-bold text-red-100 shadow-[0_4px_14px_-4px_rgba(239,68,68,0.5)] transition active:scale-95 disabled:opacity-50"
-            >
-              Eliminar
-            </button>
-          )}
+        <div className="cj-linea shrink-0 border-t px-3 pb-2 pt-2.5">
           <button
-            onClick={() => (onTab ? void tabApi?.save() : onSave())}
-            disabled={activeSaving || !activeDirty || (!onTab && !form.name.trim())}
-            className={cn(
-              "h-12 flex-1 rounded-2xl px-4 text-base font-bold transition active:scale-95",
-              activeDirty && !activeSaving
-                ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)]"
-                : "border border-white/10 bg-white/[0.04] text-white/30",
-            )}
+            type="button"
+            onClick={guardar}
+            disabled={activeSaving || !(esNuevo ? form.name.trim() : activeDirty) || (!onTab && !form.name.trim())}
+            className="pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-[0.99] disabled:opacity-40"
           >
-            {activeSaving ? "Guardando…" : "Guardar"}
+            {activeSaving ? "Guardando…" : "Guardar cambios"}
           </button>
         </div>
       </div>
       {confirmExit && (
         <div className="fixed inset-0 z-[10050] grid place-items-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-[28px] border border-violet-400/45 bg-[#08070f] p-6 shadow-2xl">
+          <div className="w-full max-w-sm rounded-[28px] border border-white/10 bg-[#0d0b14] p-6 shadow-2xl">
             <div className="text-lg font-semibold text-white">¿Salir sin guardar?</div>
             <p className="mt-2 text-base text-white/70">Los cambios que hiciste se van a perder.</p>
             <div className="mt-5 flex flex-col gap-2">
               <button
                 onClick={() => setConfirmExit(false)}
-                className="h-12 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white"
+                className="pr-guardar h-12 rounded-full text-base font-semibold"
               >
                 Seguir editando
               </button>
@@ -1282,6 +1336,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   // Servicio destacado de la página pública (uno solo): se marca desde la lista.
   const [featuredId, setFeaturedId] = useState<string | null>(null);
   const [promoIds, setPromoIds] = useState<string[]>([]);
+  // Fila con el menú de opciones abierto.
+  const [menuFila, setMenuFila] = useState<string | null>(null);
   useEffect(() => {
     if (!isService || !businessId) return;
     let cancelled = false;
@@ -2202,6 +2258,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           }
           load();
         }
+        window.dispatchEvent(new CustomEvent("clippr:catalog-persisted", { detail: { section: mySection, ok: errors.length === 0 } }));
       }
     };
     window.addEventListener("clippr:save-settings", handler);
@@ -2326,14 +2383,22 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     setModalOpen(true);
   }
 
-  function saveItem() {
-    if (!businessId) return toast.error("No se encontró el negocio");
-    if (!form.name.trim()) return toast.error("Ingresá un nombre");
+  function saveItem(nuevoId?: string): Promise<boolean> {
+    const seccion = isService ? "servicios" : "catalogo";
+    if (!businessId) {
+      toast.error("No se encontró el negocio");
+      return Promise.resolve(false);
+    }
+    if (!form.name.trim()) {
+      toast.error("Ingresá un nombre");
+      return Promise.resolve(false);
+    }
     // Precio para colaboradores: único campo, precio fijo o vacío.
     if (!isService && form.staffFixedPrice) {
       const fixed = Number(form.staffFixedPrice);
       if (!Number.isFinite(fixed) || fixed < 0) {
-        return toast.error("El precio para colaboradores debe ser mayor o igual a $0");
+        toast.error("El precio para colaboradores debe ser mayor o igual a $0");
+        return Promise.resolve(false);
       }
     }
     const payload: Record<string, unknown> = {
@@ -2473,7 +2538,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           // sucursal activa al crearlo. Editar uno existente nunca lo
           // reasigna de sucursal por sí solo (eso requeriría una acción
           // explícita, no cambiar la sucursal activa y tocar "Guardar").
-          payload: activeBranchId ? { ...payload, branch_id: activeBranchId } : { ...payload },
+          payload: { ...payload, ...(nuevoId ? { id: nuevoId } : {}), ...(activeBranchId ? { branch_id: activeBranchId } : {}) },
           isNew: true,
         },
       ]);
@@ -2482,13 +2547,22 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     markSettingsDirty();
 
     // Persistencia inmediata: "Guardar producto" debe quedar guardado aunque el usuario recargue la página.
-    window.setTimeout(() => {
-      window.dispatchEvent(
-        new CustomEvent("clippr:save-settings", {
-          detail: { section: isService ? "servicios" : "catalogo" },
-        }),
-      );
-    }, 150);
+    return new Promise<boolean>((resolve) => {
+      const terminar = (ok: boolean) => {
+        window.clearTimeout(limite);
+        window.removeEventListener("clippr:catalog-persisted", alGuardar);
+        resolve(ok);
+      };
+      const alGuardar = (e: Event) => {
+        const d = (e as CustomEvent<{ section: string; ok: boolean }>).detail;
+        if (d.section === seccion) terminar(d.ok);
+      };
+      const limite = window.setTimeout(() => terminar(false), 30000);
+      window.addEventListener("clippr:catalog-persisted", alGuardar);
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("clippr:save-settings", { detail: { section: seccion } }));
+      }, 150);
+    });
   }
 
   function toggle(row: PriceRow) {
@@ -2983,14 +3057,14 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         </p>
       </div>
 
-      <div className="glass overflow-visible rounded-2xl ring-1 ring-white/5">
+      <div className="pr-editor overflow-visible">
         {!ready ? (
           <div className="grid place-items-center py-16">
             <ClipprLoader size="screen" delayMs={130} />
           </div>
         ) : (
           <>
-        <div className="relative flex items-start gap-2 px-3 pt-3 pr-1 border-b border-white/5 overflow-visible">
+        <div className="cj-menu relative flex items-center gap-1 overflow-visible rounded-2xl pl-1.5 pr-1.5">
           {/* Fila horizontal deslizable en vez de grid multi-fila: cada
               categoría se dimensiona a su propio contenido (shrink-0 +
               whitespace-nowrap, sin truncate) y la fila entera scrollea
@@ -3059,7 +3133,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             <button
               type="button"
               onClick={() => openNew()}
-              className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-r from-sky-400 to-violet-500 text-white shadow-[0_8px_24px_-10px_rgba(56,189,248,0.75)] transition hover:opacity-95"
+              className="pr-guardar grid h-9 w-9 place-items-center rounded-full transition active:scale-95"
               aria-label="Agregar"
             >
               <Plus className="h-4.5 w-4.5" strokeWidth={2.5} />
@@ -3072,7 +3146,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             No hay ítems en esta sección.
           </div>
         ) : (
-          <div className="space-y-3.5 p-3.5">
+          <div className="space-y-2 pt-2.5">
             {filtered.map((row) => (
               <div
                 key={row.id}
@@ -3091,11 +3165,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   // fila ya no scrollea la página — hay que arrancarlo desde
                   // otra zona (esto es aceptable: son pocos ítems por
                   // categoría).
-                  "relative flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.045] px-3.5 py-4 shadow-[0_0_24px_-16px_rgba(139,92,246,0.7)] transition-colors duration-150 select-none [-webkit-touch-callout:none]",
-                  itemReorder.draggingId === row.id &&
-                    "z-50 rounded-2xl bg-white/[0.07] shadow-[0_8px_20px_-6px_rgba(139,92,246,0.5)] ring-2 ring-violet-400/50",
+                  "cj-tarjeta relative px-3 pb-1.5 pt-3 transition-colors duration-150 select-none [-webkit-touch-callout:none]",
+                  itemReorder.draggingId === row.id && "z-50 shadow-xl ring-2 ring-violet-400/50",
                 )}
               >
+                <div className="flex items-start gap-3">
                 {/* La imagen es el agarre para reordenar (mantené apretado y arrastrá); el resto de la fila deja scrollear. */}
                 <div
                   className={cn("shrink-0 self-start", activeCat !== TODOS && "touch-none")}
@@ -3107,59 +3181,55 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                     src={imageMap[row.id]}
                     alt={row.name}
                     position={imagePositionMap[row.id]}
-                    className="h-14 w-14 rounded-2xl bg-white/5 ring-1 ring-white/10"
-                    fallback={<span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.72_0.2_245)]" />}
+                    className="pr-campo h-14 w-14 rounded-xl"
+                    fallback={isService ? <Scissors className="cj-violeta h-5 w-5" /> : <Package className="cj-violeta h-5 w-5" />}
                   />
                 </div>
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div>
-                    <div
-                      className="text-lg font-semibold leading-snug text-white [-webkit-box-orient:vertical] [display:-webkit-box] [-webkit-line-clamp:2] overflow-hidden"
-                      title={row.name}
-                      onDoubleClick={() => openItemRename(row)}
-                    >
-                      {row.name}
-                    </div>
-                    <div className="mt-0.5 text-base text-white/65">
-                      {isService
-                        ? `${row.duration_min ? `${row.duration_min} min` : "—"} · $${Number(row.price ?? 0).toLocaleString("es-AR")}`
-                        : `$${Number(row.price ?? 0).toLocaleString("es-AR")}${typeof row.stock === "number" ? ` · Stock ${row.stock}` : ""}`}
-                    </div>
-                    {!isService && bookingConfig[row.id]?.show && (
-                      <span className="mt-1.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-1 text-sm font-semibold text-amber-300 ring-1 ring-amber-400/50">
-                        <Star className="h-3.5 w-3.5 fill-current" />
-                        Online
-                      </span>
-                    )}
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="cj-texto overflow-hidden text-base font-bold leading-snug [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box]"
+                    title={row.name}
+                    onDoubleClick={() => openItemRename(row)}
+                  >
+                    {row.name}
                   </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <Toggle on={row.active !== false} onChange={() => toggle(row)} />
-                      <span className={cn("text-base font-medium", row.active !== false ? "text-emerald-300" : "text-white/50")}>
-                        {row.active !== false ? "Activo" : "Inactivo"}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => openEdit(row)}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-violet-400/40 bg-violet-500/15 px-5 text-base font-semibold text-violet-100 transition hover:bg-violet-500/25"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      Editar
-                    </button>
+                  <div className="cj-suave mt-0.5 text-sm">
+                    {isService
+                      ? `${row.duration_min ? `${row.duration_min} min` : "—"} · $${Number(row.price ?? 0).toLocaleString("es-AR")}`
+                      : `$${Number(row.price ?? 0).toLocaleString("es-AR")}${typeof row.stock === "number" ? ` · Stock ${row.stock}` : ""}`}
                   </div>
-
+                  <div className={cn("text-sm font-semibold", row.active !== false ? "cj-verde" : "cj-suave")}>
+                    {row.active !== false ? "Activo" : "Inactivo"}
+                    {!isService && bookingConfig[row.id]?.show ? <span className="cj-amarillo"> · Online</span> : null}
+                  </div>
+                </div>
+                <div className="relative -mr-1.5 shrink-0">
+                  <button type="button" aria-label={`Opciones de ${row.name}`} aria-haspopup="menu" aria-expanded={menuFila === row.id} onClick={() => setMenuFila(menuFila === row.id ? null : row.id)} className="cj-suave grid h-9 w-9 place-items-center rounded-full">
+                    <MoreVertical className="h-5 w-5" />
+                  </button>
+                  {menuFila === row.id ? (
+                    <>
+                      <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuFila(null)} />
+                      <div role="menu" className="cj-menu absolute right-0 top-10 z-20 w-max min-w-44 rounded-2xl p-1.5 shadow-xl">
+                        <button type="button" role="menuitem" onClick={() => { setMenuFila(null); toggle(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
+                          <Power className="h-4 w-4" /> {row.active !== false ? "Desactivar" : "Activar"}
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => { setMenuFila(null); requestDeleteItem(row); }} className="cj-rojo flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
+                          <Trash2 className="h-4 w-4" /> Eliminar
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                </div>
+                <div className={cn("cj-linea mt-2.5 grid border-t pt-1.5", isService ? "grid-cols-3" : "grid-cols-1")}>
                   {isService ? (
-                    <div className="grid grid-cols-2 gap-2">
+                    <>
                       <button
                         type="button"
+                        aria-pressed={featuredId === row.id}
                         onClick={() => void toggleFeatured(row)}
-                        className={cn(
-                          "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[15px] font-semibold ring-1 transition",
-                          featuredId === row.id
-                            ? "bg-amber-400/15 text-amber-300 ring-amber-400/50"
-                            : "bg-white/[0.05] text-white/70 ring-white/10",
-                        )}
+                        className={cn(ACCION, featuredId === row.id ? "cj-amarillo" : "cj-suave")}
                         title={featuredId === row.id ? "Quitar de destacado" : "Marcar como destacado en la página pública"}
                       >
                         <Crown className="h-4 w-4" />
@@ -3167,20 +3237,20 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={promoIds.includes(row.id)}
                         onClick={() => void togglePromo(row)}
-                        className={cn(
-                          "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[15px] font-semibold ring-1 transition",
-                          promoIds.includes(row.id)
-                            ? "bg-fuchsia-400/15 text-fuchsia-300 ring-fuchsia-400/50"
-                            : "bg-white/[0.05] text-white/70 ring-white/10",
-                        )}
+                        className={cn(ACCION, promoIds.includes(row.id) ? "cj-violeta" : "cj-suave")}
                         title={promoIds.includes(row.id) ? "Quitar el distintivo Promo" : "Mostrar el distintivo Promo en la página pública"}
                       >
                         <Tag className="h-4 w-4" />
                         {promoIds.includes(row.id) ? "En promo" : "Promo"}
                       </button>
-                    </div>
+                    </>
                   ) : null}
+                  <button type="button" onClick={() => openEdit(row)} className={cn(ACCION, "cj-violeta")}>
+                    <Pencil className="h-4 w-4" />
+                    Editar
+                  </button>
                 </div>
               </div>
             ))}

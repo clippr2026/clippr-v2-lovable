@@ -1,10 +1,11 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { CalendarDays, CalendarRange, Gauge, KeyRound, Loader2, Percent, Tag, Trash2, UserRound, Users, Wallet } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Loader2, Minus, Plus, Tag, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Toggle, Titulo, ConfirmDialog } from "@/components/settings/shared";
+import { Toggle, ConfirmDialog } from "@/components/settings/shared";
+import { resumenProfesional } from "@/lib/resumen-servicio";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { DAY_KEYS, normalizeSchedule, type DayKey } from "@/lib/availability";
@@ -24,7 +25,7 @@ import {
 // horas del servicio y por profesional) y Promo. Cada una guarda por su cuenta, sobre los mismos datos que
 // antes se editaban en Equipo y Promociones — nada se duplica ni se pierde.
 
-type Emp = { id: string; name: string; commissionPct: number | null; commissionEnabled: boolean };
+type Emp = { id: string; name: string; avatarUrl: string | null; commissionPct: number | null; commissionEnabled: boolean };
 type Schedule = Record<string, any>;
 
 const DAY_LABEL: Record<DayKey, string> = {
@@ -38,12 +39,22 @@ const DAY_LABEL: Record<DayKey, string> = {
 };
 const WEEK: DayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-const inputCls =
-  "h-12 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
-const cardCls =
-  "rounded-2xl border border-white/20 bg-white/[0.08] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,.12),transparent_65%)]";
-const saveBtnCls =
-  "h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white shadow-[0_8px_24px_-10px_rgba(56,189,248,0.75)] disabled:opacity-60";
+const inputCls = "pr-campo h-11 w-full min-w-0 rounded-xl px-3 text-base font-semibold outline-none";
+const cardCls = "cj-tarjeta p-3.5";
+const saveBtnCls = "pr-guardar h-11 w-full rounded-full text-sm font-bold";
+
+/** Apartado dentro de una tarjeta, separado del anterior por una línea. */
+function Bloque({ titulo, derecha, children }: { titulo: string; derecha?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="cj-linea border-t py-3 first:border-t-0">
+      <div className={cn("flex items-center justify-between gap-3", children ? "mb-2" : "")}>
+        <span className="cj-texto text-sm font-bold">{titulo}</span>
+        {derecha}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 // Estado de guardado de una pestaña, que el botón Guardar de la ventana del servicio usa.
 export type TabSaveApi = { dirty: boolean; saving: boolean; save: () => Promise<unknown>; onDelete?: () => void };
@@ -67,14 +78,15 @@ const scheduleCache = new Map<string, Schedule>();
 const promoCache = new Map<string, { schedule: Schedule; names: Record<string, string> }>();
 
 async function fetchEmployees(businessId: string, branchId: string | null): Promise<Emp[]> {
-  let q = supabase.from("employees").select("id,full_name,is_active,commission_pct,commission_enabled").eq("business_id", businessId);
+  let q = supabase.from("employees").select("id,full_name,avatar_url,is_active,commission_pct,commission_enabled").eq("business_id", businessId);
   if (branchId) q = q.eq("branch_id", branchId);
   const { data } = await q.order("full_name");
-  const list = ((data ?? []) as Array<{ id: string; full_name: string | null; is_active: boolean | null; commission_pct: number | string | null; commission_enabled: boolean | null }>)
+  const list = ((data ?? []) as Array<{ id: string; full_name: string | null; avatar_url: string | null; is_active: boolean | null; commission_pct: number | string | null; commission_enabled: boolean | null }>)
     .filter((e) => e.is_active !== false)
     .map((e) => ({
       id: e.id,
       name: e.full_name ?? "Sin nombre",
+      avatarUrl: e.avatar_url,
       commissionPct: e.commission_pct == null || e.commission_pct === "" ? null : Number(e.commission_pct),
       commissionEnabled: e.commission_enabled !== false,
     }));
@@ -157,14 +169,14 @@ async function patchBusinessSchedule(businessId: string, mutate: (schedule: Sche
 
 function Loading() {
   return (
-    <div className="grid place-items-center py-10 text-white/60">
+    <div className="cj-suave grid place-items-center py-10">
       <Loader2 className="h-6 w-6 animate-spin" />
     </div>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-white/15 p-4 text-lg text-white/70">{children}</p>;
+  return <p className="cj-tarjeta cj-suave p-4 text-center text-sm">{children}</p>;
 }
 
 // ─────────────────────────────── Profesionales ───────────────────────────────
@@ -181,12 +193,22 @@ const DEFAULT_OVERRIDE: ServiceOverrideConfig = {
   effectivePrice: "",
 };
 
-export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, onRegister }: { serviceId: string; listPrice: number; cashPrice: number; onRegister?: (api: TabSaveApi | null) => void }) {
+export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comisionNueva, onRegister }: {
+  serviceId: string;
+  listPrice: number;
+  cashPrice: number;
+  /** Servicio nuevo: la comisión escrita en Datos, que todavía no está en la base. */
+  comisionNueva?: { mode: "percent" | "fixed"; value: string };
+  onRegister?: (api: TabSaveApi | null) => void;
+}) {
   const { employees, loading, businessId } = useBranchEmployees();
   const [draft, setDraft] = React.useState<Record<string, StaffDraft>>({});
   const [ready, setReady] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [serviceComm, setServiceComm] = React.useState("");
+  const [comisionGuardada, setServiceComm] = React.useState("");
+  const serviceComm = comisionNueva ? (comisionNueva.value.trim() ? (comisionNueva.mode === "fixed" ? `$${comisionNueva.value}` : `${comisionNueva.value}%`) : "") : comisionGuardada;
+  // Un solo profesional desplegado a la vez.
+  const [abierto, setAbierto] = React.useState<string | null>(null);
   const [snap, setSnap] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -293,39 +315,45 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, onReg
   if (employees.length === 0) return <Empty>No hay profesionales activos en esta sucursal.</Empty>;
 
   return (
-    <div className="space-y-3">
+    <section className="cj-tarjeta px-3.5 pt-3.5">
+      <h4 className="cj-texto text-base font-bold">Profesionales del servicio</h4>
+      <p className="cj-suave mb-2 mt-0.5 text-sm">Elegí quiénes realizan este servicio.</p>
       {employees.map((e) => {
         const d = draft[e.id];
         if (!d) return null;
+        const expandido = d.offers && abierto === e.id;
         return (
-          <div key={e.id} className={cardCls}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 truncate font-semibold text-white"><Titulo icon={UserRound} tono="sky">{e.name}</Titulo></div>
-              <div className="flex items-center gap-2.5">
-                <span className={cn("text-base font-medium", d.offers ? "text-emerald-300" : "text-white/50")}>{d.offers ? "Lo hace" : "No lo hace"}</span>
-                <Toggle on={d.offers} onChange={(v) => update(e.id, { offers: v })} />
-              </div>
+          <div key={e.id} className="cj-linea border-t">
+            <div className="flex items-center gap-2.5 py-2.5">
+              <button type="button" disabled={!d.offers} aria-expanded={expandido} onClick={() => setAbierto(expandido ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                <img src={e.avatarUrl || "/avatar-barbero.webp"} alt="" className={cn("h-10 w-10 shrink-0 rounded-full object-cover", !d.offers && "opacity-50")} />
+                <span className="min-w-0 flex-1">
+                  <span className="cj-texto block truncate text-base font-bold leading-tight">{e.name}</span>
+                  <span className="cj-suave block text-xs leading-snug">{resumenProfesional(d, serviceComm)}</span>
+                </span>
+              </button>
+              <Toggle on={d.offers} onChange={(v) => { update(e.id, { offers: v }); if (!v && abierto === e.id) setAbierto(null); }} />
+              <button type="button" disabled={!d.offers} aria-label={`Configurar a ${e.name}`} onClick={() => setAbierto(expandido ? null : e.id)} className="cj-violeta grid h-9 w-6 shrink-0 place-items-center disabled:opacity-30">
+                <ChevronDown className={cn("h-4 w-4 transition-transform", expandido && "rotate-180")} />
+              </button>
             </div>
-            {d.offers ? (
-              <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
-                <div>
-                  <div className="mb-3 font-semibold text-white"><Titulo icon={Wallet} tono="emeraldOscuro">Precio</Titulo></div>
-                  <div className="mb-2.5">
-                    <SelectClippr
-                      opciones={[
-                        { id: "servicio", label: "Precio del servicio" },
-                        { id: "propio", label: "Precio propio" },
-                      ]}
-                      valor={d.ownPrice ? "propio" : "servicio"}
-                      onChange={(v) => update(e.id, { ownPrice: v === "propio" })}
-                    />
-                  </div>
+            {expandido ? (
+              <div className="pb-3">
+                <Bloque titulo="Precio">
+                  <SelectClippr
+                    opciones={[
+                      { id: "servicio", label: "Precio del servicio" },
+                      { id: "propio", label: "Precio propio" },
+                    ]}
+                    valor={d.ownPrice ? "propio" : "servicio"}
+                    onChange={(v) => update(e.id, { ownPrice: v === "propio" })}
+                  />
                   {d.ownPrice ? (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <div className="mb-1 text-lg text-white/70">Lista</div>
-                        <div className="relative">
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-white/50">$</span>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <label className="block min-w-0">
+                        <span className="cj-suave mb-1 block text-xs font-semibold">Lista</span>
+                        <span className="relative block">
+                          <span className="cj-suave pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">$</span>
                           <input
                             inputMode="numeric"
                             value={d.price}
@@ -333,12 +361,12 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, onReg
                             placeholder={String(listPrice)}
                             className={cn(inputCls, "pl-7")}
                           />
-                        </div>
-                      </div>
-                      <div>
-                        <div className="mb-1 text-lg text-white/70">Efectivo</div>
-                        <div className="relative">
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-white/50">$</span>
+                        </span>
+                      </label>
+                      <label className="block min-w-0">
+                        <span className="cj-suave mb-1 block text-xs font-semibold">Efectivo</span>
+                        <span className="relative block">
+                          <span className="cj-suave pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">$</span>
                           <input
                             inputMode="numeric"
                             value={d.effPrice}
@@ -346,66 +374,61 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, onReg
                             placeholder={cashPrice > 0 ? String(cashPrice) : "Igual a lista"}
                             className={cn(inputCls, "pl-7")}
                           />
-                        </div>
-                      </div>
+                        </span>
+                      </label>
                     </div>
                   ) : (
-                    <p className="text-lg text-white/70">
+                    <p className="cj-suave mt-1.5 text-sm">
                       Lista {money(listPrice)}
                       {cashPrice > 0 ? ` · Efectivo ${money(cashPrice)}` : ""}
                     </p>
                   )}
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-4">
-                  <span className="font-semibold text-white"><Titulo icon={Percent} tono="violetOscuro">Genera comisión</Titulo></span>
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-lg text-white/75">{d.generates ? "Sí" : "No"}</span>
-                    <Toggle on={d.generates} onChange={(v) => update(e.id, { generates: v })} />
-                  </div>
-                </div>
-                {d.generates ? (
-                  <div>
-                    <SelectClippr
-                      opciones={[
-                        { id: "servicio", label: "Comisión del servicio" },
-                        { id: "propia", label: "Comisión propia" },
-                      ]}
-                      valor={d.ownComm ? "propia" : "servicio"}
-                      onChange={(v) => update(e.id, { ownComm: v === "propia" })}
-                    />
-                    {d.ownComm ? (
-                      <div className="mt-2.5 grid grid-cols-[110px_minmax(0,1fr)] gap-2">
-                        <SelectClippr
-                          opciones={[
-                            { id: "percent", label: "%" },
-                            { id: "fixed", label: "$ fijo" },
-                          ]}
-                          valor={d.commMode}
-                          onChange={(v) => update(e.id, { commMode: v === "fixed" ? "fixed" : "percent" })}
-                        />
-                        <input
-                          inputMode="decimal"
-                          value={d.commValue}
-                          onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(/[^\d.,]/g, "") })}
-                          placeholder={d.commMode === "fixed" ? "Ej: 5000" : "Ej: 50"}
-                          className={inputCls}
-                        />
-                      </div>
-                    ) : serviceComm ? (
-                      <p className="mt-2 text-lg text-white/70">{serviceComm}</p>
-                    ) : (
-                      <p className="mt-2 text-lg text-amber-200">
-                        El servicio no tiene comisión: este profesional no gana nada hasta que la cargues en Datos o elijas Propia.
-                      </p>
-                    )}
-                  </div>
-                ) : null}
+                </Bloque>
+                <Bloque titulo="Genera comisión" derecha={<Toggle on={d.generates} onChange={(v) => update(e.id, { generates: v })} />}>
+                  {d.generates ? (
+                    <>
+                      <SelectClippr
+                        opciones={[
+                          { id: "servicio", label: "Comisión del servicio" },
+                          { id: "propia", label: "Comisión propia" },
+                        ]}
+                        valor={d.ownComm ? "propia" : "servicio"}
+                        onChange={(v) => update(e.id, { ownComm: v === "propia" })}
+                      />
+                      {d.ownComm ? (
+                        <div className="mt-2 grid grid-cols-[110px_minmax(0,1fr)] gap-2">
+                          <SelectClippr
+                            opciones={[
+                              { id: "percent", label: "%" },
+                              { id: "fixed", label: "$ fijo" },
+                            ]}
+                            valor={d.commMode}
+                            onChange={(v) => update(e.id, { commMode: v === "fixed" ? "fixed" : "percent" })}
+                          />
+                          <input
+                            inputMode="decimal"
+                            value={d.commValue}
+                            onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(/[^\d.,]/g, "") })}
+                            placeholder={d.commMode === "fixed" ? "Ej: 5000" : "Ej: 50"}
+                            className={inputCls}
+                          />
+                        </div>
+                      ) : serviceComm ? (
+                        <p className="cj-suave mt-1.5 text-sm">{serviceComm}</p>
+                      ) : (
+                        <p className="cj-amarillo mt-1.5 text-sm">
+                          El servicio no tiene comisión: este profesional no gana nada hasta que la cargues en Datos o elijas Propia.
+                        </p>
+                      )}
+                    </>
+                  ) : null}
+                </Bloque>
               </div>
             ) : null}
           </div>
         );
       })}
-    </div>
+    </section>
   );
 }
 
@@ -446,22 +469,33 @@ function DaysPicker({
   onChange: (k: DayKey, enabled: boolean) => void;
   closed: Set<DayKey>;
 }) {
+  const elegidos = WEEK.filter((k) => !closed.has(k) && (value[k]?.enabled ?? true)).length;
   return (
-    <div className="space-y-2.5">
-      {WEEK.map((k) => {
-        const isClosed = closed.has(k);
-        return (
-          <div key={k} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
-            <div className="min-w-0">
-              <div className="text-lg font-semibold text-white">{DAY_LABEL[k]}</div>
-              {isClosed ? <div className="text-lg text-white/70">El local no abre</div> : null}
-            </div>
-            <div className={isClosed ? "pointer-events-none opacity-40" : undefined}>
-              <Toggle on={!isClosed && (value[k]?.enabled ?? true)} onChange={(v) => onChange(k, v)} />
-            </div>
-          </div>
-        );
-      })}
+    <div>
+      <div className="grid grid-cols-7 gap-1">
+        {WEEK.map((k) => {
+          const isClosed = closed.has(k);
+          const on = !isClosed && (value[k]?.enabled ?? true);
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={isClosed}
+              aria-pressed={on}
+              aria-label={`${DAY_LABEL[k]}${isClosed ? ": el local no abre" : ""}`}
+              onClick={() => onChange(k, !on)}
+              className="pr-opcion flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl !px-0 text-xs font-bold disabled:opacity-35"
+            >
+              {DAY_LABEL[k].slice(0, 3)}
+              {on ? <Check className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
+            </button>
+          );
+        })}
+      </div>
+      <p className="cj-suave mt-2 text-xs">
+        {elegidos === 1 ? "1 día seleccionado" : `${elegidos} días seleccionados`}
+        {closed.size > 0 ? ` · El local no abre: ${WEEK.filter((k) => closed.has(k)).map((k) => DAY_LABEL[k].toLowerCase()).join(", ")}` : ""}
+      </p>
     </div>
   );
 }
@@ -516,7 +550,8 @@ export function ServiceScheduleTab({ serviceId, onRegister }: { serviceId: strin
 
   return (
     <div className={cardCls}>
-      <div className="mb-3 font-semibold text-white"><Titulo icon={CalendarDays} tono="violet">Días del servicio</Titulo></div>
+      <h4 className="cj-texto text-base font-bold">Días disponibles</h4>
+      <p className="cj-suave mb-3 mt-0.5 text-sm">Elegí qué días se ofrece. Siempre respetando los horarios del local y de cada profesional.</p>
       <DaysPicker value={svcDays} closed={closed} onChange={(k, enabled) => setSvcDays((d) => ({ ...d, [k]: { ...(d[k] ?? DEFAULT_WINDOW), enabled } }))} />
     </div>
   );
@@ -746,7 +781,7 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
     const finalPreview = draft.kind === "final" ? Number(draft.value) || 0 : draft.kind === "percent" ? listPrice * (1 - (Number(draft.value) || 0) / 100) : listPrice - (Number(draft.value) || 0);
     return (
       <div className="space-y-3">
-        <button type="button" onClick={() => (JSON.stringify(draft) !== draftSnap ? setConfirmBack(true) : setDraft(null))} className="text-base font-semibold text-violet-200">
+        <button type="button" onClick={() => (JSON.stringify(draft) !== draftSnap ? setConfirmBack(true) : setDraft(null))} className="cj-violeta text-sm font-semibold">
           ← Volver
         </button>
         <ConfirmDialog
@@ -761,188 +796,183 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
           onCancel={() => setConfirmBack(false)}
         />
         {otherServices.length > 0 ? (
-          <p className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.08] p-3 text-base text-amber-100">
+          <p className="cj-tarjeta cj-amarillo p-3 text-sm">
             Esta promo también vale para: {otherServices.join(", ")}. Si la cambiás, cambia en todos.
           </p>
         ) : null}
-        <div className={cardCls}>
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-semibold text-white"><Titulo icon={Tag} tono="amber">Promo activa</Titulo></span>
-            <Toggle on={draft.active} onChange={(v) => set({ active: v })} />
+        <section className="cj-tarjeta px-3.5">
+          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Información</h4>
+          <Bloque titulo="Promo activa" derecha={<Toggle on={draft.active} onChange={(v) => set({ active: v })} />} />
+          <div className="space-y-2 pb-3.5">
+            <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nombre de la promo" className={inputCls} />
+            <textarea
+              value={draft.description}
+              onChange={(e) => set({ description: e.target.value })}
+              placeholder="Descripción (la ve el cliente al tocar la i)"
+              rows={3}
+              className={cn(inputCls, "h-auto py-2.5")}
+            />
           </div>
-          <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nombre de la promo" className={cn(inputCls, "mt-3")} />
-          <textarea
-            value={draft.description}
-            onChange={(e) => set({ description: e.target.value })}
-            placeholder="Descripción (la ve el cliente al tocar la i)"
-            rows={4}
-            className={cn(inputCls, "mt-3 h-auto py-3")}
-          />
-        </div>
+        </section>
 
-        <div className={cardCls}>
-          <div className="mb-3 font-semibold text-white"><Titulo icon={Users} tono="cyan">Tipo de promo</Titulo></div>
-          <SelectClippr
-            opciones={[
-              { id: "comun", label: "Descuento común" },
-              { id: "grupo", label: "Para grupos de amigos" },
-            ]}
-            valor={draft.groupSize ? "grupo" : "comun"}
-            onChange={(v) => set({ groupSize: v === "grupo" ? draft.groupSize || "2" : "" })}
-          />
-          {draft.groupSize ? (
-            <div className="mt-3">
-              <div className="mb-1 text-lg text-white/70">Cantidad de personas</div>
-              <input
-                inputMode="numeric"
-                value={draft.groupSize}
-                onChange={(e) => set({ groupSize: e.target.value.replace(/\D/g, "").slice(0, 2) })}
-                placeholder="Ej: 2"
-                className={inputCls}
-              />
-            </div>
-          ) : null}
-        </div>
+        <section className="cj-tarjeta px-3.5">
+          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Descuento</h4>
+          <Bloque titulo="Tipo de promo">
+            <SelectClippr
+              opciones={[
+                { id: "comun", label: "Descuento común" },
+                { id: "grupo", label: "Para grupos de amigos" },
+              ]}
+              valor={draft.groupSize ? "grupo" : "comun"}
+              onChange={(v) => set({ groupSize: v === "grupo" ? draft.groupSize || "2" : "" })}
+            />
+            {draft.groupSize ? (
+              <label className="mt-2 block">
+                <span className="cj-suave mb-1 block text-xs font-semibold">Cantidad de personas</span>
+                <input
+                  inputMode="numeric"
+                  value={draft.groupSize}
+                  onChange={(e) => set({ groupSize: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+                  placeholder="Ej: 2"
+                  className={inputCls}
+                />
+              </label>
+            ) : null}
+          </Bloque>
+          <Bloque titulo="Importe y precio final">
+            <SelectClippr
+              opciones={[
+                { id: "percent", label: "Descuento en %" },
+                { id: "fixed", label: "Descuento en $" },
+                { id: "final", label: "Precio final de la promo" },
+              ]}
+              valor={draft.kind}
+              onChange={(v) => set({ kind: v as PromoKind, value: "" })}
+            />
+            <input
+              inputMode="numeric"
+              value={draft.value}
+              onChange={(e) => set({ value: e.target.value.replace(/\D/g, "") })}
+              placeholder={draft.kind === "percent" ? "Ej: 20" : "Ej: 5000"}
+              className={cn(inputCls, "mt-2")}
+            />
+            {draft.value ? (
+              <p className="cj-suave mt-1.5 text-sm">
+                Lista {money(listPrice)} → <b className="cj-verde">{money(Math.max(0, finalPreview))}</b>
+              </p>
+            ) : null}
+            {draft.groupSize ? <p className="cj-suave mt-1 text-sm">El descuento es por persona.</p> : null}
+          </Bloque>
+        </section>
 
-        <div className={cardCls}>
-          <div className="mb-3 font-semibold text-white"><Titulo icon={Wallet} tono="emerald">Precio de la promo</Titulo></div>
-          <SelectClippr
-            opciones={[
-              { id: "percent", label: "Descuento en %" },
-              { id: "fixed", label: "Descuento en $" },
-              { id: "final", label: "Precio final de la promo" },
-            ]}
-            valor={draft.kind}
-            onChange={(v) => set({ kind: v as PromoKind, value: "" })}
-          />
-          <input
-            inputMode="numeric"
-            value={draft.value}
-            onChange={(e) => set({ value: e.target.value.replace(/\D/g, "") })}
-            placeholder={draft.kind === "percent" ? "Ej: 20" : "Ej: 5000"}
-            className={cn(inputCls, "mt-2.5")}
-          />
-          {draft.value ? (
-            <p className="mt-2 text-lg text-white/75">
-              Lista {money(listPrice)} → <b className="text-emerald-300">{money(Math.max(0, finalPreview))}</b>
-            </p>
-          ) : null}
-          {draft.groupSize ? <p className="mt-2 text-lg text-white/70">El descuento es por persona.</p> : null}
-        </div>
-
-        <div className={cardCls}>
-          <div className="mb-3 font-semibold text-white"><Titulo icon={CalendarRange} tono="amber">Vigencia</Titulo></div>
-          <SelectClippr
-            opciones={[
-              { id: "siempre", label: "Siempre vigente" },
-              { id: "fechas", label: "Con fechas" },
-            ]}
-            valor={draft.hasVigencia ? "fechas" : "siempre"}
-            onChange={(v) => set({ hasVigencia: v === "fechas" })}
-          />
-          {draft.hasVigencia ? (
-            <div className="mt-3 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
+        <section className="cj-tarjeta px-3.5">
+          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Condiciones</h4>
+          <Bloque titulo="Vigencia">
+            <SelectClippr
+              opciones={[
+                { id: "siempre", label: "Siempre vigente" },
+                { id: "fechas", label: "Con fechas" },
+              ]}
+              valor={draft.hasVigencia ? "fechas" : "siempre"}
+              onChange={(v) => set({ hasVigencia: v === "fechas" })}
+            />
+            {draft.hasVigencia ? (
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 <div>
-                  <div className="mb-1 text-lg text-white/70">Desde</div>
-                  <DateClippr value={draft.startDate} onChange={(v) => set({ startDate: v })} placeholder="Sin inicio" />
+                  <div className="cj-suave mb-1 text-xs font-semibold">Desde</div>
+                  <DateClippr value={draft.startDate} onChange={(v) => set({ startDate: v })} placeholder="Sin inicio" className="pr-campo h-11 text-base" />
                 </div>
                 <div>
-                  <div className="mb-1 text-lg text-white/70">Hasta</div>
-                  <DateClippr value={draft.endDate} onChange={(v) => set({ endDate: v })} placeholder="Sin fin" />
+                  <div className="cj-suave mb-1 text-xs font-semibold">Hasta</div>
+                  <DateClippr value={draft.endDate} onChange={(v) => set({ endDate: v })} placeholder="Sin fin" className="pr-campo h-11 text-base" />
                 </div>
               </div>
+            ) : null}
+          </Bloque>
+          <Bloque titulo="Días">
+            <SelectClippr
+              opciones={[
+                { id: "siempre", label: "Siempre" },
+                { id: "especiales", label: "Días especiales" },
+              ]}
+              valor={draft.daysSpecial ? "especiales" : "siempre"}
+              onChange={(v) => set({ daysSpecial: v === "especiales" })}
+            />
+            {draft.daysSpecial ? (
+              <div className="mt-2">
+                <DaysPicker value={draft.days} closed={closed} onChange={(k, enabled) => setDay(k, { enabled })} />
+              </div>
+            ) : null}
+          </Bloque>
+          <Bloque titulo="Profesionales que la usan">
+            <div className="flex flex-wrap gap-1.5">
+              {employees.map((e) => {
+                const on = draft.employeeIds.includes(e.id);
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => set({ employeeIds: on ? draft.employeeIds.filter((x) => x !== e.id) : [...draft.employeeIds, e.id] })}
+                    className="pr-opcion rounded-full px-3 py-1.5 text-sm font-semibold"
+                  >
+                    {e.name}
+                  </button>
+                );
+              })}
             </div>
-          ) : null}
-        </div>
-
-        <div className={cardCls}>
-          <div className="mb-3 font-semibold text-white"><Titulo icon={CalendarDays} tono="violet">Días de la promo</Titulo></div>
-          <SelectClippr
-            opciones={[
-              { id: "siempre", label: "Siempre" },
-              { id: "especiales", label: "Días especiales" },
-            ]}
-            valor={draft.daysSpecial ? "especiales" : "siempre"}
-            onChange={(v) => set({ daysSpecial: v === "especiales" })}
-          />
-          {draft.daysSpecial ? (
-            <div className="mt-3">
-              <DaysPicker value={draft.days} closed={closed} onChange={(k, enabled) => setDay(k, { enabled })} />
-            </div>
-          ) : null}
-        </div>
-
-        <div className={cardCls}>
-          <div className="mb-3 font-semibold text-white"><Titulo icon={Users} tono="sky">Profesionales que la usan</Titulo></div>
-          <div className="flex flex-wrap gap-2">
-            {employees.map((e) => {
-              const on = draft.employeeIds.includes(e.id);
-              return (
-                <button
-                  key={e.id}
-                  type="button"
-                  onClick={() => set({ employeeIds: on ? draft.employeeIds.filter((x) => x !== e.id) : [...draft.employeeIds, e.id] })}
-                  className={cn("h-11 rounded-full px-4 text-base font-semibold ring-1 transition", on ? "bg-violet-500/25 text-white ring-violet-300/50" : "bg-white/[0.05] text-white/60 ring-white/10")}
-                >
-                  {e.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className={cardCls}>
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-semibold text-white"><Titulo icon={KeyRound} tono="violet">Pide un código</Titulo></span>
-            <Toggle on={draft.requiresCode} onChange={(v) => set({ requiresCode: v })} />
-          </div>
-          {draft.requiresCode ? <input value={draft.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="CÓDIGO" className={cn(inputCls, "mt-3 uppercase")} /> : null}
-        </div>
-
-        <div className={cardCls}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="font-semibold text-white"><Titulo icon={Gauge} tono="rose">Límite de usos</Titulo></div>
-              <div className="text-lg text-white/70">{editingPromo ? `${editingPromo.usageCount} usados hasta ahora` : "Total de veces que se puede usar"}</div>
-            </div>
-            <Toggle on={draft.useMaxTotal} onChange={(v) => set({ useMaxTotal: v })} />
-          </div>
-          {draft.useMaxTotal ? <input inputMode="numeric" value={draft.maxTotal} onChange={(e) => set({ maxTotal: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 100" className={cn(inputCls, "mt-3")} /> : null}
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <div className="min-w-0">
-              <div className="font-semibold text-white"><Titulo icon={UserRound} tono="sky">Límite por cliente</Titulo></div>
-              <div className="text-lg text-white/70">Veces que puede usarla cada cliente</div>
-            </div>
-            <Toggle on={draft.useMaxPerClient} onChange={(v) => set({ useMaxPerClient: v })} />
-          </div>
-          {draft.useMaxPerClient ? <input inputMode="numeric" value={draft.maxPerClient} onChange={(e) => set({ maxPerClient: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 1" className={cn(inputCls, "mt-3")} /> : null}
-        </div>
+          </Bloque>
+          <Bloque titulo="Pide un código" derecha={<Toggle on={draft.requiresCode} onChange={(v) => set({ requiresCode: v })} />}>
+            {draft.requiresCode ? <input value={draft.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="CÓDIGO" className={cn(inputCls, "uppercase")} /> : null}
+          </Bloque>
+          <Bloque titulo="Límite de usos" derecha={<Toggle on={draft.useMaxTotal} onChange={(v) => set({ useMaxTotal: v })} />}>
+            {editingPromo ? <p className="cj-suave text-xs">{editingPromo.usageCount} usados hasta ahora</p> : null}
+            {draft.useMaxTotal ? <input inputMode="numeric" value={draft.maxTotal} onChange={(e) => set({ maxTotal: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 100" className={cn(inputCls, "mt-2")} /> : null}
+          </Bloque>
+          <Bloque titulo="Límite por cliente" derecha={<Toggle on={draft.useMaxPerClient} onChange={(v) => set({ useMaxPerClient: v })} />}>
+            {draft.useMaxPerClient ? <input inputMode="numeric" value={draft.maxPerClient} onChange={(e) => set({ maxPerClient: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 1" className={inputCls} /> : null}
+          </Bloque>
+        </section>
 
       </div>
     );
   }
 
+  const activas = mine.filter((p) => p.active).length;
   return (
-    <div className="space-y-3">
-      {mine.length === 0 ? <Empty>Este servicio no tiene promo.</Empty> : null}
-      {mine.map((p) => (
-        <button key={p.id} type="button" onClick={() => openDraft(draftFromPromo(p))} className={cn(cardCls, "block w-full text-left")}>
-          <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate font-semibold text-white"><Titulo icon={(p.groupSize ?? 0) >= 2 ? Users : Tag} tono={(p.groupSize ?? 0) >= 2 ? "cyan" : "amber"}>{p.name}</Titulo></span>
-            <span className={cn("shrink-0 text-base font-semibold", p.active ? "text-emerald-300" : "text-white/50")}>{p.active ? "Activa" : "Apagada"}</span>
-          </div>
-          <div className="mt-1 text-lg text-white/75">
-            {p.discountType === "percent" ? `${p.discountValue}% de descuento` : `${money(Number(p.discountValue) || 0)} de descuento`}
-            {(p.groupSize ?? 0) >= 2 ? ` · Grupos de ${p.groupSize}` : ""}
-            {p.requiresCode ? ` · Código ${p.code}` : ""}
-            {p.maxUsesTotal != null ? ` · ${p.usageCount}/${p.maxUsesTotal} usos` : p.usageCount ? ` · ${p.usageCount} usos` : ""}
-          </div>
-        </button>
-      ))}
-      <button type="button" onClick={() => openDraft(newDraft())} className={saveBtnCls}>
-        + Nueva promo
+    <section className="cj-tarjeta p-3.5">
+      <div className="flex items-center justify-between gap-3 pb-2">
+        <h4 className="cj-texto text-base font-bold">Promociones</h4>
+        <span className="cj-suave text-sm">{activas === 1 ? "1 activa" : `${activas} activas`}</span>
+      </div>
+      {mine.length === 0 ? <p className="cj-linea cj-suave border-t py-4 text-center text-sm">Este servicio no tiene promo.</p> : null}
+      {mine.map((p) => {
+        const grupo = (p.groupSize ?? 0) >= 2;
+        const Icono = grupo ? Users : Tag;
+        return (
+          <button key={p.id} type="button" onClick={() => openDraft(draftFromPromo(p))} className="cj-linea flex w-full items-center gap-3 border-t py-2.5 text-left">
+            <span className="pr-campo grid h-10 w-10 shrink-0 place-items-center rounded-xl">
+              <Icono className="cj-violeta h-4.5 w-4.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="cj-texto block truncate text-base font-bold leading-tight">{p.name}</span>
+              <span className="cj-suave block text-xs leading-snug">
+                {p.discountType === "percent" ? `${p.discountValue}% de descuento` : `${money(Number(p.discountValue) || 0)} de descuento`}
+                {p.requiresCode ? ` · Código ${p.code}` : ""}
+                {p.maxUsesTotal != null ? ` · ${p.usageCount}/${p.maxUsesTotal} usos` : p.usageCount ? ` · ${p.usageCount} usos` : ""}
+              </span>
+              <span className={cn("block text-xs font-semibold", p.active ? "cj-verde" : "cj-suave")}>
+                {p.active ? "Activa" : "Apagada"}
+                {grupo ? ` · Grupos de ${p.groupSize}` : ""}
+              </span>
+            </span>
+            <ChevronRight className="cj-violeta h-4 w-4 shrink-0" />
+          </button>
+        );
+      })}
+      <button type="button" onClick={() => openDraft(newDraft())} className={cn(saveBtnCls, "mt-2 flex items-center justify-center gap-2")}>
+        <Plus className="h-4 w-4" /> Nueva promoción
       </button>
-    </div>
+    </section>
   );
 }
