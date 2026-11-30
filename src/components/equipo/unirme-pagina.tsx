@@ -73,7 +73,8 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     enviada.current = true;
     void (async () => {
       setOcupado(true);
-      const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: null });
+      const perfil = user ? await perfilProfesional(user.id).catch(() => null) : null;
+      const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: perfil?.full_name?.trim() || null });
       setOcupado(false);
       if (err) return fallo(err.message);
       await cargar();
@@ -296,6 +297,12 @@ function Campo({ icono: Icono, children, ...props }: React.InputHTMLAttributes<H
   );
 }
 
+/** Lo que la persona cargó en «Mi perfil»: manda sobre el nombre escrito al crear la cuenta. */
+async function perfilProfesional(userId: string) {
+  const { data } = await (supabase as any).from("professional_profiles").select("full_name,avatar_url").eq("user_id", userId).limit(1).maybeSingle();
+  return data as { full_name?: string | null; avatar_url?: string | null } | null;
+}
+
 /** Nombre y foto reales de la cuenta abierta, y si ya trabaja en el negocio que invita. */
 function useCuentaAbierta(
   user: { id: string; user_metadata?: Record<string, unknown> } | null | undefined,
@@ -304,10 +311,12 @@ function useCuentaAbierta(
   negocioInvita: string | undefined,
 ) {
   const [foto, setFoto] = React.useState<string | null>(null);
+  const [nombrePro, setNombrePro] = React.useState<string | null>(null);
   const [propio, setPropio] = React.useState<string | null>(null);
   const userId = user?.id ?? null;
   React.useEffect(() => {
     setFoto(null);
+    setNombrePro(null);
     if (!userId) return;
     let vigente = true;
     void (async () => {
@@ -315,8 +324,11 @@ function useCuentaAbierta(
         const { data } = await (supabase as any).from(tabla).select("avatar_url").eq(columna, userId).limit(1).maybeSingle();
         return (data as { avatar_url?: string | null } | null)?.avatar_url || null;
       };
-      const url = (await buscar("professional_profiles", "user_id")) ?? (await buscar("employees", "user_id")) ?? (await buscar("profiles", "id"));
-      if (vigente) setFoto(url);
+      const perfil = await perfilProfesional(userId);
+      const url = perfil?.avatar_url || (await buscar("employees", "user_id")) || (await buscar("profiles", "id"));
+      if (!vigente) return;
+      setNombrePro(perfil?.full_name?.trim() || null);
+      setFoto(url);
     })().catch(() => {});
     return () => {
       vigente = false;
@@ -332,7 +344,7 @@ function useCuentaAbierta(
   }, [businessId]);
   const meta = (user?.user_metadata ?? {}) as { full_name?: string };
   return {
-    nombreCuenta: (meta.full_name || nombrePerfil || "").trim(),
+    nombreCuenta: (nombrePro || meta.full_name || nombrePerfil || "").trim(),
     foto,
     mismoNegocio: !!propio && propio === negocioInvita,
   };
