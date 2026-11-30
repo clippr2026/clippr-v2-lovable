@@ -1,4 +1,4 @@
--- Aceptar una invitación incorpora a la persona al instante, sin un segundo paso.
+-- Una invitación de Profesional incorpora al aceptar; Socio y Administrador siguen esperando aprobación.
 begin;
 
 create function public.clippr_incorporar(p_id uuid, p_decidio uuid)
@@ -105,17 +105,23 @@ begin
                 and lower(coalesce(tm.status, 'active')) not in ('suspended', 'deleted', 'removed', 'inactive', 'blocked')) then
     raise exception 'ya_en_otro_negocio';
   end if;
-  -- Quien invitó tiene que seguir pudiendo sumar gente.
-  if not exists (select 1 from public.businesses b where b.id = v.business_id and b.owner_id = v.created_by)
-     and not exists (select 1 from public.team_members tm where tm.business_id = v.business_id and tm.auth_user_id = v.created_by
-                     and lower(coalesce(tm.status, 'active')) not in ('suspended', 'deleted', 'removed', 'inactive', 'blocked')
-                     and (tm.role in ('admin_general', 'socio') or (tm.role <> 'profesional' and tm.permissions ->> 'equipo' = 'true'))) then
-    raise exception 'invitacion_no_disponible';
+  if v.role = 'profesional' then
+    -- Quien invitó tiene que seguir pudiendo sumar gente.
+    if not exists (select 1 from public.businesses b where b.id = v.business_id and b.owner_id = v.created_by)
+       and not exists (select 1 from public.team_members tm where tm.business_id = v.business_id and tm.auth_user_id = v.created_by
+                       and lower(coalesce(tm.status, 'active')) not in ('suspended', 'deleted', 'removed', 'inactive', 'blocked')
+                       and (tm.role in ('admin_general', 'socio') or (tm.role <> 'profesional' and tm.permissions ->> 'equipo' = 'true'))) then
+      raise exception 'invitacion_no_disponible';
+    end if;
   end if;
   update public.team_invitations
      set status = 'awaiting', claimed_by = v_uid, claimed_name = left(v_name, 80), claimed_email = lower(v_mail), claimed_at = now()
    where id = v.id;
-  -- La invitación ya es la aprobación del negocio: la persona queda incorporada al aceptar.
+  -- Socio y Administrador esperan la aprobación del negocio.
+  if v.role <> 'profesional' then
+    return jsonb_build_object('status', 'awaiting');
+  end if;
+  -- Profesional: la invitación ya es la aprobación, queda incorporado al aceptar.
   perform public.clippr_incorporar(v.id, v.created_by);
   return jsonb_build_object('status', 'accepted');
 end
