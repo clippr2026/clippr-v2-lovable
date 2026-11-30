@@ -17,6 +17,7 @@ import {
 import { getPublicFont, publicFontsStylesheet } from "@/lib/public-fonts";
 import { PublicDecor, normalizePublicDecor, type PublicDecorKey } from "@/components/public-decor";
 import { ReviewsStrip, type PublicReview } from "@/components/public-reviews";
+import { visibilidadResenas } from "@/lib/resenas-negocio";
 import { PublicServicesList } from "@/components/public-services";
 import type { EmployeeServiceOverrideMap } from "@/lib/service-pricing";
 import { AnnouncementBubble, PublicHero } from "@/components/public-hero";
@@ -851,6 +852,8 @@ function PublicProfilePage() {
 
   // Reseñas publicadas y promedios reales (negocio y por profesional).
   const [reviews, setReviews] = React.useState<PublicReview[]>([]);
+  // Qué reputación eligió mostrar el negocio (la base ya filtra los datos).
+  const [reviewVisibility, setReviewVisibility] = React.useState({ negocio: true, profesionales: true });
   const [reviewStats, setReviewStats] = React.useState<{ avg: number | null; count: number; byPro: Record<string, { avg: number; count: number }> }>({
     avg: null,
     count: 0,
@@ -863,10 +866,11 @@ function PublicProfilePage() {
     void (async () => {
       const [rv, st] = await Promise.all([
         (supabase.from("public_reviews" as any) as any)
-          .select("id,professional_id,professional_name,client_name,rating,comment,review_date,featured")
+          .select("id,professional_id,professional_name,client_name,rating,comment,review_date,verified,service_name,business_reply,professional_reply")
           .eq("business_id", bid)
           .order("review_date", { ascending: false })
-          .limit(200),
+          .order("created_at", { ascending: false })
+          .limit(1000),
         (supabase.from("public_review_stats" as any) as any).select("professional_id,avg_rating,review_count").eq("business_id", bid),
       ]);
       if (cancelled) return;
@@ -990,6 +994,7 @@ function PublicProfilePage() {
         }
         const branding = extractBranding(settingsSchedule);
         if (!cancelled) setResolvedTheme(branding.theme === "light" ? "light" : "dark");
+        if (!cancelled) setReviewVisibility(visibilidadResenas(settingsSchedule));
 
         // Métricas reales de cabecera (agregados sin PII vía RPC dedicada).
         // Aislado en su propio try/catch: si la RPC no existe o falla, la página igual carga.
@@ -1479,6 +1484,7 @@ function PublicProfilePage() {
                 light={isLight}
                 average={reviewStats.avg}
                 count={reviewStats.count}
+                visibility={reviewVisibility}
               />
             </GlowCard>
           ) : null}

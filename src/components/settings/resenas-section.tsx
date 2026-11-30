@@ -1,454 +1,327 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { createPortal } from "react-dom";
-import { Check, EyeOff, Eye, Loader2, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { BadgeCheck, Flag, Info, Loader2, MessageCircle, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { ConfirmDialog, Field, inputCls } from "@/components/settings/shared";
+import { Toggle } from "@/components/settings/shared";
 import { SelectClippr } from "@/components/ui/select-clippr";
-import { DateClippr } from "@/components/ui/date-clippr";
-import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
+import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
+import { formatReviewDate } from "@/components/public-reviews";
+import {
+  MOTIVOS_DENUNCIA,
+  SIN_FILTROS,
+  claveProfesional,
+  filtrarResenas,
+  resumenResenas,
+  visibilidadResenas,
+  type Filtros,
+  type ResenaNegocio,
+  type Visibilidad,
+} from "@/lib/resenas-negocio";
 
-type ReviewStatus = "pending" | "published" | "hidden";
-type ReviewRow = {
-  id: string;
-  professional_id: string | null;
-  client_name: string;
-  rating: number;
-  comment: string | null;
-  review_date: string;
-  status: ReviewStatus;
-  source: "manual" | "page";
-  origin_note: string | null;
-  featured: boolean;
-  created_at: string;
-};
-type Barber = { id: string; full_name: string };
+const POR_PAGINA = 20;
+const COLUMNAS = "id,professional_id,professional_name,client_name,rating,comment,review_date,created_at,status,source,verified,service_name,branch_id,business_reply";
 
-const MAX_MANUAL = 50;
-const MAX_FEATURED = 10;
-const TABS: { key: ReviewStatus; label: string }[] = [
-  { key: "pending", label: "Pendientes" },
-  { key: "published", label: "Publicadas" },
-  { key: "hidden", label: "Ocultas" },
-];
-
-function todayAR(): string {
+function hoyAR(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 }
 
-function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (n: number) => void; size?: number }) {
+function Estrellas({ valor, clase = "h-4 w-4" }: { valor: number; clase?: string }) {
   return (
-    <span className="inline-flex gap-0.5">
+    <span className="inline-flex gap-0.5" aria-label={`${valor} de 5 estrellas`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          disabled={!onChange}
-          onClick={() => onChange?.(n)}
-          className={cn(onChange ? "cursor-pointer" : "cursor-default")}
-          aria-label={`${n} estrellas`}
-        >
-          <Star
-            style={{ width: size, height: size }}
-            className={n <= value ? "fill-amber-400 text-amber-400" : "text-white/25"}
-          />
-        </button>
+        <Star key={n} className={cn(clase, "fill-current", n > valor && "opacity-25")} style={{ color: "#F5B301" }} />
       ))}
     </span>
   );
 }
 
-type Draft = {
-  id: string | null;
-  client_name: string;
-  rating: number;
-  comment: string;
-  professional_id: string;
-  review_date: string;
-  origin_note: string;
-};
+const BOTON = "pr-opcion inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-40";
 
-const emptyDraft = (): Draft => ({
-  id: null,
-  client_name: "",
-  rating: 5,
-  comment: "",
-  professional_id: "",
-  review_date: todayAR(),
-  origin_note: "",
-});
+function Resena({ r, denunciada, anterior, onCambio, onDenunciada }: {
+  r: ResenaNegocio;
+  denunciada: boolean;
+  /** El profesional ya no está en el equipo. */
+  anterior: boolean;
+  onCambio: (cambios: Partial<ResenaNegocio>) => void;
+  onDenunciada: () => void;
+}) {
+  const [panel, setPanel] = useState<"responder" | "denunciar" | null>(null);
+  const [texto, setTexto] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  async function llamar(funcion: string, datos: Record<string, unknown>) {
+    setOcupado(true);
+    const { error } = await (supabase as any).rpc(funcion, datos);
+    setOcupado(false);
+    if (error) toast.error(error.message || "No se pudo guardar");
+    return !error;
+  }
+  const responder = async () => {
+    const valor = texto.trim();
+    if (!(await llamar("review_reply", { p_review: r.id, p_as: "business", p_text: valor }))) return;
+    onCambio({ business_reply: valor || null });
+    setPanel(null);
+    toast.success(valor ? "Respuesta publicada" : "Respuesta quitada");
+  };
+  const denunciar = async () => {
+    if (!(await llamar("review_report", { p_review: r.id, p_reason: motivo, p_detail: texto.trim() || null }))) return;
+    onDenunciada();
+    setPanel(null);
+    toast.success("Denuncia enviada a Clippr");
+  };
+  const aprobar = async (publicar: boolean) => {
+    if (!(await llamar("review_approve_pending", { p_review: r.id, p_publish: publicar }))) return;
+    onCambio({ status: publicar ? "published" : "hidden" });
+    toast.success(publicar ? "Reseña publicada" : "Reseña no publicada");
+  };
+
+  return (
+    <article className="cj-tarjeta p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <Estrellas valor={r.rating} />
+        <span className="cj-suave text-xs">{formatReviewDate(r.review_date)}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="cj-texto text-base font-bold">{r.client_name}</span>
+        {r.verified ? (
+          <span className="cj-verde inline-flex items-center gap-1 text-xs font-semibold">
+            <BadgeCheck className="h-3.5 w-3.5" /> Cliente verificado
+          </span>
+        ) : null}
+      </div>
+      <p className="cj-suave text-sm">
+        {r.professional_name ? `Atendido por ${r.professional_name}${anterior ? " (ya no está en el equipo)" : ""}` : "Sin profesional"}
+        {r.service_name ? ` · ${r.service_name}` : ""}
+      </p>
+      {r.comment ? <p className="cj-texto mt-2 break-words text-sm leading-snug">{r.comment}</p> : null}
+      {r.business_reply ? (
+        <div className="cj-linea mt-2.5 border-l-2 pl-3">
+          <p className="cj-violeta text-xs font-semibold">Respuesta del negocio</p>
+          <p className="cj-suave break-words text-sm">{r.business_reply}</p>
+        </div>
+      ) : null}
+      {r.status === "hidden" ? <p className="cj-amarillo mt-2 text-xs font-semibold">No publicada</p> : null}
+      {r.status === "removed" ? <p className="cj-rojo mt-2 text-xs font-semibold">Retirada por Clippr: no cuenta en el puntaje</p> : null}
+
+      <div className="cj-linea mt-3 flex flex-wrap gap-2 border-t pt-3">
+        {r.status === "pending" ? (
+          <>
+            <button type="button" disabled={ocupado} onClick={() => void aprobar(true)} className="pr-guardar h-10 rounded-full px-4 text-sm font-bold">Publicar</button>
+            <button type="button" disabled={ocupado} onClick={() => void aprobar(false)} className={BOTON}>No publicar</button>
+          </>
+        ) : null}
+        {r.status === "published" ? (
+          <button type="button" aria-pressed={panel === "responder"} onClick={() => { setTexto(r.business_reply ?? ""); setPanel(panel === "responder" ? null : "responder"); }} className={BOTON}>
+            <MessageCircle className="h-4 w-4" /> {r.business_reply ? "Editar respuesta" : "Responder"}
+          </button>
+        ) : null}
+        {r.status !== "removed" ? (
+          <button type="button" disabled={denunciada} aria-pressed={panel === "denunciar"} onClick={() => { setTexto(""); setMotivo(""); setPanel(panel === "denunciar" ? null : "denunciar"); }} className={BOTON}>
+            <Flag className="h-4 w-4" /> {denunciada ? "Denunciada" : "Denunciar reseña"}
+          </button>
+        ) : null}
+      </div>
+
+      {panel === "responder" ? (
+        <div className="mt-3 space-y-2">
+          <textarea value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Tu respuesta se ve en la página pública" className="pr-campo min-h-24 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
+          <button type="button" disabled={ocupado || (!texto.trim() && !r.business_reply)} onClick={() => void responder()} className="pr-guardar h-11 w-full rounded-full text-sm font-bold disabled:opacity-40">
+            {!texto.trim() && r.business_reply ? "Quitar respuesta" : "Publicar respuesta"}
+          </button>
+        </div>
+      ) : null}
+      {panel === "denunciar" && !denunciada ? (
+        <div className="mt-3 space-y-2">
+          <p className="cj-texto text-sm font-semibold">¿Por qué la denunciás?</p>
+          <div className="flex flex-wrap gap-2">
+            {MOTIVOS_DENUNCIA.map((m) => (
+              <button key={m.id} type="button" aria-pressed={motivo === m.id} onClick={() => setMotivo(m.id)} className="pr-opcion rounded-full px-3 py-1.5 text-sm font-semibold">{m.label}</button>
+            ))}
+          </div>
+          <textarea value={texto} maxLength={500} onChange={(e) => setTexto(e.target.value)} placeholder="Detalle (opcional)" className="pr-campo min-h-20 w-full rounded-xl px-3 py-2.5 text-base outline-none" />
+          <p className="cj-suave text-xs">La reseña sigue publicada hasta que Clippr la revise.</p>
+          <button type="button" disabled={ocupado || !motivo} onClick={() => void denunciar()} className="pr-guardar h-11 w-full rounded-full text-sm font-bold disabled:opacity-40">Enviar denuncia</button>
+        </div>
+      ) : null}
+    </article>
+  );
+}
 
 export function ResenasSection() {
   const { businessId } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [rows, setRows] = useState<ReviewRow[]>([]);
-  const [barbers, setBarbers] = useState<Barber[]>([]);
-  const [tab, setTab] = useState<ReviewStatus>("pending");
-  const [draft, setDraft] = useState<Draft | null>(null);
-  useBodyScrollLock(Boolean(draft));
-  const [saving, setSaving] = useState(false);
-  const [toDelete, setToDelete] = useState<ReviewRow | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [lista, setLista] = useState<ResenaNegocio[]>([]);
+  const [equipo, setEquipo] = useState<{ id: string; is_active: boolean | null }[]>([]);
+  const [sucursales, setSucursales] = useState<{ id: string; name: string }[]>([]);
+  const [denunciadas, setDenunciadas] = useState<Set<string>>(new Set());
+  const [visibilidad, setVisibilidad] = useState<Visibilidad>({ negocio: true, profesionales: true });
+  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
+  const [cuantas, setCuantas] = useState(POR_PAGINA);
 
-  const load = useCallback(async () => {
+  const cargar = useCallback(async () => {
     if (!businessId) return;
-    const [rv, em] = await Promise.all([
-      (supabase.from("reviews" as any) as any)
-        .select("id,professional_id,client_name,rating,comment,review_date,status,source,origin_note,featured,created_at")
+    const resenas: ResenaNegocio[] = [];
+    // De a mil: se traen todas.
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await (supabase.from("reviews" as any) as any)
+        .select(COLUMNAS)
         .eq("business_id", businessId)
         .order("review_date", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase.from("employees").select("id,full_name").eq("business_id", businessId).order("full_name"),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(desde, desde + 999);
+      if (error) {
+        toast.error("No se pudieron cargar las reseñas");
+        break;
+      }
+      resenas.push(...((data ?? []) as ResenaNegocio[]));
+      if ((data ?? []).length < 1000) break;
+    }
+    const [em, su, de, aj] = await Promise.all([
+      supabase.from("employees").select("id,is_active").eq("business_id", businessId),
+      (supabase.from("branches" as any) as any).select("id,name").eq("business_id", businessId),
+      (supabase.from("review_reports" as any) as any).select("review_id"),
+      supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
     ]);
-    if (rv.error) toast.error("No se pudieron cargar las reseñas");
-    setRows((rv.data ?? []) as ReviewRow[]);
-    setBarbers(((em.data ?? []) as Barber[]).filter((b) => b.full_name));
-    setLoading(false);
+    setLista(resenas);
+    setEquipo((em.data ?? []) as { id: string; is_active: boolean | null }[]);
+    setSucursales((su.data ?? []) as { id: string; name: string }[]);
+    setDenunciadas(new Set(((de.data ?? []) as { review_id: string }[]).map((x) => x.review_id)));
+    setVisibilidad(visibilidadResenas(aj.data?.schedule));
+    setCargando(false);
   }, [businessId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void cargar();
+  }, [cargar]);
 
-  const barberName = useMemo(() => new Map(barbers.map((b) => [b.id, b.full_name])), [barbers]);
-  const counts = useMemo(
-    () => ({
-      pending: rows.filter((r) => r.status === "pending").length,
-      published: rows.filter((r) => r.status === "published").length,
-      hidden: rows.filter((r) => r.status === "hidden").length,
-    }),
-    [rows],
+  async function cambiarVisibilidad(cambios: Partial<Visibilidad>) {
+    if (!businessId) return;
+    const antes = visibilidad;
+    const nueva = { ...visibilidad, ...cambios };
+    setVisibilidad(nueva);
+    // Se relee antes de guardar para no pisar otras configuraciones.
+    const { data, error: errorLectura } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+    const schedule = (data?.schedule ?? {}) as Record<string, unknown>;
+    const { error } = errorLectura
+      ? { error: errorLectura }
+      : await supabase
+          .from("business_settings")
+          .upsert({ business_id: businessId, schedule: { ...schedule, _reviews: { show_business: nueva.negocio, show_pros: nueva.profesionales } } }, { onConflict: "business_id" });
+    if (error) {
+      setVisibilidad(antes);
+      toast.error("No se pudo guardar");
+    } else toast.success("Guardado");
+  }
+
+  const activos = useMemo(() => new Set(equipo.filter((e) => e.is_active !== false).map((e) => e.id)), [equipo]);
+  const profesionales = useMemo(() => {
+    const m = new Map<string, string>();
+    lista.forEach((r) => {
+      const k = claveProfesional(r);
+      if (k && !m.has(k)) m.set(k, `${r.professional_name ?? "Profesional"}${r.professional_id && activos.has(r.professional_id) ? "" : " (anterior)"}`);
+    });
+    return [...m].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [lista, activos]);
+
+  const hoy = hoyAR();
+  const resumen = resumenResenas(lista);
+  const pendientes = lista.filter((r) => r.status === "pending");
+  const filtradas = filtrarResenas(lista.filter((r) => r.status !== "pending"), filtros, hoy);
+  const filtrar = (cambios: Partial<Filtros>) => {
+    setFiltros((f) => ({ ...f, ...cambios }));
+    setCuantas(POR_PAGINA);
+  };
+  const tarjeta = (r: ResenaNegocio) => (
+    <Resena
+      key={r.id}
+      r={r}
+      denunciada={denunciadas.has(r.id)}
+      anterior={!r.professional_id || !activos.has(r.professional_id)}
+      onCambio={(c) => setLista((l) => l.map((x) => (x.id === r.id ? { ...x, ...c } : x)))}
+      onDenunciada={() => setDenunciadas((s) => new Set(s).add(r.id))}
+    />
   );
-  const manualCount = rows.filter((r) => r.source === "manual").length;
-  const featuredCount = rows.filter((r) => r.featured && r.status === "published").length;
-  const published = rows.filter((r) => r.status === "published");
-  const avg = published.length ? published.reduce((s, r) => s + r.rating, 0) / published.length : null;
-  const visible = rows.filter((r) => r.status === tab);
 
-  async function setStatus(r: ReviewRow, status: ReviewStatus) {
-    const patch = status === "published" ? { status } : { status, featured: false };
-    const { error } = await (supabase.from("reviews" as any) as any)
-      .update({ ...patch, updated_at: new Date().toISOString() })
-      .eq("id", r.id);
-    if (error) return toast.error("No se pudo actualizar la reseña");
-    setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
-    toast.success(status === "published" ? "Reseña publicada" : status === "hidden" ? "Reseña oculta" : "Reseña pendiente");
-  }
-
-  async function toggleFeatured(r: ReviewRow) {
-    const next = !r.featured;
-    if (next && featuredCount >= MAX_FEATURED) return toast.error(`Ya tenés ${MAX_FEATURED} destacadas. Quitá una para destacar otra.`);
-    const { error } = await (supabase.from("reviews" as any) as any).update({ featured: next, updated_at: new Date().toISOString() }).eq("id", r.id);
-    if (error) return toast.error(error.message || "No se pudo actualizar la reseña");
-    setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, featured: next } : x)));
-    toast.success(next ? "Reseña destacada" : "Reseña quitada de las destacadas");
-  }
-
-  async function remove(r: ReviewRow) {
-    const { error } = await (supabase.from("reviews" as any) as any).delete().eq("id", r.id);
-    setToDelete(null);
-    if (error) return toast.error("No se pudo borrar la reseña");
-    setRows((prev) => prev.filter((x) => x.id !== r.id));
-    toast.success("Reseña borrada");
-  }
-
-  async function saveDraft() {
-    if (!draft || !businessId) return;
-    const name = draft.client_name.trim();
-    if (!name) return toast.error("Poné el nombre del cliente");
-    if (draft.review_date > todayAR()) return toast.error("La fecha no puede ser futura");
-    setSaving(true);
-    const payload = {
-      client_name: name.slice(0, 80),
-      rating: draft.rating,
-      comment: draft.comment.trim() ? draft.comment.trim().slice(0, 600) : null,
-      professional_id: draft.professional_id || null,
-      review_date: draft.review_date,
-      origin_note: draft.origin_note.trim() ? draft.origin_note.trim().slice(0, 60) : null,
-    };
-    const q = draft.id
-      ? (supabase.from("reviews" as any) as any)
-          .update({ ...payload, updated_at: new Date().toISOString() })
-          .eq("id", draft.id)
-      : (supabase.from("reviews" as any) as any).insert({
-          ...payload,
-          business_id: businessId,
-          source: "manual",
-          status: "published",
-        });
-    const { error } = await q;
-    setSaving(false);
-    if (error) return toast.error(error.message || "No se pudo guardar la reseña");
-    toast.success(draft.id ? "Reseña actualizada" : "Reseña cargada y publicada");
-    setDraft(null);
-    setTab("published");
-    void load();
-  }
-
-  if (loading) {
+  if (cargando)
     return (
       <div className="grid place-items-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-white/60" />
+        <Loader2 className="cj-violeta h-6 w-6 animate-spin" />
       </div>
     );
-  }
 
   return (
-    <div className="space-y-6">
-      <div
-        className="relative rounded-3xl p-[1.5px] shadow-[0_0_44px_-12px_rgba(139,92,246,0.75)]"
-        style={{ background: "linear-gradient(120deg, rgba(56,189,248,0.85), rgba(139,92,246,0.85) 50%, rgba(217,70,239,0.85))" }}
-      >
-        <div
-          className="relative overflow-hidden rounded-[1.4rem] p-5 sm:p-6"
-          style={{
-            background:
-              "radial-gradient(90% 120% at 0% 0%, rgba(56,189,248,0.16), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(217,70,239,0.18), transparent 55%), #0b0914",
-          }}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-3">
-                <span
-                  className="bg-gradient-to-r from-sky-300 via-violet-300 to-fuchsia-300 bg-clip-text text-6xl font-extrabold leading-none text-transparent"
-                  style={{ filter: "drop-shadow(0 0 14px rgba(167,139,250,0.55))" }}
-                >
-                  {avg ? avg.toFixed(1).replace(".", ",") : "—"}
-                </span>
-                <div style={{ filter: "drop-shadow(0 0 8px rgba(251,191,36,0.55))" }}>
-                  <Stars value={Math.round(avg ?? 0)} size={26} />
-                </div>
-              </div>
+    <div className="pr-editor space-y-4 pb-24">
+      <section className="cj-tarjeta px-3.5 pt-3.5">
+        <h2 className="cj-texto pb-1 text-base font-bold">Visibilidad en tu página</h2>
+        {(
+          [
+            { clave: "negocio", titulo: "Mostrar reputación del negocio", detalle: "Mostrar las estrellas, puntuación y reseñas del establecimiento en la página pública." },
+            { clave: "profesionales", titulo: "Mostrar reputación de los profesionales", detalle: "Mostrar las estrellas, puntuación y reseñas de los profesionales en la página pública del establecimiento." },
+          ] as const
+        ).map((o) => (
+          <div key={o.clave} className="cj-linea flex items-center gap-3 border-t py-3">
+            <div className="min-w-0 flex-1">
+              <div className="cj-texto text-sm font-bold">{o.titulo}</div>
+              <div className="cj-suave mt-0.5 text-sm leading-snug">{o.detalle}</div>
             </div>
-            <button
-              type="button"
-              disabled={manualCount >= MAX_MANUAL}
-              onClick={() => setDraft(emptyDraft())}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-6 text-base font-semibold text-white shadow-[0_0_26px_-4px_rgba(139,92,246,0.9)] transition hover:brightness-110 disabled:opacity-40"
-            >
-              <Plus className="h-5 w-5" /> Cargar reseña
-            </button>
+            <Toggle on={visibilidad[o.clave]} onChange={(v) => void cambiarVisibilidad({ [o.clave]: v })} />
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {[
-              { label: `Destacadas ${featuredCount}/${MAX_FEATURED}`, dot: "bg-fuchsia-400" },
-              { label: `Cargadas por vos ${manualCount}/${MAX_MANUAL}`, dot: "bg-sky-400" },
-            ].map((c) => (
-              <span key={c.label} className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2 text-base text-white/85 ring-1 ring-white/10">
-                <span className={cn("h-2 w-2 rounded-full shadow-[0_0_8px_currentColor]", c.dot)} />
-                {c.label}
-              </span>
+        ))}
+        <p className="cj-linea cj-suave flex items-start gap-2 border-t py-3 text-xs leading-snug">
+          <Info className="cj-violeta mt-0.5 h-3.5 w-3.5 shrink-0" />
+          Ocultar la reputación no elimina las reseñas ni modifica las puntuaciones históricas.
+        </p>
+      </section>
+
+      <section className="cj-tarjeta p-3.5">
+        <div className="flex items-center gap-4">
+          <div className="shrink-0 text-center">
+            <div className="cj-texto text-4xl font-bold leading-none">{resumen.promedio == null ? "—" : textoPromedio(resumen.promedio)}</div>
+            <div className="mt-1.5"><Estrellas valor={Math.round(resumen.promedio ?? 0)} clase="h-3.5 w-3.5" /></div>
+            <div className="cj-suave mt-1 text-xs">{textoCantidad(resumen.cantidad)}</div>
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            {resumen.porEstrella.map((p) => (
+              <div key={p.estrellas} className="flex items-center gap-2">
+                <span className="cj-suave w-6 text-xs tabular-nums">{p.estrellas}★</span>
+                <span className="pr-campo h-2 flex-1 overflow-hidden rounded-full">
+                  <span className="block h-full" style={{ width: `${resumen.cantidad ? (p.cantidad / resumen.cantidad) * 100 : 0}%`, background: "#F5B301" }} />
+                </span>
+                <span className="cj-suave w-7 text-right text-xs tabular-nums">{p.cantidad}</span>
+              </div>
             ))}
           </div>
-          <p className="mt-4 text-base leading-snug text-white/65">
-            Las reseñas de tu página quedan pendientes hasta que las apruebes. Las destacadas aparecen primero en el carrusel.
-          </p>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-3 gap-1 rounded-full border border-violet-400/20 bg-white/[0.04] p-1.5 shadow-[0_0_30px_-14px_rgba(139,92,246,0.7)]">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "h-11 rounded-full px-2 text-base font-semibold transition",
-              tab === t.key
-                ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white shadow-[0_0_22px_-4px_rgba(139,92,246,0.9)]"
-                : "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground",
-            )}
-          >
-            {t.label} ({counts[t.key]})
-          </button>
-        ))}
-      </div>
+      {pendientes.length > 0 ? (
+        <section className="space-y-2">
+          <h2 className="cj-texto text-base font-bold">Pendientes ({pendientes.length})</h2>
+          {pendientes.map(tarjeta)}
+        </section>
+      ) : null}
 
-      {visible.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-violet-400/25 bg-white/[0.02] p-10 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-sky-400/25 to-fuchsia-500/25 text-amber-300 ring-1 ring-violet-300/30 shadow-[0_0_30px_-4px_rgba(167,139,250,0.7)]">
-            <Star className="h-6 w-6 fill-current" />
-          </div>
-          <p className="mt-4 text-lg font-semibold text-white">
-            {tab === "pending" ? "No hay reseñas pendientes." : tab === "published" ? "Todavía no hay reseñas publicadas." : "No hay reseñas ocultas."}
-          </p>
+      <section className="space-y-2">
+        <h2 className="cj-texto text-base font-bold">Reseñas recibidas</h2>
+        <div className="grid grid-cols-2 gap-2">
+          <SelectClippr className="col-span-2" opciones={[{ id: "", label: "Todos los profesionales" }, ...profesionales]} valor={filtros.profesional} onChange={(v) => filtrar({ profesional: v })} />
+          {sucursales.length > 1 ? (
+            <SelectClippr className="col-span-2" opciones={[{ id: "", label: "Todas las sucursales" }, ...sucursales.map((s) => ({ id: s.id, label: s.name }))]} valor={filtros.sucursal} onChange={(v) => filtrar({ sucursal: v })} />
+          ) : null}
+          <SelectClippr opciones={[{ id: "todo", label: "Siempre" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
+          <SelectClippr opciones={[{ id: "0", label: "Todas ★" }, ...[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: n === 1 ? "1 estrella" : `${n} estrellas` }))]} valor={String(filtros.estrellas)} onChange={(v) => filtrar({ estrellas: Number(v) })} />
         </div>
-      ) : (
-        <div className="space-y-3">
-          {visible.map((r) => (
-            <div
-              key={r.id}
-              className={cn(
-                "glass rounded-2xl border-l-[3px] p-4 ring-1 ring-white/5 transition hover:ring-violet-300/25",
-                r.status === "pending" && "border-l-amber-400 shadow-[0_0_28px_-14px_rgba(251,191,36,0.7)]",
-                r.status === "published" && "border-l-emerald-400 shadow-[0_0_28px_-14px_rgba(52,211,153,0.7)]",
-                r.status === "hidden" && "border-l-white/25",
-              )}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-lg font-semibold text-white">{r.client_name}</span>
-                    {r.professional_id && barberName.get(r.professional_id) ? (
-                      <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-sm text-white/75 ring-1 ring-white/10">
-                        Para {barberName.get(r.professional_id)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 flex items-center gap-2">
-                    <Stars value={r.rating} size={20} />
-                    <span className="text-sm text-white/60">{r.review_date}</span>
-                  </div>
-                </div>
-                <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-sm text-white/60">
-                  {r.source === "page" ? "Desde la página" : r.origin_note ? `Cargada · ${r.origin_note}` : "Cargada por vos"}
-                </span>
-              </div>
-              {r.comment ? <p className="mt-2 text-base leading-snug text-white/85">"{r.comment}"</p> : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {r.status !== "published" && (
-                  <button
-                    type="button"
-                    onClick={() => setStatus(r, "published")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-4 py-2 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(16,185,129,0.9)]"
-                  >
-                    {r.status === "pending" ? <Check className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    {r.status === "pending" ? "Aprobar" : "Publicar"}
-                  </button>
-                )}
-                {r.status === "published" && (
-                  <button
-                    type="button"
-                    onClick={() => void toggleFeatured(r)}
-                    disabled={!r.featured && featuredCount >= MAX_FEATURED}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition disabled:opacity-40",
-                      r.featured
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 ring-fuchsia-400/40 shadow-[0_0_18px_-6px_rgba(217,70,239,0.9)]"
-                        : "bg-white/5 ring-white/10 hover:bg-white/10",
-                    )}
-                  >
-                    <Star className={cn("h-3.5 w-3.5", r.featured && "fill-current")} />
-                    {r.featured ? "Destacada" : "Destacar"}
-                  </button>
-                )}
-                {r.status !== "hidden" && (
-                  <button
-                    type="button"
-                    onClick={() => setStatus(r, "hidden")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-4 py-2 text-sm font-semibold ring-1 ring-white/10 hover:bg-white/10"
-                  >
-                    <EyeOff className="h-3.5 w-3.5" /> Ocultar
-                  </button>
-                )}
-                {r.source === "manual" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft({
-                        id: r.id,
-                        client_name: r.client_name,
-                        rating: r.rating,
-                        comment: r.comment ?? "",
-                        professional_id: r.professional_id ?? "",
-                        review_date: r.review_date,
-                        origin_note: r.origin_note ?? "",
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-4 py-2 text-sm font-semibold ring-1 ring-white/10 hover:bg-white/10"
-                  >
-                    <Pencil className="h-3.5 w-3.5" /> Editar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setToDelete(r)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-300 ring-1 ring-red-500/20 hover:bg-red-500/20"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Borrar
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {draft && typeof document !== "undefined" ? createPortal(
-        <div className="fixed inset-0 z-[10050] grid place-items-center bg-black/75 p-3" onClick={() => setDraft(null)}>
-          <div
-            className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
-              <h3 className="text-xl font-semibold">{draft.id ? "Editar reseña" : "Cargar reseña"}</h3>
-              <button type="button" onClick={() => setDraft(null)} className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/[0.05] hover:bg-white/10" aria-label="Cerrar">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-2">
-            <Field label="Nombre del cliente">
-              <input
-                className={inputCls}
-                value={draft.client_name}
-                maxLength={80}
-                placeholder="Ej: Mateo A."
-                onChange={(e) => setDraft({ ...draft, client_name: e.target.value })}
-              />
-            </Field>
-            <Field label="Estrellas">
-              <Stars value={draft.rating} onChange={(n) => setDraft({ ...draft, rating: n })} size={28} />
-            </Field>
-            <Field label="Comentario">
-              <textarea
-                className={cn(inputCls, "min-h-[90px] resize-y")}
-                value={draft.comment}
-                maxLength={600}
-                placeholder="Tal cual lo escribió el cliente"
-                onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
-              />
-            </Field>
-            <Field label="Barbero (opcional)">
-              <SelectClippr
-                opciones={[{ id: "", label: "Sin barbero" }, ...barbers.map((b) => ({ id: b.id, label: b.full_name }))]}
-                valor={draft.professional_id}
-                onChange={(v) => setDraft({ ...draft, professional_id: v })}
-              />
-            </Field>
-            <Field label="Fecha de la reseña" hint="Poné la fecha original de la reseña. No puede ser futura.">
-              <DateClippr value={draft.review_date} onChange={(iso) => setDraft({ ...draft, review_date: iso > todayAR() ? todayAR() : iso })} />
-            </Field>
-            <Field label="Nota privada (opcional)" hint="Solo la ves vos. Por ejemplo: Google, WhatsApp, Instagram.">
-              <input
-                className={inputCls}
-                value={draft.origin_note}
-                maxLength={60}
-                onChange={(e) => setDraft({ ...draft, origin_note: e.target.value })}
-              />
-            </Field>
-            </div>
-            <div className="shrink-0 px-5 pb-5 pt-3">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void saveDraft()}
-              className="h-12 w-full rounded-full bg-emerald-500 text-base font-semibold text-white disabled:opacity-60"
-            >
-              {saving ? "Guardando…" : draft.id ? "Guardar cambios" : "Cargar y publicar"}
-            </button>
-            </div>
-          </div>
-        </div>
-      , document.body) : null}
-
-      <ConfirmDialog
-        open={Boolean(toDelete)}
-        title="Borrar reseña"
-        message="Se borra para siempre y deja de verse en tu página. Si la dejó un cliente desde la página, ese cliente va a poder volver a escribirla. ¿Seguro?"
-        confirmLabel="Borrar"
-        onConfirm={() => toDelete && void remove(toDelete)}
-        onCancel={() => setToDelete(null)}
-      />
+        <p className="cj-suave text-xs">{textoCantidad(filtradas.length)}</p>
+        {filtradas.slice(0, cuantas).map(tarjeta)}
+        {filtradas.length === 0 ? <p className="cj-tarjeta cj-suave p-6 text-center text-sm">No hay reseñas con esos filtros.</p> : null}
+        {filtradas.length > cuantas ? (
+          <button type="button" onClick={() => setCuantas((n) => n + POR_PAGINA)} className="pr-agregar h-11 w-full rounded-xl text-sm font-bold">Cargar más reseñas</button>
+        ) : null}
+      </section>
     </div>
   );
 }

@@ -199,8 +199,8 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
     "Si el cliente cargó su correo, recibe los avisos del turno: normalmente un recordatorio un día antes y otro 2 horas antes (los turnos repetidos, solo un día antes). Pedile que revise spam y verificá que el correo esté bien escrito.", agenda),
   n("reserva-amigos", "Reservar para varias personas", "un cliente quiere reservar para un amigo|dos turnos juntos desde la web",
     "En la reserva online se puede sumar a otras personas; cada una necesita un teléfono distinto. Si alguno no queda reservado, hay que cargarlo desde la Agenda.", agenda),
-  n("resena-aprobar", "Aprobar reseñas", "la reseña no aparece en mi pagina|reseñas pendientes|ocultar una reseña",
-    "Las reseñas quedan pendientes hasta que las apruebes en Configuración → Reseñas. Las destacadas aparecen primero.", config("resenas", "Ir a Reseñas")),
+  n("resena-aprobar", "La reseña no aparece", "la reseña no aparece en mi pagina|reseñas pendientes|denunciar una reseña",
+    "Revisá en Configuración → Reseñas y reputación que la reputación esté visible y que no figure como pendiente. Si una reseña incumple las normas, usá «Denunciar reseña» y la revisa Clippr.", config("resenas", "Ir a Reseñas y reputación")),
   n("bolsa-solicitudes", "Solicitudes de la bolsa de trabajo", "ver quien se postulo|aceptar un candidato|perfil profesional de un postulante",
     "En Configuración → Bolsa de trabajo ves las solicitudes; al aceptar una podés sumar a esa persona al equipo.", config("bolsa", "Ir a Bolsa de trabajo")),
 

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { accentFill, publicButtonStyle } from "@/lib/public-button";
 import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Loader2, MessageSquarePlus, Star, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, Check, ChevronLeft, ChevronRight, Loader2, MessageSquarePlus, Star, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export type PublicReview = {
@@ -13,6 +13,10 @@ export type PublicReview = {
   comment: string | null;
   review_date: string;
   featured?: boolean;
+  verified?: boolean;
+  service_name?: string | null;
+  business_reply?: string | null;
+  professional_reply?: string | null;
 };
 
 type BarberRow = { professional_id: string; professional_name: string | null; last_visit: string; already_reviewed: boolean };
@@ -250,7 +254,7 @@ export function LeaveReviewModal({
   );
 }
 
-export const FEATURED_MAX = 10;
+const FEATURED_MAX = 10;
 
 function ReviewCard({ r, className = "" }: { r: PublicReview; className?: string }) {
   return (
@@ -264,12 +268,30 @@ function ReviewCard({ r, className = "" }: { r: PublicReview; className?: string
         <span className="font-semibold">{r.client_name}</span>
         {r.professional_name ? <span className="text-xs text-white/55">· para {r.professional_name}</span> : null}
       </div>
+      {r.verified ? (
+        <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-white/70">
+          <BadgeCheck className="h-3.5 w-3.5" style={{ color: "#1DA1F2" }} /> Cliente verificado
+        </div>
+      ) : null}
+      {(
+        [
+          ["Respuesta del negocio", r.business_reply],
+          [`Respuesta de ${r.professional_name ?? "quien atendió"}`, r.professional_reply],
+        ] as const
+      ).map(([titulo, texto]) =>
+        texto ? (
+          <div key={titulo} className="mt-2 border-l-2 border-white/10 pl-3">
+            <div className="text-xs font-semibold text-white/70">{titulo}</div>
+            <p className="break-words text-sm text-white/65">{texto}</p>
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }
 
-// Carrusel de reseñas destacadas (hasta 10, las que elige el negocio; si no eligió ninguna, las más
-// nuevas de 4 y 5 estrellas), con "Ver todas" al final y "Dejar mi reseña" arriba a la derecha.
+// Carrusel con las reseñas más nuevas (de cualquier puntaje, sin selección del negocio), "Ver todas" al
+// final y "Dejar mi reseña" abajo. Con la reputación oculta solo queda el botón.
 export function ReviewsStrip({
   businessId,
   reviews,
@@ -278,6 +300,7 @@ export function ReviewsStrip({
   light = false,
   average,
   count,
+  visibility = { negocio: true, profesionales: true },
 }: {
   businessId: string;
   reviews: PublicReview[];
@@ -286,19 +309,15 @@ export function ReviewsStrip({
   light?: boolean;
   average: number | null;
   count: number;
+  visibility?: { negocio: boolean; profesionales: boolean };
 }) {
   const [allOpen, setAllOpen] = React.useState(false);
   const [leaveOpen, setLeaveOpen] = React.useState(false);
   const scroller = React.useRef<HTMLDivElement | null>(null);
 
-  const picks = React.useMemo(() => {
-    const featured = reviews.filter((r) => r.featured).slice(0, FEATURED_MAX);
-    if (featured.length > 0) return featured;
-    const good = reviews.filter((r) => r.rating >= 4);
-    const withText = good.filter((r) => r.comment && r.comment.trim());
-    const rest = good.filter((r) => !(r.comment && r.comment.trim()));
-    return [...withText, ...rest].slice(0, FEATURED_MAX);
-  }, [reviews]);
+  // Vienen ordenadas de la más nueva a la más vieja.
+  const picks = reviews.slice(0, FEATURED_MAX);
+  const mostrar = visibility.negocio || visibility.profesionales;
 
   function scrollBy(dir: 1 | -1) {
     const el = scroller.current;
@@ -307,8 +326,10 @@ export function ReviewsStrip({
 
   return (
     <div className="p-5 sm:p-6">
+      {mostrar ? (
+        <>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <h2 className="shrink-0 whitespace-nowrap text-[clamp(1.05rem,5.2vw,1.5rem)] font-semibold leading-tight">Lo que dicen nuestros clientes</h2>
+        <h2 className="shrink-0 whitespace-nowrap text-[clamp(1.05rem,5.2vw,1.5rem)] font-semibold leading-tight">{visibility.negocio ? "Lo que dicen nuestros clientes" : "Opiniones sobre el equipo"}</h2>
         {count > 0 && average != null ? (
           <div className="flex items-center gap-1.5">
             <StarRow value={Math.round(average)} size={16} />
@@ -327,7 +348,7 @@ export function ReviewsStrip({
             {picks.map((r) => (
               <ReviewCard key={r.id} r={r} className="w-[80%] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/3)]" />
             ))}
-            {count > 0 ? (
+            {reviews.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setAllOpen(true)}
@@ -337,7 +358,7 @@ export function ReviewsStrip({
                   <span className="block text-sm font-bold" style={{ color: accent }}>
                     Ver todas
                   </span>
-                  <span className="mt-0.5 block text-xs text-white/55">{count} {count === 1 ? "reseña" : "reseñas"}</span>
+                  <span className="mt-0.5 block text-xs text-white/55">{textoCantidad(reviews.length)}</span>
                 </span>
               </button>
             ) : null}
@@ -369,10 +390,13 @@ export function ReviewsStrip({
         </p>
       )}
 
+        </>
+      ) : null}
+
       <button
         type="button"
         onClick={() => setLeaveOpen(true)}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
+        className="mt-4 first:mt-0 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
         style={publicButtonStyle(accent, buttonText)}
       >
         <MessageSquarePlus className="h-4 w-4" /> Dejar mi reseña

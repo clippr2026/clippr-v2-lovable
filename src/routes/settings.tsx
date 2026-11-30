@@ -127,7 +127,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       },
       {
         id: "resenas",
-        label: "Reseñas",
+        label: "Reseñas y reputación",
         icon: Star,
         tint: "text-[oklch(0.85_0.17_85)]",
         glow: "from-[oklch(0.85_0.17_85/0.25)] to-[oklch(0.75_0.18_70/0.05)]",
