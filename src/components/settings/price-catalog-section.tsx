@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
+import { estadoStock } from "@/lib/estado-stock";
 import {
   Upload,
   Plus,
@@ -1075,7 +1076,8 @@ function PriceEditorModal({
               </Bloque>
             </div>
           ) : (
-            <div className="cj-tarjeta px-3.5">
+            <div className="space-y-3">
+              <div className="cj-tarjeta px-3.5">
               <Bloque titulo="Información principal">
                 <div className="space-y-3">
                   <Campo label="Nombre del producto">
@@ -1090,35 +1092,8 @@ function PriceEditorModal({
                   <Campo label="Categoría">{categoryField}</Campo>
                 </div>
               </Bloque>
-
-              <Bloque titulo="Genera comisión" derecha={
-                  <Toggle
-                    on={form.commissionOn}
-                    onChange={(v) => setForm({ ...form, commissionOn: v, commissionValue: v ? form.commissionValue : "" })}
-                  />
-                }
-              >
-                {form.commissionOn && (
-                  <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
-                    <SelectClippr
-                      opciones={[
-                        { id: "percent", label: "%" },
-                        { id: "fixed", label: "$ fijo" },
-                      ]}
-                      valor={form.commissionMode}
-                      onChange={(v) => setForm({ ...form, commissionMode: v === "fixed" ? "fixed" : "percent" })}
-                    />
-                    <input
-                      inputMode="decimal"
-                      value={form.commissionValue}
-                      onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(/[^\d.,]/g, "") })}
-                      placeholder="Ej: 10"
-                      className={campoCls}
-                    />
-                  </div>
-                )}
-              </Bloque>
-
+              </div>
+              <div className="cj-tarjeta px-3.5">
               <Bloque titulo="Precios">
                 <div className="space-y-3">
                   <Campo label="Precio de lista">
@@ -1139,10 +1114,7 @@ function PriceEditorModal({
                     </div>
                   </Campo>
                   {cashPriceField}
-                </div>
-              </Bloque>
-
-              <Bloque titulo="Precio para colaboradores">
+                  <Campo label="Precio para colaboradores">
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base cj-suave">
                     $
@@ -1161,8 +1133,41 @@ function PriceEditorModal({
                     placeholder="Sin precio especial"
                   />
                 </div>
+                  </Campo>
+                </div>
               </Bloque>
-
+              </div>
+              <div className="cj-tarjeta px-3.5">
+              <Bloque titulo="Comisiones">
+                <label className="flex cursor-pointer items-center justify-between gap-4">
+                  <div className="cj-texto text-base font-semibold">Genera comisión</div>
+                  <Toggle
+                    on={form.commissionOn}
+                    onChange={(v) => setForm({ ...form, commissionOn: v, commissionValue: v ? form.commissionValue : "" })}
+                  />
+                </label>
+                {form.commissionOn && (
+                  <div className="mt-3 grid grid-cols-[110px_minmax(0,1fr)] gap-2">
+                    <SelectClippr
+                      opciones={[
+                        { id: "percent", label: "%" },
+                        { id: "fixed", label: "$ fijo" },
+                      ]}
+                      valor={form.commissionMode}
+                      onChange={(v) => setForm({ ...form, commissionMode: v === "fixed" ? "fixed" : "percent" })}
+                    />
+                    <input
+                      inputMode="decimal"
+                      value={form.commissionValue}
+                      onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(/[^\d.,]/g, "") })}
+                      placeholder="Ej: 10"
+                      className={campoCls}
+                    />
+                  </div>
+                )}
+              </Bloque>
+              </div>
+              <div className="cj-tarjeta px-3.5">
               <Bloque titulo="Imagen del producto">
                 <ImagenCampo
                   image={form.image}
@@ -1180,58 +1185,8 @@ function PriceEditorModal({
                   onPosition={(imagePosition) => setForm({ ...form, imagePosition })}
                 />
               </Bloque>
-
-              <Bloque titulo="Reservas online">
-                <div className="space-y-4">
-                  {(() => {
-                    const featuredTotal = featuredOthers + (form.bookingShow ? 1 : 0);
-                    const limitReached = !form.bookingShow && featuredOthers >= 3;
-                    return (
-                      <>
-                        <label className="flex cursor-pointer items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <div className="cj-texto text-base font-semibold">Mostrar en la reserva</div>
-                            <div className="cj-suave text-sm">Destacados: {featuredTotal} de 3</div>
-                          </div>
-                          <Toggle
-                            on={form.bookingShow}
-                            onChange={(v) => {
-                              if (v && limitReached) return;
-                              setForm({ ...form, bookingShow: v });
-                            }}
-                          />
-                        </label>
-                        {limitReached ? <p className="text-base text-amber-300">Ya hay 3 destacados.</p> : null}
-                      </>
-                    );
-                  })()}
-                  <div className={cn("space-y-3 cj-linea border-t pt-3.5 transition-opacity", !form.bookingShow && "pointer-events-none opacity-40")}>
-                    <Campo label="Oferta %">
-                      <input
-                        type="number"
-                        min={0}
-                        max={90}
-                        disabled={!form.bookingShow}
-                        value={form.bookingOffer === "none" || form.bookingOffer === "special" ? "" : form.bookingOffer}
-                        onChange={(e) => setForm({ ...form, bookingOffer: e.target.value.trim() ? e.target.value : "none" })}
-                        className={campoCls}
-                        placeholder="Ej: 20"
-                      />
-                    </Campo>
-                    <Campo label="Descripción corta">
-                      <input
-                        value={form.miniDesc}
-                        disabled={!form.bookingShow}
-                        onChange={(e) => setForm({ ...form, miniDesc: e.target.value })}
-                        className={campoCls}
-                        maxLength={60}
-                        placeholder="Ej: Fijación fuerte, acabado mate"
-                      />
-                    </Campo>
-                  </div>
-                </div>
-              </Bloque>
-
+              </div>
+              <div className="cj-tarjeta px-3.5">
               <Bloque titulo="Stock">
                 <div className="grid grid-cols-3 gap-3">
                   <div>
@@ -1263,6 +1218,63 @@ function PriceEditorModal({
                   </div>
                 </div>
               </Bloque>
+              </div>
+              <div className="cj-tarjeta px-3.5">
+              <Bloque titulo="Productos destacados en reservas">
+                <div className="space-y-4">
+                  {(() => {
+                    const featuredTotal = featuredOthers + (form.bookingShow ? 1 : 0);
+                    const limitReached = !form.bookingShow && featuredOthers >= 3;
+                    return (
+                      <>
+                        <label className="flex cursor-pointer items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="cj-texto text-base font-semibold">Destacar en reservas</div>
+                            <div className="cj-suave text-sm">Recomendá este producto a tus clientes antes de que confirmen su turno</div>
+                          </div>
+                          <Toggle
+                            on={form.bookingShow}
+                            onChange={(v) => {
+                              if (v && limitReached) return;
+                              setForm({ ...form, bookingShow: v });
+                            }}
+                          />
+                        </label>
+                        {limitReached ? (
+                          <p className="cj-amarillo text-sm font-semibold">Tenés 3 de 3 productos destacados. Desactivá uno para destacar otro</p>
+                        ) : (
+                          <p className="cj-suave text-sm">Destacados: {featuredTotal} de 3</p>
+                        )}
+                      </>
+                    );
+                  })()}
+                  <div className={cn("space-y-3 cj-linea border-t pt-3.5 transition-opacity", !form.bookingShow && "pointer-events-none opacity-40")}>
+                    <Campo label="Oferta %">
+                      <input
+                        type="number"
+                        min={0}
+                        max={90}
+                        disabled={!form.bookingShow}
+                        value={form.bookingOffer === "none" || form.bookingOffer === "special" ? "" : form.bookingOffer}
+                        onChange={(e) => setForm({ ...form, bookingOffer: e.target.value.trim() ? e.target.value : "none" })}
+                        className={campoCls}
+                        placeholder="Ej: 20"
+                      />
+                    </Campo>
+                    <Campo label="Descripción corta">
+                      <input
+                        value={form.miniDesc}
+                        disabled={!form.bookingShow}
+                        onChange={(e) => setForm({ ...form, miniDesc: e.target.value })}
+                        className={campoCls}
+                        maxLength={60}
+                        placeholder="Ej: Fijación fuerte, acabado mate"
+                      />
+                    </Campo>
+                  </div>
+                </div>
+              </Bloque>
+              </div>
             </div>
           )}
         </div>
@@ -1274,7 +1286,7 @@ function PriceEditorModal({
             disabled={activeSaving || !(esNuevo ? form.name.trim() : activeDirty) || (!onTab && !form.name.trim())}
             className="pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-[0.99] disabled:opacity-40"
           >
-            {activeSaving ? "Guardando…" : "Guardar cambios"}
+            {activeSaving ? "Guardando…" : !isService && mode === "new" ? "Crear producto" : "Guardar cambios"}
           </button>
         </div>
       </div>
@@ -1338,6 +1350,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const [promoIds, setPromoIds] = useState<string[]>([]);
   // Fila con el menú de opciones abierto.
   const [menuFila, setMenuFila] = useState<string | null>(null);
+  // Momento en que se apoyó el dedo sobre una tarjeta: distingue un toque de "mantener apretado".
+  const inicioToque = useRef(0);
   useEffect(() => {
     if (!isService || !businessId) return;
     let cancelled = false;
@@ -2883,7 +2897,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     (c) => c,
     handleCategoriesReorderChange,
     handleCategoriesReorderEnd,
-    "x",
+    isService ? "x" : "xy",
     1.04,
   );
   // Mismo mecanismo de arrastre que categoryReorder de arriba, pero para la
@@ -3075,14 +3089,15 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           <div className="relative min-w-0 flex-1">
             <div
               ref={catScrollRef}
-              className="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className={cn(isService && "overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
             >
-              <div className="flex items-center gap-0.5">
+              <div className={cn("flex items-center gap-0.5", !isService && "flex-wrap py-1.5")}>
                 <button
                   type="button"
                   onClick={() => selectCategory(TODOS)}
                   className={cn(
                     "flex shrink-0 items-center whitespace-nowrap rounded-t-lg px-3 py-2.5 text-base font-medium select-none",
+                    !isService && "rounded-lg px-2.5 py-1.5 text-sm",
                     activeCat === TODOS ? "bg-white/5 text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -3105,6 +3120,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         active
                           ? "bg-white/5 text-foreground"
                           : "text-muted-foreground hover:text-foreground",
+                        !isService && "max-w-full rounded-lg",
                         categoryReorder.draggingId === category &&
                           "z-50 rounded-lg bg-white/10 text-foreground shadow-[0_8px_22px_-6px_rgba(139,92,246,0.6)] ring-2 ring-violet-400/60",
                         hoverTarget &&
@@ -3115,7 +3131,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         type="button"
                         onClick={() => selectCategory(category)}
                         title={category}
-                        className="flex items-center whitespace-nowrap px-3 py-2.5 text-base font-medium select-none"
+                        className={cn("flex items-center whitespace-nowrap px-3 py-2.5 text-base font-medium select-none", !isService && "px-2.5 py-1.5 text-sm")}
                       >
                         {category}
                       </button>
@@ -3165,13 +3181,24 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   // fila ya no scrollea la página — hay que arrancarlo desde
                   // otra zona (esto es aceptable: son pocos ítems por
                   // categoría).
-                  "cj-tarjeta relative px-3 pb-1.5 pt-3 transition-colors duration-150 select-none [-webkit-touch-callout:none]",
+                  "cj-tarjeta relative px-3 pt-3 transition-colors duration-150 select-none [-webkit-touch-callout:none]",
+                  isService ? "pb-1.5" : "cursor-pointer pb-3",
                   itemReorder.draggingId === row.id && "z-50 shadow-xl ring-2 ring-violet-400/50",
                 )}
+                // Productos: tocar la tarjeta abre la edición (no cuando se mantuvo apretado para reordenar).
+                onPointerDown={() => {
+                  inicioToque.current = Date.now();
+                }}
+                onClick={(event) => {
+                  if (isService || (event.target as HTMLElement).closest("[data-sin-editar]")) return;
+                  if (activeCat !== TODOS && Date.now() - inicioToque.current > 300 && (event.target as HTMLElement).closest("[data-agarre]")) return;
+                  openEdit(row);
+                }}
               >
                 <div className="flex items-start gap-3">
                 {/* La imagen es el agarre para reordenar (mantené apretado y arrastrá); el resto de la fila deja scrollear. */}
                 <div
+                  data-agarre
                   className={cn("shrink-0 self-start", activeCat !== TODOS && "touch-none")}
                   onPointerDown={(event) => {
                     if (activeCat !== TODOS) itemReorder.startPress(row.id, event);
@@ -3189,21 +3216,36 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   <div
                     className="cj-texto overflow-hidden text-base font-bold leading-snug [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box]"
                     title={row.name}
-                    onDoubleClick={() => openItemRename(row)}
+                    onDoubleClick={isService ? () => openItemRename(row) : undefined}
+                    role={isService ? undefined : "button"}
+                    tabIndex={isService ? undefined : 0}
+                    onKeyDown={isService ? undefined : (e) => { if (e.key === "Enter") openEdit(row); }}
                   >
                     {row.name}
                   </div>
-                  <div className="cj-suave mt-0.5 text-sm">
-                    {isService
-                      ? `${row.duration_min ? `${row.duration_min} min` : "—"} · $${Number(row.price ?? 0).toLocaleString("es-AR")}`
-                      : `$${Number(row.price ?? 0).toLocaleString("es-AR")}${typeof row.stock === "number" ? ` · Stock ${row.stock}` : ""}`}
-                  </div>
+                  {isService ? (
+                    <div className="cj-suave mt-0.5 text-sm">
+                      {`${row.duration_min ? `${row.duration_min} min` : "—"} · $${Number(row.price ?? 0).toLocaleString("es-AR")}`}
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
+                      <span className="cj-texto text-base font-extrabold">${Number(row.price ?? 0).toLocaleString("es-AR")}</span>
+                      {(() => {
+                        const estado = estadoStock(row.stock, row.stock_min, row.stock_critical);
+                        return (
+                          <span className={cn("text-sm font-semibold", estado === "bajo" ? "cj-amarillo" : estado === "ok" ? "cj-suave" : "cj-rojo")}>
+                            {estado === "agotado" ? "Sin stock" : `Stock ${Number(row.stock ?? 0)}`}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
                   <div className={cn("text-sm font-semibold", row.active !== false ? "cj-verde" : "cj-suave")}>
                     {row.active !== false ? "Activo" : "Inactivo"}
-                    {!isService && bookingConfig[row.id]?.show ? <span className="cj-amarillo"> · Online</span> : null}
+                    {!isService && bookingConfig[row.id]?.show ? <span className="cj-amarillo"> · Destacado</span> : null}
                   </div>
                 </div>
-                <div className="relative -mr-1.5 shrink-0">
+                <div data-sin-editar className="relative -mr-1.5 shrink-0">
                   <button type="button" aria-label={`Opciones de ${row.name}`} aria-haspopup="menu" aria-expanded={menuFila === row.id} onClick={() => setMenuFila(menuFila === row.id ? null : row.id)} className="cj-suave grid h-9 w-9 place-items-center rounded-full">
                     <MoreVertical className="h-5 w-5" />
                   </button>
@@ -3211,6 +3253,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                     <>
                       <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuFila(null)} />
                       <div role="menu" className="cj-menu absolute right-0 top-10 z-20 w-max min-w-44 rounded-2xl p-1.5 shadow-xl">
+                        {!isService ? (
+                          <button type="button" role="menuitem" onClick={() => { setMenuFila(null); openEdit(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
+                            <Pencil className="h-4 w-4" /> Editar
+                          </button>
+                        ) : null}
                         <button type="button" role="menuitem" onClick={() => { setMenuFila(null); toggle(row); }} className="cj-texto flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold">
                           <Power className="h-4 w-4" /> {row.active !== false ? "Desactivar" : "Activar"}
                         </button>
@@ -3222,9 +3269,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   ) : null}
                 </div>
                 </div>
-                <div className={cn("cj-linea mt-2.5 grid border-t pt-1.5", isService ? "grid-cols-3" : "grid-cols-1")}>
-                  {isService ? (
-                    <>
+                {isService ? (
+                <div className="cj-linea mt-2.5 grid grid-cols-3 border-t pt-1.5">
                       <button
                         type="button"
                         aria-pressed={featuredId === row.id}
@@ -3245,13 +3291,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         <Tag className="h-4 w-4" />
                         {promoIds.includes(row.id) ? "En promo" : "Promo"}
                       </button>
-                    </>
-                  ) : null}
                   <button type="button" onClick={() => openEdit(row)} className={cn(ACCION, "cj-violeta")}>
                     <Pencil className="h-4 w-4" />
                     Editar
                   </button>
                 </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -3277,9 +3322,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         onDeleteCategory={deleteCategory}
         serviceId={editing && !String(editing.id).startsWith("new_") ? editing.id : null}
         featuredOthers={
-          Object.entries(bookingConfig).filter(
-            ([id, c]) => c.show && id !== editing?.id,
-          ).length
+          visibleRows.filter((r) => r.id !== editing?.id && bookingConfig[r.id]?.show).length
         }
       />
       <ConfirmDialog

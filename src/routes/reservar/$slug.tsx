@@ -27,7 +27,6 @@ import {
   Scissors,
   ShieldCheck,
   ShoppingBag,
-  Star,
   UserRound,
   UsersRound,
   X,
@@ -76,6 +75,7 @@ import {
   type EmployeeServiceOverrideMap,
   type Promotion,
 } from "@/lib/service-pricing";
+import { recomendadosDeSucursal, type FilaProductoPublico, type ProductoRecomendado } from "@/lib/productos-recomendados";
 
 export const Route = createFileRoute("/reservar/$slug")({
   head: () => ({
@@ -157,7 +157,7 @@ function readStoredBranchId(slug: string): string | null {
     return null;
   }
 }
-type RecommendedProduct = { id: string; name: string; price: number; offer: string; image?: string; image_position?: string; description?: string };
+type RecommendedProduct = ProductoRecomendado;
 type ClientFields = Record<"nombre" | "telefono" | "email" | "fecha_nacimiento" | "notas", boolean>;
 type LandingColors = { primary?: string; secondary?: string; accent?: string; buttonText?: string };
 type LandingTheme = "dark" | "light";
@@ -956,6 +956,12 @@ function PublicBookingPage() {
               : branchList[0].id;
         }
 
+        // Destacados activos y con stock. Si la consulta falla, se usa la lista guardada en la configuración.
+        const productsPromise = supabase
+          .from("public_booking_products" as any)
+          .select("id,branch_id,name,price,offer,description,sort_order")
+          .eq("business_id", businessId);
+
         const settingsPromise = supabase
           .from("public_booking_settings")
           .select("schedule")
@@ -1095,6 +1101,10 @@ function PublicBookingPage() {
             ? (((settingsSchedule as Record<string, unknown>)._catalogImagePositions ?? {}) as Record<string, string>)
             : {};
         const serviceImageOffsetMap = extractCatalogImageOffsets(settingsSchedule);
+        const productsRes = await productsPromise;
+        const recommendedNow = productsRes.error
+          ? normalizeRecommendedProducts(settingsSchedule)
+          : recomendadosDeSucursal((productsRes.data ?? []) as unknown as FilaProductoPublico[], settingsSchedule, effectiveBranchId);
         // La vista public_booking_services no tiene columna `category` y
         // price_catalog no es legible por el rol anónimo — la categoría se
         // lee espejada desde business_settings.schedule._serviceCategories,
@@ -1201,7 +1211,7 @@ function PublicBookingPage() {
           setPromotions(rawPromotions.map(backfillPromotionVigencia));
 
           setClientFields(extractClientFields(settingsSchedule));
-          setRecommendedProducts(normalizeRecommendedProducts(settingsSchedule));
+          setRecommendedProducts(recommendedNow);
           setLandingColors((branding.colors && typeof branding.colors === "object" ? branding.colors : {}) as LandingColors);
           const resolvedLandingTheme: LandingTheme = branding.theme === "light" ? "light" : "dark";
           setLandingTheme(resolvedLandingTheme);
@@ -2613,124 +2623,61 @@ function PublicBookingPage() {
                     </span>
                   </div>
 
-                  {/* Tarjetas — nunca más de 3, la grilla se adapta según
-                      cuántas hay (protagonista si es 1 sola, en hilera
-                      completa si son 2 o 3), igual en mobile que en desktop
-                      para no depender de scroll horizontal. */}
-                  {(() => {
-                    const products = recommendedProducts.slice(0, 3);
-                    const count = products.length;
-                    const solo = count === 1;
-                    const compact = count === 3;
-                    return (
-                      <div
-                        className={cn(
-                          "mt-3 grid gap-2.5",
-                          solo && "grid-cols-1",
-                          count === 2 && "grid-cols-2",
-                          compact && "grid-cols-3",
-                        )}
-                      >
-                        {products.map((product) => {
-                          const added = selectedProductIds.includes(product.id);
-                          const pct = offerPct(product.offer);
-                          const finalPrice = productFinalPrice(product);
-                          const description = product.description;
-                          const badgeSize = solo ? "h-14 w-14" : compact ? "h-8 w-8" : "h-12 w-12";
-                          return (
-                            <div
-                              key={product.id}
-                              className={cn(
-                                "relative flex rounded-3xl border transition",
-                                solo ? "flex-row items-center gap-4 p-3" : "flex-col p-2",
-                                compact && "p-1.5",
-                                added ? "border-transparent bg-white/[0.06]" : "border-white/10 bg-white/[0.03]",
-                              )}
-                              style={added ? { boxShadow: `0 0 0 1.5px ${accent}` } : undefined}
-                            >
-                              {/* Badge circular */}
-                              <div className={cn("absolute z-10", solo ? "left-3 top-3" : "left-1.5 top-1.5")}>
-                                {pct > 0 ? (
-                                  <span className={cn("grid place-items-center rounded-full bg-red-500 !text-white shadow-lg shadow-red-500/30", badgeSize)}>
-                                    {/* El porcentaje es lo que tiene que
-                                        llamar la atención primero — se
-                                        agranda bien respecto de "OFF", que
-                                        queda como texto secundario chico. El
-                                        círculo (badgeSize) no cambia. */}
-                                    <span className="flex flex-col items-center leading-none !text-white" style={{ color: "#fff" }}>
-                                      <span className={cn("font-black", compact ? "text-[12px]" : solo ? "text-xl" : "text-base")}>
-                                        {pct}%
-                                      </span>
-                                      {!compact && <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wide">OFF</span>}
-                                    </span>
+                  {/* Una fila por producto (nunca más de 3): imagen, nombre, descripción corta, precio y descuento. */}
+                  <div className="mt-3 space-y-2.5">
+                    {recommendedProducts.slice(0, 3).map((product) => {
+                      const added = selectedProductIds.includes(product.id);
+                      const pct = offerPct(product.offer);
+                      return (
+                        <div
+                          key={product.id}
+                          className={cn(
+                            "flex gap-3 rounded-3xl border p-2.5 transition",
+                            added ? "border-transparent bg-white/[0.06]" : "border-white/10 bg-white/[0.03]",
+                          )}
+                          style={added ? { boxShadow: `0 0 0 1.5px ${accent}` } : undefined}
+                        >
+                          {/* Imagen — misma posición guardada en Configuración → Catálogo, sin recentrar */}
+                          <ServiceImage
+                            src={product.image}
+                            alt={product.name}
+                            position={product.image_position}
+                            className="aspect-square w-24 shrink-0 self-start rounded-2xl bg-white/[0.04] sm:w-28"
+                            fallback={<ShoppingBag className="h-8 w-8 text-white/30" />}
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <p className="break-words text-base font-semibold leading-tight">{product.name}</p>
+                            {product.description ? (
+                              <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-white/55">{product.description}</p>
+                            ) : null}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="text-lg font-bold text-white">{formatMoney(productFinalPrice(product))}</span>
+                              {pct > 0 ? (
+                                <>
+                                  <span className="text-sm text-white/40 line-through">{formatMoney(product.price)}</span>
+                                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-black !text-white" style={{ color: "#fff" }}>
+                                    {pct}% OFF
                                   </span>
-                                ) : (
-                                  <span
-                                    className={cn("grid place-items-center rounded-full text-white shadow-lg", badgeSize)}
-                                    style={{ background: `linear-gradient(135deg, ${cPrimary}, ${cSecondary})` }}
-                                  >
-                                    <span className="flex flex-col items-center leading-none">
-                                      <Star className={compact ? "h-3 w-3 fill-current" : "h-4 w-4 fill-current"} />
-                                      {!compact && <span className="mt-0.5 text-[7px] font-bold tracking-wide">RECOMENDADO</span>}
-                                    </span>
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Imagen — misma posición guardada en Configuración → Catálogo, sin recentrar */}
-                              <ServiceImage
-                                src={product.image}
-                                alt={product.name}
-                                position={product.image_position}
-                                className={cn(
-                                  "shrink-0 rounded-xl bg-white/[0.04]",
-                                  solo ? "aspect-square w-28 sm:w-36" : "aspect-square w-full",
-                                )}
-                                fallback={<ShoppingBag className={cn("text-white/30", solo ? "h-10 w-10" : "h-8 w-8")} />}
-                              />
-
-                              {/* Cuerpo */}
-                              <div className={cn("flex flex-1 flex-col", solo ? "min-w-0 justify-center" : "mt-1.5 px-0.5")}>
-                                <p className={cn("break-words font-semibold leading-tight", solo ? "text-lg" : compact ? "text-[10px]" : "text-sm")}>
-                                  {product.name}
-                                </p>
-                                {description && !compact ? (
-                                  <p className={cn("line-clamp-2 leading-snug text-white/50", solo ? "mt-1 text-sm" : "mt-0.5 text-[10px]")}>
-                                    {description}
-                                  </p>
-                                ) : null}
-                                <div className={cn("flex flex-1 items-end", solo ? "mt-2" : "mt-1")}>
-                                  <div className={cn("flex items-baseline gap-1.5", compact && "flex-col items-start gap-0")}>
-                                    {pct > 0 ? (
-                                      <span className={cn("text-white/40 line-through", solo ? "text-base" : "text-[10px]")}>
-                                        {formatMoney(product.price)}
-                                      </span>
-                                    ) : null}
-                                    <span className={cn("font-bold", pct > 0 ? "text-red-400" : "text-white", solo ? "text-2xl" : compact ? "text-xs" : "text-base")}>
-                                      {formatMoney(finalPrice)}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => toggleProduct(product.id)}
-                                  className={cn(
-                                    "w-full rounded-2xl font-bold transition hover:brightness-110",
-                                    solo ? "mt-3 py-3 text-base" : compact ? "mt-1.5 py-1.5 text-[10px]" : "mt-2 py-2 text-xs",
-                                    added && "bg-emerald-500",
-                                  )}
-                                  style={added ? { color: "#ffffff" } : accentFill(accent, accentButtonText)}
-                                >
-                                  {added ? "✓ Agregado" : "+ Agregar"}
-                                </button>
-                              </div>
+                                </>
+                              ) : null}
                             </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
+                            <button
+                              type="button"
+                              aria-pressed={added}
+                              onClick={() => toggleProduct(product.id)}
+                              className={cn(
+                                "mt-2 self-end rounded-full px-5 py-2 text-sm font-bold transition hover:brightness-110",
+                                added && "bg-emerald-500",
+                              )}
+                              style={added ? { color: "#ffffff" } : accentFill(accent, accentButtonText)}
+                            >
+                              {added ? "✓ Agregado" : "+ Agregar"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
 
                   {/* Mensaje opcional */}
                   <div className="mt-3 flex justify-center">
