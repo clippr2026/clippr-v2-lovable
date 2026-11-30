@@ -480,12 +480,9 @@ function BolsaPublicaPage() {
                         <span className="float-right h-10 w-32" aria-hidden="true" />
                         {r.full_name}
                       </div>
-                      <div className="mt-1 clear-right inline-flex items-center gap-1 whitespace-nowrap text-base text-white/60">
-                        <Star className="h-4 w-4 shrink-0 text-amber-300" />
-                        {r.reviews_count > 0 ? `${fmtRating(r.reviews_avg)} (${r.reviews_count} reseñas)` : "Sin reseñas"}
-                      </div>
                     </div>
                   </div>
+                  <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} comentarios={r.reviews} userId={r.reviews ? null : r.user_id} />
                   <div className="space-y-1 text-base text-white/75">
                     {r.zone && (
                       <div className="flex items-center gap-2">
@@ -506,7 +503,6 @@ function BolsaPublicaPage() {
                       </div>
                     )}
                   </div>
-                  <ComentariosProfesional cantidad={r.reviews_count} comentarios={r.reviews} userId={r.reviews ? null : r.user_id} />
                   {r.photos && r.photos.length > 0 && (
                     <div className="grid grid-cols-3 gap-2">
                       {r.photos.map((u, idx) => (

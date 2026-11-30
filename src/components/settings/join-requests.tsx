@@ -128,13 +128,9 @@ function PendingCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-xl font-semibold">{r.full_name}</div>
-          <div className="flex items-center gap-1 text-base text-white/60">
-            <Star className="h-4 w-4 text-amber-300" />
-            {r.reviews_count > 0 ? `${fmtRating(r.reviews_avg)} (${r.reviews_count} reseñas)` : "Sin reseñas todavía"}
-          </div>
         </div>
       </div>
-      <ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} />
+      <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-base text-white/70">
         {r.zone && (
           <span className="inline-flex items-center gap-1.5">
@@ -429,10 +425,6 @@ export function PostulacionesPanel({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-lg font-semibold">{r.full_name}</div>
-                      <div className="flex items-center gap-1 text-base text-white/60">
-                        <Star className="h-4 w-4 text-amber-300" />
-                        {r.reviews_count > 0 ? fmtRating(r.reviews_avg) : "Sin reseñas"}
-                      </div>
                     </div>
                     {r.whatsapp && (
                       <a href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/30">
@@ -445,7 +437,7 @@ export function PostulacionesPanel({
                       </a>
                     )}
                   </div>
-                  <div className="mt-2 empty:hidden"><ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} /></div>
+                  <div className="mt-2"><ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} /></div>
                   {businessId && <AcceptedReferences businessId={businessId} userId={r.user_id} />}
                   </div>
                 ))}
@@ -580,13 +572,9 @@ export function JoinCodeAndRequests({ onAccept, refreshKey }: { onAccept: (req: 
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-lg font-semibold">{r.full_name}</div>
-                  <div className="flex items-center gap-1 text-base text-white/60">
-                    <Star className="h-4 w-4 text-amber-300" />
-                    {r.reviews_count > 0 ? fmtRating(r.reviews_avg) : "Sin reseñas"}
-                  </div>
                 </div>
               </div>
-              <div className="mt-2 empty:hidden"><ComentariosProfesional cantidad={r.reviews_count} userId={r.user_id} /></div>
+              <div className="mt-2"><ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} /></div>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"

@@ -3,7 +3,7 @@ import { BadgeCheck, ChevronDown, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { formatReviewDate } from "@/components/public-reviews";
-import { textoCantidad } from "@/lib/texto-resenas";
+import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
 
 export type ComentarioProfesional = {
   id: string;
@@ -17,11 +17,14 @@ export type ComentarioProfesional = {
 };
 
 /** «Ver reseñas» de un profesional (bolsa de trabajo y solicitudes): todo su historial. */
-export function ComentariosProfesional({ cantidad, comentarios, userId }: { cantidad: number; comentarios?: ComentarioProfesional[] | null; userId?: string | null }) {
+export function ComentariosProfesional({ cantidad, promedio, comentarios, userId }: { cantidad: number; promedio: number | null; comentarios?: ComentarioProfesional[] | null; userId?: string | null }) {
   const [abierto, setAbierto] = React.useState(false);
   const [traidos, setTraidos] = React.useState<ComentarioProfesional[] | null>(null);
   const lista = comentarios ?? traidos;
-  if (!cantidad || (!comentarios && !userId)) return null;
+  if (!cantidad || promedio == null) return <p className="text-base text-white/60">Sin reseñas todavía</p>;
+  const valor = Number(promedio);
+  // Sin sesión no se conoce a la persona: se ve el puntaje, sin listado.
+  const hayListado = Boolean(comentarios || userId);
 
   const alternar = () => {
     setAbierto(!abierto);
@@ -30,9 +33,14 @@ export function ComentariosProfesional({ cantidad, comentarios, userId }: { cant
 
   return (
     <div>
-      <button type="button" onClick={alternar} aria-expanded={abierto} className="flex items-center gap-1.5 text-sm font-semibold text-violet-300">
-        {abierto ? "Ocultar reseñas" : `Ver ${textoCantidad(cantidad)}`}
-        <ChevronDown className={cn("h-4 w-4 transition-transform", abierto && "rotate-180")} />
+      <button type="button" disabled={!hayListado} onClick={alternar} aria-expanded={abierto} className="flex items-center gap-1.5" aria-label={`${textoPromedio(valor)} de 5 estrellas, ${textoCantidad(cantidad)}${hayListado ? ". Ver reseñas" : ""}`}>
+        <span className="inline-flex gap-0.5" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Star key={n} className={cn("h-4 w-4 fill-current", n > Math.round(valor) && "opacity-25")} style={{ color: "#F5B301" }} />
+          ))}
+        </span>
+        <span className="text-base font-semibold text-white/80" aria-hidden="true">{textoPromedio(valor)} ({cantidad})</span>
+        {hayListado ? <ChevronDown className={cn("h-4 w-4 text-violet-300 transition-transform", abierto && "rotate-180")} /> : null}
       </button>
       {abierto ? (
         <div className="mt-2 max-h-96 space-y-2 overflow-y-auto">

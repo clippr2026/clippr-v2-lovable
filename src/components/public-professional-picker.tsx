@@ -104,6 +104,12 @@ export function PublicProfessionalPicker({
 }) {
   const [showAllReviews, setShowAllReviews] = React.useState(false);
   const open = items.find((i) => i.id === openId) ?? null;
+  const resenasRef = React.useRef<HTMLDivElement>(null);
+  // Tocar el puntaje: muestra todas las reseñas de ese profesional y las trae a la vista.
+  const verResenas = () => {
+    setShowAllReviews(true);
+    resenasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   // Las páginas públicas en tema claro fuerzan oscuro cualquier texto con "text-white". Las superficies
   // propias (recuadros de precio, fila de datos) fijan su color de letra en línea, con WebkitTextFillColor,
   // que ese cambio no pisa; así se leen con cualquier color de acento y en los dos temas.
@@ -180,18 +186,6 @@ export function PublicProfessionalPicker({
     );
   };
 
-  const ratingPill = (id: string, big: boolean) => {
-    const r = ratings[id];
-    if (!r || !(r.count > 0)) return null;
-    return (
-      <span className={cn("inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-0.5 font-bold", big ? "text-sm" : "text-xs")}>
-        <Star className={cn("fill-current text-amber-400", big ? "h-4 w-4" : "h-3.5 w-3.5")} />
-        {avg1(r.avg)}
-        {big ? <span className="font-medium text-white/60">({r.count})</span> : null}
-      </span>
-    );
-  };
-
   return (
     <div className="mt-3">
       <style>{CSS}</style>
@@ -239,6 +233,16 @@ export function PublicProfessionalPicker({
               style={{ boxShadow: `0 0 24px 5px color-mix(in oklch, ${accent} 65%, transparent)` }}
             />
             <h3 className="mt-2 text-xl font-extrabold uppercase leading-tight">{open.name}</h3>
+            {ratings[open.id]?.count > 0 ? (
+              <button type="button" onClick={verResenas} className="mx-auto mt-1.5 flex items-center gap-1.5" aria-label={`${avg1(ratings[open.id].avg)} de 5 estrellas, ${ratings[open.id].count} reseñas. Ver reseñas`}>
+                <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star key={n} className={cn("h-4 w-4", n <= Math.round(ratings[open.id].avg) ? "fill-current text-amber-400" : "text-white/25")} />
+                  ))}
+                </span>
+                <span className="text-sm font-bold" aria-hidden="true">{avg1(ratings[open.id].avg)} ({ratings[open.id].count})</span>
+              </button>
+            ) : null}
             <div className="mt-3">{priceBlock(open, true)}</div>
             {open.ageYears != null || open.nationality || open.experienceYears != null ? (
               <div
@@ -310,7 +314,7 @@ export function PublicProfessionalPicker({
             if (all.length === 0 && !(rating && rating.count > 0)) return null;
             const shown = showAllReviews ? all : all.slice(0, 5);
             return (
-              <div key={`rev-${open.id}`} className="pp-card-in mt-4">
+              <div key={`rev-${open.id}`} ref={resenasRef} className="pp-card-in mt-4 scroll-mt-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold">Reseñas de {open.name.split(" ")[0]}</h4>
                   {rating && rating.count > 0 ? (
@@ -405,7 +409,7 @@ export function PublicProfessionalPicker({
                       {r && r.count > 0 ? (
                         <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-white/75">
                           <Star className="h-3 w-3 fill-current text-amber-400" />
-                          {avg1(r.avg)}
+                          {avg1(r.avg)} ({r.count})
                         </span>
                       ) : null}
                     </span>

@@ -1,3 +1,4 @@
+import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
 import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -370,9 +371,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           <div className="min-w-0 flex-1">
             <div className="text-lg font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
             {reviews.count > 0 && (
-              <div className="mt-1 flex items-center gap-1 text-base text-white/65">
-                <Star className="h-4 w-4 text-amber-300" />
-                {fmtRating(reviews.avg)} ({reviews.count} reseñas)
+              <div className="mt-1">
+                <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} userId={userId} />
               </div>
             )}
           </div>

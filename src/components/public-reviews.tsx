@@ -26,6 +26,17 @@ export function formatReviewDate(iso: string): string {
   return y && m && d ? `${d}/${m}/${y}` : iso;
 }
 
+/** Estrellas sin botones (van dentro de un botón que abre el listado). */
+function SoloEstrellas({ value, size = 16 }: { value: number; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} style={{ width: size, height: size, color: "#F5B301" }} className={n <= value ? "fill-current" : "fill-transparent opacity-40"} />
+      ))}
+    </span>
+  );
+}
+
 export function StarRow({ value, size = 16, onChange }: { value: number; size?: number; onChange?: (n: number) => void }) {
   return (
     <span className="inline-flex items-center gap-0.5" aria-label={`${value} de 5 estrellas`}>
@@ -301,6 +312,7 @@ export function ReviewsStrip({
   count,
   visibility = { negocio: true, profesionales: true },
   emailOnly = false,
+  openSignal = 0,
 }: {
   businessId: string;
   reviews: PublicReview[];
@@ -312,6 +324,8 @@ export function ReviewsStrip({
   visibility?: { negocio: boolean; profesionales: boolean };
   /** Las reseñas entran solo por el enlace que llega por correo: no hay botón para dejarlas. */
   emailOnly?: boolean;
+  /** Cada vez que cambia, se abre el listado (se tocó el puntaje del encabezado). */
+  openSignal?: number;
 }) {
   const [allOpen, setAllOpen] = React.useState(false);
   const [leaveOpen, setLeaveOpen] = React.useState(false);
@@ -320,6 +334,10 @@ export function ReviewsStrip({
   // Vienen ordenadas de la más nueva a la más vieja.
   const picks = reviews.slice(0, FEATURED_MAX);
   const mostrar = visibility.negocio || visibility.profesionales;
+
+  React.useEffect(() => {
+    if (openSignal > 0) setAllOpen(true);
+  }, [openSignal]);
 
   function scrollBy(dir: 1 | -1) {
     const el = scroller.current;
@@ -333,11 +351,10 @@ export function ReviewsStrip({
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <h2 className="shrink-0 whitespace-nowrap text-[clamp(1.05rem,5.2vw,1.5rem)] font-semibold leading-tight">{visibility.negocio ? "Lo que dicen nuestros clientes" : "Opiniones sobre el equipo"}</h2>
         {count > 0 && average != null ? (
-          <div className="flex items-center gap-1.5">
-            <StarRow value={Math.round(average)} size={16} />
-            <span className="text-sm font-bold">{textoPromedio(average)}</span>
-            <span className="text-sm text-white/55">· {textoCantidad(count)}</span>
-          </div>
+          <button type="button" onClick={() => setAllOpen(true)} className="flex items-center gap-1.5" aria-label={`${textoPromedio(average)} de 5 estrellas, ${textoCantidad(count)}. Ver reseñas`}>
+            <SoloEstrellas value={Math.round(average)} />
+            <span className="text-sm font-bold" aria-hidden="true">{textoPromedio(average)} ({count})</span>
+          </button>
         ) : null}
       </div>
 
@@ -360,7 +377,7 @@ export function ReviewsStrip({
                   <span className="block text-sm font-bold" style={{ color: accent }}>
                     Ver todas
                   </span>
-                  <span className="mt-0.5 block text-xs text-white/55">{textoCantidad(reviews.length)}</span>
+                  <span className="mt-0.5 block text-xs text-white/55">({reviews.length})</span>
                 </span>
               </button>
             ) : null}
@@ -420,8 +437,7 @@ export function ReviewsStrip({
                 {count > 0 && average != null ? (
                   <div className="mt-1 flex items-center gap-2 text-sm">
                     <StarRow value={Math.round(average)} />
-                    <span className="font-bold">{average.toFixed(1).replace(".", ",")}</span>
-                    <span className="text-white/55">· {count} {count === 1 ? "reseña" : "reseñas"}</span>
+                    <span className="font-bold">{textoPromedio(average)} ({count})</span>
                   </div>
                 ) : null}
               </div>

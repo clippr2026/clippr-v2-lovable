@@ -31,6 +31,8 @@ export type PublicHeroProps = {
   years: string;
   // Promedio y cantidad de reseñas publicadas (debajo del nombre). Sin reseñas no se muestra.
   rating?: { average: number | null; count: number };
+  // Al tocar las estrellas o el número: abre el listado de reseñas.
+  onRatingClick?: () => void;
   // Globo del anuncio (arriba del logo).
   bubble?: React.ReactNode;
   // Fondo propio del bloque (en Inicio; en la página pública lo pone la página).
@@ -220,15 +222,14 @@ export function PublicHero(p: PublicHeroProps) {
                   </div>
                 </div>
                 {p.rating && p.rating.count > 0 && p.rating.average != null ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1" aria-label={`${textoPromedio(p.rating.average)} de 5 estrellas, ${textoCantidad(p.rating.count)}`}>
+                  <button type="button" onClick={p.onRatingClick} className="mt-2 flex w-fit items-center gap-x-2" aria-label={`${textoPromedio(p.rating.average)} de 5 estrellas, ${textoCantidad(p.rating.count)}. Ver reseñas`}>
                     <span className="hero-glow-icon inline-flex items-center gap-0.5" aria-hidden="true">
                       {[1, 2, 3, 4, 5].map((n) => (
                         <Star key={n} className={"h-4.5 w-4.5 fill-current sm:h-5 sm:w-5" + (n <= Math.round(p.rating!.average!) ? "" : " opacity-35")} style={{ color: "#F5B301" }} />
                       ))}
                     </span>
-                    <span className="hero-glow text-base font-bold leading-none text-white sm:text-lg">{textoPromedio(p.rating.average)}</span>
-                    <span className="hero-glow text-sm font-medium leading-none text-white sm:text-base">· {textoCantidad(p.rating.count)}</span>
-                  </div>
+                    <span className="hero-glow text-base font-bold leading-none text-white sm:text-lg" aria-hidden="true">{textoPromedio(p.rating.average)} ({p.rating.count})</span>
+                  </button>
                 ) : null}
                 {p.children}
               </div>

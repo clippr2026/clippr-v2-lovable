@@ -852,6 +852,8 @@ function PublicProfilePage() {
 
   // Reseñas publicadas y promedios reales (negocio y por profesional).
   const [reviews, setReviews] = React.useState<PublicReview[]>([]);
+  // Cada toque en el puntaje del encabezado abre el listado de reseñas.
+  const [abrirResenas, setAbrirResenas] = React.useState(0);
   // Con el correo activado, las reseñas entran solo por ese enlace.
   const [emailOnly, setEmailOnly] = React.useState(false);
   React.useEffect(() => {
@@ -1410,6 +1412,7 @@ function PublicProfilePage() {
         fontFamily={pubFont?.family ?? null}
         years={statYearsExperience}
         rating={{ average: reviewStats.avg, count: reviewStats.count }}
+        onRatingClick={() => setAbrirResenas((n) => n + 1)}
         bubble={profileNote ? <AnnouncementBubble>{profileNote}</AnnouncementBubble> : undefined}
       >
         {branches.length > 1 && (
@@ -1491,6 +1494,7 @@ function PublicProfilePage() {
                 count={reviewStats.count}
                 visibility={reviewVisibility}
                 emailOnly={emailOnly}
+                openSignal={abrirResenas}
               />
             </GlowCard>
           ) : null}
