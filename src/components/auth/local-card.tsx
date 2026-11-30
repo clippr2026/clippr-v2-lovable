@@ -1,7 +1,7 @@
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { Link } from "@tanstack/react-router";
-import { Clock, MapPin, Scissors, Star } from "lucide-react";
+import { Clock, MapPin, Store, Star } from "lucide-react";
 import { startCardCls, startCardStyle } from "@/components/auth/start-shell";
 import { formatKm } from "@/lib/geo";
 
@@ -60,8 +60,8 @@ export function LocalCard({ l, footer }: { l: Local; footer?: React.ReactNode })
         {l.cover_url ? <img src={l.cover_url} alt="" loading="lazy" decoding="async" className="h-32 w-full object-cover" /> : <div className="h-20 bg-gradient-to-r from-sky-500/20 to-violet-500/30" />}
         <div className="absolute left-3 top-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1245] px-3 py-1 text-sm font-semibold text-white shadow-lg ring-1 ring-violet-300/60">
-            <Scissors className="h-4 w-4 text-violet-200" />
-            Barbería
+            <Store className="h-4 w-4 text-violet-200" />
+            Negocio
           </span>
         </div>
         <div className="absolute right-3 top-3">

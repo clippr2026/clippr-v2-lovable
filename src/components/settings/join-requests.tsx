@@ -2,7 +2,7 @@ import { ComentariosProfesional } from "@/components/resenas/comentarios-profesi
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
-import { Briefcase, Cake, Copy, Info, Instagram, KeyRound, Lock, MapPin, MessageCircle, RefreshCw, Star, UserCheck } from "lucide-react";
+import { Briefcase, Cake, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -469,35 +469,19 @@ export function PostulacionesPanel({
 }
 
 // Tarjeta con el código del negocio y, debajo, las solicitudes que llegaron con ese código.
-export function JoinCodeAndRequests({ onAccept, refreshKey }: { onAccept: (req: JoinRequest) => void; refreshKey: number }) {
+export function SolicitudesPendientes({ onAccept, refreshKey }: { onAccept: (req: JoinRequest) => void; refreshKey: number }) {
   const { businessId } = useAuth();
-  const [code, setCode] = React.useState<string>("");
   const [rows, setRows] = React.useState<JoinRequest[]>([]);
   const [busy, setBusy] = React.useState(false);
-  const [infoOpen, setInfoOpen] = React.useState(false);
 
   const load = React.useCallback(async () => {
     if (!businessId) return;
-    const [biz, reqs] = await Promise.all([
-      (supabase as any).from("businesses").select("join_code").eq("id", businessId).maybeSingle(),
-      (supabase as any).rpc("business_join_requests", { p_business: businessId }),
-    ]);
-    setCode(((biz.data as { join_code?: string } | null)?.join_code as string) ?? "");
+    const reqs = await (supabase as any).rpc("business_join_requests", { p_business: businessId });
     setRows((reqs.data as JoinRequest[] | null) ?? []);
   }, [businessId]);
   React.useEffect(() => {
     void load();
   }, [load, refreshKey]);
-
-  async function regenerate() {
-    if (!businessId) return;
-    if (!window.confirm("¿Generar un código nuevo? El código anterior deja de funcionar.")) return;
-    setBusy(true);
-    const { data, error } = await (supabase as any).rpc("regenerate_join_code", { p_business: businessId });
-    setBusy(false);
-    if (error) return toast.error("No se pudo generar el código");
-    setCode(data as string);
-  }
 
   async function reject(id: string) {
     setBusy(true);
@@ -510,54 +494,9 @@ export function JoinCodeAndRequests({ onAccept, refreshKey }: { onAccept: (req: 
   // Solo las que llegaron por el código (las que la persona inició).
   const pending = rows.filter((r) => r.status === "pending" && r.initiated_by === "professional");
 
+  if (pending.length === 0) return null;
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={cardStyle}>
-      <div className="flex items-center gap-3 text-lg font-semibold">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-400/25 text-violet-300">
-          <KeyRound className="h-5 w-5" />
-        </span>
-        <span className="flex-1">Código del negocio</span>
-        <button
-          type="button"
-          aria-label="Información sobre el código"
-          aria-expanded={infoOpen}
-          onClick={() => setInfoOpen((v) => !v)}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-violet-200 ring-1 ring-white/10"
-        >
-          <Info className="h-5 w-5" />
-        </button>
-      </div>
-      {infoOpen && (
-        <p className="mt-3 rounded-2xl bg-black/25 px-4 py-3 text-base text-white/75">
-          Pasale este código al profesional. Lo escribe en "Unirme" y su solicitud te llega acá para aceptarla o rechazarla.
-        </p>
-      )}
-      <div className="mt-3 flex items-center gap-2">
-        <div className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-center text-3xl font-bold tracking-[0.3em]">
-          {code || "······"}
-        </div>
-        <button
-          type="button"
-          aria-label="Copiar código"
-          onClick={() => {
-            void navigator.clipboard?.writeText(code);
-            toast.success("Código copiado");
-          }}
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-500/15 text-violet-200 ring-1 ring-violet-400/40"
-        >
-          <Copy className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Generar código nuevo"
-          onClick={() => void regenerate()}
-          disabled={busy}
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/5 text-white/70 ring-1 ring-white/10 disabled:opacity-50"
-        >
-          <RefreshCw className="h-5 w-5" />
-        </button>
-      </div>
-
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 pb-4" style={cardStyle}>
       {pending.length > 0 && (
         <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2 text-base font-semibold text-white/85">

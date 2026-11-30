@@ -7,16 +7,19 @@ import { ArrowLeft } from "lucide-react";
 export function StartShell({
   back,
   header,
+  solido,
   children,
 }: {
   back?: { to: "/" | "/empezar" | "/login"; label: string };
   // Reemplaza el encabezado de siempre (volver + logo).
   header?: React.ReactNode;
+  // Fondo liso, sin luces.
+  solido?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white">
-      <div className="pointer-events-none absolute inset-0">
+      <div className={solido ? "hidden" : "pointer-events-none absolute inset-0"}>
         <div
           className="absolute -top-[30%] -left-[18%] h-[780px] w-[780px] rounded-full opacity-35"
           style={{ background: "radial-gradient(circle, oklch(0.52 0.22 260 / 0.58), transparent 70%)" }}

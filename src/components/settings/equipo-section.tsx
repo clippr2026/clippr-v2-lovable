@@ -49,7 +49,7 @@ import {
 } from "@/lib/service-pricing";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import { AvatarCropper } from "@/components/settings/avatar-cropper";
-import { JoinCodeAndRequests, type JoinRequest } from "@/components/settings/join-requests";
+import { SolicitudesPendientes, type JoinRequest } from "@/components/settings/join-requests";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import {
   SectionCard,
@@ -3532,7 +3532,7 @@ export function EquipoSection() {
           clientes (barbero) con su acceso a Clippr; los administradores/recepcionistas sin
           perfil de barbero aparecen igual, y pueden activar "Atiendo clientes". */}
       <div className="-mt-3 space-y-3">
-        <JoinCodeAndRequests onAccept={(r) => void acceptJoinRequest(r)} refreshKey={joinRefresh} />
+        <SolicitudesPendientes onAccept={(r) => void acceptJoinRequest(r)} refreshKey={joinRefresh} />
         {businessId ? (
           <ListaInvitaciones
             businessId={businessId}

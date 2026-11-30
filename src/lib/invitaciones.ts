@@ -17,6 +17,13 @@ export const limpiarCodigo = (texto: string) => texto.toUpperCase().replace(/[^A
 
 export const mostrarCodigo = (codigo: string) => (codigo.length === 10 ? `${codigo.slice(0, 5)}-${codigo.slice(5)}` : codigo);
 
+/** Código dentro de lo que se escribió, pegó o escaneó (un enlace de invitación o el código suelto). */
+export function codigoDeTexto(texto: string): string | null {
+  const enlace = /unirme\?(?:[^\s#]*&)?c=([A-Za-z0-9-]+)/.exec(texto);
+  const codigo = limpiarCodigo(enlace ? enlace[1] : texto);
+  return codigo.length === 10 && (enlace || !/[:/.]/.test(texto)) ? codigo : null;
+}
+
 /** "29:05"; null cuando ya venció. */
 export function tiempoRestante(vence: string, ahora = Date.now()): string | null {
   const segundos = Math.ceil((new Date(vence).getTime() - ahora) / 1000);

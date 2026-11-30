@@ -6,7 +6,7 @@ import { StartShell } from "@/components/auth/start-shell";
 import { AccountButton } from "@/components/auth/account-button";
 import { ProfileWwwButton } from "@/components/auth/profile-www-button";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
-import { ProfessionalJoin } from "@/components/auth/professional-join";
+import { IngresarCodigo } from "@/components/equipo/ingresar-codigo";
 import { MisResenas } from "@/components/resenas/mis-resenas";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/bienvenida")({
 });
 
 // Pantalla de quien creó una cuenta de profesional o embajador y todavía no tiene negocio:
-// para el profesional, el dueño de la barbería lo suma al equipo con este mismo correo.
+// el profesional se suma a un negocio con una invitación (pestaña Unirme).
 function BienvenidaPage() {
   const { loading, session, businessId, user } = useAuth();
   const navigate = useNavigate();
@@ -35,6 +35,7 @@ function BienvenidaPage() {
 
   return (
     <StartShell
+      solido
       header={
         <div className="-mx-5 -mt-6 flex items-center justify-between gap-3 border-b border-white/10 bg-black/70 px-4 py-3 backdrop-blur">
           <Link to="/" aria-label="Inicio" className="flex shrink-0 items-center gap-2.5">
@@ -76,12 +77,12 @@ function BienvenidaPage() {
                   if (tab === "perfil" && id !== "perfil" && dirtyRef.current && !window.confirm("Tenés cambios sin guardar en tu perfil. Si cambiás de pestaña, se pierden. ¿Salir igual?")) return;
                   setTab(id);
                 }}
-                className={`glass flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-4 transition-all ${
-                  tab === id ? "bg-white/[0.04] shadow-[0_0_30px_-10px_var(--neon-blue)] ring-1 ring-primary/40" : "hover:bg-white/[0.04]"
+                className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border px-0.5 py-3.5 transition-colors ${
+                  tab === id ? "border-violet-400/50 bg-[#2a2145]" : "border-white/10 bg-[#121019]"
                 }`}
               >
                 <Icon className={`h-5 w-5 ${tab === id ? tint : "text-muted-foreground"}`} />
-                <span className={`max-w-full truncate text-[13px] font-medium ${tab === id ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
+                <span className={`max-w-full whitespace-nowrap text-xs font-semibold ${tab === id ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
               </button>
             ))}
           </div>
@@ -89,7 +90,7 @@ function BienvenidaPage() {
             {user && tab === "perfil" && (
               <ProfessionalProfileForm onDirtyChange={onDirty} userId={user.id} defaultName={(user.user_metadata as { full_name?: string } | undefined)?.full_name ?? ""} />
             )}
-            {tab === "unirme" && <ProfessionalJoin />}
+            {tab === "unirme" && <IngresarCodigo />}
             {tab === "resenas" && <MisResenas />}
             {tab === "bolsa" && <ProfessionalActividad />}
           </div>
