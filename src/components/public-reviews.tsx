@@ -301,6 +301,7 @@ export function ReviewsStrip({
   average,
   count,
   visibility = { negocio: true, profesionales: true },
+  emailOnly = false,
 }: {
   businessId: string;
   reviews: PublicReview[];
@@ -310,6 +311,8 @@ export function ReviewsStrip({
   average: number | null;
   count: number;
   visibility?: { negocio: boolean; profesionales: boolean };
+  /** Las reseñas entran solo por el enlace que llega por correo: no hay botón para dejarlas. */
+  emailOnly?: boolean;
 }) {
   const [allOpen, setAllOpen] = React.useState(false);
   const [leaveOpen, setLeaveOpen] = React.useState(false);
@@ -393,14 +396,18 @@ export function ReviewsStrip({
         </>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() => setLeaveOpen(true)}
-        className="mt-4 first:mt-0 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
-        style={publicButtonStyle(accent, buttonText)}
-      >
-        <MessageSquarePlus className="h-4 w-4" /> Dejar mi reseña
-      </button>
+      {emailOnly ? (
+        <p className="mt-4 first:mt-0 text-center text-xs text-white/55">¿Te atendiste acá? Después de tu turno te llega por correo un enlace para opinar.</p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setLeaveOpen(true)}
+          className="mt-4 first:mt-0 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
+          style={publicButtonStyle(accent, buttonText)}
+        >
+          <MessageSquarePlus className="h-4 w-4" /> Dejar mi reseña
+        </button>
+      )}
 
       {allOpen ? (
         <div className="fixed inset-0 z-[240] grid place-items-center bg-black/75 p-3 backdrop-blur-sm" onClick={() => setAllOpen(false)}>
@@ -428,6 +435,7 @@ export function ReviewsStrip({
                 <ReviewCard key={r.id} r={r} />
               ))}
             </div>
+            {emailOnly ? null : (
             <div className="border-t border-white/10 p-4">
               <button
                 type="button"
@@ -438,6 +446,7 @@ export function ReviewsStrip({
                 <MessageSquarePlus className="h-4 w-4" /> Dejar mi reseña
               </button>
             </div>
+            )}
           </div>
         </div>
       ) : null}

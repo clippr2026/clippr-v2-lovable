@@ -852,6 +852,11 @@ function PublicProfilePage() {
 
   // Reseñas publicadas y promedios reales (negocio y por profesional).
   const [reviews, setReviews] = React.useState<PublicReview[]>([]);
+  // Con el correo activado, las reseñas entran solo por ese enlace.
+  const [emailOnly, setEmailOnly] = React.useState(false);
+  React.useEffect(() => {
+    void (supabase as any).rpc("review_email_active").then(({ data }: { data: unknown }) => setEmailOnly(data === true));
+  }, []);
   // Qué reputación eligió mostrar el negocio (la base ya filtra los datos).
   const [reviewVisibility, setReviewVisibility] = React.useState({ negocio: true, profesionales: true });
   const [reviewStats, setReviewStats] = React.useState<{ avg: number | null; count: number; byPro: Record<string, { avg: number; count: number }> }>({
@@ -1485,6 +1490,7 @@ function PublicProfilePage() {
                 average={reviewStats.avg}
                 count={reviewStats.count}
                 visibility={reviewVisibility}
+                emailOnly={emailOnly}
               />
             </GlowCard>
           ) : null}

@@ -29,6 +29,7 @@ import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LandingDemoRouteImport } from './routes/landing-demo'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketingRouteImport } from './routes/marketing'
+import { Route as OpinarRouteImport } from './routes/opinar'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -149,6 +150,11 @@ const MarketingRoute = MarketingRouteImport.update({
   path: '/marketing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OpinarRoute = OpinarRouteImport.update({
+  id: '/opinar',
+  path: '/opinar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfessionalsRoute = ProfessionalsRouteImport.update({
   id: '/professionals',
   path: '/professionals',
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/opinar'
     | '/professionals'
     | '/reports'
     | '/reset-password'
@@ -425,6 +435,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/opinar'
     | '/professionals'
     | '/reports'
     | '/reset-password'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/opinar'
     | '/professionals'
     | '/reports'
     | '/reset-password'
@@ -506,6 +518,7 @@ export interface RootRouteChildren {
   LandingDemoRoute: typeof LandingDemoRoute
   LoginRoute: typeof LoginRoute
   MarketingRoute: typeof MarketingRoute
+  OpinarRoute: typeof OpinarRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -668,6 +681,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarketingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/opinar': {
+      id: '/opinar'
+      path: '/opinar'
+      fullPath: '/opinar'
+      preLoaderRoute: typeof OpinarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/professionals': {
       id: '/professionals'
       path: '/professionals'
@@ -819,6 +839,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandingDemoRoute: LandingDemoRoute,
   LoginRoute: LoginRoute,
   MarketingRoute: MarketingRoute,
+  OpinarRoute: OpinarRoute,
   ProfessionalsRoute: ProfessionalsRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,

@@ -10,6 +10,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2";
 import { corsHeaders } from "../_shared/cors.ts";
+import { enviarPedidosDeResena } from "../_shared/review-request.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -78,5 +79,16 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ ok: true, due: queue.length, sent, skipped, failed, expiredDeposits: expired?.length ?? 0 });
+  // Pedidos de reseña (apagados hasta activar review_email_config). Nunca frenan los recordatorios.
+  let reviews: Record<string, number> | null = null;
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  if (resendKey) {
+    try {
+      reviews = await enviarPedidosDeResena({ rpc: (fn, args) => supabase.rpc(fn, args), resendKey });
+    } catch (e) {
+      console.error("pedidos de reseña", (e as Error).message);
+    }
+  }
+
+  return json({ ok: true, due: queue.length, sent, skipped, failed, expiredDeposits: expired?.length ?? 0, reviews });
 });
