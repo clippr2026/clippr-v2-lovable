@@ -1917,7 +1917,7 @@ function PublicBookingPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-2xl px-4 py-6">
+      <section className={cn("mx-auto max-w-2xl px-4 py-6", step === "products" && "pb-36")}>
         {/* Resumen "Tu reserva": barra compacta arriba de todo el flujo (no
             más sidebar aparte al costado ni al final) — el cliente ve
             servicio/profesional/horario/total/duración mientras avanza,
@@ -1975,7 +1975,7 @@ function PublicBookingPage() {
             llegue a activarse — mismo bug/fix que en negocio/$slug.tsx. */}
         <div className="min-w-0 space-y-6">
           <Card className="booking-card booking-shell border-white/10 bg-white/[0.04] text-white shadow-xl">
-            <CardContent className={cn("p-5 sm:p-6", step === "professional" && "px-4 pb-4 pt-4")}>
+            <CardContent className={cn("p-5 sm:p-6", step === "professional" && "px-4 pb-4 pt-4", step === "products" && "px-3.5 pb-3.5")}>
               {step !== "done" ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -2623,7 +2623,7 @@ function PublicBookingPage() {
                         <div
                           key={product.id}
                           className={cn(
-                            "flex items-center gap-3 rounded-2xl border p-2.5 transition",
+                            "flex items-center gap-2.5 rounded-2xl border p-2 transition",
                             added ? "border-transparent bg-white/[0.06]" : "border-white/10 bg-white/[0.03]",
                           )}
                           style={added ? { boxShadow: `0 0 0 1.5px ${accent}` } : undefined}
@@ -2633,7 +2633,7 @@ function PublicBookingPage() {
                             src={product.image}
                             alt={product.name}
                             position={product.image_position}
-                            className="h-[72px] w-[72px] shrink-0 rounded-xl bg-white/[0.04]"
+                            className="h-16 w-16 shrink-0 rounded-xl bg-white/[0.04]"
                             fallback={<ShoppingBag className="h-6 w-6 text-white/30" />}
                           />
                           <div className="min-w-0 flex-1">
@@ -2641,7 +2641,7 @@ function PublicBookingPage() {
                             {product.description ? (
                               <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-white/55">{product.description}</p>
                             ) : null}
-                            <div className="mt-1 flex items-end justify-between gap-2">
+                            <div className="mt-0.5 flex items-end justify-between gap-2">
                               <div className="min-w-0 leading-tight">
                                 <p className="text-base font-bold text-white">{formatMoney(productFinalPrice(product))}</p>
                                 {pct > 0 ? (
@@ -2674,14 +2674,16 @@ function PublicBookingPage() {
                     })}
                   </div>
 
-                  {/* Botón fijo abajo mientras se recorre la lista. */}
+                  {/* Botón fijo abajo de la pantalla (fixed: acá "sticky" no funciona porque html y body recortan). */}
                   <div
-                    className="sticky bottom-0 z-20 -mx-5 -mb-5 mt-3 rounded-b-[2rem] px-5 pt-2.5 sm:-mx-6 sm:-mb-6 sm:px-6"
+                    className="fixed inset-x-0 bottom-0 z-30 border-t px-4 pt-2.5"
                     style={{
-                      background: isLight ? "#ffffff" : "#121017",
-                      paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))",
+                      background: isLight ? "#ffffff" : "#0f0d14",
+                      borderColor: isLight ? "rgba(15,23,42,0.10)" : "rgba(255,255,255,0.10)",
+                      paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
                     }}
                   >
+                    <div className="mx-auto max-w-2xl">
                     <p className="mb-2 text-center text-xs text-white/55">Agregar productos es opcional.</p>
                     <Button
                       onClick={() => setStep("details")}
@@ -2693,6 +2695,7 @@ function PublicBookingPage() {
                         : `Continuar con ${selectedProducts.length} ${selectedProducts.length === 1 ? "producto" : "productos"}`}
                       <ChevronRight className="ml-1.5 h-4 w-4" />
                     </Button>
+                    </div>
                   </div>
                 </div>
               ) : null}
