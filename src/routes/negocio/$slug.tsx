@@ -1399,6 +1399,7 @@ function PublicProfilePage() {
         effectRun={effectRun}
         fontFamily={pubFont?.family ?? null}
         years={statYearsExperience}
+        rating={{ average: reviewStats.avg, count: reviewStats.count }}
         bubble={profileNote ? <AnnouncementBubble>{profileNote}</AnnouncementBubble> : undefined}
       >
         {branches.length > 1 && (

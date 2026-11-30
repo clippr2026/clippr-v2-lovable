@@ -1,5 +1,6 @@
 import * as React from "react";
 import { accentFill, publicButtonStyle } from "@/lib/public-button";
+import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
 import { AlertCircle, Check, ChevronLeft, ChevronRight, Loader2, MessageSquarePlus, Star, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -311,7 +312,8 @@ export function ReviewsStrip({
         {count > 0 && average != null ? (
           <div className="flex items-center gap-1.5">
             <StarRow value={Math.round(average)} size={16} />
-            <span className="text-sm font-bold">{average.toFixed(1).replace(".", ",")}</span>
+            <span className="text-sm font-bold">{textoPromedio(average)}</span>
+            <span className="text-sm text-white/55">· {textoCantidad(count)}</span>
           </div>
         ) : null}
       </div>
