@@ -13,6 +13,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/use-auth";
+import { VolverAInvitacion } from "@/components/equipo/volver-a-invitacion";
 import { Toaster } from "@/components/ui/sonner";
 import { NeonSkinFlag } from "@/components/neon-skin-flag";
 import { ColorModeFlag } from "@/components/color-mode";
@@ -239,6 +240,7 @@ function RootComponent() {
       <AuthProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <NeonSkinFlag />
+        <VolverAInvitacion />
         <ColorModeFlag />
         <Outlet />
         <DialogosClippr />

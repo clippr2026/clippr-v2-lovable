@@ -4,7 +4,7 @@ import { Mail, Lock, Eye, EyeOff, LogIn, Calendar, Wallet, Users, Brain } from "
 import { useAuth } from "@/hooks/use-auth";
 import { ForgotPasswordModal } from "@/components/auth/forgot-password-modal";
 
-import { invitacionRecordada } from "@/lib/invitaciones";
+import { codigoDeCuenta, invitacionRecordada } from "@/lib/invitaciones";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
@@ -96,9 +96,8 @@ function LoginPage() {
     // Si venía de una invitación al equipo, vuelve a ella antes que nada.
     const invitacion = new URLSearchParams(window.location.search).get("volver");
     if (invitacion?.startsWith("/unirme?")) return void window.location.replace(invitacion);
-    // Quien se registró desde una invitación (por ejemplo, tras confirmar el correo) vuelve a ella.
-    const pendiente = !businessId ? invitacionRecordada() : null;
-    if (pendiente) return void window.location.replace(`/unirme?c=${pendiente}`);
+    // Con una invitación sin enviar, <VolverAInvitacion /> lleva de nuevo a ella.
+    if (!businessId && (codigoDeCuenta(user?.user_metadata) ?? invitacionRecordada())) return;
     // Profesional/embajador sin negocio todavía: pantalla de bienvenida en vez del panel.
     if (profile?.role === "plataforma") navigate({ to: "/clippr", replace: true });
     else if (!businessId && (tipo === "profesional" || tipo === "embajador")) navigate({ to: "/bienvenida", replace: true });

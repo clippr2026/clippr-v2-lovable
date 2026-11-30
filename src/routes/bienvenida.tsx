@@ -7,7 +7,6 @@ import { AccountButton } from "@/components/auth/account-button";
 import { ProfileWwwButton } from "@/components/auth/profile-www-button";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
 import { IngresarCodigo } from "@/components/equipo/ingresar-codigo";
-import { invitacionRecordada } from "@/lib/invitaciones";
 import { MisResenas } from "@/components/resenas/mis-resenas";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
 
@@ -27,10 +26,6 @@ function BienvenidaPage() {
     if (loading) return;
     if (!session) navigate({ to: "/login", replace: true });
     else if (businessId) navigate({ to: "/dashboard", replace: true });
-    else {
-      const pendiente = invitacionRecordada();
-      if (pendiente) window.location.replace(`/unirme?c=${pendiente}`);
-    }
   }, [loading, session, businessId, navigate]);
 
   const esEmbajador = tipo === "embajador";
