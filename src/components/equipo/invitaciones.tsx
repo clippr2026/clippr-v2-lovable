@@ -1,11 +1,11 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, Clock, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
+import { ChevronRight, Clock, ConciergeBell, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { matrizQr } from "@/lib/qr";
-import { NOMBRE_ROL, nombrePuesto, PUESTOS, type Puesto } from "@/lib/puestos";
+import { nombreAcceso, OPCIONES_INVITACION, type OpcionInvitacion, type Puesto } from "@/lib/puestos";
 import {
   enlaceInvitacion,
   errorInvitacion,
@@ -16,8 +16,8 @@ import {
 } from "@/lib/invitaciones";
 
 export type RolInvitable = "socio" | "admin_local" | "profesional";
-// Sin rol: primero se elige entre los tres.
-export type PedidoInvitacion = { rol?: RolInvitable | null; profesionalId?: string | null; nombre?: string | null; sucursal?: string | null };
+// Sin rol: se elige entre las opciones. Con rol (perfil ya cargado), el código se genera al abrir.
+export type PedidoInvitacion = { rol?: RolInvitable | null; puesto?: Puesto | null; profesionalId?: string | null; nombre?: string | null; sucursal?: string | null };
 
 type Fila = {
   id: string;
@@ -60,20 +60,12 @@ function Qr({ texto }: { texto: string }) {
   );
 }
 
-const ROLES = [
-  { id: "socio", detalle: "Acceso completo, excepto a la suscripción.", Icono: Handshake },
-  { id: "admin_local", detalle: "Gestiona el negocio según los permisos asignados.", Icono: ShieldCheck },
-  { id: "profesional", detalle: "Gestiona sus turnos, atenciones, comisiones y reseñas.", Icono: UserRound },
-] as const;
-
-const chip = (activo: boolean) =>
-  cn("cj-chip h-11 !px-4 !text-sm", activo && "ring-1 ring-violet-400/60");
+const ICONOS = { socio: Handshake, encargado: ShieldCheck, recepcionista: ConciergeBell, profesional: UserRound } as const;
 
 /** Ventana para crear una invitación y compartirla. */
 export function InvitarPersona({
   businessId,
   pedido,
-  permisos,
   permisosDe,
   yaCreada,
   onClose,
@@ -81,38 +73,34 @@ export function InvitarPersona({
 }: {
   businessId: string;
   pedido: PedidoInvitacion;
-  permisos: { key: string; label: string }[];
-  permisosDe: (rol: RolInvitable) => Record<string, boolean>;
+  permisosDe: (rol: RolInvitable | "recepcionista") => Record<string, boolean>;
   yaCreada?: Activa | null;
   onClose: () => void;
   onCambio: () => void;
 }) {
-  const [rol, setRol] = React.useState<RolInvitable | null>(pedido.rol ?? null);
-  const [puesto, setPuesto] = React.useState<Puesto | null>(pedido.rol === "profesional" ? "profesional" : null);
-  const [elegidos, setElegidos] = React.useState<Record<string, boolean>>(() => (pedido.rol ? permisosDe(pedido.rol) : {}));
+  type Acceso = { rol: RolInvitable; puesto: Puesto | null };
+  const inicial: Acceso | null = pedido.rol
+    ? { rol: pedido.rol, puesto: pedido.puesto ?? (pedido.rol === "profesional" ? "profesional" : null) }
+    : null;
+  const [acceso, setAcceso] = React.useState<Acceso | null>(inicial);
   const [activa, setActiva] = React.useState<Activa | null>(yaCreada ?? null);
   const [ocupado, setOcupado] = React.useState(false);
   useReloj(!!activa);
   const resta = activa ? tiempoRestante(activa.expires_at) : null;
   const enlace = activa ? enlaceInvitacion(window.location.origin, activa.code) : "";
 
-  function elegirRol(nuevo: RolInvitable) {
-    setRol(nuevo);
-    setPuesto(nuevo === "profesional" ? "profesional" : null);
-    setElegidos(permisosDe(nuevo));
-  }
-
-  async function generar() {
-    if (!rol) return;
+  async function generar(pedida: Acceso) {
+    setAcceso(pedida);
     setOcupado(true);
     if (activa) await rpc("cancel_team_invitation", { p_id: activa.id });
     const { data, error } = await rpc("create_team_invitation", {
       p_business: businessId,
-      p_role: rol,
-      p_job_title: puesto,
+      p_role: pedida.rol,
+      p_job_title: pedida.puesto,
       // La sucursal es la elegida en Inicio (o la del perfil que se invita): acá no se pregunta.
       p_branch: pedido.sucursal ?? null,
-      p_permissions: elegidos,
+      // Permisos habituales de ese acceso; después se ajustan desde la ficha de la persona.
+      p_permissions: permisosDe(pedida.puesto === "recepcionista" ? "recepcionista" : pedida.rol),
       p_professional: pedido.profesionalId ?? null,
     });
     setOcupado(false);
@@ -120,6 +108,14 @@ export function InvitarPersona({
     setActiva(data as Activa);
     onCambio();
   }
+
+  // Invitar a un perfil ya cargado no pregunta nada.
+  const pedidoAlAbrir = React.useRef(false);
+  React.useEffect(() => {
+    if (!inicial || yaCreada || pedidoAlAbrir.current) return;
+    pedidoAlAbrir.current = true;
+    void generar(inicial);
+  }, []);
 
   async function cancelar() {
     if (!activa) return;
@@ -177,7 +173,7 @@ export function InvitarPersona({
                 <p className="cj-texto py-4 text-base font-semibold">La invitación venció.</p>
               )}
               <div className="cj-linea mt-3 flex items-center justify-between gap-3 border-t pt-1">
-                <button type="button" disabled={ocupado} onClick={() => void generar()} className="cj-violeta h-11 text-sm font-semibold disabled:opacity-40">
+                <button type="button" disabled={ocupado} onClick={() => acceso && void generar(acceso)} className="cj-violeta h-11 text-sm font-semibold disabled:opacity-40">
                   Generar otro código
                 </button>
                 {resta ? (
@@ -187,57 +183,35 @@ export function InvitarPersona({
                 ) : null}
               </div>
             </div>
-          ) : !rol ? (
-            <>
-              <p className="cj-suave px-1 text-sm">Elegí el rol de la persona que querés incorporar.</p>
-              {ROLES.map(({ id, detalle, Icono }) => (
-                <button key={id} type="button" onClick={() => elegirRol(id)} className="cj-tarjeta flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99]">
-                  <span className="pr-campo grid h-12 w-12 shrink-0 place-items-center rounded-xl">
-                    <Icono className="cj-violeta h-6 w-6" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="cj-texto block text-base font-bold">{NOMBRE_ROL[id]}</span>
-                    <span className="cj-suave block text-sm">{detalle}</span>
-                  </span>
-                  <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
+          ) : inicial ? (
+            <div className="cj-tarjeta p-4 text-center">
+              {ocupado ? (
+                <p className="cj-suave py-6 text-base">Generando invitación…</p>
+              ) : (
+                <button type="button" onClick={() => void generar(inicial)} className="pr-guardar h-12 w-full rounded-full text-base font-bold">
+                  Generar invitación
                 </button>
-              ))}
-            </>
+              )}
+            </div>
           ) : (
             <>
-              {!pedido.profesionalId ? (
-                <div className="cj-tarjeta flex items-center justify-between gap-3 p-3.5">
-                  <div className="min-w-0">
-                    <div className="cj-suave text-sm">Rol de acceso</div>
-                    <div className="cj-texto text-base font-bold">{NOMBRE_ROL[rol]}</div>
-                  </div>
-                  <button type="button" onClick={() => setRol(null)} className="pr-opcion h-10 shrink-0 rounded-full px-4 text-sm font-semibold">Cambiar</button>
-                </div>
-              ) : null}
-              <div className="cj-tarjeta p-3.5">
-                <div className="cj-texto mb-2 text-base font-bold">Puesto de trabajo</div>
-                <div className="flex flex-wrap gap-2">
-                  {[{ id: null, nombre: "Sin asignar" }, ...PUESTOS].map((p) => (
-                    <button key={p.nombre} type="button" aria-pressed={puesto === p.id} onClick={() => setPuesto(p.id)} className={chip(puesto === p.id)}>{p.nombre}</button>
-                  ))}
-                </div>
-              </div>
-              {rol === "admin_local" ? (
-                <div className="cj-tarjeta p-3.5">
-                  <div className="cj-texto mb-2 text-base font-bold">Permisos</div>
-                  <div className="flex flex-wrap gap-2">
-                    {permisos.map((p) => (
-                      <button key={p.key} type="button" aria-pressed={!!elegidos[p.key]} onClick={() => setElegidos((e) => ({ ...e, [p.key]: !e[p.key] }))} className={cn(chip(!!elegidos[p.key]), "flex items-center gap-1.5")}>
-                        {elegidos[p.key] ? <Check className="h-4 w-4" /> : null}
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              <button type="button" disabled={ocupado} onClick={() => void generar()} className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50">
-                {ocupado ? "Generando…" : "Generar invitación"}
-              </button>
+              <p className="cj-suave px-1 text-sm">Elegí el tipo de persona que querés sumar.</p>
+              {OPCIONES_INVITACION.map((o: OpcionInvitacion) => {
+                const Icono = ICONOS[o.id];
+                const generando = ocupado && acceso?.rol === o.rol && acceso.puesto === o.puesto;
+                return (
+                  <button key={o.id} type="button" disabled={ocupado} onClick={() => void generar({ rol: o.rol, puesto: o.puesto })} className="cj-tarjeta flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99] disabled:opacity-60">
+                    <span className="pr-campo grid h-12 w-12 shrink-0 place-items-center rounded-xl">
+                      <Icono className="cj-violeta h-6 w-6" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="cj-texto block text-base font-bold">{o.nombre}</span>
+                      <span className="cj-suave block text-sm">{generando ? "Generando invitación…" : o.detalle}</span>
+                    </span>
+                    <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
+                  </button>
+                );
+              })}
             </>
           )}
         </div>
@@ -256,7 +230,7 @@ export function ListaInvitaciones({
 }: {
   businessId: string;
   version: number;
-  onVer: (fila: { id: string; code: string; expires_at: string; role: RolInvitable; professional_id: string | null }) => void;
+  onVer: (fila: { id: string; code: string; expires_at: string; role: RolInvitable; job_title: Puesto | null; professional_id: string | null }) => void;
   onIncorporado: () => void;
 }) {
   const [filas, setFilas] = React.useState<Fila[]>([]);
@@ -298,7 +272,7 @@ export function ListaInvitaciones({
     <div className="cj-tarjeta px-3.5 py-1">
       {[...enCurso, ...(verTodas ? anteriores : [])].map((f) => {
         const estado = estadoDe(f);
-        const detalle = [...new Set([NOMBRE_ROL[f.role], nombrePuesto(f.job_title as Puesto | null)])].filter(Boolean).join(" · ");
+        const detalle = nombreAcceso(f.role, f.job_title);
         return (
           <div key={f.id} className="cj-linea border-b py-3 last:border-b-0">
             <div className="flex items-start justify-between gap-3">
@@ -317,7 +291,7 @@ export function ListaInvitaciones({
                 </div>
               </div>
               {estado === "pending" && f.code ? (
-                <button type="button" onClick={() => onVer({ id: f.id, code: f.code!, expires_at: f.expires_at, role: f.role as RolInvitable, professional_id: f.professional_id })} className="pr-opcion h-10 shrink-0 rounded-full px-4 text-sm font-semibold">
+                <button type="button" onClick={() => onVer({ id: f.id, code: f.code!, expires_at: f.expires_at, role: f.role as RolInvitable, job_title: f.job_title as Puesto | null, professional_id: f.professional_id })} className="pr-opcion h-10 shrink-0 rounded-full px-4 text-sm font-semibold">
                   Ver QR
                 </button>
               ) : null}

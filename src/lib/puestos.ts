@@ -28,3 +28,20 @@ export const NOMBRE_ROL: Record<string, string> = {
   recepcionista: "Administrador",
   profesional: "Profesional",
 };
+
+/** Un solo nombre para mostrar: el puesto de quien administra (Encargado, Recepcionista) o el rol. */
+export function nombreAcceso(role: string | null | undefined, jobTitle?: string | null): string | null {
+  const puesto = puestoDe({ role, job_title: jobTitle });
+  if ((role === "admin_local" || role === "recepcionista") && puesto && puesto !== "profesional") return nombrePuesto(puesto);
+  return role ? (NOMBRE_ROL[role] ?? null) : null;
+}
+
+// Opciones de «Invitar al equipo»: cada una define de una vez el rol de acceso y el puesto.
+export const OPCIONES_INVITACION = [
+  { id: "socio", nombre: "Socio", rol: "socio", puesto: null, detalle: "Acceso completo, excepto suscripción." },
+  { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado", detalle: "Gestiona el negocio según los permisos asignados." },
+  { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista", detalle: "Gestiona agenda, clientes y caja según permisos." },
+  { id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional", detalle: "Gestiona sus turnos, atenciones, comisiones y reseñas." },
+] as const;
+
+export type OpcionInvitacion = (typeof OPCIONES_INVITACION)[number];

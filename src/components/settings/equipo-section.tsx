@@ -3539,7 +3539,7 @@ export function EquipoSection() {
             version={versionInvitaciones}
             onVer={(f) =>
               setInvitando({
-                pedido: { rol: f.role, profesionalId: f.professional_id, nombre: rows.find((e) => e.id === f.professional_id)?.full_name ?? null },
+                pedido: { rol: f.role, puesto: f.job_title, profesionalId: f.professional_id, nombre: rows.find((e) => e.id === f.professional_id)?.full_name ?? null },
                 creada: { id: f.id, code: f.code, expires_at: f.expires_at },
               })
             }
@@ -3594,7 +3594,6 @@ export function EquipoSection() {
           businessId={businessId}
           pedido={invitando.pedido}
           yaCreada={invitando.creada ?? null}
-          permisos={VISIBLE_MAIN_PERMISSION_ITEMS.map((i) => ({ key: i.key, label: i.label }))}
           permisosDe={(rol) => DEFAULT_ROLE_PERMISSIONS[rol]}
           onClose={() => setInvitando(null)}
           onCambio={() => setVersionInvitaciones((n) => n + 1)}

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { StartShell } from "@/components/auth/start-shell";
 import { botonPrincipal, botonSecundario, IngresarCodigo, tarjetaSolida } from "@/components/equipo/ingresar-codigo";
-import { NOMBRE_ROL, nombrePuesto, type Puesto } from "@/lib/puestos";
+import { nombreAcceso } from "@/lib/puestos";
 import { codigoDeCuenta, codigoDeTexto, debeAceptarSola, errorInvitacion, olvidarInvitacion, recordarInvitacion } from "@/lib/invitaciones";
 
 type Vista = {
@@ -200,14 +200,10 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     );
   }
 
-  const rolNombre = vista?.role ? NOMBRE_ROL[vista.role] : null;
-  const puestoNombre = nombrePuesto((vista?.job_title ?? null) as Puesto | null);
   const datos: [string, string | null | undefined][] = [
     // «Monserrat», no «Sucursal Monserrat»: la etiqueta ya dice Sucursal.
     ["Sucursal", vista?.branch_name?.replace(/^sucursal\s+/i, "")],
-    ...(!puestoNombre || puestoNombre === rolNombre
-      ? ([["Rol", rolNombre]] as [string, string | null][])
-      : ([["Rol de acceso", rolNombre], ["Puesto", puestoNombre]] as [string, string | null][])),
+    ["Rol", nombreAcceso(vista?.role, vista?.job_title)],
   ];
 
   return (
