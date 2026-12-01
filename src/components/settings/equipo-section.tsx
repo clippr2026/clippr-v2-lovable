@@ -2596,6 +2596,10 @@ export function EquipoSection() {
         commissions: employeeCommissionsMap[emp.id] ?? {},
         serviceOverrides: employeeServiceOverridesMap[emp.id] ?? {},
         branchId: emp.branch_id ?? null,
+        // El propietario tiene todo permitido: así queda guardado para el resto de las pantallas.
+        ...(accessByEmployeeId.get(emp.id)?.role === "admin_general"
+          ? { approvalEnabled: true, approvalMode: "auto" as const, canAddTurno: true, canCancelTurno: true, canEditSchedule: true, showWhatsapp: true }
+          : {}),
       });
       setDlgTab("perfil");
       // Pestaña "Acceso": precarga el registro vinculado si ya existe
@@ -4129,6 +4133,9 @@ export function EquipoSection() {
                     onChange={(v) => setForm({ ...form, isActive: v })}
                   />
 
+                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? (
+                    <p className="px-1 text-sm leading-snug text-muted-foreground">Como propietario tiene todo permitido.</p>
+                  ) : (
                   <ApprovalModeCard
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
@@ -4157,6 +4164,7 @@ export function EquipoSection() {
                       setForm({ ...form, showWhatsapp: v })
                     }
                   />
+                  )}
                   </div>
                   </DlgSection>
                 </div>

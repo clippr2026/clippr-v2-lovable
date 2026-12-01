@@ -384,10 +384,12 @@ function ProfessionalsPage() {
   // "disabled" acá representa "No cobra servicios" para este profesional
   // (nunca aparece el botón Cobrar/Enviar) — mismo criterio que antes tenía
   // el toggle global "Habilitar modo de aprobación" apagado.
-  const approvalModeEnabled = !!empId && employeeApprovalEnabledMap[empId] === true;
+  // El propietario en su propio panel tiene todo permitido: no depende de interruptores.
+  const propietario = isProfessionalAccess && (!profile?.role || profile.role === "owner" || profile.role === "admin_general");
+  const approvalModeEnabled = !!empId && (propietario || employeeApprovalEnabledMap[empId] === true);
   const approvalMode: "auto" | "manual" | "disabled" = !approvalModeEnabled
     ? "disabled"
-    : employeeApprovalModeMap[empId ?? ""] === "manual"
+    : !propietario && employeeApprovalModeMap[empId ?? ""] === "manual"
       ? "manual"
       : "auto";
   const active = useMemo(() => visibleProfessionals.find((p) => p.id === empId) ?? visibleProfessionals[0] ?? null, [visibleProfessionals, empId]);
@@ -652,7 +654,7 @@ function ProfessionalsPage() {
         <TurnosView
           businessId={businessId}
           empId={empId}
-          showWhatsapp={!!empId && employeeShowWhatsappMap[empId] === true}
+          showWhatsapp={!!empId && (propietario || employeeShowWhatsappMap[empId] === true)}
           fromDate={fromDate}
           toDate={fromDate}
           approvalMode={approvalMode}
