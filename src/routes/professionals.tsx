@@ -88,6 +88,7 @@ import { applyPromotionDiscount, resolvePromotionBadgeLabel, type EmployeeCommis
 import { cancelAppointment, type Appointment as AgendaAppointment } from "@/components/agenda/use-agenda-data";
 import { crearAccionesTurno } from "@/components/agenda/appointment-actions";
 import { AppointmentDetailDialog, BlockHoursDialog } from "@/routes/agenda";
+import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { useAgendaData } from "@/components/agenda/use-agenda-data";
 import { resolveDaySchedule } from "@/lib/availability";
 import { getPublicVisibility, normalizePublicBooleanMap } from "@/components/settings/shared";
@@ -234,6 +235,7 @@ function ProfessionalsPage() {
   const { data: professionals = [], isLoading } = useProfessionals(businessId, activeBranchId);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("turnos");
+  const perfilPropio = usePerfilPropio();
   const pestanaPedida = useRouterState({ select: (s) => (s.location.search as { tab?: string; resena?: string }) });
   useEffect(() => {
     if (pestanaPedida.tab === "resenas") setTab("resenas");
@@ -258,6 +260,7 @@ function ProfessionalsPage() {
   const hasOwnPanel = !!profileEmployeeId;
   const isProfessional = profile?.role === "profesional" || hasOwnPanel;
   const isProfessionalAccess = isProfessional && hasOwnPanel;
+  const conMiPerfil = perfilPropio && isProfessionalAccess;
 
   const ownProfessional = useMemo(() => {
     if (!isProfessionalAccess || !profileEmployeeId) return null;
@@ -588,7 +591,7 @@ function ProfessionalsPage() {
           abajo — a diferencia de un margin-top ahí, este padding no puede
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-3 pb-3">
+      <div className={cn("grid gap-1.5 sm:gap-3 pb-3", conMiPerfil ? "grid-cols-5" : "grid-cols-4")}>
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
@@ -609,12 +612,19 @@ function ProfessionalsPage() {
               )}
             >
               <Icon className={cn("h-5 w-5", isActive ? tint : "text-muted-foreground")} />
-              <span className={cn("max-w-full truncate text-xs font-medium sm:text-sm", isActive ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("max-w-full truncate font-medium sm:text-sm", conMiPerfil ? "text-[11px]" : "text-xs", isActive ? "text-foreground" : "text-muted-foreground")}>
                 {label}
               </span>
             </button>
           );
         })}
+        {/* Datos propios: abre «Mi perfil», igual que en la cuenta sin negocio. */}
+        {conMiPerfil ? (
+          <Link to="/mi-perfil" className="panel-tab glass rounded-2xl min-w-0 py-4 flex flex-col items-center gap-1.5 transition-all hover:bg-white/[0.04]">
+            <UserRound className="h-5 w-5 text-muted-foreground" />
+            <span className="max-w-full truncate text-[11px] font-medium text-muted-foreground sm:text-sm">Mi perfil</span>
+          </Link>
+        ) : null}
       </div>
 
       {/* Vista admin/dueño: jornada de hoy del barbero seleccionado, con

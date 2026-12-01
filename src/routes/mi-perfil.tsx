@@ -26,6 +26,13 @@ function MiPerfilPage() {
           <Link
             to={profile?.role === "profesional" ? "/professionals" : "/dashboard"}
             aria-label="Volver"
+            onClick={(e) => {
+              // Vuelve a la pantalla desde la que se abrió; si se entró directo, al panel.
+              if (window.history.length > 1) {
+                e.preventDefault();
+                window.history.back();
+              }
+            }}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.06]"
           >
             <ArrowLeft className="h-5 w-5" />
