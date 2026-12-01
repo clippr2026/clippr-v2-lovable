@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  UserRound,
   Check,
   Plus,
   Trash2,
@@ -189,6 +190,7 @@ type PendingProfessional = {
     canAddTurno?: boolean;
     canCancelTurno?: boolean;
     canEditSchedule?: boolean;
+    mostrarPerfil?: boolean;
     showWhatsapp?: boolean;
   };
   isNew: boolean;
@@ -274,6 +276,7 @@ type NewProForm = {
   canAddTurno: boolean;
   canCancelTurno: boolean;
   canEditSchedule: boolean;
+  mostrarPerfil: boolean;
   showWhatsapp: boolean;
   // Multi-sucursal (fundación) — null = "usar la sucursal activa" (ver
   // saveProfessional, solo importa para alta nueva; al editar un
@@ -326,6 +329,7 @@ const EMPTY_FORM: NewProForm = {
   canAddTurno: false,
   canCancelTurno: false,
   canEditSchedule: false,
+  mostrarPerfil: false,
   showWhatsapp: false,
   branchId: null,
 };
@@ -1206,6 +1210,7 @@ export function EquipoSection() {
     Record<string, boolean>
   >({});
   const [employeeCanEditScheduleMap, setEmployeeCanEditScheduleMap] = useState<Record<string, boolean>>({});
+  const [employeeMostrarPerfilMap, setEmployeeMostrarPerfilMap] = useState<Record<string, boolean>>({});
   const [employeeShowWhatsappMap, setEmployeeShowWhatsappMap] = useState<
     Record<string, boolean>
   >({});
@@ -1478,6 +1483,7 @@ export function EquipoSection() {
         ) as Record<string, boolean>;
         setEmployeeCanCancelTurnoMap(loadedCanCancelTurno);
         setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean> | undefined) ?? {});
+        setEmployeeMostrarPerfilMap((schedule._employeePerfilReserva as Record<string, boolean> | undefined) ?? {});
         setEmployeeShowWhatsappMap(
           (schedule._employeeShowWhatsapp && typeof schedule._employeeShowWhatsapp === "object"
             ? schedule._employeeShowWhatsapp
@@ -1552,6 +1558,8 @@ export function EquipoSection() {
             ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
           const existingCanEditSchedule = (existingSchedule
             ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
+          const existingMostrarPerfil = (existingSchedule
+            ._employeePerfilReserva ?? {}) as Record<string, boolean>;
           const existingShowWhatsapp = (existingSchedule
             ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
           const visibility = getPublicVisibility(existingSchedule);
@@ -1599,6 +1607,10 @@ export function EquipoSection() {
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
                   [inserted.id]: payload.canEditSchedule === true,
+                },
+                _employeePerfilReserva: {
+                  ...existingMostrarPerfil,
+                  [inserted.id]: payload.mostrarPerfil === true,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -1665,6 +1677,8 @@ export function EquipoSection() {
             ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
           const existingCanEditSchedule = (existingSchedule
             ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
+          const existingMostrarPerfil = (existingSchedule
+            ._employeePerfilReserva ?? {}) as Record<string, boolean>;
           const existingShowWhatsapp = (existingSchedule
             ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
           const visibility = getPublicVisibility(existingSchedule);
@@ -1712,6 +1726,10 @@ export function EquipoSection() {
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
                   [payload.id]: payload.canEditSchedule === true,
+                },
+                _employeePerfilReserva: {
+                  ...existingMostrarPerfil,
+                  [payload.id]: payload.mostrarPerfil === true,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -2071,6 +2089,8 @@ export function EquipoSection() {
           ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
         const existingCanEditSchedule = (existingSchedule
           ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
+        const existingMostrarPerfil = (existingSchedule
+          ._employeePerfilReserva ?? {}) as Record<string, boolean>;
         const existingShowWhatsapp = (existingSchedule
           ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
         const existingEmpScheds = (existingSchedule._employeeSchedules ??
@@ -2121,6 +2141,10 @@ export function EquipoSection() {
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
                   [editingEmp.id]: form.canEditSchedule,
+                },
+                _employeePerfilReserva: {
+                  ...existingMostrarPerfil,
+                  [editingEmp.id]: form.mostrarPerfil,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -2197,6 +2221,7 @@ export function EquipoSection() {
           [editingEmp.id]: form.canCancelTurno,
         }));
         setEmployeeCanEditScheduleMap((current) => ({ ...current, [editingEmp.id]: form.canEditSchedule }));
+        setEmployeeMostrarPerfilMap((current) => ({ ...current, [editingEmp.id]: form.mostrarPerfil }));
         setEmployeeShowWhatsappMap((current) => ({
           ...current,
           [editingEmp.id]: form.showWhatsapp,
@@ -2298,6 +2323,8 @@ export function EquipoSection() {
         ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
       const existingCanEditSchedule = (existingSchedule
         ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
+      const existingMostrarPerfil = (existingSchedule
+        ._employeePerfilReserva ?? {}) as Record<string, boolean>;
       const existingShowWhatsapp = (existingSchedule
         ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
       const existingEmpScheds = (existingSchedule._employeeSchedules ??
@@ -2343,6 +2370,10 @@ export function EquipoSection() {
               _employeeScheduleEdit: {
                 ...existingCanEditSchedule,
                 [newId]: form.canEditSchedule,
+              },
+              _employeePerfilReserva: {
+                ...existingMostrarPerfil,
+                [newId]: form.mostrarPerfil,
               },
               _employeeShowWhatsapp: {
                 ...existingShowWhatsapp,
@@ -2410,6 +2441,7 @@ export function EquipoSection() {
         [newId]: form.canCancelTurno,
       }));
       setEmployeeCanEditScheduleMap((current) => ({ ...current, [newId]: form.canEditSchedule }));
+      setEmployeeMostrarPerfilMap((current) => ({ ...current, [newId]: form.mostrarPerfil }));
       setEmployeeShowWhatsappMap((current) => ({
         ...current,
         [newId]: form.showWhatsapp,
@@ -2603,6 +2635,7 @@ export function EquipoSection() {
         canAddTurno: employeeCanAddTurnoMap[emp.id] === true,
         canCancelTurno: employeeCanCancelTurnoMap[emp.id] === true,
         canEditSchedule: employeeCanEditScheduleMap[emp.id] === true,
+        mostrarPerfil: employeeMostrarPerfilMap[emp.id] === true,
         showWhatsapp: employeeShowWhatsappMap[emp.id] === true,
         commissions: employeeCommissionsMap[emp.id] ?? {},
         serviceOverrides: employeeServiceOverridesMap[emp.id] ?? {},
@@ -2644,6 +2677,7 @@ export function EquipoSection() {
       employeeCanAddTurnoMap,
       employeeCanCancelTurnoMap,
       employeeCanEditScheduleMap,
+      employeeMostrarPerfilMap,
       employeeCommissionsMap,
       employeeServiceOverridesMap,
       accessByEmployeeId,
@@ -4156,6 +4190,14 @@ export function EquipoSection() {
                     title="Reservas en línea"
                     on={form.isActive}
                     onChange={(v) => setForm({ ...form, isActive: v })}
+                  />
+                  <PermissionToggleRow
+                    icon={UserRound}
+                    tone="sky"
+                    title="Mostrar Sobre mí y portafolio"
+                    description="En su perfil de la página de reservas: descripción, especialidades y fotos de trabajo."
+                    on={form.mostrarPerfil}
+                    onChange={(v) => setForm({ ...form, mostrarPerfil: v })}
                   />
 
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? (

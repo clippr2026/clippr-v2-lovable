@@ -154,7 +154,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
   const [workCropSrc, setWorkCropSrc] = React.useState<string | null>(null);
   // Foto que se está reemplazando (null: se agrega una nueva).
   const reemplazar = React.useRef<string | null>(null);
-  const perfilEnReserva = usePerfilEnReserva();
+  const { activo: perfilEnReserva, habilitado: seMuestra } = usePerfilEnReserva();
   const [uploading, setUploading] = React.useState(false);
   const [savedSnap, setSavedSnap] = React.useState<string | null>(null);
   const [reviews, setReviews] = React.useState<{ count: number; avg: number | null }>({ count: 0, avg: null });
@@ -433,7 +433,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
 
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
-        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">Esta descripción se mostrará en tu perfil laboral y en la página de reservas.</p> : null}
+        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
         <textarea
           value={bio}
           // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
@@ -528,7 +528,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
-        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">Estas fotos se mostrarán en tu perfil laboral y en la página de reservas.</p> : null}
+        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
         <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
             <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">
