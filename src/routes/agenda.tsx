@@ -1635,32 +1635,33 @@ function AgendaPage() {
             ocultan acá y reaparecen debajo, en su propio bloque. */}
         {/* Celular: encabezado simple. Botón «Hoy» a la izquierda, mes y año grandes (tocar abre el calendario),
             debajo el día con flechas para ir al anterior o al siguiente, y a la derecha el cambio de vista y el +. */}
-        <div className="encabezado-agenda mb-2 flex items-center gap-3 px-0.5 pt-1 sm:hidden">
+        {/* La fecha queda centrada en la pantalla: a la derecha hay un hueco igual al botón «Hoy». */}
+        <div className="encabezado-agenda mb-2.5 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 pt-1.5 sm:hidden">
           <button
             type="button"
             onClick={() => setCursor(startOfDay(new Date()))}
             disabled={isCursorToday}
-            className="boton-hoy grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/10 bg-[#15131f] text-[13px] font-bold text-white transition active:scale-95 disabled:text-white/45"
+            className="boton-hoy grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-[#15131f] text-xs font-bold text-white transition active:scale-95 disabled:text-white/45"
           >
             Hoy
           </button>
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-col items-center">
             <button
               type="button"
               onClick={(e) => openCalendar(e.currentTarget)}
               aria-label="Elegir fecha"
-              className="titulo-mes block max-w-full whitespace-nowrap text-left text-[min(21px,4.7vw)] font-extrabold leading-tight tracking-tight"
+              className="titulo-mes block max-w-full whitespace-nowrap text-center text-[min(24px,6vw)] font-extrabold leading-tight tracking-tight"
             >
               {cap(cursor.toLocaleDateString("es-AR", { month: "long", year: "numeric" }))}
             </button>
-            <div className="mt-0.5 flex items-center gap-1">
-              <button type="button" onClick={() => move(-1)} aria-label="Día anterior" className="-ml-1.5 grid h-7 w-7 place-items-center rounded-full text-white/55 active:bg-white/10">
+            <div className="mt-0.5 flex items-center justify-center gap-1.5">
+              <button type="button" onClick={() => move(-1)} aria-label="Día anterior" className="grid h-8 w-8 place-items-center rounded-full text-white/55 active:bg-white/10">
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="subtitulo-dia whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.08em]">
+              <span className="subtitulo-dia min-w-[8.5rem] whitespace-nowrap text-center text-[13px] font-bold uppercase tracking-[0.08em]">
                 {cap(cursor.toLocaleDateString("es-AR", { weekday: "long" }))} {cursor.getDate()}
               </span>
-              <button type="button" onClick={() => move(1)} aria-label="Día siguiente" className="grid h-7 w-7 place-items-center rounded-full text-white/55 active:bg-white/10">
+              <button type="button" onClick={() => move(1)} aria-label="Día siguiente" className="grid h-8 w-8 place-items-center rounded-full text-white/55 active:bg-white/10">
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
@@ -1888,7 +1889,7 @@ function AgendaPage() {
             (calendario ↔ lista). «Se fue un cliente» se registra tocando un horario de la grilla. En desktop esta fila no existe. */}
         {(() => {
           return (
-            <div className="encabezado-agenda relative z-[110] sm:hidden">
+            <div className="encabezado-agenda relative z-[110] px-2 sm:hidden">
               <div className="mb-2 flex items-center gap-1.5">
                 <button
                   type="button"
@@ -1934,7 +1935,7 @@ function AgendaPage() {
               {profFilterOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setProfFilterOpen(false)} />
-                  <div className="menu-estados absolute left-0 top-12 z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#15131f] p-1.5 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] animate-fade-up">
+                  <div className="menu-estados absolute left-2 top-12 z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#15131f] p-1.5 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] animate-fade-up">
                     <button
                       type="button"
                       onClick={() => {
