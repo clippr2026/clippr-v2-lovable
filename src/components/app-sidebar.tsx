@@ -21,6 +21,7 @@ import {
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
+import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
@@ -732,7 +733,8 @@ export function AppSidebar() {
             <div className="hidden lg:block">
               <BranchSelector />
             </div>
-            <PublicSiteMenu />
+            {/* El WWW de cada profesional es su perfil en la reserva; el del sitio es de quien administra. */}
+            {profile?.role === "profesional" && profile.employee_id ? <PerfilWwwMenu employeeId={profile.employee_id} /> : <PublicSiteMenu />}
             <CampanitaNotificaciones />
             <UserMenu />
           </div>

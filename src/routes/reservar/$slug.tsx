@@ -1233,6 +1233,12 @@ function PublicBookingPage() {
               setProfessionalLocked(true);
               professionalPreselectedRef.current = true;
             }
+            // ?perfil= (botón WWW de cada profesional): abre su perfil y desde ahí se eligen los servicios.
+            const perfilId = params.get("perfil");
+            if (perfilId && !serviceId && visibleEmployees.some((employee) => employee.id === perfilId)) {
+              setProOpenId(perfilId);
+              setStep("professional");
+            }
             // "Reservar" de un servicio puntual o "Elegir" un profesional
             // puntual (Servicios/Profesionales disponibles del perfil
             // público) no debe saltear el paso Promo si está habilitado — acá
@@ -1992,13 +1998,15 @@ function PublicBookingPage() {
                     <h2 className={cn("text-2xl font-semibold", step === "products" && "text-[21px] leading-tight sm:text-2xl")}>
                       {step === "services" && "Elegí tus servicios"}
                       {step === "promo" && "¿Tenés algún beneficio?"}
-                      {step === "professional" && "Elegí profesional"}
+                      {step === "professional" && (selectedServiceIds.length === 0 ? "Perfil profesional" : "Elegí profesional")}
                       {step === "datetime" && "Elegí día y horario"}
                       {step === "products" && "Completá tu experiencia"}
                       {step === "details" && "Tus datos"}
                     </h2>
                   </div>
-                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm text-white/60">{stepIndex}/{totalSteps}</div>
+                  {step === "professional" && selectedServiceIds.length === 0 ? null : (
+                    <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm text-white/60">{stepIndex}/{totalSteps}</div>
+                  )}
                 </div>
               ) : null}
 
@@ -2479,8 +2487,27 @@ function PublicBookingPage() {
                       buttonText={accentButtonText}
                       hasServices={selectedServices.length > 0}
                       formatMoney={formatMoney}
-                      onChoose={(id) => { setProOpenId(null); setSelectedEmployeeId(id); setSelectedSlot(null); setStep("datetime"); }}
-                      onAny={() => { setSelectedEmployeeId("any"); setSelectedSlot(null); setStep("datetime"); }}
+                      onChoose={(id) => {
+                        setProOpenId(null);
+                        setSelectedEmployeeId(id);
+                        setSelectedSlot(null);
+                        // Sin servicios todavía (se entró por su perfil): queda fijo y se eligen ahora.
+                        if (selectedServiceIds.length === 0) {
+                          setProfessionalLocked(true);
+                          professionalPreselectedRef.current = true;
+                          setStep("services");
+                        } else setStep("datetime");
+                      }}
+                      onAny={() => {
+                        setSelectedSlot(null);
+                        if (selectedServiceIds.length === 0) {
+                          setSelectedEmployeeId("");
+                          setStep("services");
+                        } else {
+                          setSelectedEmployeeId("any");
+                          setStep("datetime");
+                        }
+                      }}
                     />
                     {groupPick ? (
                       <Button

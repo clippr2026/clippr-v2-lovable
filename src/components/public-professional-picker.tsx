@@ -302,7 +302,7 @@ export function PublicProfessionalPicker({
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-bold uppercase tracking-wide transition hover:brightness-110"
               style={publicButtonStyle(accent, buttonText)}
             >
-              Elegir profesional <ArrowRight className="h-4 w-4" />
+              {hasServices ? "Elegir profesional" : "Elegir servicios"} <ArrowRight className="h-4 w-4" />
             </button>
           </div>
 
