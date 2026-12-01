@@ -591,7 +591,7 @@ function ProfessionalsPage() {
           abajo — a diferencia de un margin-top ahí, este padding no puede
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
-      <div className={cn("grid gap-1.5 sm:gap-3 pb-3", conMiPerfil ? "grid-cols-5" : "grid-cols-4")}>
+      <div className={cn("grid gap-1.5 sm:gap-3 pb-3", conMiPerfil ? "grid-cols-5 max-sm:gap-1" : "grid-cols-4")}>
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
@@ -612,7 +612,7 @@ function ProfessionalsPage() {
               )}
             >
               <Icon className={cn("h-5 w-5", isActive ? tint : "text-muted-foreground")} />
-              <span className={cn("max-w-full truncate font-medium sm:text-sm", conMiPerfil ? "text-[11px]" : "text-xs", isActive ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("max-w-full truncate font-medium sm:text-sm", conMiPerfil ? "text-[10px] tracking-tight" : "text-xs", isActive ? "text-foreground" : "text-muted-foreground")}>
                 {label}
               </span>
             </button>
@@ -622,7 +622,7 @@ function ProfessionalsPage() {
         {conMiPerfil ? (
           <Link to="/mi-perfil" className="panel-tab glass rounded-2xl min-w-0 py-4 flex flex-col items-center gap-1.5 transition-all hover:bg-white/[0.04]">
             <UserRound className="h-5 w-5 text-muted-foreground" />
-            <span className="max-w-full truncate text-[11px] font-medium text-muted-foreground sm:text-sm">Mi perfil</span>
+            <span className="max-w-full truncate text-[10px] font-medium tracking-tight text-muted-foreground sm:text-sm">Mi perfil</span>
           </Link>
         ) : null}
       </div>

@@ -701,7 +701,9 @@ export function AppSidebar() {
   // no tiene Inicio, se mantiene la completa (si no, se quedaría sin perfil ni cerrar sesión).
   const tieneInicio = navItems.some((i) => i.to === "/dashboard");
   const seccion = navItems.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
-  const compacta = tieneInicio && !!seccion && seccion.to !== "/dashboard";
+  // Mi Panel lleva la cabecera completa en todas las cuentas, tengan o no Inicio.
+  const miPanel = seccion?.to === "/professionals" && !!profile?.employee_id;
+  const compacta = tieneInicio && !!seccion && seccion.to !== "/dashboard" && !miPanel;
   return (
     <>
       <header
@@ -734,7 +736,7 @@ export function AppSidebar() {
               <BranchSelector />
             </div>
             {/* El WWW de cada profesional es su perfil en la reserva; el del sitio es de quien administra. */}
-            {profile?.role === "profesional" && profile.employee_id ? <PerfilWwwMenu employeeId={profile.employee_id} /> : <PublicSiteMenu />}
+            {profile?.employee_id && (profile.role === "profesional" || miPanel) ? <PerfilWwwMenu employeeId={profile.employee_id} /> : <PublicSiteMenu />}
             <CampanitaNotificaciones />
             <UserMenu />
           </div>
@@ -748,7 +750,7 @@ export function AppSidebar() {
           desaparezca. MobileSectionBanner suma esta altura a su propio
           offset para no superponerse (dos sticky con el mismo `top` se
           pisan, no se apilan solos). */}
-      {hasBranchBar && !compacta && (
+      {hasBranchBar && !compacta && !miPanel && (
         <div className="app-encabezado lg:hidden sticky top-12 z-30 flex h-12 items-center justify-center border-b border-white/[0.06] bg-black pb-1.5">
           <BranchSelector />
         </div>
