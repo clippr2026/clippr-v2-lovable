@@ -34,7 +34,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { NOMBRE_ROL, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
+import { NOMBRE_ROL, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { cn } from "@/lib/utils";
@@ -503,6 +503,7 @@ function ApprovalModeCard({
   onToggleCanEditSchedule,
   showWhatsapp,
   onToggleShowWhatsapp,
+  siemprePor,
 }: {
   enabled: boolean;
   mode: "auto" | "manual";
@@ -516,6 +517,8 @@ function ApprovalModeCard({
   onToggleCanEditSchedule: (v: boolean) => void;
   showWhatsapp: boolean;
   onToggleShowWhatsapp: (v: boolean) => void;
+  /** Rol de quien además administra: agenda y horario no dependen de estos interruptores. */
+  siemprePor?: string | null;
 }) {
   const [modeOpen, setModeOpen] = useState(false);
   const modeListRef = useRef<HTMLDivElement>(null);
@@ -525,27 +528,38 @@ function ApprovalModeCard({
   }, [modeOpen]);
   return (
     <div className="space-y-2">
-      <PermissionToggleRow
-        icon={CalendarPlus}
-        tone="sky"
-        title="Agregar turnos"
-        on={canAddTurno}
-        onChange={onToggleCanAddTurno}
-      />
-      <PermissionToggleRow
-        icon={Trash2}
-        tone="rose"
-        title="Cancelar turnos"
-        on={canCancelTurno}
-        onChange={onToggleCanCancelTurno}
-      />
-      <PermissionToggleRow
-        icon={CalendarDays}
-        tone="sky"
-        title="Cambiar su horario"
-        on={canEditSchedule}
-        onChange={onToggleCanEditSchedule}
-      />
+      {siemprePor ? (
+        <div className="rounded-2xl bg-black/30 px-3.5 py-3 ring-1 ring-white/10">
+          <div className="text-base font-semibold leading-tight">Turnos y horario: siempre permitido</div>
+          <div className="mt-1 text-sm leading-snug text-muted-foreground">
+            Por su acceso de {siemprePor} puede agregar y cancelar turnos y cambiar su horario.
+          </div>
+        </div>
+      ) : (
+        <>
+          <PermissionToggleRow
+            icon={CalendarPlus}
+            tone="sky"
+            title="Agregar turnos"
+            on={canAddTurno}
+            onChange={onToggleCanAddTurno}
+          />
+          <PermissionToggleRow
+            icon={Trash2}
+            tone="rose"
+            title="Cancelar turnos"
+            on={canCancelTurno}
+            onChange={onToggleCanCancelTurno}
+          />
+          <PermissionToggleRow
+            icon={CalendarDays}
+            tone="sky"
+            title="Cambiar su horario"
+            on={canEditSchedule}
+            onChange={onToggleCanEditSchedule}
+          />
+        </>
+      )}
       <PermissionToggleRow
         icon={MessageCircle}
         tone="emerald"
@@ -4134,6 +4148,10 @@ export function EquipoSection() {
                     onToggleCanEditSchedule={(v) =>
                       setForm({ ...form, canEditSchedule: v })
                     }
+                    siemprePor={(() => {
+                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+                      return acceso && acceso.role !== "profesional" ? (nombreAcceso(acceso.role, acceso.job_title) ?? ROLE_LABEL_BY_ID[acceso.role]) : null;
+                    })()}
                     showWhatsapp={form.showWhatsapp}
                     onToggleShowWhatsapp={(v) =>
                       setForm({ ...form, showWhatsapp: v })
