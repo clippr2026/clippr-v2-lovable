@@ -8,7 +8,7 @@ import { whatsappHref as armarWhatsappHref } from "@/lib/contacto-valido";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import {
   createFileRoute,
-  useNavigate } from "@tanstack/react-router"; import * as React from "react"; import { createPortal } from "react-dom"; import { supabase } from "@/integrations/supabase/client"; import { toast } from "sonner"; import { ClientesNoAtendidosButton } from "@/components/agenda/clientes-no-atendidos"; import { AgendaLista, TurnosDeEstado } from "@/components/agenda/agenda-lista"; import { AppShell } from "@/components/app-shell"; import {   ChevronLeft, Check, LayoutGrid, List, DoorOpen,
+  useNavigate } from "@tanstack/react-router"; import * as React from "react"; import { createPortal } from "react-dom"; import { supabase } from "@/integrations/supabase/client"; import { toast } from "sonner"; import { ClientesNoAtendidosButton } from "@/components/agenda/clientes-no-atendidos"; import { AgendaLista, TurnosDeEstado } from "@/components/agenda/agenda-lista"; import { AppShell } from "@/components/app-shell"; import { SelectorEstados } from "@/components/agenda/selector-estados"; import {   ChevronLeft, Check, LayoutGrid, List, DoorOpen,
   ChevronRight,
   Plus,
   Calendar as CalendarIcon,
@@ -404,8 +404,6 @@ function AgendaPage() {
   const [profFilterId, setProfFilterId] = React.useState<string | null>(null);
   // Estados que se ven en la grilla (celular, desde el desplegable «Todos»). null = todos.
   const [estadosVisibles, setEstadosVisibles] = React.useState<string[] | null>(null);
-  const [estadosMenuAbierto, setEstadosMenuAbierto] = React.useState(false);
-  const [estadosPos, setEstadosPos] = React.useState<{ top: number; right: number }>({ top: 0, right: 8 });
   // Clientes que se fueron sin atender en el día elegido (para «Se fueron» en estados y en la grilla).
   const [seFueronDia, setSeFueronDia] = React.useState<SeFueRegistro[]>([]);
   const [seFueronTick, setSeFueronTick] = React.useState(0);
@@ -1621,18 +1619,10 @@ function AgendaPage() {
     ],
   ];
   const total = opciones.slice(0, STATUS_FILTERS.length).reduce((t, o) => t + o[3], 0);
-  const elegido = estadosVisibles?.[0] ?? null;
-  const filtrando = elegido !== null;
-  const opcionElegida = opciones.find(([k]) => k === elegido);
-  const etiqueta = opcionElegida?.[1] ?? "Todos";
-  const nVisibles = opcionElegida?.[3] ?? total;
-  const colorElegido = opcionElegida?.[2] ?? "#94a3b8";
   const profElegido = profFilterId ? data.employees.find((e) => e.id === profFilterId) : null;
-  const abrirEstados = (boton: HTMLElement) => {
-    const r = boton.getBoundingClientRect();
-    setEstadosPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
-    setProfFilterOpen(false);
-    setEstadosMenuAbierto((v) => !v);
+  const elegirEstado = (k: string | null) => {
+    setEstadosVisibles(null);
+    setEstadoAbierto(k);
   };
 
   return (
@@ -1675,24 +1665,6 @@ function AgendaPage() {
               </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => cambiarVista(vistaAgenda === "lista" ? "calendario" : "lista")}
-            aria-label={vistaAgenda === "lista" ? "Ver calendario" : "Ver lista de turnos"}
-            title={vistaAgenda === "lista" ? "Ver calendario" : "Ver lista de turnos"}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-violet-300 active:bg-white/10"
-          >
-            {vistaAgenda === "lista" ? <LayoutGrid className="h-6 w-6" /> : <List className="h-6 w-6" />}
-          </button>
-          <button
-            ref={newBtnRefMobile}
-            type="button"
-            aria-label="Nuevo"
-            onClick={() => toggleNewMenu(newBtnRefMobile, false)}
-            className="boton-mas grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-500/20 text-violet-200 transition active:scale-95"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
         </div>
 
         <div
@@ -1833,20 +1805,10 @@ function AgendaPage() {
                 )}
               </div>
             )}
-            {/* Estados: un solo desplegable «Todos» (los contadores y «Se fueron» van adentro; tocar uno abre sus turnos). */}
-            <button
-              type="button"
-              onClick={(e) => abrirEstados(e.currentTarget)}
-              aria-expanded={estadosMenuAbierto}
-              data-activo={true}
-              className="filtro-estado inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-3 pr-2 text-xs font-semibold"
-              style={{ ["--c" as string]: "#94a3b8" } as React.CSSProperties}
-            >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "#94a3b8" }} />
-              <span>Todos</span>
-              <span className="filtro-numero tabular-nums">{total}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", estadosMenuAbierto && "rotate-180")} />
-            </button>
+            {/* Estados: el mismo filtro que en el celular (incluye «Se fueron»; tocar uno abre sus turnos). */}
+            <span className="hidden sm:inline-flex">
+              <SelectorEstados compacto opciones={opciones} total={total} elegido={estadoAbierto} onElegir={elegirEstado} />
+            </span>
           </div>
 
           <div className="hidden sm:block h-5 w-px bg-white/10 shrink-0" />
@@ -1926,18 +1888,17 @@ function AgendaPage() {
             (calendario ↔ lista). «Se fue un cliente» se registra tocando un horario de la grilla. En desktop esta fila no existe. */}
         {(() => {
           return (
-            <div className="relative z-[80] sm:hidden">
+            <div className="encabezado-agenda relative z-[110] sm:hidden">
               <div className="mb-2 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
-                    setEstadosMenuAbierto(false);
                     setProfFilterOpen((v) => !v);
                   }}
                   aria-label={profElegido ? `Profesional: ${profElegido.full_name}` : "Todos los profesionales"}
                   aria-expanded={profFilterOpen}
                   data-activo={profElegido ? true : undefined}
-                  className="filtro-estado inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full pl-2.5 pr-2 text-xs font-semibold"
+                  className="filtro-estado inline-flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full pl-3 pr-2 text-sm font-semibold"
                   style={{ ["--c" as string]: "#94a3b8" } as React.CSSProperties}
                 >
                   {profElegido?.avatar_url ? (
@@ -1947,28 +1908,33 @@ function AgendaPage() {
                   ) : (
                     <Users className="h-4 w-4" />
                   )}
-                  <span className="min-w-0 flex-1 truncate text-left">{profElegido ? profElegido.full_name : "Todos los profesionales"}</span>
+                  <span className="min-w-0 flex-1 truncate text-left">{profElegido ? profElegido.full_name : "Todos"}</span>
                   <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", profFilterOpen && "rotate-180")} />
                 </button>
-                <button
-                  type="button"
-                  onClick={(e) => abrirEstados(e.currentTarget)}
-                  aria-expanded={estadosMenuAbierto}
-                  data-activo={true}
-                  className="filtro-estado inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full pl-3 pr-2 text-xs font-semibold"
-                  style={{ ["--c" as string]: colorElegido } as React.CSSProperties}
-                >
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorElegido }} />
-                  <span className="min-w-0 truncate">{etiqueta}</span>
-                  <span className="filtro-numero tabular-nums">{nVisibles}</span>
-                  <span className="flex-1" />
-                  <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", estadosMenuAbierto && "rotate-180")} />
-                </button>
+              <button
+                type="button"
+                onClick={() => cambiarVista(vistaAgenda === "lista" ? "calendario" : "lista")}
+                aria-label={vistaAgenda === "lista" ? "Ver calendario" : "Ver lista de turnos"}
+                title={vistaAgenda === "lista" ? "Ver calendario" : "Ver lista de turnos"}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-violet-300 active:bg-white/10"
+              >
+                {vistaAgenda === "lista" ? <LayoutGrid className="h-6 w-6" /> : <List className="h-6 w-6" />}
+              </button>
+                <SelectorEstados opciones={opciones} total={total} elegido={estadoAbierto} onElegir={elegirEstado} onAbrir={() => setProfFilterOpen(false)} />
+              <button
+                ref={newBtnRefMobile}
+                type="button"
+                aria-label="Nuevo"
+                onClick={() => toggleNewMenu(newBtnRefMobile, false)}
+                className="boton-mas grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-500/20 text-violet-200 transition active:scale-95"
+              >
+                <Plus className="h-6 w-6" />
+              </button>
               </div>
               {profFilterOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setProfFilterOpen(false)} />
-                  <div className="menu-estados absolute left-0 top-9 z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#15131f] p-1.5 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] animate-fade-up">
+                  <div className="menu-estados absolute left-0 top-12 z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#15131f] p-1.5 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] animate-fade-up">
                     <button
                       type="button"
                       onClick={() => {
@@ -2239,44 +2205,6 @@ function AgendaPage() {
             </div>
           </MobileSafePortal>
         ) : null}
-
-        {/* Desplegable de «Todos» (lo abren el botón del celular y el de la web). */}
-              {estadosMenuAbierto && (
-                <MobileSafePortal>
-                  <div className="fixed inset-0 z-40" onClick={() => setEstadosMenuAbierto(false)} />
-                  <div style={{ top: estadosPos.top, right: estadosPos.right }} className="menu-estados fixed z-50 w-64 rounded-2xl border border-white/10 bg-[#15131f] p-1.5 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] animate-fade-up">
-                    <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Ver en la agenda</p>
-                    {(
-                      [["todos", "Todos", "#94a3b8", total] as [string, string, string, number], ...opciones]
-                    ).map(([k, label, color, n], i) => {
-                      const marcado = k === "todos" ? !filtrando : elegido === k;
-                      return (
-                        <React.Fragment key={k}>
-                          {i === 1 && <div className="my-1 h-px bg-white/10" />}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEstadosVisibles(null);
-                              setEstadosMenuAbierto(false);
-                              setEstadoAbierto(k === "todos" ? null : k);
-                            }}
-                            className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-white/[0.06]", marcado && "font-semibold")}
-                          >
-                            <span
-                              className="grid h-5 w-5 shrink-0 place-items-center rounded-full border"
-                              style={marcado ? { background: color, borderColor: color, color: "#0b0a14" } : { borderColor: "rgba(127,127,140,0.45)" }}
-                            >
-                              {marcado && <Check className="h-3.5 w-3.5" />}
-                            </span>
-                            <span className="flex-1">{label}</span>
-                            <span className="tabular-nums text-white/60">{n}</span>
-                          </button>
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                </MobileSafePortal>
-              )}
 
         {/* Turnos del estado elegido en «Todos», en una ventana encima de la Agenda. */}
         {estadoAbierto && (() => {

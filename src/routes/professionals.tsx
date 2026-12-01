@@ -1581,9 +1581,12 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   return (
     <div className="w-full space-y-2 animate-fade-up">
 
-      <AccionesAgenda vista={vistaAgenda} onVista={cambiarVista} acciones={accionesNuevas} />
-
-      <SelectorEstados opciones={opcionesEstado} elegido={estadoAbierto} onElegir={setEstadoAbierto} />
+      <AccionesAgenda
+        filtro={<SelectorEstados opciones={opcionesEstado} elegido={estadoAbierto} onElegir={setEstadoAbierto} />}
+        vista={vistaAgenda}
+        onVista={cambiarVista}
+        acciones={accionesNuevas}
+      />
 
       {jornada}
 

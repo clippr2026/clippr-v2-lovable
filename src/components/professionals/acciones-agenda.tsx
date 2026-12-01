@@ -8,13 +8,25 @@ const MENU =
 const FILA = "flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition hover:bg-white/[0.06]";
 
 /** Cabecera de Mi Agenda: el mismo botón de lista/calendario y el mismo «+» que Agenda. */
-export function AccionesAgenda({ vista, onVista, acciones }: { vista: "calendario" | "lista"; onVista: (v: "calendario" | "lista") => void; acciones: AccionAgenda[] }) {
+export function AccionesAgenda({
+  filtro,
+  vista,
+  onVista,
+  acciones,
+}: {
+  /** Filtro de estados: va a la izquierda del icono de lista. */
+  filtro?: React.ReactNode;
+  vista: "calendario" | "lista";
+  onVista: (v: "calendario" | "lista") => void;
+  acciones: AccionAgenda[];
+}) {
   const [abierto, setAbierto] = React.useState(false);
   const rotulo = vista === "lista" ? "Ver calendario" : "Ver lista de turnos";
   return (
     <div className="relative z-30 flex items-center justify-between gap-3">
       <h2 className="font-display text-[22px] font-extrabold leading-tight tracking-tight">Mi Agenda</h2>
       <div className="flex items-center gap-1.5">
+        {filtro}
         <button
           type="button"
           onClick={() => onVista(vista === "lista" ? "calendario" : "lista")}

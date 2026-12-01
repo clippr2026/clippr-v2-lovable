@@ -1,32 +1,52 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Estado: [id, nombre, color, cantidad]. */
 export type OpcionEstado = [string, string, string, number];
 
-/** Desplegable «Todos» de la Agenda: contadores por estado; elegir uno abre sus turnos. */
-export function SelectorEstados({ opciones, onElegir, elegido }: { opciones: OpcionEstado[]; onElegir: (id: string | null) => void; elegido: string | null }) {
+/** Filtro de estados de la Agenda y de Mi Agenda: botón compacto con contador; elegir un estado abre sus turnos. */
+export function SelectorEstados({
+  opciones,
+  onElegir,
+  elegido,
+  total: totalFijo,
+  onAbrir,
+  compacto = false,
+}: {
+  opciones: OpcionEstado[];
+  onElegir: (id: string | null) => void;
+  elegido: string | null;
+  /** Turnos del día, si no es la suma de todas las opciones. */
+  total?: number;
+  /** Para cerrar otros desplegables al abrir este. */
+  onAbrir?: () => void;
+  /** Escritorio: más bajo. */
+  compacto?: boolean;
+}) {
   const [posicion, setPosicion] = React.useState<{ top: number; right: number } | null>(null);
-  const total = opciones.reduce((t, o) => t + o[3], 0);
+  const total = totalFijo ?? opciones.reduce((t, o) => t + o[3], 0);
+  const actual = opciones.find((o) => o[0] === elegido);
+  const color = actual?.[2] ?? "#a78bfa";
   return (
     <>
       <button
         type="button"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setPosicion(posicion ? null : { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
+          // El menú (256 px) queda alineado al botón sin salirse de la pantalla.
+          setPosicion(posicion ? null : { top: r.bottom + 6, right: Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - 264)) });
+          onAbrir?.();
         }}
         aria-expanded={!!posicion}
-        data-activo={true}
-        className="filtro-estado inline-flex h-8 w-full min-w-0 items-center gap-1.5 rounded-full pl-3 pr-2 text-xs font-semibold sm:w-60"
-        style={{ ["--c" as string]: "#94a3b8" } as React.CSSProperties}
+        aria-label={`Filtrar por estado: ${actual?.[1] ?? "Todos"} (${actual?.[3] ?? total})`}
+        data-activo={actual ? true : undefined}
+        className={cn("filtro-estado inline-flex shrink-0 items-center gap-1.5 rounded-full pl-3 pr-2 font-semibold", compacto ? "h-8 text-xs" : "h-11 text-sm")}
+        style={{ ["--c" as string]: color } as React.CSSProperties}
       >
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "#94a3b8" }} />
-        <span className="min-w-0 truncate">Todos</span>
-        <span className="filtro-numero tabular-nums">{total}</span>
-        <span className="flex-1" />
+        <Filter className="h-4 w-4 shrink-0" style={{ color }} />
+        <span className="filtro-numero tabular-nums">{actual?.[3] ?? total}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", posicion && "rotate-180")} />
       </button>
       {posicion && typeof document !== "undefined"
