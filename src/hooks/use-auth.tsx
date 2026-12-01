@@ -2,6 +2,7 @@ import * as React from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase, type Profile } from "@/integrations/supabase/client";
 import { puestoDe, type Puesto } from "@/lib/puestos";
+import { perfilVinculado } from "@/lib/perfil-vinculado";
 
 
 export type PermKey =
@@ -347,14 +348,7 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
     role: teamMember?.role || profile?.role || (meta.role as string | undefined) || "owner",
     email,
     business_id: bizId,
-    // Para un miembro del equipo, el vínculo con su perfil de barbero sale de su acceso
-    // (team_members.professional_id). El dato de la tabla de perfiles solo se usa como respaldo
-    // para accesos de barbero antiguos y para el dueño sin fila de equipo: en un administrador
-    // puede quedar un valor viejo después de apagar "Atiendo clientes".
-    employee_id: teamMember
-      ? // Un acceso retirado no queda atado a ningún perfil del negocio.
-        (memberActive ? (teamMember.professional_id ?? (teamMember.role === "profesional" ? (profile?.employee_id ?? null) : null)) : null)
-      : (profile?.employee_id ?? null),
+    employee_id: perfilVinculado(teamMember, memberActive, !!ownedBizId, profile?.employee_id ?? null),
   };
 
   // Permisos reales del usuario: si es team_member, salen de su fila.
