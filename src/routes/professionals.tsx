@@ -84,6 +84,7 @@ import { HistorialTabs } from "@/components/professionals/historial-tabs";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { SlotScaleSelect, readStoredSlotMinutes, SLOT_STORAGE_KEY, type SlotMinutes } from "@/components/agenda/slot-scale-select";
 import { HorarioEspecialPanel } from "@/components/professionals/horario-especial-panel";
+import { BloqueoDialog } from "@/components/professionals/bloqueo-dialog";
 import { applyPromotionDiscount, resolvePromotionBadgeLabel, type EmployeeCommissionMap, type Promotion } from "@/lib/service-pricing";
 import { cancelAppointment, type Appointment as AgendaAppointment } from "@/components/agenda/use-agenda-data";
 import { crearAccionesTurno } from "@/components/agenda/appointment-actions";
@@ -1185,6 +1186,7 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
   // Cancelar turno con motivo obligatorio — mismo criterio que Agenda
   // (agenda.tsx): un solo toque nunca cancela, el motivo es la confirmación.
   const [cancelingTurno, setCancelingTurno] = useState<import("@/hooks/use-professionals-data").ProfTurno | null>(null);
+  const [bloqueo, setBloqueo] = useState<{ id: string; horario: string; motivo: string | null } | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelingBusy, setCancelingBusy] = useState(false);
   const [walkInChargeOpen, setWalkInChargeOpen] = useState(false);
@@ -1789,21 +1791,29 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
               const depositPaid = t.deposit_status === "paid" && (t.status === "pending" || t.status === "confirmed");
               const depositPending = t.deposit_status === "pending" && (t.status === "pending" || t.status === "confirmed");
 
-              // Horario bloqueado: solo se muestra (rayado, con el motivo); no abre el detalle de un turno.
+              // Horario bloqueado (rayado, con el motivo): al tocarlo se abre su ventana para liberarlo.
               if (t.status === "blocked") {
                 const motivo = /^\s*Horario bloqueado:\s*(.+)/i.exec(t.notes ?? "")?.[1]?.trim();
                 const estilo = estiloEstado(AGENDA_META.blocked.dot, AGENDA_META.blocked.border);
                 return (
                   <div
                     key={t.id}
-                    className="absolute left-[60px] sm:left-[104px] right-3 z-[2] overflow-hidden rounded-[6px] px-2 py-0.5"
+                    role="button"
+                    tabIndex={0}
+                    className="absolute left-[60px] sm:left-[104px] right-3 z-[2] cursor-pointer overflow-hidden rounded-[6px] px-2 py-0.5"
                     style={{
                       top: TIMELINE_TOP_OFFSET + getBlockTop(t.starts_at) + 6,
                       height,
                       ...estilo,
                       background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 8px, transparent 8px, transparent 16px), ${estilo.background}`,
                     }}
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setBloqueo({ id: t.id, horario: `${startLabel} a ${endLabel}`, motivo: motivo ?? null });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") setBloqueo({ id: t.id, horario: `${startLabel} a ${endLabel}`, motivo: motivo ?? null });
+                    }}
                   >
                     <div className="text-[11px] font-semibold tabular-nums leading-none">{startLabel} • {endLabel}</div>
                     <div className="mt-px truncate text-[15px] font-bold leading-tight" style={{ color: TURNO_NAME_COLOR }}>
@@ -2121,6 +2131,23 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
           </AgendaCenteredModal>
         );
       })()}
+
+      {bloqueo ? (
+        <BloqueoDialog
+          horario={bloqueo.horario}
+          motivo={bloqueo.motivo}
+          puedeLiberar={!!canEditOwnSchedule}
+          onClose={() => setBloqueo(null)}
+          onLiberar={async () => {
+            const { data, error } = await supabase.from("appointments").delete().eq("id", bloqueo.id).eq("status", "blocked").select("id");
+            if (error || !data?.length) return void toast.error("No se pudo liberar el horario. Probá de nuevo.");
+            toast.success("Horario liberado");
+            setBloqueo(null);
+            agendaData.refresh();
+            refetch();
+          }}
+        />
+      ) : null}
 
       {cancelingTurno && typeof document !== "undefined" && createPortal(
         <div
