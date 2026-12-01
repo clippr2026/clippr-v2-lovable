@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
 import { estadoStock, textoStock } from "@/lib/estado-stock";
+import { AvatarCropper } from "@/components/settings/avatar-cropper";
 import { MAX_DESCRIPCION_PRODUCTO, MAX_DESTACADOS } from "@/lib/productos-recomendados";
 import {
   Upload,
@@ -531,13 +532,47 @@ function ImagenCampo({
   onPosition: (pos: string) => void;
 }) {
   const pill = "pr-opcion inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:opacity-50";
+  // Foto abierta en el recorte (recién elegida o la que ya estaba) antes de subirla.
+  const [recorte, setRecorte] = useState<string | null>(null);
+  const elegir = (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return void toast.error("Subí una imagen JPG, PNG o WEBP");
+    setRecorte(URL.createObjectURL(file));
+  };
+  const cerrarRecorte = () => {
+    if (recorte?.startsWith("blob:")) URL.revokeObjectURL(recorte);
+    setRecorte(null);
+  };
   return (
     <>
+      {recorte ? (
+        <AvatarCropper
+          src={recorte}
+          shape="square"
+          size={768}
+          quality={0.82}
+          titulo="Ajustá la imagen"
+          onCancel={cerrarRecorte}
+          onDone={(file) => {
+            cerrarRecorte();
+            onFile(file);
+          }}
+        />
+      ) : null}
       {image ? (
         <div className="space-y-3">
           <DraggableImageCrop src={image} alt={alt} value={position} onChange={onPosition} hideHint className="mx-auto max-w-[150px]" />
           <div className="flex flex-wrap items-center gap-2">
-            <ElegirImagen disabled={uploading} onFile={onFile} className={pill}>
+            <button
+              type="button"
+              disabled={uploading}
+              // El parámetro evita reusar una copia en caché que no permite recortar.
+              onClick={() => setRecorte(image.startsWith("http") ? `${image}${image.includes("?") ? "&" : "?"}recorte=1` : image)}
+              className={pill}
+            >
+              Ajustar
+            </button>
+            <ElegirImagen disabled={uploading} onFile={elegir} className={pill}>
               {uploading ? "Subiendo…" : "Cambiar"}
             </ElegirImagen>
             <button type="button" onClick={onRemove} disabled={uploading} className={cn(pill, "cj-rojo")}>
@@ -548,7 +583,7 @@ function ImagenCampo({
       ) : (
         <ElegirImagen
           disabled={uploading}
-          onFile={onFile}
+          onFile={elegir}
           className="pr-agregar flex h-14 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-50"
         >
           {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
