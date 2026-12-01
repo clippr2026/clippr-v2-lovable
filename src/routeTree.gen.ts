@@ -29,6 +29,7 @@ import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LandingDemoRouteImport } from './routes/landing-demo'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketingRouteImport } from './routes/marketing'
+import { Route as MiPerfilRouteImport } from './routes/mi-perfil'
 import { Route as OpinarRouteImport } from './routes/opinar'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -149,6 +150,11 @@ const LoginRoute = LoginRouteImport.update({
 const MarketingRoute = MarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MiPerfilRoute = MiPerfilRouteImport.update({
+  id: '/mi-perfil',
+  path: '/mi-perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpinarRoute = OpinarRouteImport.update({
@@ -274,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
@@ -359,6 +367,7 @@ export interface FileRoutesById {
   '/landing-demo': typeof LandingDemoRoute
   '/login': typeof LoginRoute
   '/marketing': typeof MarketingRoute
+  '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
   '/professionals': typeof ProfessionalsRoute
   '/reports': typeof ReportsRoute
@@ -403,6 +412,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/mi-perfil'
     | '/opinar'
     | '/professionals'
     | '/reports'
@@ -445,6 +455,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/mi-perfil'
     | '/opinar'
     | '/professionals'
     | '/reports'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/landing-demo'
     | '/login'
     | '/marketing'
+    | '/mi-perfil'
     | '/opinar'
     | '/professionals'
     | '/reports'
@@ -530,6 +542,7 @@ export interface RootRouteChildren {
   LandingDemoRoute: typeof LandingDemoRoute
   LoginRoute: typeof LoginRoute
   MarketingRoute: typeof MarketingRoute
+  MiPerfilRoute: typeof MiPerfilRoute
   OpinarRoute: typeof OpinarRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
   ReportsRoute: typeof ReportsRoute
@@ -692,6 +705,13 @@ declare module '@tanstack/react-router' {
       path: '/marketing'
       fullPath: '/marketing'
       preLoaderRoute: typeof MarketingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mi-perfil': {
+      id: '/mi-perfil'
+      path: '/mi-perfil'
+      fullPath: '/mi-perfil'
+      preLoaderRoute: typeof MiPerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/opinar': {
@@ -859,6 +879,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandingDemoRoute: LandingDemoRoute,
   LoginRoute: LoginRoute,
   MarketingRoute: MarketingRoute,
+  MiPerfilRoute: MiPerfilRoute,
   OpinarRoute: OpinarRoute,
   ProfessionalsRoute: ProfessionalsRoute,
   ReportsRoute: ReportsRoute,

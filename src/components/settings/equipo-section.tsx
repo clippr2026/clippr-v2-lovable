@@ -37,6 +37,7 @@ import {
 import { NOMBRE_ROL, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
+import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -1154,6 +1155,7 @@ export function EquipoSection() {
   // único lugar que decide "este profesional ya tiene acceso". Usado tanto
   // para filtrar el dropdown de "Nuevo acceso" como para la pestaña "Acceso"
   // del modal de profesional, así ambos lados quedan siempre de acuerdo.
+  const perfilPropio = usePerfilPropio();
   const accessByEmployeeId = useMemo(() => {
     const map = new Map<string, AccessUser>();
     accessUsers.forEach((user) => {
@@ -1262,6 +1264,10 @@ export function EquipoSection() {
   const [checkingRemove, setCheckingRemove] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<EmployeeRow | null>(null);
+  // Con cuenta propia (activa, o la persona dueña), sus datos personales los edita desde «Mi perfil».
+  const accesoEditado = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+  const perfilDeSuCuenta =
+    perfilPropio && !!accesoEditado?.auth_user_id && (accesoEditado.status === "active" || accesoEditado.role === "admin_general");
   const [form, setForm] = useState<NewProForm>(EMPTY_FORM);
   const [dlgTab, setDlgTab] = useState<
     "perfil" | "horarios" | "comisiones" | "acceso"
@@ -2019,14 +2025,19 @@ export function EquipoSection() {
         const { error: empUpdateError } = await supabase
           .from("employees")
           .update({
-            full_name: name,
             is_active: form.isActive,
             commission_pct: commission,
             commission_enabled: form.commissionsEnabled,
-            avatar_url: form.avatarUrl || null,
-            birth_date: form.birthDate || null,
-            nationality: form.nationality.trim() || null,
-            experience_since: form.experienceSince || null,
+            // Con cuenta propia, los datos personales no se pisan desde acá: salen de «Mi perfil».
+            ...(perfilDeSuCuenta
+              ? {}
+              : {
+                  full_name: name,
+                  avatar_url: form.avatarUrl || null,
+                  birth_date: form.birthDate || null,
+                  nationality: form.nationality.trim() || null,
+                  experience_since: form.experienceSince || null,
+                }),
             branch_id: form.branchId ?? null,
           })
           .eq("id", editingEmp.id);
@@ -3997,131 +4008,145 @@ export function EquipoSection() {
             <div ref={proModalScrollRef} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 space-y-4">
               {dlgTab === "perfil" && (
                 <div className="space-y-4">
-                  <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
-                  <div className="flex items-center gap-3">
-                    <label className="group relative h-14 w-14 shrink-0 cursor-pointer rounded-full">
-                      <div className="h-14 w-14 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-red-400 to-rose-500 text-white font-semibold text-lg ring-1 ring-white/10">
-                        {form.avatarUrl ? (
-                          <img
-                            src={form.avatarUrl}
-                            alt={form.fullName || "Profesional"}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          (form.fullName[0] || "A").toUpperCase()
+                  {perfilDeSuCuenta ? (
+                    <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-lg font-semibold ring-1 ring-white/10">
+                          {form.avatarUrl ? <img src={form.avatarUrl} alt="" className="h-full w-full object-cover" /> : (form.fullName[0] || "A").toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-lg font-semibold">{form.fullName}</div>
+                          <div className="text-sm leading-snug text-muted-foreground">Sus datos y su foto los edita cada persona desde «Mi perfil».</div>
+                        </div>
+                      </div>
+                    </DlgSection>
+                  ) : (
+                    <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
+                    <div className="flex items-center gap-3">
+                      <label className="group relative h-14 w-14 shrink-0 cursor-pointer rounded-full">
+                        <div className="h-14 w-14 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-red-400 to-rose-500 text-white font-semibold text-lg ring-1 ring-white/10">
+                          {form.avatarUrl ? (
+                            <img
+                              src={form.avatarUrl}
+                              alt={form.fullName || "Profesional"}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            (form.fullName[0] || "A").toUpperCase()
+                          )}
+                        </div>
+                        <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-background ring-2 ring-background shadow-md transition group-hover:brightness-110">
+                          <Camera className="h-3 w-3" />
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) setCropSrc(URL.createObjectURL(file));
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      <div className="flex-1 min-w-0">
+                        {!form.avatarUrl && <div className="text-sm font-semibold">Agregar foto</div>}
+                        {form.avatarUrl && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void openCropper(form.avatarUrl)}
+                              className="h-10 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40"
+                            >
+                              Mover foto
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setForm({ ...form, avatarUrl: "" })}
+                              className="h-10 rounded-full px-3 text-sm font-semibold text-red-300"
+                            >
+                              Quitar
+                            </button>
+                          </div>
                         )}
                       </div>
-                      <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-background ring-2 ring-background shadow-md transition group-hover:brightness-110">
-                        <Camera className="h-3 w-3" />
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) setCropSrc(URL.createObjectURL(file));
-                          e.currentTarget.value = "";
-                        }}
-                      />
-                    </label>
-                    <div className="flex-1 min-w-0">
-                      {!form.avatarUrl && <div className="text-sm font-semibold">Agregar foto</div>}
-                      {form.avatarUrl && (
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void openCropper(form.avatarUrl)}
-                            className="h-10 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40"
-                          >
-                            Mover foto
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setForm({ ...form, avatarUrl: "" })}
-                            className="h-10 rounded-full px-3 text-sm font-semibold text-red-300"
-                          >
-                            Quitar
-                          </button>
-                        </div>
-                      )}
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                    <Field label="Nombre completo *" icon={UserPlus}>
-                      <input
-                        value={form.fullName}
-                        onChange={(e) =>
-                          setForm({ ...form, fullName: e.target.value })
-                        }
-                        className={inputCls}
-                        placeholder="Ej: Alejandro"
-                      />
-                    </Field>
-                    <Field label="Teléfono" icon={Phone}>
-                      <input
-                        value={form.phone}
-                        onChange={(e) =>
-                          setForm({ ...form, phone: e.target.value })
-                        }
-                        className={inputCls}
-                        placeholder="11..."
-                      />
-                    </Field>
-                    <Field label="Rol" icon={ShieldCheck}>
-                      <input
-                        value={form.role}
-                        onChange={(e) =>
-                          setForm({ ...form, role: e.target.value })
-                        }
-                        className={inputCls}
-                        placeholder="Barbero"
-                      />
-                    </Field>
-                  </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+                      <Field label="Nombre completo *" icon={UserPlus}>
+                        <input
+                          value={form.fullName}
+                          onChange={(e) =>
+                            setForm({ ...form, fullName: e.target.value })
+                          }
+                          className={inputCls}
+                          placeholder="Ej: Alejandro"
+                        />
+                      </Field>
+                      <Field label="Teléfono" icon={Phone}>
+                        <input
+                          value={form.phone}
+                          onChange={(e) =>
+                            setForm({ ...form, phone: e.target.value })
+                          }
+                          className={inputCls}
+                          placeholder="11..."
+                        />
+                      </Field>
+                      <Field label="Rol" icon={ShieldCheck}>
+                        <input
+                          value={form.role}
+                          onChange={(e) =>
+                            setForm({ ...form, role: e.target.value })
+                          }
+                          className={inputCls}
+                          placeholder="Barbero"
+                        />
+                      </Field>
+                    </div>
 
-                  {/* Perfil público: lo ve el cliente al elegir profesional en la página de reservas. */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Field label="Fecha de nacimiento" icon={Cake}>
-                      <input
-                        type="date"
-                        value={form.birthDate}
-                        max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                        className={inputCls + " w-full min-w-0 appearance-none"}
-                      />
-                    </Field>
-                    <Field label="Nacionalidad" icon={Flag}>
-                      <select
-                        value={form.nationality}
-                        onChange={(e) => setForm({ ...form, nationality: e.target.value })}
-                        className={inputCls}
-                      >
-                        <option value="">Sin indicar</option>
-                        {(form.nationality && !NATIONALITY_OPTIONS.includes(form.nationality)
-                          ? [form.nationality, ...NATIONALITY_OPTIONS]
-                          : NATIONALITY_OPTIONS
-                        ).map((n) => (
-                          <option key={n} value={n}>
-                            {n}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="Trabaja en el rubro desde" icon={Briefcase}>
-                      <input
-                        type="date"
-                        value={form.experienceSince}
-                        max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setForm({ ...form, experienceSince: e.target.value })}
-                        className={inputCls + " w-full min-w-0 appearance-none"}
-                      />
-                    </Field>
-                  </div>
+                    {/* Perfil público: lo ve el cliente al elegir profesional en la página de reservas. */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <Field label="Fecha de nacimiento" icon={Cake}>
+                        <input
+                          type="date"
+                          value={form.birthDate}
+                          max={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+                          className={inputCls + " w-full min-w-0 appearance-none"}
+                        />
+                      </Field>
+                      <Field label="Nacionalidad" icon={Flag}>
+                        <select
+                          value={form.nationality}
+                          onChange={(e) => setForm({ ...form, nationality: e.target.value })}
+                          className={inputCls}
+                        >
+                          <option value="">Sin indicar</option>
+                          {(form.nationality && !NATIONALITY_OPTIONS.includes(form.nationality)
+                            ? [form.nationality, ...NATIONALITY_OPTIONS]
+                            : NATIONALITY_OPTIONS
+                          ).map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label="Trabaja en el rubro desde" icon={Briefcase}>
+                        <input
+                          type="date"
+                          value={form.experienceSince}
+                          max={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => setForm({ ...form, experienceSince: e.target.value })}
+                          className={inputCls + " w-full min-w-0 appearance-none"}
+                        />
+                      </Field>
+                    </div>
 
 
-                  </DlgSection>
+                    </DlgSection>
+                  )}
 
                   <DlgSection title="Permisos" icon={ShieldCheck} tone="emerald">
                   <div className="space-y-2">

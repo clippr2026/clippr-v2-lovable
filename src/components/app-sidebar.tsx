@@ -14,12 +14,13 @@ import {
   Copy,
   Share2,
   ExternalLink,
-  LogOut, Unlink,
+  LogOut, UserRound, Unlink,
   User as UserIcon,
   ClipboardList,
 } from "lucide-react";
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
+import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
@@ -188,6 +189,7 @@ function UserMenu() {
     );
   const roleLabel = (profile?.role && ROLE_LABELS[profile.role]) || "Sin rol asignado";
   const negocio = useMiNegocio(userId);
+  const perfilPropio = usePerfilPropio();
   const [saliendo, setSaliendo] = React.useState(false);
 
   return (
@@ -225,6 +227,13 @@ function UserMenu() {
             <TarjetaNegocio negocio={negocio} />
             <DropdownMenuSeparator className="my-2" />
           </>
+        ) : null}
+        {perfilPropio && employeeId ? (
+          <DropdownMenuItem asChild className="h-11 cursor-pointer">
+            <Link to="/mi-perfil">
+              <UserRound className="h-4 w-4 mr-2" /> Mi perfil
+            </Link>
+          </DropdownMenuItem>
         ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
         <DropdownMenuSeparator className="my-2" />
