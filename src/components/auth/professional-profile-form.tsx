@@ -7,7 +7,6 @@ import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { unificarNombre } from "@/lib/nombre-cuenta";
 import { AvatarCropper } from "@/components/settings/avatar-cropper";
-import { startCardCls, startCardStyle } from "@/components/auth/start-shell";
 
 const SUGGESTED = ["Corte", "Degradé", "Barba", "Color", "Alisado", "Diseños", "Niños"];
 const MAX_SPECIALTIES = 8;
@@ -18,7 +17,7 @@ const NATIONALITIES = [
 ];
 
 const inputCls =
-  "h-14 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-white/10 bg-black/30 pl-12 pr-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none [color-scheme:dark]";
+  "pr-campo h-12 w-full min-w-0 max-w-full appearance-none rounded-xl pl-11 pr-3 text-base font-medium focus:outline-none";
 
 type ProfileRow = {
   full_name: string;
@@ -34,9 +33,9 @@ type ProfileRow = {
 
 function Label({ icon: Icon, children, extra }: { icon?: React.ComponentType<{ className?: string }>; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
-    <span className="mb-1.5 flex items-center justify-between gap-2 text-base font-semibold text-white/85">
+    <span className="cj-texto mb-1 flex items-center justify-between gap-2 text-sm font-semibold">
       <span className="flex items-center gap-2">
-        {Icon && <Icon className="h-5 w-5 text-violet-300" />}
+        {Icon && <Icon className="cj-violeta h-4 w-4" />}
         {children}
       </span>
       {extra}
@@ -51,7 +50,7 @@ const MAX_REFS = 10;
 function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.Dispatch<React.SetStateAction<RefDraft[]>> }) {
   // Se edita una referencia por vez en un borrador; recién al tocar "Agregar"/"Listo" pasa a la lista.
   const [draft, setDraft] = React.useState<RefDraft | null>(null);
-  const mini = "h-12 w-full min-w-0 rounded-2xl border border-white/10 bg-black/30 px-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
+  const mini = "pr-campo h-11 w-full min-w-0 rounded-xl px-3 text-base font-medium focus:outline-none";
   const patch = (p: Partial<RefDraft>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const isEditing = draft !== null && refs.some((r) => r.key === draft.key);
 
@@ -64,19 +63,19 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
 
   return (
     <div>
-      <Label icon={Building2} extra={<span className="text-sm font-medium text-white/50">{refs.length}/{MAX_REFS}</span>}>
+      <Label icon={Building2} extra={<span className="cj-suave text-xs font-medium">{refs.length}/{MAX_REFS}</span>}>
         Referencias laborales
       </Label>
-      <p className="mb-3 text-base text-white/55">Lugares donde trabajaste.</p>
+      <p className="cj-suave mb-2 text-sm">Lugares donde trabajaste.</p>
       <div className="space-y-2">
         {refs.map((r) => (
-          <div key={r.key} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] py-2 pl-4 pr-2">
-            <span className="min-w-0 flex-1 truncate text-lg font-semibold">{r.place}</span>
+          <div key={r.key} className="cj-tarjeta flex items-center gap-2 py-1.5 pl-3.5 pr-1.5">
+            <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">{r.place}</span>
             <button
               type="button"
               aria-label="Editar referencia"
               onClick={() => setDraft({ ...r })}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-violet-500/15 text-violet-200 ring-1 ring-violet-400/30"
+              className="pr-opcion grid h-10 w-10 shrink-0 place-items-center rounded-full"
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -84,7 +83,7 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
               type="button"
               aria-label="Quitar referencia"
               onClick={() => setRefs((cur) => cur.filter((x) => x.key !== r.key))}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-white/70 ring-1 ring-white/10"
+              className="pr-opcion grid h-10 w-10 shrink-0 place-items-center rounded-full"
             >
               <X className="h-4 w-4" />
             </button>
@@ -92,25 +91,25 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
         ))}
 
         {draft && (
-          <div className="space-y-3 rounded-2xl border border-violet-400/30 bg-white/[0.03] p-3">
+          <div className="cj-tarjeta space-y-2.5 p-3">
             <input autoFocus value={draft.place} onChange={(e) => patch({ place: e.target.value.slice(0, 60) })} placeholder="Nombre del lugar" className={mini} />
             <input value={draft.locality} onChange={(e) => patch({ locality: e.target.value.slice(0, 60) })} placeholder="Localidad" className={mini} />
             <div className="grid grid-cols-2 gap-2">
               <label className="block min-w-0">
-                <span className="mb-1 block text-sm font-medium text-white/55">Desde</span>
+                <span className="cj-suave mb-1 block text-sm font-medium">Desde</span>
                 <input type="month" value={draft.from} onChange={(e) => patch({ from: e.target.value })} className={`${mini} appearance-none !px-3 !text-[15px]`} style={{ WebkitAppearance: "none", width: "100%", minWidth: 0, maxWidth: "100%" }} />
               </label>
               <label className="block min-w-0">
-                <span className="mb-1 block text-sm font-medium text-white/55">Hasta</span>
+                <span className="cj-suave mb-1 block text-sm font-medium">Hasta</span>
                 <input type="month" value={draft.to} onChange={(e) => patch({ to: e.target.value })} className={`${mini} appearance-none !px-3 !text-[15px]`} style={{ WebkitAppearance: "none", width: "100%", minWidth: 0, maxWidth: "100%" }} />
               </label>
             </div>
             <input value={draft.instagram} onChange={(e) => patch({ instagram: e.target.value.slice(0, 30) })} placeholder="Instagram del lugar" className={mini} />
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDraft(null)} className="h-12 flex-1 rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10">
+              <button type="button" onClick={() => setDraft(null)} className="pr-opcion h-11 flex-1 rounded-full text-sm font-semibold">
                 Cancelar
               </button>
-              <button type="button" onClick={confirm} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white">
+              <button type="button" onClick={confirm} className="pr-guardar h-11 flex-1 rounded-full text-sm font-bold">
                 {isEditing ? "Listo" : "Agregar"}
               </button>
             </div>
@@ -121,7 +120,7 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
           <button
             type="button"
             onClick={() => setDraft({ key: Math.random().toString(36).slice(2), place: "", locality: "", from: "", to: "", instagram: "" })}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-violet-400/50 px-4 text-base font-semibold text-violet-200"
+            className="pr-agregar inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
           >
             <Plus className="h-4 w-4" /> Agregar referencia
           </button>
@@ -348,17 +347,17 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
     }
   }
 
-  if (loading) return <div className="py-10 text-center text-white/60">Cargando…</div>;
+  if (loading) return <div className="cj-suave py-10 text-center">Cargando…</div>;
 
   return (
-    <div className="space-y-4">
-      <div className={`${startCardCls} p-4`} style={startCardStyle}>
+    <div className="perfil-propio space-y-3">
+      <div className="cj-tarjeta p-3.5">
         <div className="flex items-center gap-4">
           <label className="relative h-20 w-20 shrink-0 cursor-pointer">
-            <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-2xl font-semibold text-violet-100 ring-2 ring-violet-400/40">
+            <span className="pr-campo grid h-20 w-20 place-items-center overflow-hidden rounded-full text-2xl font-semibold">
               {avatar ? <img src={avatar} alt={name} className="h-full w-full object-cover" /> : (name[0] || "?").toUpperCase()}
             </span>
-            <span className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full bg-violet-500 text-white ring-2 ring-[#05040b]">
+            <span className="pr-guardar absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full">
               <Camera className="h-4 w-4" />
             </span>
             <input
@@ -373,7 +372,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
             />
           </label>
           <div className="min-w-0 flex-1">
-            <div className="text-lg font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
+            <div className="cj-texto text-base font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
             {reviews.count > 0 && (
               <div className="mt-1">
                 <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} userId={userId} />
@@ -386,7 +385,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       <label className="block">
         <Label>Nombre y apellido</Label>
         <span className="relative block">
-          <UserRound className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <UserRound className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputCls} />
         </span>
       </label>
@@ -394,23 +393,23 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       <label className="block">
         <Label>Zona</Label>
         <span className="relative block">
-          <MapPin className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <MapPin className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={zone} onChange={(e) => setZone(e.target.value)} maxLength={60} placeholder="Ej: Palermo, CABA" className={inputCls} />
         </span>
       </label>
 
       <label className="block">
-        <Label extra={<span className="text-sm font-medium text-white/50">Opcional</span>}>Fecha de nacimiento</Label>
+        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
-          <Cake className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <Cake className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={inputCls} />
         </span>
       </label>
 
       <label className="block">
-        <Label extra={<span className="text-sm font-medium text-white/50">Opcional</span>}>Nacionalidad</Label>
+        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
         <span className="relative block">
-          <Flag className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <Flag className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <select value={nationality} onChange={(e) => setNationality(e.target.value)} className={inputCls}>
             <option value="">Sin indicar</option>
             {NATIONALITIES.map((n) => (
@@ -422,30 +421,30 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         </span>
       </label>
 
-      <hr className="border-white/10" />
+      <hr className="cj-linea" />
 
       <label className="block">
-        <Label extra={<span className="text-sm font-medium text-white/50">{bio.length}/300</span>}>Sobre mí</Label>
+        <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/300</span>}>Sobre mí</Label>
         <textarea
           value={bio}
           onChange={(e) => setBio(e.target.value.slice(0, 300))}
           maxLength={300}
           rows={4}
           placeholder="Contá tu experiencia y tu estilo de trabajo"
-          className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+          className="pr-campo w-full rounded-xl px-3.5 py-2.5 text-base focus:outline-none"
         />
       </label>
 
       <label className="block">
         <Label>Trabajo en el rubro desde</Label>
         <span className="relative block">
-          <Briefcase className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <Briefcase className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className={inputCls} />
         </span>
       </label>
 
       <div>
-        <Label icon={Tag} extra={<span className="text-sm font-medium text-white/50">{specialties.length}/{MAX_SPECIALTIES}</span>}>
+        <Label icon={Tag} extra={<span className="cj-suave text-xs font-medium">{specialties.length}/{MAX_SPECIALTIES}</span>}>
           Especialidades
         </Label>
         <div className="flex flex-wrap gap-2">
@@ -454,7 +453,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
               key={s}
               type="button"
               onClick={() => setSpecialties((cur) => cur.filter((x) => x !== s))}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white ring-1 ring-violet-300/40"
+              aria-pressed="true"
+              className="pr-opcion inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold"
             >
               {s}
               <X className="h-4 w-4" />
@@ -464,7 +464,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-violet-400/50 px-4 text-base font-semibold text-violet-200"
+              className="pr-agregar inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
             >
               <Plus className="h-4 w-4" /> Agregar
             </button>
@@ -485,7 +485,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                   }
                 }}
                 placeholder="Escribí una especialidad"
-                className="h-12 min-w-0 flex-1 rounded-2xl border border-white/10 bg-black/30 px-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+                className="pr-campo h-11 min-w-0 flex-1 rounded-xl px-3.5 text-base focus:outline-none"
               />
               <button
                 type="button"
@@ -493,7 +493,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                   addSpecialty(newSpec);
                   setNewSpec("");
                 }}
-                className="h-12 rounded-full bg-violet-500/20 px-5 text-base font-semibold text-violet-100 ring-1 ring-violet-400/40"
+                className="pr-agregar h-11 rounded-full px-4 text-sm font-semibold"
               >
                 Sumar
               </button>
@@ -504,7 +504,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                   key={s}
                   type="button"
                   onClick={() => addSpecialty(s)}
-                  className="h-10 rounded-full bg-white/[0.04] px-4 text-base font-semibold text-white/70 ring-1 ring-white/10"
+                  className="pr-opcion h-9 rounded-full px-3.5 text-sm font-semibold"
                 >
                   {s}
                 </button>
@@ -515,12 +515,12 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       </div>
 
       <div>
-        <Label icon={ImageIcon} extra={<span className="text-sm font-medium text-white/50">{photos.length}/{MAX_PHOTOS}</span>}>
+        <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
-            <div key={url} className="relative aspect-square overflow-hidden rounded-2xl ring-1 ring-white/15">
+            <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">
               <img src={url} alt="Trabajo" className="h-full w-full object-cover" />
               <button
                 type="button"
@@ -533,7 +533,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
             </div>
           ))}
           {photos.length < MAX_PHOTOS && (
-            <label className="grid aspect-square cursor-pointer place-items-center rounded-2xl border border-dashed border-violet-400/50 text-violet-200">
+            <label className="pr-agregar grid aspect-square cursor-pointer place-items-center rounded-xl">
               <Plus className="h-7 w-7" />
               <input
                 type="file"
@@ -552,12 +552,12 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
 
       <ReferencesEditor refs={refs} setRefs={setRefs} />
 
-      <hr className="border-white/10" />
+      <hr className="cj-linea" />
 
       <label className="block">
         <Label>WhatsApp</Label>
         <span className="relative block">
-          <MessageCircle className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <MessageCircle className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input
             inputMode="tel"
             value={whatsapp}
@@ -571,7 +571,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       <label className="block">
         <Label>Instagram</Label>
         <span className="relative block">
-          <Instagram className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+          <Instagram className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={instagram} onChange={(e) => setInstagram(e.target.value.slice(0, 30))} maxLength={30} placeholder="tu_usuario" className={inputCls} />
         </span>
       </label>
@@ -580,7 +580,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         type="button"
         onClick={() => void save()}
         disabled={saving || !dirty}
-        className="h-14 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-lg font-semibold text-white shadow-[0_0_22px_-6px_rgba(139,92,246,0.8)] transition active:scale-[0.99] disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/30 disabled:shadow-none"
+        className="pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-[0.99] disabled:opacity-40"
       >
         {saving ? "Guardando…" : "Guardar perfil"}
       </button>

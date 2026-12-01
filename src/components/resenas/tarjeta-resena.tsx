@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import * as React from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { BadgeCheck, Flag, MessageCircle, MoreHorizontal, Star, Store, User } from "lucide-react";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
@@ -17,6 +18,8 @@ export type DatosResena = {
   verified: boolean;
   business_reply?: string | null;
   professional_reply?: string | null;
+  /** Foto propia de quien reseñó, si la consulta la trae. */
+  client_avatar?: string | null;
 };
 
 export function Estrellas({ valor, clase = "h-4 w-4" }: { valor: number; clase?: string }) {
@@ -26,6 +29,31 @@ export function Estrellas({ valor, clase = "h-4 w-4" }: { valor: number; clase?:
         <Star key={n} className={cn(clase, "fill-current", n > valor && "opacity-25")} style={{ color: "#F5B301" }} />
       ))}
     </span>
+  );
+}
+
+/** Comentario largo recortado a 4 líneas con «Leer más». El texto no se modifica. */
+export function TextoRecortable({ texto }: { texto: string }) {
+  const ref = React.useRef<HTMLParagraphElement>(null);
+  const [abierto, setAbierto] = useState(false);
+  const [sobra, setSobra] = useState(false);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || abierto) return;
+    const medir = () => setSobra(el.scrollHeight > el.clientHeight + 1);
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [texto, abierto]);
+  return (
+    <>
+      <p ref={ref} className={cn("cj-texto mt-1.5 whitespace-pre-line break-words text-sm leading-snug", !abierto && "line-clamp-4")}>{texto}</p>
+      {sobra || abierto ? (
+        <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className="cj-violeta h-8 text-sm font-semibold">
+          {abierto ? "Leer menos" : "Leer más"}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -84,9 +112,9 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
   const puedeResponder = r.status === "published";
 
   return (
-    <article className="cj-tarjeta p-3.5">
+    <article className="cj-tarjeta p-3">
       <div className="flex items-start gap-3">
-        <AvatarCliente className="h-10 w-10" />
+        <AvatarCliente foto={r.client_avatar} className="h-10 w-10" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2">
             <span className="cj-texto text-base font-bold leading-tight">{r.client_name}</span>
@@ -120,7 +148,7 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
         <Estrellas valor={r.rating} />
         <span className="cj-suave text-xs">{formatReviewDate(r.review_date)}</span>
       </div>
-      {r.comment ? <p className="cj-texto mt-1.5 break-words text-sm leading-snug">{r.comment}</p> : null}
+      {r.comment ? <TextoRecortable texto={r.comment} /> : null}
       {(
         [
           { quien: "Respuesta del negocio", texto: r.business_reply, negocio: true },

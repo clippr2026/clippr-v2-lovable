@@ -2023,3 +2023,15 @@ html.app-oscuro:not(.modo-claro) [class*="rounded"][class*="bg-[#08070f]"]:not(.
 /* Notificaciones destacadas de un profesional, en modo claro. */
 html.modo-claro [data-importante] .aviso-icono { background-color: #fdeccd; color: #92500a; }
 html.modo-claro [data-importante] .text-amber-400 { color: #92500a; }
+
+/* «Mi perfil» en modo claro: textos que vienen de piezas compartidas con las páginas oscuras. */
+html.modo-claro .perfil-propio [class*="text-white"] { color: #3f3d55 !important; }
+
+/* Detalle de turno: el color del estado se mantiene, con más contraste en modo claro. */
+.turno-detalle .turno-estado, .turno-estado { background: color-mix(in srgb, var(--tono) 16%, transparent); color: var(--tono); }
+.turno-detalle .turno-color, .turno-color.turno-color { color: var(--tono); }
+html.modo-claro .turno-estado { color: color-mix(in srgb, var(--tono) 55%, #111) !important; }
+html.modo-claro .turno-color.turno-color { color: color-mix(in srgb, var(--tono) 55%, #111) !important; }
+html.modo-claro .turno-estado span { background-color: var(--tono) !important; }
+.turno-cobrar { background-color: #047857; color: #ffffff; }
+html.modo-claro .turno-cobrar, html.modo-claro .turno-cobrar * { color: #ffffff !important; }

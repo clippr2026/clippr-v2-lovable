@@ -57,11 +57,11 @@ export function MisResenas() {
   const cambiar = (id: string, c: Partial<MiResena>) => setLista((l) => (l ?? []).map((x) => (x.id === id ? { ...x, ...c } : x)));
 
   return (
-    <div className="pr-editor space-y-3 pb-24">
+    <div className="pr-editor space-y-2 pb-6">
       <ResumenPuntaje {...resumenResenas(lista as unknown as ResenaNegocio[])} />
       <div className="grid grid-cols-2 gap-2">
         <SelectClippr className="col-span-2" opciones={[{ id: "todos", label: "Todas las reseñas" }, { id: "actual", label: "Negocio actual" }, { id: "anteriores", label: "Negocios anteriores" }]} valor={filtros.negocio} onChange={(v) => filtrar({ negocio: v as MisFiltros["negocio"] })} />
-        <SelectClippr opciones={[{ id: "todo", label: "Siempre" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
+        <SelectClippr opciones={[{ id: "todo", label: "Todo el período" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }, { id: "365", label: "1 año" }]} valor={filtros.periodo} onChange={(v) => filtrar({ periodo: v as Filtros["periodo"] })} />
         <SelectClippr opciones={[{ id: "0", label: "Todas ★" }, ...[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: n === 1 ? "1 estrella" : `${n} estrellas` }))]} valor={String(filtros.estrellas)} onChange={(v) => filtrar({ estrellas: Number(v) })} />
       </div>
       {una.length ? (

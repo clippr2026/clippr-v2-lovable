@@ -2,7 +2,6 @@ import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { StartShell } from "@/components/auth/start-shell";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
 
 export const Route = createFileRoute("/mi-perfil")({
@@ -19,10 +18,9 @@ function MiPerfilPage() {
   }, [loading, session, navigate]);
 
   return (
-    <StartShell
-      solido
-      header={
-        <div className="-mx-5 -mt-6 flex items-center gap-3 border-b border-white/10 bg-black/70 px-4 py-3 backdrop-blur">
+    <div className="cj-hoja cj-texto min-h-dvh">
+      <div className="cj-linea sticky top-0 z-20 border-b">
+        <div className="cj-hoja mx-auto flex max-w-md items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+12px)]">
           <Link
             to={profile?.role === "profesional" ? "/professionals" : "/dashboard"}
             aria-label="Volver"
@@ -33,17 +31,16 @@ function MiPerfilPage() {
                 window.history.back();
               }
             }}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.06]"
+            className="pr-opcion grid h-10 w-10 shrink-0 place-items-center rounded-full"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <h1 className="font-display text-xl font-semibold">Mi perfil</h1>
+          <h1 className="cj-texto font-display text-xl font-semibold">Mi perfil</h1>
         </div>
-      }
-    >
-      {user ? (
-        <ProfessionalProfileForm userId={user.id} defaultName={profile?.full_name ?? ""} />
-      ) : null}
-    </StartShell>
+      </div>
+      <div className="mx-auto max-w-md px-4 py-4">
+        {user ? <ProfessionalProfileForm userId={user.id} defaultName={profile?.full_name ?? ""} /> : null}
+      </div>
+    </div>
   );
 }

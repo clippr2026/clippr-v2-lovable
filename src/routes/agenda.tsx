@@ -4724,14 +4724,14 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
           onInteractOutside={(e) => {
             if (pendingChanges) e.preventDefault();
           }}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[28px] border border-violet-400/45 bg-[#08070f] shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] sm:w-[min(94vw,max(560px,48vw))] sm:max-w-[900px] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+          className="turno-detalle cj-hoja cj-texto cj-linea fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-3xl border shadow-2xl sm:w-[min(94vw,560px)]"
         >
           <div className={cn("relative px-4 pb-3 pt-4 sm:px-6 sm:pt-5", isBlocked && "h-14 pb-0")}>
             <button
               type="button"
               aria-label="Cerrar"
               onClick={() => onOpenChange(false)}
-              className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/70 transition hover:bg-white/[0.1] hover:text-white sm:right-5 sm:top-4"
+              className="pr-opcion absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full"
             >
               <X className="h-5 w-5" />
             </button>
@@ -4739,32 +4739,22 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
               <DialogPrimitive.Title className="sr-only">Horario bloqueado</DialogPrimitive.Title>
             ) : (
               <>
-            <div
-              className="pointer-events-none absolute -top-24 left-1/2 h-40 w-72 -translate-x-1/2 rounded-full opacity-10 blur-3xl"
-              style={{ background: meta.dot }}
-            />
             <div className="relative flex items-center gap-4 pr-12">
-              <AvatarCliente className="size-16 sm:size-[72px]" />
+              <AvatarCliente className="size-14" />
               <div className="min-w-0 flex-1 space-y-2">
-                <DialogPrimitive.Title className="truncate font-display text-[26px] font-semibold leading-tight tracking-tight sm:text-[30px]">
+                <DialogPrimitive.Title className="cj-texto truncate font-display text-2xl font-semibold leading-tight">
                   {appointment.status === "blocked"
                     ? "Horario bloqueado"
                     : appointment.client_name || "Sin cliente"}
                 </DialogPrimitive.Title>
-                <div
-                  className="inline-flex items-center gap-2 rounded-full px-4 py-1 text-xs font-bold uppercase tracking-[0.16em]"
-                  style={statusNeonStyle(meta.dot, meta.border, meta.bg)}
-                >
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={{ background: meta.dot, boxShadow: `0 0 6px ${withAlpha(meta.dot, 0.6)}` }}
-                  />
+                <div className="turno-estado inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide" style={{ ["--tono" as string]: meta.dot }}>
+                  <span className="size-2 rounded-full" style={{ background: meta.dot }} />
                   {statusLabel}
                 </div>
               </div>
             </div>
 
-            <div className="relative mt-3 flex flex-nowrap items-stretch gap-2 sm:mt-4 sm:gap-2.5">
+            <div className="relative mt-3 flex flex-nowrap items-stretch gap-2">
               {[
                 { key: "wa", label: "WhatsApp", icon: <WhatsAppIcon className="h-5 w-5" />, color: "#4ade80", href: whatsappHref, show: Boolean(whatsappHref) && !ocultarWhatsapp },
                 { key: "mail", label: "Email", icon: <Mail className="h-5 w-5" />, color: "#e5e7eb", href: email ? `mailto:${email}` : undefined, show: Boolean(email) && !ocultarEmail },
@@ -4775,23 +4765,19 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                 .map((b, _i, todos) => {
                   const apilado = todos.length > 3;
                   const cls = cn(
-                    "flex min-w-0 flex-1 items-center justify-center font-medium text-white/90 transition hover:brightness-125 active:scale-[0.98] sm:h-12 sm:flex-row sm:gap-2 sm:rounded-full sm:text-sm",
-                    apilado ? "h-14 flex-col gap-1 rounded-2xl px-0.5 text-[11.5px]" : "h-11 gap-1.5 rounded-full px-1 text-[13px]",
+                    "pr-opcion flex min-w-0 flex-1 items-center justify-center font-semibold active:scale-[0.98]",
+                    apilado ? "h-14 flex-col gap-1 rounded-2xl px-0.5 text-[11.5px]" : "h-10 gap-1.5 rounded-full px-1 text-[13px]",
                   );
-                  const st: React.CSSProperties = {
-                    background: "linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02))",
-                    boxShadow: "inset 0 0 0 1px rgba(167,139,250,0.28)",
-                  };
                   const inner = (
                     <>
-                      <span style={{ color: b.color }}>{b.icon}</span>
+                      <span style={{ color: b.key === "wa" ? "#16a34a" : undefined }}>{b.icon}</span>
                       <span className="max-w-full truncate leading-tight">{b.label}</span>
                     </>
                   );
                   return b.href ? (
-                    <a key={b.key} href={b.href} target="_blank" rel="noreferrer" className={cls} style={st}>{inner}</a>
+                    <a key={b.key} href={b.href} target="_blank" rel="noreferrer" className={cls}>{inner}</a>
                   ) : (
-                    <button key={b.key} type="button" onClick={b.onClick} className={cls} style={st}>{inner}</button>
+                    <button key={b.key} type="button" onClick={b.onClick} className={cls}>{inner}</button>
                   );
                 })}
             </div>
@@ -4799,20 +4785,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             )}
           </div>
 
-          <div className="flex flex-col gap-3.5 px-4 pb-5 pt-1 sm:px-6">
+          <div className="flex flex-col gap-2.5 px-4 pb-4 pt-0 sm:px-6">
             {/* Tarjeta del servicio: imagen, nombre y seña a la izquierda; precios a la derecha */}
-            <div
-              className="rounded-3xl border p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-4"
-              style={{
-                background: `linear-gradient(115deg, ${withAlpha(meta.dot, 0.12)}, transparent 70%), #12101d`,
-                borderColor: withAlpha(meta.dot, 0.38),
-              }}
-            >
+            <div className="cj-tarjeta p-3" style={{ borderLeft: `4px solid ${meta.dot}` }}>
               <div className={cn("flex items-center gap-3.5 sm:gap-4", isBlocked && "flex-wrap sm:flex-nowrap")}>
-                <div
-                  className="grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-2xl sm:h-[88px] sm:w-[88px]"
-                  style={{ boxShadow: `0 0 0 1px ${withAlpha(meta.dot, 0.4)}` }}
-                >
+                <div className="pr-campo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl">
                   <ServiceImage
                     src={serviceImageUrl}
                     alt={appointment.service_name || "Servicio"}
@@ -4823,29 +4800,29 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="break-words font-display text-lg font-semibold leading-tight text-white sm:text-xl">
+                  <div className="cj-texto break-words font-display text-lg font-semibold leading-tight">
                     {appointment.service_name || "Servicio"}
                   </div>
                   {promoSnapshot && (
-                    <div className="text-sm font-medium truncate" style={{ color: meta.dot }}>
+                    <div className="turno-color truncate text-sm font-semibold" style={{ ["--tono" as string]: meta.dot }}>
                       {promoSnapshot.name}
                     </div>
                   )}
                 </div>
 
                 {(isBlocked || !!appointment.service_price) && (
-                  <div className="hidden h-16 w-px shrink-0 bg-white/15 sm:block" aria-hidden />
+                  <div className="cj-linea hidden h-14 shrink-0 border-l sm:block" aria-hidden />
                 )}
                 {isBlocked && (
                   <div className="w-full shrink-0 pr-1 text-left leading-tight sm:w-auto sm:text-right">
-                    <div className="tabular-nums text-lg font-semibold text-white sm:text-xl">{fmtTime(start)} – {fmtTime(end)}</div>
-                    <div className="text-sm text-white/60">({durationMin} min)</div>
+                    <div className="cj-texto text-lg font-semibold tabular-nums">{fmtTime(start)} – {fmtTime(end)}</div>
+                    <div className="cj-suave text-sm">({durationMin} min)</div>
                   </div>
                 )}
                 {appointment.service_price ? (
                   promoSnapshot ? (
                     <div className="shrink-0 text-right leading-none">
-                      <div className="text-sm text-white/40 line-through tabular-nums">
+                      <div className="cj-suave text-sm line-through tabular-nums">
                         ${promoBasePrice.toLocaleString("es-AR")}
                       </div>
                       <div className="mt-1 text-xl font-display font-semibold tracking-tight">
@@ -4857,24 +4834,18 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                       <div className="text-xl font-display font-semibold tracking-tight">
                         ${listPrice.toLocaleString("es-AR")}
                       </div>
-                      <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-white/40">
+                      <div className="mt-0.5 cj-suave text-[10px] font-medium uppercase tracking-wide">
                         Precio de lista
                       </div>
-                      <div className="mt-1.5 text-base font-display font-semibold tracking-tight text-emerald-400">
+                      <div className="mt-1.5 cj-verde text-base font-display font-semibold tracking-tight">
                         ${cashPrice.toLocaleString("es-AR")}
                       </div>
-                      <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-white/40">
+                      <div className="mt-0.5 cj-suave text-[10px] font-medium uppercase tracking-wide">
                         Precio en efectivo
                       </div>
                     </div>
                   ) : (
-                    <div
-                      className="shrink-0 rounded-full px-3.5 py-1 text-lg font-display font-semibold tracking-tight text-white tabular-nums"
-                      style={{
-                        background: withAlpha(meta.dot, 0.12),
-                        boxShadow: `inset 0 0 0 1px ${withAlpha(meta.dot, 0.5)}`,
-                      }}
-                    >
+                    <div className="cj-texto shrink-0 text-lg font-display font-semibold tracking-tight tabular-nums">
                       ${listPrice.toLocaleString("es-AR")}
                     </div>
                   )
@@ -4885,30 +4856,29 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
 
 
             {/* Horario y duración · profesional · fecha de creación (en un bloqueo: profesional · bloqueo creado · creado por) */}
-            <div className="grid grid-cols-1 gap-y-2.5 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-2.5 sm:grid-cols-3 sm:gap-0 sm:py-3 sm:divide-x sm:divide-white/10"
-              style={{ backgroundImage: `linear-gradient(115deg, color-mix(in srgb, ${meta.dot} 8%, transparent) 0%, transparent 75%)` }}>
+            <div className="cj-tarjeta grid grid-cols-1 gap-y-2.5 px-3.5 py-3 sm:grid-cols-3 sm:gap-x-3">
               {!isBlocked && (
                 <div className="order-1 flex items-center gap-3 sm:pr-4">
-                  <Clock3 className="h-5 w-5 shrink-0" style={{ color: meta.dot }} />
+                  <Clock3 className="turno-color h-5 w-5 shrink-0" style={{ ["--tono" as string]: meta.dot }} />
                   <div className="min-w-0 leading-tight">
-                    <div className="tabular-nums text-[15px] font-semibold text-white">{fmtTime(start)} – {fmtTime(end)}</div>
-                    <div className="text-xs text-white/55">({durationMin} min)</div>
+                    <div className="cj-texto text-[15px] font-semibold tabular-nums">{fmtTime(start)} – {fmtTime(end)}</div>
+                    <div className="cj-suave text-xs">({durationMin} min)</div>
                   </div>
                 </div>
               )}
               <div className={cn("flex items-center gap-3", isBlocked ? "sm:pr-4" : "order-3 sm:order-2 sm:px-4")}>
-                <UserRound className="h-5 w-5 shrink-0" style={{ color: meta.dot }} />
+                <UserRound className="turno-color h-5 w-5 shrink-0" style={{ ["--tono" as string]: meta.dot }} />
                 <div className="min-w-0 leading-tight">
-                  <div className="text-xs text-white/55">Profesional</div>
-                  <div className="truncate text-[15px] font-semibold text-white">{employee?.full_name ?? employee?.name ?? "Sin asignar"}</div>
+                  <div className="cj-suave text-xs">Profesional</div>
+                  <div className="cj-texto truncate text-[15px] font-semibold">{employee?.full_name ?? employee?.name ?? "Sin asignar"}</div>
                 </div>
               </div>
               {appointment.created_at && (
                 <div className={cn("flex items-center gap-3", isBlocked ? "sm:px-4" : "order-2 sm:order-3 sm:pl-4")}>
-                  <CalendarIcon className="h-5 w-5 shrink-0" style={{ color: meta.dot }} />
+                  <CalendarIcon className="turno-color h-5 w-5 shrink-0" style={{ ["--tono" as string]: meta.dot }} />
                   <div className="min-w-0 leading-tight">
-                    <div className="text-xs text-white/55">{isBlocked ? "Bloqueo creado" : textoReservaCreada(appointment.created_by_role, appointment.created_by_name)}</div>
-                    <div className="text-[15px] font-semibold text-white">
+                    <div className="cj-suave text-xs">{isBlocked ? "Bloqueo creado" : textoReservaCreada(appointment.created_by_role, appointment.created_by_name)}</div>
+                    <div className="cj-texto text-[15px] font-semibold">
                       {new Date(appointment.created_at).toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "").replace(/^./, (c) => c.toUpperCase())}{" "}
                       {new Date(appointment.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}
                       {" · "}
@@ -4919,10 +4889,10 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
               )}
               {isBlocked && (
                 <div className="flex items-center gap-3 sm:pl-4">
-                  <Users className="h-5 w-5 shrink-0" style={{ color: meta.dot }} />
+                  <Users className="turno-color h-5 w-5 shrink-0" style={{ ["--tono" as string]: meta.dot }} />
                   <div className="min-w-0 leading-tight">
-                    <div className="text-xs text-white/55">Creado por</div>
-                    <div className="truncate text-[15px] font-semibold text-white">{appointment.created_by_name || "—"}</div>
+                    <div className="cj-suave text-xs">Creado por</div>
+                    <div className="cj-texto truncate text-[15px] font-semibold">{appointment.created_by_name || "—"}</div>
                   </div>
                 </div>
               )}
@@ -4940,82 +4910,35 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
           />
 
 {appointmentProducts.length > 0 && (
-            <div
-              className="rounded-2xl border p-3.5"
-              style={{
-                background: "rgba(251, 191, 36, 0.095)",
-                borderColor: "rgba(251, 191, 36, 0.34)",
-                boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,0.05)",
-              }}
-            >
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-                  Productos agregados
-                </div>
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-amber-300"
-                  style={{ boxShadow: "none" }}
-                  aria-hidden
-                />
-              </div>
-
+            <div className="cj-tarjeta p-3">
+              <div className="cj-amarillo mb-2 text-xs font-bold uppercase tracking-wide">Productos agregados</div>
               <div className="space-y-2">
                 {appointmentProducts.map((product, index) => (
-                  <div
-                    key={`${product.name}-${index}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
-                    style={{
-                      background: "rgba(251, 191, 36, 0.055)",
-                      borderColor: "rgba(251, 191, 36, 0.34)",
-                      boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.035)",
-                    }}
-                  >
-                    {product.image ? (
-                      <ServiceImage
-                        src={product.image}
-                        alt={product.name}
-                        className="h-10 w-10 rounded-xl ring-1 ring-amber-300/40"
-                      />
-                    ) : null}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-white/90">{product.name}</div>
-                    </div>
-                    {product.priceLabel && (
-                      <div className="shrink-0 text-sm font-semibold text-amber-100">
-                        {product.priceLabel}
-                      </div>
-                    )}
+                  <div key={`${product.name}-${index}`} className="flex items-center gap-3">
+                    {product.image ? <ServiceImage src={product.image} alt={product.name} className="h-10 w-10 rounded-lg" /> : null}
+                    <div className="cj-texto min-w-0 flex-1 truncate text-sm font-semibold">{product.name}</div>
+                    {product.priceLabel && <div className="cj-texto shrink-0 text-sm font-semibold">{product.priceLabel}</div>}
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {appointmentProducts.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-3.5 text-sm">
-              <div className="flex items-center justify-between text-base font-semibold text-white">
+              <div className="cj-linea cj-texto mt-2.5 flex items-center justify-between border-t pt-2.5 text-base font-semibold">
                 <span>Total del turno</span>
-                <span className="text-white">${appointmentTotal.toLocaleString("es-AR")}</span>
+                <span>${appointmentTotal.toLocaleString("es-AR")}</span>
               </div>
             </div>
           )}
 
           {appointment.status === "blocked" ? (
             ocultarAccionesBloqueo ? (
-              <p className="text-center text-sm text-white/60">Para cambiar o liberar este horario, pedíselo al negocio.</p>
+              <p className="cj-suave text-center text-sm">Para cambiar o liberar este horario, pedíselo al negocio.</p>
             ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" className="h-9" onClick={() => onEdit(appointment)}>
+              <button type="button" className="pr-opcion h-11 rounded-full text-sm font-semibold" onClick={() => onEdit(appointment)}>
                 Editar bloqueo
-              </Button>
-              <Button
-                variant="destructive"
-                className="h-9"
-                onClick={() => onReleaseBlock(appointment)}
-              >
+              </button>
+              <button type="button" className="pr-opcion cj-rojo h-11 rounded-full text-sm font-bold" onClick={() => onReleaseBlock(appointment)}>
                 Liberar horario
-              </Button>
+              </button>
             </div>
             )
           ) : (
@@ -5036,14 +4959,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                           <button
                             onClick={() => onChangeStatus(appointment, "confirmed")}
                             className={cn(
-                              "flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99]",
+                              "pr-agregar flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold active:scale-[0.99]",
                               !showCobrar && "col-span-2",
                             )}
-                            style={{
-                              background: "rgba(139,92,246,0.10)",
-                              color: "#ede9fe",
-                              boxShadow: "inset 0 0 0 1.5px rgba(167,139,250,0.6)",
-                            }}
                           >
                             <CheckCircle2 className="h-5 w-5" />
                             Confirmar turno
@@ -5053,18 +4971,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                           <button
                             onClick={() => onCobrar(appointment)}
                             className={cn(
-                              "flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99]",
+                              "turno-cobrar flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99]",
                               !showConfirm && "col-span-2",
                             )}
-                            style={{
-                              background: showConfirm
-                                ? "rgba(16,185,129,0.10)"
-                                : "linear-gradient(135deg, rgba(16,185,129,.95), rgba(34,197,94,.72))",
-                              color: showConfirm ? "#4ade80" : "white",
-                              boxShadow: showConfirm
-                                ? "inset 0 0 0 1.5px rgba(74,222,128,.6)"
-                                : "inset 0 0 0 1px rgba(255,255,255,.14)",
-                            }}
                           >
                             <DollarSign className="h-5 w-5" />
                             Cobrar turno
@@ -5132,12 +5041,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                             ? setNoShowAsk(true)
                             : onChangeStatus(appointment, "no_show")
                         }
-                        className="w-full h-11 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition hover:brightness-110"
-                        style={{
-                          background: "rgba(255,255,255,0.025)",
-                          color: STATUS_META.no_show.dot,
-                          boxShadow: `inset 0 0 0 1px ${withAlpha(STATUS_META.no_show.dot, 0.34)}`,
-                        }}
+                        className="pr-opcion turno-color w-full h-11 rounded-full text-sm font-semibold flex items-center justify-center gap-2"
+                        style={{ ["--tono" as string]: STATUS_META.no_show.dot }}
                       >
                         No asistió
                       </button>
@@ -5233,7 +5138,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                         onChange={(e) => setCancelReason(e.target.value)}
                         placeholder="Escribí por qué se cancela el turno..."
                         rows={2}
-                        className="w-full resize-none rounded-lg bg-white/5 px-2.5 py-2 text-xs text-foreground outline-none ring-1 ring-white/10 placeholder:text-white/35 focus:ring-white/25"
+                        className="pr-campo w-full resize-none rounded-xl px-3 py-2 text-sm outline-none"
                       />
                       {appointment.deposit_status === "paid" ? (
                         <>
@@ -5314,12 +5219,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                       {!isPast && (
                         <button
                           onClick={() => onEdit(appointment)}
-                          className="flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition hover:brightness-125 active:scale-[0.99]"
-                          style={{
-                            background: "#202A3D",
-                            color: "#E2E8F0",
-                            boxShadow: "inset 0 0 0 1.5px #64748B",
-                          }}
+                          className="pr-opcion flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold active:scale-[0.99]"
                         >
                           <CalendarSync className="h-[18px] w-[18px]" />
                           Reprogramar
@@ -5328,14 +5228,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                       <button
                         onClick={() => setConfirmCancel(true)}
                         className={cn(
-                          "flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition hover:brightness-125 active:scale-[0.99]",
+                          "pr-opcion cj-rojo flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold active:scale-[0.99]",
                           isPast && "col-span-2",
                         )}
-                        style={{
-                          background: "#26262e",
-                          color: "#d4d4d8",
-                          boxShadow: "inset 0 0 0 1.5px #71717a",
-                        }}
                       >
                         <Trash2 className="h-[18px] w-[18px]" />
                         Cancelar
@@ -5349,11 +5244,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
 
           {displayNote && (
             <div className="space-y-2 text-sm">
-              <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5">
-                <div className="text-[9px] uppercase tracking-[0.16em] text-white/35 mb-1">
+              <div className="cj-tarjeta px-3.5 py-2.5">
+                <div className="cj-suave mb-1 text-[10px] uppercase tracking-wide">
                   Notas
                 </div>
-                <div className="text-white/80 text-[13px] whitespace-pre-wrap break-words">
+                <div className="cj-texto whitespace-pre-wrap break-words text-sm">
                   {displayNote}
                 </div>
               </div>
