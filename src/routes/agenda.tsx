@@ -4199,7 +4199,7 @@ function combineLocalDateTime(date: string, hour: string, minute: string) {
   return new Date(`${date}T${hour}:${minute}:00`);
 }
 
-function BlockHoursDialog({
+export function BlockHoursDialog({
   open,
   onOpenChange,
   employees,
@@ -4539,6 +4539,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   ocultarEmail = false,
   ocultarWhatsapp = false,
   ocultarRecurrencia = false,
+  ocultarAccionesBloqueo = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -4570,6 +4571,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   /** Mi Panel: el WhatsApp del cliente solo se muestra si Equipo lo permite para ese profesional. */
   ocultarWhatsapp?: boolean;
   ocultarRecurrencia?: boolean;
+  /** Mi Panel: sin «Cambiar su horario» el bloqueo se ve, pero no se edita ni se libera. */
+  ocultarAccionesBloqueo?: boolean;
 }) {
   // El detalle es un Dialog no modal (modal={false}): sin esto la pantalla de atrás sigue scrolleando.
   useBodyScrollLock(open && !!appointment);
@@ -4999,6 +5002,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
           )}
 
           {appointment.status === "blocked" ? (
+            ocultarAccionesBloqueo ? (
+              <p className="text-center text-sm text-white/60">Para cambiar o liberar este horario, pedíselo al negocio.</p>
+            ) : (
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" className="h-9" onClick={() => onEdit(appointment)}>
                 Editar bloqueo
@@ -5011,6 +5017,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                 Liberar horario
               </Button>
             </div>
+            )
           ) : (
             <div className="space-y-3">
               {(() => {
