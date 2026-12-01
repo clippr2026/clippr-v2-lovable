@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { CheckCircle2, ChevronRight, FileText, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { SenaPendiente } from "./use-senas-pendientes";
+import { DestinoSena } from "./destino-sena";
+import { VistaComprobante } from "./vista-comprobante";
 
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
@@ -20,12 +22,6 @@ const dateKey = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-
-// Día (Buenos Aires) de un instante: sirve para saber si el comprobante es de otro día que hoy.
-const dayBA = (iso: string | Date) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
-
-const fmtDayShort = (iso: string) =>
-  new Date(iso).toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 const fmtSubida = (iso: string | null) => {
   if (!iso) return "";
@@ -54,9 +50,6 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
     })();
   }, [showProof, proof, item.id]);
 
-  // Comprobante enviado otro día: igual cuenta (ingreso y dinero) el día en que se aprueba; solo se avisa.
-  const otherDay = Boolean(item.proof_uploaded_at && dayBA(item.proof_uploaded_at) !== dayBA(new Date()));
-
   const review = async (approve: boolean) => {
     setBusy(true);
     try {
@@ -68,13 +61,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
       });
       if (error) throw error;
       if (!data?.ok) throw new Error(data?.error ?? "No se pudo completar la acción.");
-      toast.success(
-        approve
-          ? otherDay
-            ? "Seña aprobada. Entra en la primera caja abierta desde el día de la transferencia."
-            : "Seña aprobada"
-          : "Comprobante rechazado",
-      );
+      toast.success(approve ? "Seña aprobada" : "Comprobante rechazado");
       onDone();
     } catch (e) {
       toast.error((e as Error).message);
@@ -122,25 +109,14 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
         <ChevronRight className={`h-4 w-4 transition ${showProof ? "rotate-90" : ""}`} />
       </button>
       {showProof && proof && (
-        <div className="overflow-hidden rounded-xl ring-1 ring-white/10">
-          {proof.mime === "application/pdf" ? (
-            <a href={`data:application/pdf;base64,${proof.data}`} download="comprobante.pdf" className="block p-3 text-xs text-violet-300 underline">
-              Descargar comprobante (PDF)
-            </a>
-          ) : (
-            <img src={`data:${proof.mime};base64,${proof.data}`} alt="Comprobante de la seña" className="max-h-80 w-full bg-black/30 object-contain" />
-          )}
+        <div className="h-96 overflow-hidden rounded-xl ring-1 ring-white/10">
+          <div className="flex h-full items-center justify-center">
+            <VistaComprobante mime={proof.mime} data={proof.data} />
+          </div>
         </div>
       )}
 
-      {otherDay && item.proof_uploaded_at && (
-        <div className="rounded-xl bg-sky-400/10 px-3 py-2 text-xs leading-snug text-sky-100 ring-1 ring-sky-300/30">
-          El ingreso fue el <strong>{fmtDayShort(item.proof_uploaded_at)}</strong>. Al aprobarla, la seña{" "}
-          <strong>entra en la caja de ese día</strong>: si esa caja ya cerró, queda como{" "}
-          <strong>ajuste posterior al cierre</strong> (el cierre original no cambia); si ese día no hubo caja, queda como{" "}
-          <strong>movimiento fuera de jornada</strong>.
-        </div>
-      )}
+      <DestinoSena appointmentId={item.appointment_id} method={item.method} proofUploadedAt={item.proof_uploaded_at} />
 
       {!rejecting ? (
         <div className="grid grid-cols-2 gap-2.5">

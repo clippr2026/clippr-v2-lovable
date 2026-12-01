@@ -5,6 +5,8 @@ import { ChevronRight, CheckCircle2, FileText, Layers, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { DevolucionSenaForm } from "@/components/senas/devolucion-sena";
+import { DestinoSena } from "@/components/senas/destino-sena";
+import { VistaComprobante } from "@/components/senas/vista-comprobante";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -320,18 +322,9 @@ export function DepositPanel({
         </div>
       )}
 
-      {dep.status === "review" &&
-        dep.proof_uploaded_at &&
-        new Date(dep.proof_uploaded_at).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }) !==
-          new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }) && (
-          <div className="rounded-xl bg-sky-400/10 px-3 py-2 text-xs leading-snug text-sky-100 ring-1 ring-sky-300/30">
-            Este comprobante se envió el{" "}
-            <strong>
-              {new Date(dep.proof_uploaded_at).toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
-            </strong>
-            . Al aprobarlo, la seña entra en la caja de <strong>ese día</strong> (Dinero digital). Si esa caja ya está cerrada o el local no abrió, pasa a la próxima caja abierta.
-          </div>
-        )}
+      {(dep.status === "review" || dep.status === "pending") && dep.proof_path && !showProof && (
+        <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
+      )}
 
       {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && campoMonto}
       {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && (
@@ -394,18 +387,17 @@ export function DepositPanel({
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-3">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-3">
             {!proof ? (
               <div className="text-sm text-white/60">Cargando comprobante…</div>
-            ) : proof.mime === "application/pdf" ? (
-              <a href={`data:application/pdf;base64,${proof.data}`} download="comprobante.pdf" className="text-sm text-violet-300 underline">
-                Descargar comprobante (PDF)
-              </a>
             ) : (
-              <img src={`data:${proof.mime};base64,${proof.data}`} alt="Comprobante de la seña" className="max-h-full max-w-full object-contain" />
+              <VistaComprobante mime={proof.mime} data={proof.data} />
             )}
           </div>
           <div className="space-y-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-sm">
+{(dep.status === "review" || dep.status === "pending") && !rejecting && (
+              <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
+            )}
 {(dep.status === "review" || dep.status === "pending") && !rejecting && campoMonto}
 {(dep.status === "review" || dep.status === "pending") && !rejecting && (
         <div className="grid grid-cols-2 gap-2.5">
