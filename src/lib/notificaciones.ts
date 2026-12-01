@@ -28,6 +28,10 @@ export type TipoAviso =
   | "cierre"
   | "tardanza"
   | "stock"
+  | "adelanto"
+  | "reprogramacion"
+  | "horario"
+  | "desvinculacion"
   | "resena"
   | "deuda";
 
@@ -39,6 +43,8 @@ export type Aviso = {
   fecha: string; // ISO
   to: string;
   search?: Record<string, string>;
+  /** Se destaca en la lista de un profesional (que no tiene pestañas). */
+  importante?: boolean;
   /** Aviso de saldo pendiente: se cobra desde el propio centro. */
   deuda?: { ids: string[] };
 };
@@ -82,6 +88,37 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
   const tareas: Array<Promise<Aviso[]>> = [];
 
+  // Un profesional tiene una sola lista con todo lo suyo, de lo más nuevo a lo más viejo.
+  if (soloDe != null) tareas.push(cargarActividad(ctx));
+
+  // Alguien del equipo se desvinculó: lo ve quien administra.
+  if (soloDe == null && (esDueno || puede("equipo"))) {
+    tareas.push(
+      seguro(async () => {
+        const { data, error } = await (supabase.from("clippr_avisos" as any) as any)
+          .select("id,datos,created_at")
+          .eq("business_id", businessId)
+          .eq("tipo", "desvinculacion")
+          .gte("created_at", desde(30))
+          .order("created_at", { ascending: false })
+          .limit(LIMITE);
+        if (error) throw error;
+        return ((data ?? []) as any[]).map((a) => {
+          const turnos = Number(a.datos?.turnos_futuros) || 0;
+          return {
+            id: `aviso-${a.id}`,
+            tipo: "desvinculacion" as const,
+            titulo: "Desvinculación del equipo",
+            detalle: `${a.datos?.nombre || "Una persona"} se desvinculó del negocio.${turnos ? ` Quedan ${turnos} turno${turnos === 1 ? "" : "s"} futuro${turnos === 1 ? "" : "s"} por resolver.` : ""}`,
+            fecha: a.created_at,
+            to: turnos ? "/agenda" : "/settings",
+            search: turnos ? undefined : { section: "equipo" },
+          };
+        });
+      }),
+    );
+  }
+
   // Reseñas nuevas: las del negocio (quien lo administra) y las propias (quien las recibió).
   tareas.push(
     (async () => {
@@ -107,7 +144,9 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
           return (data ?? []) as ResenaNueva[];
         }),
       ]);
-      return avisosDeResenas(negocio, propias);
+      const avisos = avisosDeResenas(negocio, propias);
+      if (soloDe == null) return avisos;
+      return avisos.map((a) => ({ ...a, titulo: "Nueva reseña", detalle: a.titulo.endsWith(".") ? a.titulo : `${a.titulo}.` }));
     })(),
   );
 
@@ -326,7 +365,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           return {
             id: `act-reserva-${a.id}`,
             tipo: "reserva" as const,
-            titulo: a.status === "pending" ? "Reservado" : "Nueva reserva online",
+            titulo: propio ? "Nuevo turno reservado" : a.status === "pending" ? "Reservado" : "Nueva reserva online",
             detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""} · ${new Date(a.starts_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
             fecha: a.created_at,
             to: propio ? "/professionals" : "/agenda",
@@ -353,6 +392,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           id: `act-cancel-${a.id}`,
           tipo: "cancelacion" as const,
           titulo: "Turno cancelado",
+          importante: propio,
           detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""}`,
           fecha: a.cancelled_at,
           to: propio ? "/professionals" : "/agenda",
@@ -362,20 +402,17 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
     );
   }
 
-  if (esDueno || puede("profesionales")) {
+  if (!propio && (esDueno || puede("profesionales"))) {
     tareas.push(
       seguro(async () => {
         const [{ data, error }, { data: emps }] = await Promise.all([
-          porSucursal<any>(
-            deQuien<any>(
-              (supabase.from("work_sessions" as any) as any)
-                .select("id,employee_id,clock_in_at,clock_out_at,branch_id")
-                .eq("business_id", businessId)
-                .gte("clock_in_at", inicio)
-                .order("clock_in_at", { ascending: false })
-                .limit(LIMITE),
-              "employee_id",
-            ),
+          porSucursal(
+            (supabase.from("work_sessions" as any) as any)
+              .select("id,employee_id,clock_in_at,clock_out_at,branch_id")
+              .eq("business_id", businessId)
+              .gte("clock_in_at", inicio)
+              .order("clock_in_at", { ascending: false })
+              .limit(LIMITE),
             branchId,
           ),
           supabase.from("employees").select("id,full_name").eq("business_id", businessId),
@@ -535,11 +572,61 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           .map((r) => ({
             id: `act-liq-${r.id}`,
             tipo: "liquidacion" as const,
-            titulo: "Liquidación realizada",
-            detalle: pesos(r.total_to_settle),
+            titulo: "Liquidación recibida",
+            detalle: `El negocio registró tu liquidación de ${pesos(r.total_to_settle)}.`,
             fecha: r.prepared_at,
             to: "/professionals",
           }));
+      }),
+    );
+  }
+
+  if (propio) {
+    // Adelantos registrados a su nombre.
+    tareas.push(
+      seguro(async () => {
+        const { data, error } = await (supabase.from("professional_advances" as any) as any)
+          .select("id,amount,created_at")
+          .eq("business_id", businessId)
+          .eq("professional_id", suyo)
+          .gte("created_at", inicio)
+          .order("created_at", { ascending: false })
+          .limit(LIMITE);
+        if (error) throw error;
+        return ((data ?? []) as any[]).map((a) => ({
+          id: `act-adelanto-${a.id}`,
+          tipo: "adelanto" as const,
+          titulo: "Adelanto registrado",
+          detalle: pesos(Math.abs(Number(a.amount) || 0)),
+          fecha: a.created_at,
+          to: "/professionals",
+        }));
+      }),
+    );
+    // Turnos reprogramados y cambios de horario hechos por otra persona.
+    tareas.push(
+      seguro(async () => {
+        const { data, error } = await (supabase.from("clippr_avisos" as any) as any)
+          .select("id,tipo,datos,created_at")
+          .eq("business_id", businessId)
+          .eq("professional_id", suyo)
+          .in("tipo", ["reprogramacion", "horario"])
+          .gte("created_at", inicio)
+          .order("created_at", { ascending: false })
+          .limit(LIMITE);
+        if (error) throw error;
+        return ((data ?? []) as any[]).map((a) => ({
+          id: `aviso-${a.id}`,
+          tipo: a.tipo as "reprogramacion" | "horario",
+          titulo: a.tipo === "horario" ? "Cambio de horario" : "Turno reprogramado",
+          detalle:
+            a.tipo === "horario"
+              ? "El negocio actualizó tu horario."
+              : `${a.datos?.cliente || "Cliente"} · ${new Date(a.datos?.nuevo || a.created_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+          fecha: a.created_at,
+          to: "/professionals",
+          importante: true,
+        }));
       }),
     );
   }

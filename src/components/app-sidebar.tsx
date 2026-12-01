@@ -14,11 +14,12 @@ import {
   Copy,
   Share2,
   ExternalLink,
-  LogOut,
+  LogOut, Unlink,
   User as UserIcon,
   ClipboardList,
 } from "lucide-react";
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
+import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
@@ -186,8 +187,12 @@ function UserMenu() {
       <span className={cn("shrink-0 rounded-full bg-white/10", className)} />
     );
   const roleLabel = (profile?.role && ROLE_LABELS[profile.role]) || "Sin rol asignado";
+  const negocio = useMiNegocio(userId);
+  const [saliendo, setSaliendo] = React.useState(false);
 
   return (
+    <>
+    {saliendo && negocio ? <ConfirmarDesvinculacion negocio={negocio} onClose={() => setSaliendo(false)} /> : null}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -215,16 +220,25 @@ function UserMenu() {
           </div>
         </div>
         <DropdownMenuSeparator className="my-2" />
+        {negocio ? (
+          <>
+            <TarjetaNegocio negocio={negocio} />
+            <DropdownMenuSeparator className="my-2" />
+          </>
+        ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
         <DropdownMenuSeparator className="my-2" />
-        <DropdownMenuItem
-          onClick={() => signOut()}
-          className="cursor-pointer text-destructive focus:text-destructive"
-        >
+        {negocio?.puede_irse ? (
+          <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">
+            <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onClick={() => signOut()} className="h-11 cursor-pointer">
           <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }
 

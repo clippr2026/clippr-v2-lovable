@@ -18,6 +18,9 @@ import {
   Users,
   Package,
   Star,
+  CalendarClock,
+  Banknote,
+  UserMinus,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
@@ -47,6 +50,10 @@ const ICONO: Record<TipoAviso, LucideIcon> = {
   cierre: Wallet,
   tardanza: AlarmClock,
   stock: Package,
+  adelanto: Banknote,
+  reprogramacion: CalendarClock,
+  horario: AlarmClock,
+  desvinculacion: UserMinus,
   resena: Star,
   deuda: Clock,
 };
@@ -165,6 +172,8 @@ function CentroNotificaciones({
     void navigate({ to: aviso.to, search: aviso.search } as never);
   }
 
+  // Un profesional no tiene pestañas: la lista de «importantes» ya trae todo lo suyo.
+  const unica = soloDe != null;
   const lista = pestana === "importantes" ? importantes.avisos : actividad;
   const cargando = pestana === "importantes" ? importantes.cargando : actividad === null;
   const grupos = React.useMemo(() => {
@@ -203,7 +212,7 @@ function CentroNotificaciones({
               <CheckCheck className="h-5 w-5" />
             </button>
           </div>
-          <div className="notificaciones-pestanas mt-3 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+          {!unica && <div className="notificaciones-pestanas mt-3 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
             {(["importantes", "actividad"] as const).map((p) => (
               <button
                 key={p}
@@ -220,7 +229,7 @@ function CentroNotificaciones({
                 )}
               </button>
             ))}
-          </div>
+          </div>}
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-3">
@@ -244,7 +253,7 @@ function CentroNotificaciones({
             </div>
           ) : grupos.length === 0 ? (
             <div className="grid place-items-center px-6 py-16 text-center text-sm text-white/55">
-              {pestana === "importantes" ? "No tenés avisos pendientes." : "Todavía no hay actividad en los últimos 7 días."}
+              {unica ? "Todavía no tenés notificaciones." : pestana === "importantes" ? "No tenés avisos pendientes." : "Todavía no hay actividad en los últimos 7 días."}
             </div>
           ) : (
             grupos.map((g) => (
@@ -260,14 +269,15 @@ function CentroNotificaciones({
                         type="button"
                         onClick={() => abrir(a)}
                         data-nueva={nueva || undefined}
+                        data-importante={a.importante || undefined}
                         className="aviso-fila flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-3 py-3 text-left transition active:scale-[0.99] data-[nueva]:border-violet-400/25 data-[nueva]:bg-violet-500/[0.12]"
                       >
-                        <span className="aviso-icono grid h-10 w-10 shrink-0 place-items-center rounded-full bg-violet-500/15 text-violet-200">
+                        <span className={cn("aviso-icono grid h-10 w-10 shrink-0 place-items-center rounded-full", a.importante ? "bg-amber-500/20 text-amber-400" : "bg-violet-500/15 text-violet-200")}>
                           <Icono className="h-5 w-5" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-[15px] font-semibold">{a.titulo}</span>
+                            <span className={cn("truncate text-[15px] font-semibold", a.importante && "text-amber-400")}>{a.titulo}</span>
                             <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-white/50">
                               {new Date(a.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
                               {nueva && <span className="h-2 w-2 rounded-full bg-violet-500" aria-label="Sin leer" />}

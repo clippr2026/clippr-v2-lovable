@@ -24,22 +24,22 @@ const ctx = { businessId: "n", branchId: "b", esDueno: false, puede: (p: string)
 describe("campanita de un profesional", () => {
   beforeEach(() => { consultas.length = 0; fichajes.mockClear(); });
 
-  it("en importantes solo ve sus reseñas", async () => {
+  it("tiene una sola lista con todo lo suyo y nada del equipo", async () => {
     await cargarImportantes({ ...ctx, soloDe: "yo" });
-    expect(consultas.map((c) => c.tabla)).toEqual(["my_reviews_detail"]);
+    expect([...new Set(consultas.map((c) => c.tabla))].sort()).toEqual(["appointments", "clippr_avisos", "my_reviews_detail", "professional_advances", "settlement_runs"]);
     expect(fichajes).not.toHaveBeenCalled();
   });
 
   it("en actividad todo sale filtrado por su perfil", async () => {
     await cargarActividad({ ...ctx, soloDe: "yo" });
-    const datos = consultas.filter((c) => c.tabla !== "employees");
-    expect(datos.map((c) => c.tabla).sort()).toEqual(["appointments", "appointments", "settlement_runs", "work_sessions"]);
+    const datos = consultas;
+    expect(datos.map((c) => c.tabla).sort()).toEqual(["appointments", "appointments", "clippr_avisos", "professional_advances", "settlement_runs"]);
     for (const c of datos) expect(c.filtros.join()).toMatch(/(employee_id|professional_id)=yo/);
   });
 
   it("sin perfil vinculado no ve lo de otras personas", async () => {
     await cargarActividad({ ...ctx, soloDe: "" });
-    for (const c of consultas.filter((c) => c.tabla !== "employees")) expect(c.filtros.join()).toContain("00000000-0000-0000-0000-000000000000");
+    for (const c of consultas) expect(c.filtros.join()).toContain("00000000-0000-0000-0000-000000000000");
   });
 
   it("quien administra sigue viendo al equipo", async () => {

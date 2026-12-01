@@ -2019,3 +2019,7 @@ html.app-oscuro:not(.modo-claro) :is(
 ):not(.app-barra):not(.app-barra *):not(.app-encabezado *) { box-shadow: var(--ds-sombra-tarjeta) !important; }
 
 html.app-oscuro:not(.modo-claro) [class*="rounded"][class*="bg-[#08070f]"]:not(.app-barra):not(.app-barra *):not(.app-encabezado *) { background-color: var(--ds-fondo); }
+
+/* Notificaciones destacadas de un profesional, en modo claro. */
+html.modo-claro [data-importante] .aviso-icono { background-color: #fdeccd; color: #92500a; }
+html.modo-claro [data-importante] .text-amber-400 { color: #92500a; }

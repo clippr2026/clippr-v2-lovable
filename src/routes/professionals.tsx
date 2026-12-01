@@ -452,14 +452,14 @@ function ProfessionalsPage() {
     const canGoSettings = isOwnerLike || permissions.configuracion === true;
     return (
       <AppShell>
-        <Topbar title="Mi Panel" subtitle="Solo para barberos" />
+        <Topbar title="Mi Panel" subtitle="Solo para profesionales" />
         <div className="mx-auto mt-6 max-w-md rounded-3xl bg-white/[0.04] p-8 text-center ring-1 ring-white/10">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-400/15 ring-1 ring-violet-300/25">
             <ClipboardList className="h-7 w-7 text-violet-200" />
           </div>
-          <h2 className="mt-4 font-display text-lg font-semibold">Esta sección es solo para barberos</h2>
+          <h2 className="mt-4 font-display text-lg font-semibold">Esta sección es solo para profesionales</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Acá cada barbero ve su agenda, ficha su jornada y consulta sus movimientos.
+            Acá cada profesional ve su agenda, ficha su jornada y consulta sus movimientos.
           </p>
           {canGoSettings && (
             <>

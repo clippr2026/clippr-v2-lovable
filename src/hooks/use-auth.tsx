@@ -352,7 +352,8 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
     // para accesos de barbero antiguos y para el dueño sin fila de equipo: en un administrador
     // puede quedar un valor viejo después de apagar "Atiendo clientes".
     employee_id: teamMember
-      ? (teamMember.professional_id ?? (teamMember.role === "profesional" ? (profile?.employee_id ?? null) : null))
+      ? // Un acceso retirado no queda atado a ningún perfil del negocio.
+        (memberActive ? (teamMember.professional_id ?? (teamMember.role === "profesional" ? (profile?.employee_id ?? null) : null)) : null)
       : (profile?.employee_id ?? null),
   };
 

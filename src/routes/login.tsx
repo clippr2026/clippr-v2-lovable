@@ -100,7 +100,7 @@ function LoginPage() {
     if (!businessId && (codigoDeCuenta(user?.user_metadata) ?? invitacionRecordada())) return;
     // Profesional/embajador sin negocio todavía: pantalla de bienvenida en vez del panel.
     if (profile?.role === "plataforma") navigate({ to: "/clippr", replace: true });
-    else if (!businessId && (tipo === "profesional" || tipo === "embajador")) navigate({ to: "/bienvenida", replace: true });
+    else if (!businessId && (tipo === "profesional" || tipo === "embajador" || profile?.role === "profesional")) navigate({ to: "/bienvenida", replace: true });
     else {
       // Si llegó desde otra pantalla (ej. la bolsa de trabajo) vuelve ahí; solo rutas internas.
       const volver = new URLSearchParams(window.location.search).get("volver");
