@@ -187,6 +187,7 @@ type PendingProfessional = {
     approvalMode?: "auto" | "manual";
     canAddTurno?: boolean;
     canCancelTurno?: boolean;
+    canEditSchedule?: boolean;
     showWhatsapp?: boolean;
   };
   isNew: boolean;
@@ -271,6 +272,7 @@ type NewProForm = {
   approvalMode: "auto" | "manual";
   canAddTurno: boolean;
   canCancelTurno: boolean;
+  canEditSchedule: boolean;
   showWhatsapp: boolean;
   // Multi-sucursal (fundación) — null = "usar la sucursal activa" (ver
   // saveProfessional, solo importa para alta nueva; al editar un
@@ -322,6 +324,7 @@ const EMPTY_FORM: NewProForm = {
   approvalMode: "auto",
   canAddTurno: false,
   canCancelTurno: false,
+  canEditSchedule: false,
   showWhatsapp: false,
   branchId: null,
 };
@@ -496,6 +499,8 @@ function ApprovalModeCard({
   onToggleCanAddTurno,
   canCancelTurno,
   onToggleCanCancelTurno,
+  canEditSchedule,
+  onToggleCanEditSchedule,
   showWhatsapp,
   onToggleShowWhatsapp,
 }: {
@@ -506,7 +511,9 @@ function ApprovalModeCard({
   canAddTurno: boolean;
   onToggleCanAddTurno: (v: boolean) => void;
   canCancelTurno: boolean;
+  canEditSchedule: boolean;
   onToggleCanCancelTurno: (v: boolean) => void;
+  onToggleCanEditSchedule: (v: boolean) => void;
   showWhatsapp: boolean;
   onToggleShowWhatsapp: (v: boolean) => void;
 }) {
@@ -531,6 +538,13 @@ function ApprovalModeCard({
         title="Cancelar turnos"
         on={canCancelTurno}
         onChange={onToggleCanCancelTurno}
+      />
+      <PermissionToggleRow
+        icon={CalendarDays}
+        tone="sky"
+        title="Cambiar su horario"
+        on={canEditSchedule}
+        onChange={onToggleCanEditSchedule}
       />
       <PermissionToggleRow
         icon={MessageCircle}
@@ -1175,6 +1189,7 @@ export function EquipoSection() {
   const [employeeCanCancelTurnoMap, setEmployeeCanCancelTurnoMap] = useState<
     Record<string, boolean>
   >({});
+  const [employeeCanEditScheduleMap, setEmployeeCanEditScheduleMap] = useState<Record<string, boolean>>({});
   const [employeeShowWhatsappMap, setEmployeeShowWhatsappMap] = useState<
     Record<string, boolean>
   >({});
@@ -1442,6 +1457,7 @@ export function EquipoSection() {
             : {}
         ) as Record<string, boolean>;
         setEmployeeCanCancelTurnoMap(loadedCanCancelTurno);
+        setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean> | undefined) ?? {});
         setEmployeeShowWhatsappMap(
           (schedule._employeeShowWhatsapp && typeof schedule._employeeShowWhatsapp === "object"
             ? schedule._employeeShowWhatsapp
@@ -1514,6 +1530,8 @@ export function EquipoSection() {
             ._employeeAgendaAdd ?? {}) as Record<string, boolean>;
           const existingCanCancelTurno = (existingSchedule
             ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
+          const existingCanEditSchedule = (existingSchedule
+            ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
           const existingShowWhatsapp = (existingSchedule
             ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
           const visibility = getPublicVisibility(existingSchedule);
@@ -1557,6 +1575,10 @@ export function EquipoSection() {
                 _employeeAgendaCancel: {
                   ...existingCanCancelTurno,
                   [inserted.id]: payload.canCancelTurno === true,
+                },
+                _employeeScheduleEdit: {
+                  ...existingCanEditSchedule,
+                  [inserted.id]: payload.canEditSchedule === true,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -1621,6 +1643,8 @@ export function EquipoSection() {
             ._employeeAgendaAdd ?? {}) as Record<string, boolean>;
           const existingCanCancelTurno = (existingSchedule
             ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
+          const existingCanEditSchedule = (existingSchedule
+            ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
           const existingShowWhatsapp = (existingSchedule
             ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
           const visibility = getPublicVisibility(existingSchedule);
@@ -1664,6 +1688,10 @@ export function EquipoSection() {
                 _employeeAgendaCancel: {
                   ...existingCanCancelTurno,
                   [payload.id]: payload.canCancelTurno === true,
+                },
+                _employeeScheduleEdit: {
+                  ...existingCanEditSchedule,
+                  [payload.id]: payload.canEditSchedule === true,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -2016,6 +2044,8 @@ export function EquipoSection() {
           ._employeeAgendaAdd ?? {}) as Record<string, boolean>;
         const existingCanCancelTurno = (existingSchedule
           ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
+        const existingCanEditSchedule = (existingSchedule
+          ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
         const existingShowWhatsapp = (existingSchedule
           ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
         const existingEmpScheds = (existingSchedule._employeeSchedules ??
@@ -2062,6 +2092,10 @@ export function EquipoSection() {
                 _employeeAgendaCancel: {
                   ...existingCanCancelTurno,
                   [editingEmp.id]: form.canCancelTurno,
+                },
+                _employeeScheduleEdit: {
+                  ...existingCanEditSchedule,
+                  [editingEmp.id]: form.canEditSchedule,
                 },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
@@ -2137,6 +2171,7 @@ export function EquipoSection() {
           ...current,
           [editingEmp.id]: form.canCancelTurno,
         }));
+        setEmployeeCanEditScheduleMap((current) => ({ ...current, [editingEmp.id]: form.canEditSchedule }));
         setEmployeeShowWhatsappMap((current) => ({
           ...current,
           [editingEmp.id]: form.showWhatsapp,
@@ -2236,6 +2271,8 @@ export function EquipoSection() {
         ._employeeAgendaAdd ?? {}) as Record<string, boolean>;
       const existingCanCancelTurno = (existingSchedule
         ._employeeAgendaCancel ?? {}) as Record<string, boolean>;
+      const existingCanEditSchedule = (existingSchedule
+        ._employeeScheduleEdit ?? {}) as Record<string, boolean>;
       const existingShowWhatsapp = (existingSchedule
         ._employeeShowWhatsapp ?? {}) as Record<string, boolean>;
       const existingEmpScheds = (existingSchedule._employeeSchedules ??
@@ -2277,6 +2314,10 @@ export function EquipoSection() {
               _employeeAgendaCancel: {
                 ...existingCanCancelTurno,
                 [newId]: form.canCancelTurno,
+              },
+              _employeeScheduleEdit: {
+                ...existingCanEditSchedule,
+                [newId]: form.canEditSchedule,
               },
               _employeeShowWhatsapp: {
                 ...existingShowWhatsapp,
@@ -2343,6 +2384,7 @@ export function EquipoSection() {
         ...current,
         [newId]: form.canCancelTurno,
       }));
+      setEmployeeCanEditScheduleMap((current) => ({ ...current, [newId]: form.canEditSchedule }));
       setEmployeeShowWhatsappMap((current) => ({
         ...current,
         [newId]: form.showWhatsapp,
@@ -2535,6 +2577,7 @@ export function EquipoSection() {
         approvalMode: employeeApprovalModeMap[emp.id] === "manual" ? "manual" : "auto",
         canAddTurno: employeeCanAddTurnoMap[emp.id] === true,
         canCancelTurno: employeeCanCancelTurnoMap[emp.id] === true,
+        canEditSchedule: employeeCanEditScheduleMap[emp.id] === true,
         showWhatsapp: employeeShowWhatsappMap[emp.id] === true,
         commissions: employeeCommissionsMap[emp.id] ?? {},
         serviceOverrides: employeeServiceOverridesMap[emp.id] ?? {},
@@ -2571,6 +2614,7 @@ export function EquipoSection() {
       employeeApprovalModeMap,
       employeeCanAddTurnoMap,
       employeeCanCancelTurnoMap,
+      employeeCanEditScheduleMap,
       employeeCommissionsMap,
       employeeServiceOverridesMap,
       accessByEmployeeId,
@@ -4085,6 +4129,10 @@ export function EquipoSection() {
                     canCancelTurno={form.canCancelTurno}
                     onToggleCanCancelTurno={(v) =>
                       setForm({ ...form, canCancelTurno: v })
+                    }
+                    canEditSchedule={form.canEditSchedule}
+                    onToggleCanEditSchedule={(v) =>
+                      setForm({ ...form, canEditSchedule: v })
                     }
                     showWhatsapp={form.showWhatsapp}
                     onToggleShowWhatsapp={(v) =>

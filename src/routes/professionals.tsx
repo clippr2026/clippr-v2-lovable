@@ -307,6 +307,7 @@ function ProfessionalsPage() {
     Record<string, boolean>
   >({});
   const [employeeShowWhatsappMap, setEmployeeShowWhatsappMap] = useState<Record<string, boolean>>({});
+  const [employeeCanEditScheduleMap, setEmployeeCanEditScheduleMap] = useState<Record<string, boolean>>({});
   const [employeeCanCancelTurnoMap, setEmployeeCanCancelTurnoMap] = useState<
     Record<string, boolean>
   >({});
@@ -322,6 +323,8 @@ function ProfessionalsPage() {
   const isRoleProfessional = profile?.role === "profesional";
   const canAddTurno = canOperateSelectedPanel && (!isProfessionalAccess || !isRoleProfessional || (!!empId && employeeCanAddTurnoMap[empId] === true));
   const canDeleteTurno = canOperateSelectedPanel && (!isProfessionalAccess || !isRoleProfessional || (!!empId && employeeCanCancelTurnoMap[empId] === true));
+  // Cambiar o bloquear su propio horario también es un permiso: apagado hasta que se lo den.
+  const canEditOwnSchedule = isProfessionalAccess && (!isRoleProfessional || (!!empId && employeeCanEditScheduleMap[empId] === true));
   useEffect(() => {
     if (isProfessionalAccess && ownProfessional?.id && activeId !== ownProfessional.id) {
       setActiveId(ownProfessional.id);
@@ -368,6 +371,7 @@ function ProfessionalsPage() {
         setEmployeeCanCancelTurnoMap(
           (schedule._employeeAgendaCancel as Record<string, boolean>) ?? {},
         );
+        setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean>) ?? {});
         setEmployeeShowWhatsappMap(
           (schedule._employeeShowWhatsapp as Record<string, boolean>) ?? {},
         );
@@ -658,7 +662,7 @@ function ProfessionalsPage() {
           equipoEnabled={approvalModeEnabled}
           canAddTurno={canAddTurno}
           canDeleteTurno={canDeleteTurno}
-          canEditOwnSchedule={isProfessionalAccess}
+          canEditOwnSchedule={canEditOwnSchedule}
           dateControl={
             <div className="flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2 rounded-full bg-[#070814]/85 p-1 ring-1 ring-white/10 shadow-[0_0_24px_rgba(0,0,0,0.22)]">
               <button

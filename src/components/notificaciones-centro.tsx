@@ -57,7 +57,8 @@ function useContexto() {
   const { businessId, activeBranchId, permissions, profile } = useAuth();
   const esDueno = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   const puede = React.useCallback((p: PermKey) => esDueno || permissions[p] === true, [esDueno, permissions]);
-  return { businessId, branchId: activeBranchId ?? null, puede, esDueno };
+  const soloDe = profile?.role === "profesional" ? (profile.employee_id ?? "") : null;
+  return { businessId, branchId: activeBranchId ?? null, puede, esDueno, soloDe };
 }
 
 /** Avisos importantes y cuántos no se leyeron (para el punto de la campanita). */
@@ -66,15 +67,15 @@ function useImportantes() {
   const [avisos, setAvisos] = React.useState<Aviso[]>([]);
   const [leidas, setLeidas] = React.useState<Set<string>>(new Set());
   const [cargando, setCargando] = React.useState(true);
-  const { businessId, branchId, puede, esDueno } = ctx;
+  const { businessId, branchId, puede, esDueno, soloDe } = ctx;
 
   const cargar = React.useCallback(async () => {
     if (!businessId) return;
-    const lista = await cargarImportantes({ businessId, branchId, puede, esDueno });
+    const lista = await cargarImportantes({ businessId, branchId, puede, esDueno, soloDe });
     setAvisos(lista);
     setLeidas(leerLeidas(businessId));
     setCargando(false);
-  }, [businessId, branchId, puede, esDueno]);
+  }, [businessId, branchId, puede, esDueno, soloDe]);
 
   React.useEffect(() => {
     void cargar();
@@ -135,7 +136,7 @@ function CentroNotificaciones({
   const navigate = useNavigate();
   const [pestana, setPestana] = React.useState<"importantes" | "actividad">("importantes");
   const [actividad, setActividad] = React.useState<Aviso[] | null>(null);
-  const { businessId, branchId, puede, esDueno } = importantes.ctx;
+  const { businessId, branchId, puede, esDueno, soloDe } = importantes.ctx;
 
   // Mientras está abierto: sin barra de abajo, sin scroll de la página de atrás y Escape cierra.
   React.useEffect(() => {
@@ -151,11 +152,11 @@ function CentroNotificaciones({
   React.useEffect(() => {
     if (pestana !== "actividad" || !businessId) return;
     let vigente = true;
-    void cargarActividad({ businessId, branchId, puede, esDueno }).then((lista) => vigente && setActividad(lista));
+    void cargarActividad({ businessId, branchId, puede, esDueno, soloDe }).then((lista) => vigente && setActividad(lista));
     return () => {
       vigente = false;
     };
-  }, [pestana, businessId, branchId, puede, esDueno]);
+  }, [pestana, businessId, branchId, puede, esDueno, soloDe]);
 
   function abrir(aviso: Aviso) {
     if (businessId) marcarLeidas(businessId, [aviso.id]);

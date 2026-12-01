@@ -48,7 +48,12 @@ type Contexto = {
   branchId: string | null;
   puede: (p: PermKey) => boolean;
   esDueno: boolean;
+  /** Profesional: solo ve lo suyo (id de su perfil; "" si todavía no tiene uno). */
+  soloDe?: string | null;
 };
+
+// Un id que no existe: un profesional sin perfil vinculado no ve nada de otras personas.
+const NADIE = "00000000-0000-0000-0000-000000000000";
 
 const DIAS_ACTIVIDAD = 7;
 const LIMITE = 40;
@@ -74,7 +79,7 @@ function porSucursal<Q extends { or: (f: string) => Q }>(q: Q, branchId: string 
 }
 
 export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
-  const { businessId, branchId, puede, esDueno } = ctx;
+  const { businessId, branchId, puede, esDueno, soloDe } = ctx;
   const tareas: Array<Promise<Aviso[]>> = [];
 
   // Reseñas nuevas: las del negocio (quien lo administra) y las propias (quien las recibió).
@@ -226,7 +231,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
     );
   }
 
-  if ((esDueno || puede("profesionales")) && branchId) {
+  if ((esDueno || puede("profesionales")) && soloDe == null && branchId) {
     tareas.push(
       seguro(async () => {
         const resumen = await getTodayFichajeSummary(businessId, branchId);
@@ -288,21 +293,24 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
 }
 
 export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
-  const { businessId, branchId, puede, esDueno } = ctx;
+  const { businessId, branchId, puede, esDueno, soloDe } = ctx;
   const tareas: Array<Promise<Aviso[]>> = [];
   const inicio = desde(DIAS_ACTIVIDAD);
+  const propio = soloDe != null;
+  const suyo = soloDe || NADIE;
+  const deQuien = <Q,>(q: Q, columna: string): Q => (propio ? (q as { eq: (c: string, v: string) => Q }).eq(columna, suyo) : q);
 
-  if (puede("agenda")) {
+  if (propio || puede("agenda")) {
     tareas.push(
       seguro(async () => {
-        const { data, error } = await porSucursal(
-          supabase
+        const { data, error } = await porSucursal<any>(
+          deQuien<any>(supabase
             .from("appointments")
             .select("id,client_name,service_name,starts_at,created_at,created_by_role,status,deposit_status,branch_id")
             .eq("business_id", businessId)
             .gte("created_at", inicio)
             .order("created_at", { ascending: false })
-            .limit(LIMITE) as any,
+            .limit(LIMITE), "employee_id"),
           branchId,
         );
         if (error) throw error;
@@ -321,23 +329,23 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
             titulo: a.status === "pending" ? "Reservado" : "Nueva reserva online",
             detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""} · ${new Date(a.starts_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
             fecha: a.created_at,
-            to: "/agenda",
-            search: { date: diaClave(a.starts_at), turno: a.id },
+            to: propio ? "/professionals" : "/agenda",
+            search: propio ? undefined : { date: diaClave(a.starts_at), turno: a.id },
           };
         });
       }),
     );
     tareas.push(
       seguro(async () => {
-        const { data, error } = await porSucursal(
-          supabase
+        const { data, error } = await porSucursal<any>(
+          deQuien<any>(supabase
             .from("appointments")
             .select("id,client_name,service_name,starts_at,cancelled_at,branch_id")
             .eq("business_id", businessId)
             .eq("status", "cancelled")
             .gte("cancelled_at", inicio)
             .order("cancelled_at", { ascending: false })
-            .limit(LIMITE) as any,
+            .limit(LIMITE), "employee_id"),
           branchId,
         );
         if (error) throw error;
@@ -347,8 +355,8 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           titulo: "Turno cancelado",
           detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""}`,
           fecha: a.cancelled_at,
-          to: "/agenda",
-          search: { date: diaClave(a.starts_at) },
+          to: propio ? "/professionals" : "/agenda",
+          search: propio ? undefined : { date: diaClave(a.starts_at) },
         }));
       }),
     );
@@ -358,13 +366,16 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
     tareas.push(
       seguro(async () => {
         const [{ data, error }, { data: emps }] = await Promise.all([
-          porSucursal(
-            (supabase.from("work_sessions" as any) as any)
-              .select("id,employee_id,clock_in_at,clock_out_at,branch_id")
-              .eq("business_id", businessId)
-              .gte("clock_in_at", inicio)
-              .order("clock_in_at", { ascending: false })
-              .limit(LIMITE),
+          porSucursal<any>(
+            deQuien<any>(
+              (supabase.from("work_sessions" as any) as any)
+                .select("id,employee_id,clock_in_at,clock_out_at,branch_id")
+                .eq("business_id", businessId)
+                .gte("clock_in_at", inicio)
+                .order("clock_in_at", { ascending: false })
+                .limit(LIMITE),
+              "employee_id",
+            ),
             branchId,
           ),
           supabase.from("employees").select("id,full_name").eq("business_id", businessId),
@@ -502,6 +513,32 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
             fecha: d.approved_at,
             to: "/cash-register",
             search: { tab: "resumen" },
+          }));
+      }),
+    );
+  }
+
+  // Sus propias liquidaciones.
+  if (propio && !puede("caja")) {
+    tareas.push(
+      seguro(async () => {
+        const { data, error } = await (supabase.from("settlement_runs" as any) as any)
+          .select("id,total_to_settle,prepared_at,status")
+          .eq("business_id", businessId)
+          .eq("professional_id", suyo)
+          .gte("prepared_at", inicio)
+          .order("prepared_at", { ascending: false })
+          .limit(LIMITE);
+        if (error) throw error;
+        return ((data ?? []) as any[])
+          .filter((r) => !["anulada", "cancelada"].includes(String(r.status)))
+          .map((r) => ({
+            id: `act-liq-${r.id}`,
+            tipo: "liquidacion" as const,
+            titulo: "Liquidación realizada",
+            detalle: pesos(r.total_to_settle),
+            fecha: r.prepared_at,
+            to: "/professionals",
           }));
       }),
     );
