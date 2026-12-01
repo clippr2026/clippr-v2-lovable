@@ -89,7 +89,9 @@ import { AccionesAgenda } from "@/components/professionals/acciones-agenda";
 import { applyPromotionDiscount, resolvePromotionBadgeLabel, type EmployeeCommissionMap, type Promotion } from "@/lib/service-pricing";
 import { cancelAppointment, type Appointment as AgendaAppointment } from "@/components/agenda/use-agenda-data";
 import { crearAccionesTurno } from "@/components/agenda/appointment-actions";
-import { AppointmentDetailDialog, BlockHoursDialog } from "@/routes/agenda";
+import { AppointmentDetailDialog, BlockHoursDialog, filtrosDeEstado, grupoEstado, metaForAppt } from "@/routes/agenda";
+import { AgendaLista, TurnosDeEstado } from "@/components/agenda/agenda-lista";
+import { SelectorEstados, type OpcionEstado } from "@/components/agenda/selector-estados";
 import { useAgendaData } from "@/components/agenda/use-agenda-data";
 import { resolveDaySchedule } from "@/lib/availability";
 import { getPublicVisibility, normalizePublicBooleanMap } from "@/components/settings/shared";
@@ -1198,8 +1200,17 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   const [addTurnoOpen, setAddTurnoOpen] = useState(false);
   const [notaTurno, setNotaTurno] = useState<import("@/hooks/use-professionals-data").ProfTurno | null>(null);
   const [detalleTurno, setDetalleTurno] = useState<import("@/hooks/use-professionals-data").ProfTurno | null>(null);
-  // Filtro por estado elegido en el menú de lista (null = la agenda completa).
-  const [filtroEstado, setFiltroEstado] = useState<string | null>(null);
+  // Estado elegido en «Todos»: abre sus turnos encima, como en la Agenda.
+  const [estadoAbierto, setEstadoAbierto] = useState<string | null>(null);
+  // Calendario o lista (se recuerda en este dispositivo).
+  const [vistaAgenda, setVistaAgenda] = useState<"calendario" | "lista">("calendario");
+  useEffect(() => {
+    if (window.localStorage.getItem("clippr_mi_agenda_vista") === "lista") setVistaAgenda("lista");
+  }, []);
+  const cambiarVista = (v: "calendario" | "lista") => {
+    setVistaAgenda(v);
+    window.localStorage.setItem("clippr_mi_agenda_vista", v);
+  };
   const [abrirHorario, setAbrirHorario] = useState(0);
   const [sentToCajaIds, setSentToCajaIds] = useState<Set<string>>(() => {
     if (!businessId) return new Set();
@@ -1344,28 +1355,10 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
     return !["charged", "cancelled", "blocked", "pending_payment"].includes(status);
   };
 
-  // Estado de cada turno, con el mismo criterio que los contadores.
-  const grupoDe = (x: import("@/hooks/use-professionals-data").ProfTurno) => {
-    if (x.status === "blocked") return null;
-    const { isCancelled, isCharged, isConfirmed } = getTurnoMeta(x);
-    if (isCancelled) return "cancelados";
-    if (x.status === "no_show") return "noshow";
-    if (isCharged) return "cobrados";
-    if (isSenaPendiente(x)) return "sena";
-    return isConfirmed ? "confirmados" : "reservados";
-  };
-  const estados = [
-    { id: "reservados", label: "Reservados", color: AGENDA_META.pending.dot, cantidad: counts.pendientes },
-    { id: "sena", label: "Seña pendiente", color: AGENDA_META.deposit.dot, cantidad: counts.sena },
-    { id: "confirmados", label: "Confirmados", color: AGENDA_META.confirmed.dot, cantidad: counts.confirmados },
-    { id: "cobrados", label: "Cobrados", color: AGENDA_META.charged.dot, cantidad: counts.finalizados },
-    { id: "cancelados", label: "Cancelados", color: AGENDA_META.cancelled.dot, cantidad: counts.cancelados },
-    { id: "noshow", label: "No asistió", color: AGENDA_META.no_show.dot, cantidad: counts.noShow },
-  ];
-  const estadoElegido = estados.find((e) => e.id === filtroEstado) ?? null;
-  const turnosFiltrados = estadoElegido
-    ? turnos.filter((x) => grupoDe(x) === estadoElegido.id).sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
-    : [];
+  // Solo los turnos de este profesional, con los mismos estados y colores que la Agenda.
+  const misTurnos = agendaData.appointments.filter((a) => a.employee_id === empId);
+  const opcionesEstado: OpcionEstado[] = filtrosDeEstado().map(([id, nombre, color]) => [id, nombre, color, misTurnos.filter((a) => grupoEstado(a) === id).length]);
+  const abrirDesdeLista = (a: AgendaAppointment) => setDetalleTurno((turnos.find((x) => x.id === a.id) ?? a) as unknown as import("@/hooks/use-professionals-data").ProfTurno);
   const accionesNuevas = [
     ...(canAddTurno ? [{ id: "turno", label: "Nuevo turno", Icono: CalendarPlus, color: "#a78bfa", onClick: () => setAddTurnoOpen(true) }] : []),
     ...(approvalMode !== "disabled"
@@ -1588,7 +1581,9 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   return (
     <div className="w-full space-y-2 animate-fade-up">
 
-      <AccionesAgenda estados={estados} filtro={filtroEstado} onFiltro={setFiltroEstado} acciones={accionesNuevas} />
+      <AccionesAgenda vista={vistaAgenda} onVista={cambiarVista} acciones={accionesNuevas} />
+
+      <SelectorEstados opciones={opcionesEstado} elegido={estadoAbierto} onElegir={setEstadoAbierto} />
 
       {jornada}
 
@@ -1615,40 +1610,21 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
 
       <div className="flex w-full justify-center sm:justify-start">{dateControl}</div>
 
-      {estadoElegido ? (
-        <div className="cj-tarjeta flex items-center justify-between gap-3 px-3.5 py-2">
-          <span className="cj-texto flex items-center gap-2 text-sm font-semibold">
-            <span className="h-3 w-3 rounded-full" style={{ background: estadoElegido.color }} />
-            {estadoElegido.label} · {turnosFiltrados.length}
-          </span>
-          <button type="button" onClick={() => setFiltroEstado(null)} className="cj-violeta h-9 text-sm font-semibold">
-            Ver todos
-          </button>
-        </div>
-      ) : null}
-
       <ClosedDayBanner businessId={businessId} branchId={agendaData.activeBranchId} from={from} to={to} />
 
       {/* Agenda visual */}
       {isLoading ? (
         <div className="glass rounded-2xl py-10 text-center text-sm text-muted-foreground animate-pulse">Cargando turnos…</div>
-      ) : estadoElegido ? (
-        <div className="space-y-2">
-          {turnosFiltrados.length === 0 ? <p className="cj-tarjeta cj-suave p-6 text-center text-sm">No hay turnos en este estado para el día elegido.</p> : null}
-          {turnosFiltrados.map((x) => {
-            const cancelo = estadoElegido.id === "cancelados" ? readHistorialCobro(x.id).find((e) => e.action === "Canceló") : null;
-            return (
-              <button key={x.id} type="button" onClick={() => setDetalleTurno(x)} className="cj-tarjeta block w-full p-3 text-left" style={{ borderLeft: `4px solid ${estadoElegido.color}` }}>
-                <span className="cj-texto flex items-baseline justify-between gap-3">
-                  <span className="truncate text-base font-bold">{x.client_name ?? "Sin cliente"}</span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{formatTime(x.starts_at)}</span>
-                </span>
-                <span className="cj-suave block truncate text-sm">{x.service_name ?? "—"}</span>
-                {cancelo ? <span className="cj-suave mt-1 block text-xs">Canceló {attributionLabel(cancelo)} · {cancelo.time}{cancelo.reason ? ` · ${cancelo.reason}` : ""}</span> : null}
-              </button>
-            );
-          })}
-        </div>
+      ) : vistaAgenda === "lista" ? (
+        <AgendaLista
+          conSemana={false}
+          fecha={agendaRangeStart}
+          onFecha={() => {}}
+          turnos={misTurnos.filter((a) => a.status !== "blocked" && a.status !== "cancelled")}
+          empleados={agendaData.employees}
+          metaDe={(a) => metaForAppt(a)}
+          onTurno={abrirDesdeLista}
+        />
       ) : agendaTurnos.length === 0 && !breakRange ? (
         <div className="glass rounded-2xl py-10 text-center text-sm text-muted-foreground">Sin turnos en este período.</div>
       ) : (
@@ -1923,6 +1899,24 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
         </div>,
         document.body,
       )}
+
+      {estadoAbierto ? (() => {
+        const opcion = opcionesEstado.find((o) => o[0] === estadoAbierto);
+        return (
+          <TurnosDeEstado
+            titulo={opcion?.[1] ?? "Turnos"}
+            vacio="No hay turnos en este estado"
+            turnos={misTurnos.filter((a) => grupoEstado(a) === estadoAbierto)}
+            metaDe={(a) => metaForAppt(a)}
+            nombreDe={(id) => (agendaData.employees.find((x) => x.id === id)?.full_name ?? "").trim()}
+            onTurno={(a) => {
+              setEstadoAbierto(null);
+              abrirDesdeLista(a);
+            }}
+            onCerrar={() => setEstadoAbierto(null)}
+          />
+        );
+      })() : null}
 
       {detalleTurno && (() => {
         const agendaAppt = agendaData.appointments.find((x) => x.id === detalleTurno.id);

@@ -206,8 +206,21 @@ function seFueronComoTurnos(lista: SeFueRegistro[], primeraColumna: string | nul
   });
 }
 
+// Los estados que se pueden elegir, iguales en la Agenda y en Mi Agenda.
+export function filtrosDeEstado() {
+  const STATUS_FILTERS: [string, string, string, string, string][] = [
+    ["pending", "Reservados", STATUS_META.pending.dot, STATUS_META.pending.border, STATUS_META.pending.bg],
+    ["deposit", "Seña pendiente", DEPOSIT_PENDING_META.dot, DEPOSIT_PENDING_META.border, DEPOSIT_PENDING_META.bg],
+    ["confirmed", "Confirmados", STATUS_META.confirmed.dot, STATUS_META.confirmed.border, STATUS_META.confirmed.bg],
+    ["charged", "Cobrados", STATUS_META.charged.dot, STATUS_META.charged.border, STATUS_META.charged.bg],
+    ["cancelled", "Cancelados", STATUS_META.cancelled.dot, STATUS_META.cancelled.border, STATUS_META.cancelled.bg],
+    ["no_show", "No asistió", STATUS_META.no_show.dot, STATUS_META.no_show.border, STATUS_META.no_show.bg],
+  ];
+  return STATUS_FILTERS;
+}
+
 // Grupo de estado de un turno, el mismo de los filtros de arriba. Los bloqueos de horario se ven siempre.
-function grupoEstado(a: { status: string; deposit_status?: string | null }): string {
+export function grupoEstado(a: { status: string; deposit_status?: string | null }): string {
   if (a.status === "blocked") return "blocked";
   if (a.status === "se_fueron") return "se_fueron";
   if (isDepositPendingAppt(a as { status?: string | null; deposit_status?: string | null })) return "deposit";
@@ -216,7 +229,7 @@ function grupoEstado(a: { status: string; deposit_status?: string | null }): str
   return "confirmed";
 }
 
-function metaForAppt(a: { status: ApptStatus; deposit_status?: string | null }) {
+export function metaForAppt(a: { status: ApptStatus; deposit_status?: string | null }) {
   if ((a.status as string) === "se_fueron") return SE_FUERON_META;
   if (isDepositPendingAppt(a)) return DEPOSIT_PENDING_META;
   return STATUS_META[a.status] ?? STATUS_META.pending;
@@ -1581,14 +1594,7 @@ function AgendaPage() {
 
   // Compartido entre la barra de estados de desktop (fila con scroll) y la
   // grilla fija de mobile (3 arriba + 2 abajo, sin scroll).
-  const STATUS_FILTERS: [string, string, string, string, string][] = [
-    ["pending", "Reservados", STATUS_META.pending.dot, STATUS_META.pending.border, STATUS_META.pending.bg],
-    ["deposit", "Seña pendiente", DEPOSIT_PENDING_META.dot, DEPOSIT_PENDING_META.border, DEPOSIT_PENDING_META.bg],
-    ["confirmed", "Confirmados", STATUS_META.confirmed.dot, STATUS_META.confirmed.border, STATUS_META.confirmed.bg],
-    ["charged", "Cobrados", STATUS_META.charged.dot, STATUS_META.charged.border, STATUS_META.charged.bg],
-    ["cancelled", "Cancelados", STATUS_META.cancelled.dot, STATUS_META.cancelled.border, STATUS_META.cancelled.bg],
-    ["no_show", "No asistió", STATUS_META.no_show.dot, STATUS_META.no_show.border, STATUS_META.no_show.bg],
-  ];
+  const STATUS_FILTERS = filtrosDeEstado();
 
   // Always day view — navigation via the banner arrows
   const move = (delta: number) => {
