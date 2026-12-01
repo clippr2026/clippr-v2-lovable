@@ -60,6 +60,7 @@ import {
 import { ServiceImage } from "@/components/ui/service-image";
 import { accentFill, publicButtonStyle } from "@/lib/public-button";
 import { PublicProfessionalPicker, type ProfessionalRating, type ProfessionalReview } from "@/components/public-professional-picker";
+import type { PerfilTrabajo } from "@/components/perfil-trabajo-publico";
 import {
   resolveServicePricing,
   isServiceOfferedByEmployee,
@@ -325,6 +326,22 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   const [proReviews, setProReviews] = React.useState<Record<string, ProfessionalReview[]>>({});
   // Edad / nacionalidad / experiencia de cada profesional (vista pública; la fecha de nacimiento
   // nunca sale, solo la edad). Consulta aparte y opcional: si falla, se muestra sin esos datos.
+  // Descripción, especialidades y portafolio que cada profesional carga en «Mi perfil».
+  const [perfiles, setPerfiles] = React.useState<Record<string, PerfilTrabajo>>({});
+  React.useEffect(() => {
+    const bid = business?.id;
+    if (!bid) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await (supabase as any).rpc("perfiles_de_reserva", { p_business: bid });
+      if (cancelled || error || !Array.isArray(data)) return;
+      setPerfiles(Object.fromEntries((data as ({ professional_id: string } & PerfilTrabajo)[]).map((f) => [f.professional_id, f])));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [business?.id]);
+
   const [proProfiles, setProProfiles] = React.useState<Record<string, { age: number | null; nationality: string | null; experience: number | null }>>({});
   React.useEffect(() => {
     const bid = business?.id;
@@ -2483,6 +2500,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                         ageYears: proProfiles[employee.id]?.age ?? null,
                         nationality: proProfiles[employee.id]?.nationality ?? null,
                         experienceYears: proProfiles[employee.id]?.experience ?? null,
+                        perfil: perfiles[employee.id] ?? null,
                       }))}
                       ratings={proRatings}
                       reviews={proReviews}

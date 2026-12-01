@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowRight, Briefcase, Star, UserRound, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { legibleAccent, publicButtonStyle } from "@/lib/public-button";
+import { PerfilTrabajoPublico, type PerfilTrabajo } from "@/components/perfil-trabajo-publico";
 
 export type ProfessionalPickerItem = {
   id: string;
@@ -17,6 +18,8 @@ export type ProfessionalPickerItem = {
   ageYears?: number | null;
   nationality?: string | null;
   experienceYears?: number | null;
+  // «Mi perfil» de cada profesional.
+  perfil?: PerfilTrabajo | null;
 };
 
 export type ProfessionalRating = { avg: number; count: number };
@@ -305,6 +308,17 @@ export function PublicProfessionalPicker({
               {hasServices ? "Elegir profesional" : "Elegir servicios"} <ArrowRight className="h-4 w-4" />
             </button>
           </div>
+
+          {open.perfil ? (
+            <PerfilTrabajoPublico
+              key={`perfil-${open.id}`}
+              perfil={open.perfil}
+              nombre={open.name}
+              fondo={light ? "#ffffff" : "rgba(255,255,255,0.04)"}
+              borde={light ? "rgba(17,24,39,0.12)" : "rgba(255,255,255,0.1)"}
+              texto={fg}
+            />
+          ) : null}
 
           {(() => {
             const all = [...(reviews[open.id] ?? [])].sort(

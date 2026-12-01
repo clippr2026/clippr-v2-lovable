@@ -7,9 +7,11 @@ import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { unificarNombre } from "@/lib/nombre-cuenta";
 import { AvatarCropper } from "@/components/settings/avatar-cropper";
+import { usePerfilEnReserva } from "@/hooks/use-perfil-en-reserva";
 
 const SUGGESTED = ["Corte", "Degradé", "Barba", "Color", "Alisado", "Diseños", "Niños"];
 const MAX_SPECIALTIES = 8;
+const MAX_BIO = 150;
 const MAX_PHOTOS = 3;
 const NATIONALITIES = [
   "Argentina", "Bolivia", "Brasil", "Chile", "Colombia", "Cuba", "Ecuador", "España", "Italia", "México",
@@ -150,6 +152,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
   const [refs, setRefs] = React.useState<RefDraft[]>([]);
   const [cropSrc, setCropSrc] = React.useState<string | null>(null);
   const [workCropSrc, setWorkCropSrc] = React.useState<string | null>(null);
+  // Foto que se está reemplazando (null: se agrega una nueva).
+  const reemplazar = React.useRef<string | null>(null);
+  const perfilEnReserva = usePerfilEnReserva();
   const [uploading, setUploading] = React.useState(false);
   const [savedSnap, setSavedSnap] = React.useState<string | null>(null);
   const [reviews, setReviews] = React.useState<{ count: number; avg: number | null }>({ count: 0, avg: null });
@@ -246,7 +251,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
   }
 
   async function addWorkPhoto(file: File) {
-    if (photos.length >= MAX_PHOTOS) return;
+    const anterior = reemplazar.current;
+    if (!anterior && photos.length >= MAX_PHOTOS) return;
     setUploading(true);
     let url: string | null = null;
     try {
@@ -257,7 +263,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       setUploading(false);
     }
     if (url) {
-      setPhotos([...latest.current.photos, url].slice(0, MAX_PHOTOS));
+      const actuales = latest.current.photos;
+      setPhotos(anterior && actuales.includes(anterior) ? actuales.map((x) => (x === anterior ? url! : x)) : [...actuales, url].slice(0, MAX_PHOTOS));
+      reemplazar.current = null;
     }
   }
 
@@ -375,7 +383,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
             <div className="cj-texto text-base font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
             {reviews.count > 0 && (
               <div className="mt-1">
-                <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} userId={userId} />
+                <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} />
               </div>
             )}
           </div>
@@ -424,13 +432,15 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       <hr className="cj-linea" />
 
       <label className="block">
-        <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/300</span>}>Sobre mí</Label>
+        <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
+        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">Esta descripción se mostrará en tu perfil laboral y en la página de reservas.</p> : null}
         <textarea
           value={bio}
-          onChange={(e) => setBio(e.target.value.slice(0, 300))}
-          maxLength={300}
+          // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
+          onChange={(e) => setBio((antes) => (e.target.value.length <= Math.max(MAX_BIO, antes.length - 1) ? e.target.value : e.target.value.slice(0, MAX_BIO)))}
+          maxLength={MAX_BIO}
           rows={4}
-          placeholder="Contá tu experiencia y tu estilo de trabajo"
+          placeholder="Contá brevemente sobre vos y tu estilo de trabajo"
           className="pr-campo w-full rounded-xl px-3.5 py-2.5 text-base focus:outline-none"
         />
       </label>
@@ -472,9 +482,20 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         </div>
         {adding && specialties.length < MAX_SPECIALTIES && (
           <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {SUGGESTED.filter((s) => !specialties.includes(s)).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => addSpecialty(s)}
+                  className="pr-opcion h-9 rounded-full px-3.5 text-sm font-semibold"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
               <input
-                autoFocus
                 value={newSpec}
                 onChange={(e) => setNewSpec(e.target.value.slice(0, 24))}
                 onKeyDown={(e) => {
@@ -484,7 +505,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                     setNewSpec("");
                   }
                 }}
-                placeholder="Escribí una especialidad"
+                placeholder="Ej.: Corte clásico, degradé, color"
+                aria-label="Especialidad personalizada"
                 className="pr-campo h-11 min-w-0 flex-1 rounded-xl px-3.5 text-base focus:outline-none"
               />
               <button
@@ -498,18 +520,6 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                 Sumar
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED.filter((s) => !specialties.includes(s)).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => addSpecialty(s)}
-                  className="pr-opcion h-9 rounded-full px-3.5 text-sm font-semibold"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
           </div>
         )}
       </div>
@@ -518,10 +528,27 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
+        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">Estas fotos se mostrarán en tu perfil laboral y en la página de reservas.</p> : null}
         <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
             <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">
               <img src={url} alt="Trabajo" className="h-full w-full object-cover" />
+              <label aria-label="Reemplazar foto" className="absolute bottom-1 right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-black/70" style={{ color: "#fff" }}>
+                <Camera className="h-4 w-4" style={{ color: "#fff" }} />
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      reemplazar.current = url;
+                      setWorkCropSrc(URL.createObjectURL(f));
+                    }
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
               <button
                 type="button"
                 onClick={() => setPhotos((cur) => cur.filter((x) => x !== url))}
@@ -541,7 +568,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setWorkCropSrc(URL.createObjectURL(f));
+                  if (f) {
+                    reemplazar.current = null;
+                    setWorkCropSrc(URL.createObjectURL(f));
+                  }
                   e.currentTarget.value = "";
                 }}
               />
