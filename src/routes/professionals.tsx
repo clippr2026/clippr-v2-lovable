@@ -8,6 +8,7 @@ import { FichajeProfesionalCard } from "@/components/professionals/fichaje-profe
 import { FichajeAdminSummaryCard } from "@/components/professionals/fichaje-admin-summary-card";
 import { Topbar } from "@/components/topbar";
 import {
+  CalendarClock,
   Star,
   ClipboardList,
   History,
@@ -84,6 +85,7 @@ import { HistorialTabs } from "@/components/professionals/historial-tabs";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { SlotScaleSelect, readStoredSlotMinutes, SLOT_STORAGE_KEY, type SlotMinutes } from "@/components/agenda/slot-scale-select";
 import { HorarioEspecialPanel } from "@/components/professionals/horario-especial-panel";
+import { AccionesAgenda } from "@/components/professionals/acciones-agenda";
 import { applyPromotionDiscount, resolvePromotionBadgeLabel, type EmployeeCommissionMap, type Promotion } from "@/lib/service-pricing";
 import { cancelAppointment, type Appointment as AgendaAppointment } from "@/components/agenda/use-agenda-data";
 import { crearAccionesTurno } from "@/components/agenda/appointment-actions";
@@ -610,14 +612,6 @@ function ProfessionalsPage() {
         })}
       </div>
 
-      {/* La jornada de hoy se ve solo dentro de Mi Agenda. */}
-      {isProfessionalAccess && tab === "turnos" && (
-        <FichajeProfesionalCard
-          businessId={businessId}
-          employeeId={profileEmployeeId}
-          activeBranchId={activeBranchId}
-        />
-      )}
 
       {/* Vista admin/dueño: jornada de hoy del barbero seleccionado, con
           botón "Fichar jornada" (mismo flujo Escanear QR / Ingresar
@@ -654,6 +648,9 @@ function ProfessionalsPage() {
       {/* Content */}
       {tab === "turnos" && (
         <TurnosView
+          jornada={
+            isProfessionalAccess ? <FichajeProfesionalCard businessId={businessId} employeeId={profileEmployeeId} activeBranchId={activeBranchId} /> : null
+          }
           businessId={businessId}
           empId={empId}
           showWhatsapp={!!empId && (propietario || employeeShowWhatsappMap[empId] === true)}
@@ -1073,7 +1070,7 @@ const TURNO_NAME_COLOR = "var(--turno-nombre, #fbffff)";
 const TURNO_SERVICE_COLOR = "var(--turno-servicio, #b1c7da)";
 const statusNeonStyle = (dot: string, border: string, _bg: string) => estiloEstado(dot, border);
 
-function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approvalModeEnabled, profile, canOperate, equipoEnabled, canAddTurno, canDeleteTurno, canEditOwnSchedule, dateControl, showWhatsapp = false }: {
+function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode, approvalModeEnabled, profile, canOperate, equipoEnabled, canAddTurno, canDeleteTurno, canEditOwnSchedule, dateControl, showWhatsapp = false }: {
   businessId: string | null; empId: string | null;
   showWhatsapp?: boolean;
   fromDate: string;
@@ -1088,6 +1085,7 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
   // Cuenta Profesional viendo SU propio panel: puede crear/administrar sus
   // propios horarios especiales (nunca los de otro profesional).
   canEditOwnSchedule?: boolean;
+  jornada?: React.ReactNode;
   dateControl?: React.ReactNode;
 }) {
   const from = fromDate;
@@ -1200,13 +1198,9 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
   const [addTurnoOpen, setAddTurnoOpen] = useState(false);
   const [notaTurno, setNotaTurno] = useState<import("@/hooks/use-professionals-data").ProfTurno | null>(null);
   const [detalleTurno, setDetalleTurno] = useState<import("@/hooks/use-professionals-data").ProfTurno | null>(null);
-  const [canceladosOpen, setCanceladosOpen] = useState(false);
-  const [confirmadosOpen, setConfirmadosOpen] = useState(false);
-  const [pendientesOpen, setPendientesOpen] = useState(false);
-  const [cobradosOpen, setCobradosOpen] = useState(false);
-  const [senaOpen, setSenaOpen] = useState(false);
-  const [noShowOpen, setNoShowOpen] = useState(false);
-  useBodyScrollLock(canceladosOpen || confirmadosOpen || pendientesOpen || cobradosOpen || senaOpen || noShowOpen);
+  // Filtro por estado elegido en el menú de lista (null = la agenda completa).
+  const [filtroEstado, setFiltroEstado] = useState<string | null>(null);
+  const [abrirHorario, setAbrirHorario] = useState(0);
   const [sentToCajaIds, setSentToCajaIds] = useState<Set<string>>(() => {
     if (!businessId) return new Set();
     return new Set(readManualPendingCharges().filter((item) => item.business_id === businessId).map((item) => item.id));
@@ -1278,30 +1272,6 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
     turnos.filter(t => t.status !== "cancelled" && t.status !== "blocked"),
     [turnos]
   );
-  const cancelledTurnos = React.useMemo(() =>
-    turnos.filter(t => t.status === "cancelled"),
-    [turnos]
-  );
-  const confirmedTurnos = React.useMemo(() =>
-    turnos.filter(t => t.status === "confirmed" || t.status === "approved"),
-    [turnos]
-  );
-  const chargedTurnos = React.useMemo(() =>
-    turnos.filter(t => getTurnoMeta(t).isCharged),
-    [turnos]
-  );
-  // Mismo criterio "todo lo demás" que ya usa counts.pendientes: ni
-  // cancelado, ni cobrado, ni confirmado, ni no asistió, ni con seña pendiente.
-  const pendingTurnosList = React.useMemo(() =>
-    turnos.filter(t => {
-      const meta = getTurnoMeta(t);
-      return !meta.isCancelled && !meta.isCharged && !meta.isConfirmed && t.status !== "no_show" && !isSenaPendiente(t);
-    }),
-    [turnos, sentToCajaIds]
-  );
-  const senaTurnos = React.useMemo(() => turnos.filter((t) => !getTurnoMeta(t).isCancelled && t.status !== "no_show" && !getTurnoMeta(t).isCharged && isSenaPendiente(t)), [turnos]);
-  const noShowTurnos = React.useMemo(() => turnos.filter((t) => t.status === "no_show"), [turnos]);
-
   // Colores del turno: los mismos que usa la Agenda general (STATUS_META).
   function getAgendaMeta(t: import("@/hooks/use-professionals-data").ProfTurno) {
     const { isCharged, isConfirmed } = getTurnoMeta(t);
@@ -1374,14 +1344,34 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
     return !["charged", "cancelled", "blocked", "pending_payment"].includes(status);
   };
 
-  // Status cards config
-  const statusCards = [
-    { label: "Reservados", meta: AGENDA_META.pending, count: counts.pendientes, onClick: counts.pendientes > 0 ? () => setPendientesOpen(true) : undefined },
-    { label: "Seña pendiente", meta: AGENDA_META.deposit, count: counts.sena, onClick: counts.sena > 0 ? () => setSenaOpen(true) : undefined },
-    { label: "Confirmados", meta: AGENDA_META.confirmed, count: counts.confirmados, onClick: counts.confirmados > 0 ? () => setConfirmadosOpen(true) : undefined },
-    { label: "Cobrados", meta: AGENDA_META.charged, count: counts.finalizados, onClick: counts.finalizados > 0 ? () => setCobradosOpen(true) : undefined },
-    { label: "Cancelados", meta: AGENDA_META.cancelled, count: counts.cancelados, onClick: counts.cancelados > 0 ? () => setCanceladosOpen(true) : undefined },
-    { label: "No asistió", meta: AGENDA_META.no_show, count: counts.noShow, onClick: counts.noShow > 0 ? () => setNoShowOpen(true) : undefined },
+  // Estado de cada turno, con el mismo criterio que los contadores.
+  const grupoDe = (x: import("@/hooks/use-professionals-data").ProfTurno) => {
+    if (x.status === "blocked") return null;
+    const { isCancelled, isCharged, isConfirmed } = getTurnoMeta(x);
+    if (isCancelled) return "cancelados";
+    if (x.status === "no_show") return "noshow";
+    if (isCharged) return "cobrados";
+    if (isSenaPendiente(x)) return "sena";
+    return isConfirmed ? "confirmados" : "reservados";
+  };
+  const estados = [
+    { id: "reservados", label: "Reservados", color: AGENDA_META.pending.dot, cantidad: counts.pendientes },
+    { id: "sena", label: "Seña pendiente", color: AGENDA_META.deposit.dot, cantidad: counts.sena },
+    { id: "confirmados", label: "Confirmados", color: AGENDA_META.confirmed.dot, cantidad: counts.confirmados },
+    { id: "cobrados", label: "Cobrados", color: AGENDA_META.charged.dot, cantidad: counts.finalizados },
+    { id: "cancelados", label: "Cancelados", color: AGENDA_META.cancelled.dot, cantidad: counts.cancelados },
+    { id: "noshow", label: "No asistió", color: AGENDA_META.no_show.dot, cantidad: counts.noShow },
+  ];
+  const estadoElegido = estados.find((e) => e.id === filtroEstado) ?? null;
+  const turnosFiltrados = estadoElegido
+    ? turnos.filter((x) => grupoDe(x) === estadoElegido.id).sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+    : [];
+  const accionesNuevas = [
+    ...(canAddTurno ? [{ id: "turno", label: "Nuevo turno", Icono: CalendarPlus, color: "#a78bfa", onClick: () => setAddTurnoOpen(true) }] : []),
+    ...(approvalMode !== "disabled"
+      ? [{ id: "venta", label: approvalMode === "manual" ? "Enviar a caja" : "Nueva venta", Icono: CreditCard, color: approvalMode === "manual" ? "#38bdf8" : "#34d399", onClick: () => setWalkInChargeOpen(true) }]
+      : []),
+    ...(canEditOwnSchedule && empId ? [{ id: "horario", label: "Horario especial", Icono: CalendarClock, color: "#94a3b8", onClick: () => setAbrirHorario((n) => n + 1) }] : []),
   ];
 
   const HOUR_HEIGHT = 92;
@@ -1598,116 +1588,67 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
   return (
     <div className="w-full space-y-2 animate-fade-up">
 
-      {/* Una sola fila: Hoy/fecha a la izquierda, acciones a la derecha.
-          Dos permisos independientes: el modo de cobro del profesional
-          habilita Cobrar/Enviar (con o sin turno); el switch "Puede agregar
-          turnos" habilita crear turnos agendados. No se mezclan. */}
-      {/* Sin margin-top propio: el aire de arriba ya lo garantiza el pb-3 de
-          "Tabs" de arriba + el gap normal entre bloques. mb-4 separa esta
-          fila de "Estados" (colapsa con el space-y-2 de TurnosView y deja
-          ~16px). */}
-      <div
-        className={cn(
-          "flex-nowrap items-center justify-between gap-2 mb-4",
-          // Sin acciones, en celular la fila quedaría vacía (la fecha baja
-          // arriba de la agenda): se oculta entera para no dejar un hueco.
-          canAddTurno || approvalMode !== "disabled" || canEditOwnSchedule ? "flex" : "hidden sm:flex",
-        )}
-      >
-        {/* En celular la fecha baja justo arriba de la agenda (ver más abajo) y
-            acá quedan juntos los botones de acción, repartidos en el ancho. */}
-        <div className="hidden sm:block">{dateControl ?? <div />}</div>
-        {(canAddTurno || approvalMode !== "disabled" || canEditOwnSchedule) && (
-          <div className="flex w-full flex-nowrap gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2">
-            {/* Horario especial propio — mismo editor y misma persistencia que
-                la Agenda general (ver HorarioEspecialPanel). */}
-            {canEditOwnSchedule && empId && (
-              <HorarioEspecialPanel
-                fillOnMobile
-                shortLabelOnMobile
-                businessId={businessId}
-                employeeId={empId}
-                employeeName={
-                  agendaData.employees.find((e) => e.id === empId)?.full_name ??
-                  agendaData.employees.find((e) => e.id === empId)?.name ??
-                  "Profesional"
-                }
-                schedule={agendaData.schedule}
-                employeeSchedules={agendaData.employeeSchedules}
-                businessSpecialDates={agendaData.businessSpecialDates}
-                employeeSpecialDates={agendaData.employeeSpecialDates}
-                dateKey={from}
-                existingTurnos={turnos}
-                onChanged={() => agendaData.refresh()}
-              />
-            )}
-            {/* + Turno: violeta (identidad Clippr) — crear un turno nuevo.
-                Enviar: celeste (el mismo que antes tenía + Turno) — acción
-                operativa de mandar servicios a caja. + Venta (modo
-                automático, cobra directo) sigue verde, en línea con el
-                resto de la app donde verde = Cobrado. */}
-            {canAddTurno && (
-              <button
-                type="button"
-                onClick={() => setAddTurnoOpen(true)}
-                className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center gap-1 sm:flex-none sm:gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 text-sm font-semibold transition hover:brightness-125 active:scale-[0.98]"
-                style={{ background: "linear-gradient(180deg, #A78BFA, #7C3AED)", color: "#fff", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.3), inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 18px -4px rgba(124,58,237,0.75)" }}
-              >
-                <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden">+ Turno</span>
-                <span className="hidden sm:inline">Nuevo turno</span>
-              </button>
-            )}
-            {approvalMode !== "disabled" && (
-              <button
-                type="button"
-                onClick={() => setWalkInChargeOpen(true)}
-                className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center gap-1 sm:flex-none sm:gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 text-sm font-semibold transition hover:brightness-125 active:scale-[0.98]"
-                style={
-                  approvalMode === "manual"
-                    ? { background: "linear-gradient(180deg, #38BDF8, #0284C7)", color: "#fff", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.3), inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 18px -4px rgba(2,132,199,0.75)" }
-                    : { background: "linear-gradient(180deg, #34D399, #059669)", color: "#fff", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.3), inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 18px -4px rgba(5,150,105,0.75)" }
-                }
-              >
-                <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden">{approvalMode === "manual" ? "Enviar" : "+ Venta"}</span>
-                <span className="hidden sm:inline">{approvalMode === "manual" ? "Enviar" : "Nueva venta"}</span>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <AccionesAgenda estados={estados} filtro={filtroEstado} onFiltro={setFiltroEstado} acciones={accionesNuevas} />
 
-      {/* Status cards — ocupan todo el ancho de la agenda. mb-4 (antes mb-1,
-          quedaba pegado a la grilla horaria de abajo). */}
-      <div className="mb-4 grid w-full grid-cols-3 gap-1.5 sm:grid-cols-6">
-        {statusCards.map((card) => (
-          <button
-            key={card.label}
-            type="button"
-            onClick={card.onClick}
-            disabled={!card.onClick}
-            className={cn(
-              "estado-chip flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center transition-all",
-              card.onClick ? "cursor-pointer hover:brightness-110 active:brightness-110" : "cursor-default",
-            )}
-            data-cero={!card.count}
-            style={statusNeonStyle(card.meta.dot, card.meta.border, card.meta.bg)}
-          >
-            <span className="text-sm font-semibold leading-none tabular-nums">{card.count}</span>
-            <span className="max-w-full truncate text-[10px] leading-tight opacity-80">{card.label}</span>
+      {jornada}
+
+      {canEditOwnSchedule && empId ? (
+        <HorarioEspecialPanel
+          sinBoton
+          abrir={abrirHorario}
+          businessId={businessId}
+          employeeId={empId}
+          employeeName={
+            agendaData.employees.find((e) => e.id === empId)?.full_name ??
+            agendaData.employees.find((e) => e.id === empId)?.name ??
+            "Profesional"
+          }
+          schedule={agendaData.schedule}
+          employeeSchedules={agendaData.employeeSchedules}
+          businessSpecialDates={agendaData.businessSpecialDates}
+          employeeSpecialDates={agendaData.employeeSpecialDates}
+          dateKey={from}
+          existingTurnos={turnos}
+          onChanged={() => agendaData.refresh()}
+        />
+      ) : null}
+
+      <div className="flex w-full justify-center sm:justify-start">{dateControl}</div>
+
+      {estadoElegido ? (
+        <div className="cj-tarjeta flex items-center justify-between gap-3 px-3.5 py-2">
+          <span className="cj-texto flex items-center gap-2 text-sm font-semibold">
+            <span className="h-3 w-3 rounded-full" style={{ background: estadoElegido.color }} />
+            {estadoElegido.label} · {turnosFiltrados.length}
+          </span>
+          <button type="button" onClick={() => setFiltroEstado(null)} className="cj-violeta h-9 text-sm font-semibold">
+            Ver todos
           </button>
-        ))}
-      </div>
-
-      {/* Celular: Hoy + fecha, justo arriba de la agenda. */}
-      <div className="mb-3 flex w-full justify-center sm:hidden">{dateControl}</div>
+        </div>
+      ) : null}
 
       <ClosedDayBanner businessId={businessId} branchId={agendaData.activeBranchId} from={from} to={to} />
 
       {/* Agenda visual */}
       {isLoading ? (
         <div className="glass rounded-2xl py-10 text-center text-sm text-muted-foreground animate-pulse">Cargando turnos…</div>
+      ) : estadoElegido ? (
+        <div className="space-y-2">
+          {turnosFiltrados.length === 0 ? <p className="cj-tarjeta cj-suave p-6 text-center text-sm">No hay turnos en este estado para el día elegido.</p> : null}
+          {turnosFiltrados.map((x) => {
+            const cancelo = estadoElegido.id === "cancelados" ? readHistorialCobro(x.id).find((e) => e.action === "Canceló") : null;
+            return (
+              <button key={x.id} type="button" onClick={() => setDetalleTurno(x)} className="cj-tarjeta block w-full p-3 text-left" style={{ borderLeft: `4px solid ${estadoElegido.color}` }}>
+                <span className="cj-texto flex items-baseline justify-between gap-3">
+                  <span className="truncate text-base font-bold">{x.client_name ?? "Sin cliente"}</span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">{formatTime(x.starts_at)}</span>
+                </span>
+                <span className="cj-suave block truncate text-sm">{x.service_name ?? "—"}</span>
+                {cancelo ? <span className="cj-suave mt-1 block text-xs">Canceló {attributionLabel(cancelo)} · {cancelo.time}{cancelo.reason ? ` · ${cancelo.reason}` : ""}</span> : null}
+              </button>
+            );
+          })}
+        </div>
       ) : agendaTurnos.length === 0 && !breakRange ? (
         <div className="glass rounded-2xl py-10 text-center text-sm text-muted-foreground">Sin turnos en este período.</div>
       ) : (
@@ -2365,214 +2306,6 @@ function TurnosView({ businessId, empId, fromDate, toDate, approvalMode, approva
         </div>
       )}
 
-      {/* Cancelados modal */}
-      {canceladosOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 -sm" onClick={() => setCanceladosOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos cancelados</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{cancelledTurnos.length} turno{cancelledTurnos.length !== 1 ? "s" : ""} cancelado{cancelledTurnos.length !== 1 ? "s" : ""}</div>
-              </div>
-              <button type="button" onClick={() => setCanceladosOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {cancelledTurnos.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">Sin turnos cancelados en este período.</p>
-              ) : cancelledTurnos.map((t) => {
-                const historial = readHistorialCobro(t.id);
-                const cancelEvent = historial.find(e => e.action === "Canceló");
-                return (
-                  <div key={t.id} className="rounded-2xl bg-rose-500/[0.06] ring-1 ring-rose-400/15 border-l-[3px] border-l-rose-400 px-4 py-4">
-                    <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-rose-500/10 ring-rose-400/20 text-rose-300">Cancelado</span>
-                        </div>
-                        <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                        <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                        {cancelEvent?.reason && (
-                          <div className="text-xs text-muted-foreground/80">Motivo: {cancelEvent.reason}</div>
-                        )}
-                      </div>
-                      {cancelEvent && (
-                        <div className="text-right space-y-0.5 shrink-0">
-                          <div className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">Cancelado por</div>
-                          <div className="text-xs font-semibold text-rose-300">{attributionLabel(cancelEvent)}</div>
-                          <div className="text-[10px] text-muted-foreground">{cancelEvent.time}</div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirmados modal — mismo patrón que Cancelados: X, click afuera,
-          scroll de fondo bloqueado mientras está abierto. */}
-      {confirmadosOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setConfirmadosOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos confirmados</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{confirmedTurnos.length} turno{confirmedTurnos.length !== 1 ? "s" : ""} confirmado{confirmedTurnos.length !== 1 ? "s" : ""}</div>
-              </div>
-              <button type="button" onClick={() => setConfirmadosOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {confirmedTurnos.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">Sin turnos confirmados en este período.</p>
-              ) : confirmedTurnos.map((t) => (
-                <div key={t.id} className="rounded-2xl bg-violet-500/[0.06] ring-1 ring-violet-400/15 border-l-[3px] border-l-violet-400 px-4 py-4">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-violet-500/10 ring-violet-400/20 text-violet-300">Confirmado</span>
-                      </div>
-                      <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Pendientes modal — mismo patrón. */}
-      {pendientesOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setPendientesOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos pendientes</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{pendingTurnosList.length} turno{pendingTurnosList.length !== 1 ? "s" : ""} pendiente{pendingTurnosList.length !== 1 ? "s" : ""}</div>
-              </div>
-              <button type="button" onClick={() => setPendientesOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {pendingTurnosList.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">Sin turnos pendientes en este período.</p>
-              ) : pendingTurnosList.map((t) => (
-                <div key={t.id} className="rounded-2xl bg-sky-500/[0.06] ring-1 ring-sky-400/15 border-l-[3px] border-l-sky-400 px-4 py-4">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-sky-500/10 ring-sky-400/20 text-sky-300">Pendiente</span>
-                      </div>
-                      <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {senaOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSenaOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos con seña pendiente</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Solo lectura: la seña la aprueba recepción.</div>
-              </div>
-              <button type="button" onClick={() => setSenaOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {senaTurnos.map((t) => (
-                <div key={t.id} className="rounded-2xl bg-amber-500/[0.06] ring-1 ring-amber-400/20 border-l-[3px] border-l-amber-400 px-4 py-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-white/5 ring-white/15">Seña pendiente</span>
-                    </div>
-                    <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                    <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {noShowOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setNoShowOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos con No asistió</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Clientes que no vinieron a su turno.</div>
-              </div>
-              <button type="button" onClick={() => setNoShowOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {noShowTurnos.map((t) => (
-                <div key={t.id} className="rounded-2xl bg-rose-500/[0.06] ring-1 ring-rose-400/20 border-l-[3px] border-l-rose-400 px-4 py-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-white/5 ring-white/15">No asistió</span>
-                    </div>
-                    <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                    <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Cobrados modal — mismo patrón. */}
-      {cobradosOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setCobradosOpen(false)}>
-          <div className="glass-strong rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
-              <div>
-                <div className="font-semibold text-base">Turnos cobrados</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{chargedTurnos.length} turno{chargedTurnos.length !== 1 ? "s" : ""} cobrado{chargedTurnos.length !== 1 ? "s" : ""}</div>
-              </div>
-              <button type="button" onClick={() => setCobradosOpen(false)}
-                className="rounded-xl p-2 text-muted-foreground hover:text-white hover:bg-white/[0.08] transition">✕</button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-6 py-4 space-y-3">
-              {chargedTurnos.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">Sin turnos cobrados en este período.</p>
-              ) : chargedTurnos.map((t) => (
-                <div key={t.id} className="rounded-2xl bg-emerald-500/[0.06] ring-1 ring-emerald-400/15 border-l-[3px] border-l-emerald-400 px-4 py-4">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">{t.client_name ?? "Sin cliente"}</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ring-1 bg-emerald-500/10 ring-emerald-400/20 text-emerald-300">Cobrado</span>
-                      </div>
-                      <div className="text-sm text-muted-foreground">{t.service_name ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">{formatDate(t.starts_at)} · {formatTime(t.starts_at)}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

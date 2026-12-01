@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NegocioRouteImport } from './routes/$negocio'
 import { Route as AdvisorRouteImport } from './routes/advisor'
 import { Route as AdvisorlRouteImport } from './routes/advisorl'
 import { Route as AgendaRouteImport } from './routes/agenda'
@@ -38,6 +39,7 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UnirmeRouteImport } from './routes/unirme'
+import { Route as NegocioProfesionalRouteImport } from './routes/$negocio_.$profesional'
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
 import { Route as ApiCleanupReceiptsRouteImport } from './routes/api/cleanup-receipts'
 import { Route as ApiIcsRouteImport } from './routes/api/ics'
@@ -54,6 +56,11 @@ import { Route as ReservarSlugRouteImport } from './routes/reservar/$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NegocioRoute = NegocioRouteImport.update({
+  id: '/$negocio',
+  path: '/$negocio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdvisorRoute = AdvisorRouteImport.update({
@@ -197,6 +204,11 @@ const UnirmeRoute = UnirmeRouteImport.update({
   path: '/unirme',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NegocioProfesionalRoute = NegocioProfesionalRouteImport.update({
+  id: '/$negocio_/$profesional',
+  path: '/$negocio/$profesional',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCleanupFichajeSelfiesRoute =
   ApiCleanupFichajeSelfiesRouteImport.update({
     id: '/api/cleanup-fichaje-selfies',
@@ -261,6 +273,7 @@ const ReservarSlugRoute = ReservarSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$negocio': typeof NegocioRoute
   '/advisor': typeof AdvisorRoute
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
@@ -289,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/unirme': typeof UnirmeRoute
+  '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -304,6 +318,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$negocio': typeof NegocioRoute
   '/advisor': typeof AdvisorRoute
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
@@ -332,6 +347,7 @@ export interface FileRoutesByTo {
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/unirme': typeof UnirmeRoute
+  '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -348,6 +364,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$negocio': typeof NegocioRoute
   '/advisor': typeof AdvisorRoute
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
@@ -376,6 +393,7 @@ export interface FileRoutesById {
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/unirme': typeof UnirmeRoute
+  '/$negocio_/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/ics': typeof ApiIcsRoute
@@ -393,6 +411,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$negocio'
     | '/advisor'
     | '/advisorl'
     | '/agenda'
@@ -421,6 +440,7 @@ export interface FileRouteTypes {
     | '/set-password'
     | '/settings'
     | '/unirme'
+    | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -436,6 +456,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$negocio'
     | '/advisor'
     | '/advisorl'
     | '/agenda'
@@ -464,6 +485,7 @@ export interface FileRouteTypes {
     | '/set-password'
     | '/settings'
     | '/unirme'
+    | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -479,6 +501,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$negocio'
     | '/advisor'
     | '/advisorl'
     | '/agenda'
@@ -507,6 +530,7 @@ export interface FileRouteTypes {
     | '/set-password'
     | '/settings'
     | '/unirme'
+    | '/$negocio_/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/ics'
@@ -523,6 +547,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NegocioRoute: typeof NegocioRoute
   AdvisorRoute: typeof AdvisorRoute
   AdvisorlRoute: typeof AdvisorlRoute
   AgendaRoute: typeof AgendaRoute
@@ -551,6 +576,7 @@ export interface RootRouteChildren {
   SetPasswordRoute: typeof SetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   UnirmeRoute: typeof UnirmeRoute
+  NegocioProfesionalRoute: typeof NegocioProfesionalRoute
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
   ApiCleanupReceiptsRoute: typeof ApiCleanupReceiptsRoute
   ApiIcsRoute: typeof ApiIcsRoute
@@ -572,6 +598,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$negocio': {
+      id: '/$negocio'
+      path: '/$negocio'
+      fullPath: '/$negocio'
+      preLoaderRoute: typeof NegocioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/advisor': {
@@ -770,6 +803,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnirmeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$negocio_/$profesional': {
+      id: '/$negocio_/$profesional'
+      path: '/$negocio/$profesional'
+      fullPath: '/$negocio/$profesional'
+      preLoaderRoute: typeof NegocioProfesionalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cleanup-fichaje-selfies': {
       id: '/api/cleanup-fichaje-selfies'
       path: '/api/cleanup-fichaje-selfies'
@@ -859,6 +899,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NegocioRoute: NegocioRoute,
   AdvisorRoute: AdvisorRoute,
   AdvisorlRoute: AdvisorlRoute,
   AgendaRoute: AgendaRoute,
@@ -888,6 +929,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetPasswordRoute: SetPasswordRoute,
   SettingsRoute: SettingsRoute,
   UnirmeRoute: UnirmeRoute,
+  NegocioProfesionalRoute: NegocioProfesionalRoute,
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,
   ApiCleanupReceiptsRoute: ApiCleanupReceiptsRoute,
   ApiIcsRoute: ApiIcsRoute,

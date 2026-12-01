@@ -89,9 +89,16 @@ export const Route = createFileRoute("/reservar/$slug")({
 // En mantenimiento (botón WWW) se muestra el aviso en lugar de la página y no se puede reservar.
 function PublicBookingPageConMantenimiento() {
   const { slug } = Route.useParams();
+  return <PaginaReserva slug={slug} />;
+}
+
+/** Profesional y sucursal que fija un enlace corto (sin mostrarlos en la dirección). */
+type InicioReserva = { perfil: string; sucursal: string | null };
+
+export function PaginaReserva({ slug, inicio }: { slug: string; inicio?: InicioReserva }) {
   return (
     <ConMantenimiento slug={slug}>
-      <PublicBookingPage />
+      <PublicBookingPage slug={slug} inicio={inicio} />
     </ConMantenimiento>
   );
 }
@@ -299,8 +306,7 @@ function extractClientFields(schedule: unknown): ClientFields {
   };
 }
 
-function PublicBookingPage() {
-  const { slug } = Route.useParams();
+function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioReserva }) {
   const [loading, setLoading] = React.useState(true);
   const hasLoadedOnce = React.useRef(false);
   const [splashLogo, setSplashLogo] = React.useState<string | null>(null);
@@ -948,7 +954,7 @@ function PublicBookingPage() {
           const candidate =
             selectedBranchId && branchList.some((b) => b.id === selectedBranchId)
               ? selectedBranchId
-              : readStoredBranchId(slug);
+              : inicio?.sucursal ?? readStoredBranchId(slug);
           effectiveBranchId =
             candidate && branchList.some((b) => b.id === candidate)
               ? candidate
@@ -1234,7 +1240,7 @@ function PublicBookingPage() {
               professionalPreselectedRef.current = true;
             }
             // ?perfil= (botón WWW de cada profesional): abre su perfil y desde ahí se eligen los servicios.
-            const perfilId = params.get("perfil");
+            const perfilId = inicio?.perfil ?? params.get("perfil");
             if (perfilId && !serviceId && visibleEmployees.some((employee) => employee.id === perfilId)) {
               setProOpenId(perfilId);
               setStep("professional");

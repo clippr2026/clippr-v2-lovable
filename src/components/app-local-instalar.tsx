@@ -1,3 +1,4 @@
+import { slugDeRutaCorta } from "@/lib/enlaces-publicos";
 import * as React from "react";
 import { Copy, Download, Share, SquarePlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -76,7 +77,7 @@ export function AppLocalInstalar({
       ?.setAttribute(
         "href",
         `/api/pwa-manifest?slug=${slug}&name=${encodeURIComponent(nombre || slug)}` +
-          (token || window.location.pathname.startsWith("/negocio/")
+          (token || window.location.pathname.startsWith("/negocio/") || slugDeRutaCorta(window.location.pathname) === slug
             ? `&start=${encodeURIComponent(`/negocio/${slug}`)}${token ? `&k=${encodeURIComponent(token)}` : ""}`
             : ""),
       );

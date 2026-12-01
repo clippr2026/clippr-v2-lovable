@@ -1,3 +1,4 @@
+import { RUTAS_APP } from "@/lib/enlaces-publicos";
 // Modo claro: tema claro propio en toda la app de gestión (html.modo-claro). Ver styles.css.
 // El modo oscuro es el diseño original y no cambia.
 export const COLOR_MODE_KEY = "clippr-color-mode";
@@ -7,8 +8,9 @@ const THEME_DARK = "#0b0a14";
 const THEME_LIGHT = "#ffffff";
 
 // Páginas para clientes: tienen su propio diseño (o tema claro/oscuro propio) y no se invierten.
-// También la portada, el ingreso y la creación de cuenta, que tienen su propio diseño.
-export const PUBLIC_PATHS = /^\/($|(negocio|reservar|auro-stylo|gestion|opinar|bolsa-de-trabajo|landing-demo|login|crear-cuenta|reset-password|set-password|empezar|bienvenida)(\/|$))/i;
+// También la portada, el ingreso y la creación de cuenta. Es todo lo que no sea una pantalla de la app,
+// porque los locales tienen enlace corto (myclippr.com/<local>).
+export const PUBLIC_PATHS = new RegExp(`^/(?!(?:${RUTAS_APP.join("|")})(?:/|$))`, "i");
 
 // Respaldo en memoria por si localStorage no está disponible.
 let memory: boolean | null = null;

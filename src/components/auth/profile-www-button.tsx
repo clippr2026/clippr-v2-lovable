@@ -10,7 +10,7 @@ const PUBLIC_URL = "https://myclippr.com/bolsa-de-trabajo";
 const actionCls =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45";
 
-// Botón "WWW" del encabezado del profesional: mismo estilo que el "Sitio Web Público" del negocio, pero para mostrar
+// Globo del encabezado del profesional sin negocio: sirve para mostrar
 // u ocultar su perfil en la bolsa de trabajo pública.
 export function ProfileWwwButton({ userId }: { userId: string }) {
   const [hasProfile, setHasProfile] = React.useState(false);
@@ -69,11 +69,9 @@ export function ProfileWwwButton({ userId }: { userId: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button aria-label="Mostrar mi perfil" className="inline-flex h-10 items-center rounded-xl glass glass-hover px-2.5 text-white/85 transition active:scale-[0.96] hover:text-white">
-          <span className="relative grid h-5 w-5 place-items-center">
-            <Globe className="h-[18px] w-[18px]" />
-            <span className="absolute -bottom-1 -left-1 rounded-full border-2 border-black bg-emerald-400 px-1 py-[1px] text-[6px] font-black leading-none tracking-[-0.02em] text-white">WWW</span>
-          </span>
+        <button aria-label="Mostrar mi perfil" className="boton-cabecera relative grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/85 transition hover:bg-white/[0.1] active:scale-95">
+          <Globe className="h-[18px] w-[18px]" />
+          {listed ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
       </DropdownMenuTrigger>
 

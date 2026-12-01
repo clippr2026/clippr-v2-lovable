@@ -63,9 +63,13 @@ export const Route = createFileRoute("/negocio/$slug")({
 // En mantenimiento (botón WWW) se muestra el aviso en lugar de la página y no se puede reservar.
 function PublicProfilePageConMantenimiento() {
   const { slug } = Route.useParams();
+  return <PaginaNegocio slug={slug} />;
+}
+
+export function PaginaNegocio({ slug }: { slug: string }) {
   return (
     <ConMantenimiento slug={slug}>
-      <PublicProfilePage />
+      <PublicProfilePage slug={slug} />
     </ConMantenimiento>
   );
 }
@@ -593,8 +597,7 @@ function FeaturedClientCard({
   );
 }
 
-function PublicProfilePage() {
-  const { slug } = Route.useParams();
+function PublicProfilePage({ slug }: { slug: string }) {
 
   // App instalada desde el correo: guarda el link del turno que viaja en la dirección de inicio.
   const [appInstalada, setAppInstalada] = React.useState(false);

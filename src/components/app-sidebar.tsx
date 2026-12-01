@@ -1,3 +1,4 @@
+import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { PushAvisosButton } from "@/components/push-avisos-button";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -301,8 +302,8 @@ function PublicSiteMenu() {
   }, [businessId, loadSiteState]);
 
   const publicSiteOrigin = import.meta.env.DEV ? window.location.origin : "https://myclippr.com";
-  const publicUrl = slug ? `${publicSiteOrigin}/negocio/${slug}` : "";
-  const publicUrlShort = slug ? `${publicSiteOrigin.replace(/^https?:\/\//, "")}/negocio/${slug}` : "Configurá la URL pública";
+  const publicUrl = slug ? enlaceNegocio(publicSiteOrigin, slug) : "";
+  const publicUrlShort = slug ? publicUrl.replace(/^https?:\/\//, "") : "Configurá la URL pública";
 
   async function updateMaintenance(nextMaintenance: boolean) {
     if (!businessId) return toast.error("No se encontró el negocio");
@@ -404,15 +405,12 @@ function PublicSiteMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          aria-label="Reservas online"
-          className={cn(
-            "www-boton inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold tracking-tight transition active:scale-[0.96] hover:brightness-110",
-            maintenance ? "www-mantenimiento" : "www-activo",
-          )}
+          aria-label={maintenance ? "Reservas online: en mantenimiento" : "Reservas online"}
+          className="boton-cabecera relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/85 transition hover:bg-white/[0.1] active:scale-95"
           title={maintenance ? "Página pública en mantenimiento" : "Página pública activa"}
         >
           <Globe className="h-4 w-4" />
-          WWW
+          {maintenance ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
       </DropdownMenuTrigger>
 

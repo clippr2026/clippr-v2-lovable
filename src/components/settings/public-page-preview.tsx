@@ -1,3 +1,4 @@
+import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Maximize2, Monitor, Pencil, Smartphone, X } from "lucide-react";
@@ -335,7 +336,7 @@ export function PublicPagePreview({
               <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
               <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-black/40 px-2 py-0.5 text-[10px] text-white/55">
-                myclippr.com/negocio/{slug}
+                {enlaceNegocio("myclippr.com", slug)}
               </span>
             </div>
             <div className="overflow-hidden bg-white" style={{ width: innerW, height: innerH, margin: "0 auto" }}>

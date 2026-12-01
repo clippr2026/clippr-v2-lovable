@@ -1,3 +1,4 @@
+import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
@@ -50,14 +51,7 @@ export function ReservasOnlineIcon({
   className?: string;
   strokeWidth?: number;
 }) {
-  return (
-    <span className={cn("relative inline-grid h-5 w-5 place-items-center", className)}>
-      <Globe className="h-5 w-5" strokeWidth={strokeWidth ?? 2} />
-      <span className="absolute -bottom-1 -left-1 rounded-full border-2 border-[oklch(0.11_0.03_260)] bg-emerald-400 px-1 py-[1px] text-[6px] font-black leading-none tracking-[-0.02em] text-white shadow-sm">
-        WWW
-      </span>
-    </span>
-  );
+  return <Globe className={cn("h-5 w-5", className)} strokeWidth={strokeWidth ?? 2} />;
 }
 
 // ─────────── Piezas visuales de Página de reservas ───────────
@@ -1381,8 +1375,8 @@ export function BrandingSection() {
   const publicSiteOrigin = import.meta.env.DEV ? window.location.origin : "https://myclippr.com";
   const publicSiteOriginShort = publicSiteOrigin.replace(/^https?:\/\//, "");
   const publicSlug = slugify(data.slug) || slugify(data.name);
-  const publicUrl = `${publicSiteOrigin}/negocio/${publicSlug}`;
-  const publicUrlShort = `${publicSiteOriginShort}/negocio/${publicSlug}`;
+  const publicUrl = enlaceNegocio(publicSiteOrigin, publicSlug);
+  const publicUrlShort = enlaceNegocio(publicSiteOriginShort, publicSlug);
 
   async function copyPublicLink() {
     if (!publicSlug) return;

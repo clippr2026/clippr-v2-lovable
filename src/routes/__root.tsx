@@ -1,3 +1,4 @@
+import { slugDeRutaCorta } from "@/lib/enlaces-publicos";
 import * as React from "react";
 import { DialogosClippr } from "@/components/ui/dialogos-clippr";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -133,7 +134,7 @@ function PwaLinks() {
   const linkTurnoOk = linkTurno && /^[0-9a-f-]{36}$/i.test(linkTurno) ? linkTurno : null;
   // Local de la página pública (/negocio/<slug>, /reservar/<slug>); /auro-stylo y /gestion son de Auro Stylo.
   const match = pathname.match(/^\/(?:negocio|reservar)\/([a-z0-9-]{1,80})(?:\/|$)/i);
-  const slugPagina = match && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(match[1]) ? match[1].toLowerCase() : null;
+  const slugPagina = match && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(match[1]) ? match[1].toLowerCase() : slugDeRutaCorta(pathname);
   const slugLocal =
     pathname.startsWith("/auro-stylo") ||
     // Página del turno del cliente (link del correo): hoy solo Auro Stylo usa Clippr para sus clientes.
