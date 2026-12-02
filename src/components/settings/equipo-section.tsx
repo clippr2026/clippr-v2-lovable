@@ -38,7 +38,7 @@ import {
   Search,
   RotateCcw,
 } from "lucide-react";
-import { NOMBRE_ROL, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
+import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
@@ -2918,7 +2918,7 @@ export function EquipoSection() {
       if (previousEmail && jornadaEmailKey(previousEmail) !== jornadaEmailKey(email)) {
         await setJornadaRecepcion(businessId, previousEmail, false);
       }
-      if (accessForm.job_title === "recepcionista") {
+      if (fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title })) {
         await setJornadaRecepcion(businessId, email, jornadaRecepcion);
       } else if (jornadaMap[jornadaEmailKey(email)]) {
         await setJornadaRecepcion(businessId, email, false);
@@ -3492,6 +3492,8 @@ export function EquipoSection() {
       const rolActualId = accessForm.role === "socio" ? "socio" : puestoDe({ role: accessForm.role, job_title: accessForm.job_title }) === "encargado" ? "encargado" : "recepcionista";
       const claveRol: RolePermissionId = accessForm.role === "admin_local" && accessForm.job_title === "recepcionista" ? "recepcionista" : accessForm.role;
       const rolEditable = accessForm.role === "socio" || accessForm.role === "admin_local" || accessForm.role === "recepcionista";
+      const atiendeActivo = atiendeEditado ? (atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)) : false;
+      const sinPerfilPropio = !!atiendeEditado && !atiendeActivo && !(atiendeEditado.auth_user_id && conPerfil.has(atiendeEditado.auth_user_id));
       const colorPermiso: Record<string, string> = { dashboard: "text-violet-300", agenda: "text-sky-300", caja_cobro: "text-emerald-300", clientes: "text-cyan-300", configuracion: "text-slate-300", asesor_ia: "text-fuchsia-300" };
       return (
         <div className="space-y-4">
@@ -3534,20 +3536,27 @@ export function EquipoSection() {
                 <Scissors className="h-5 w-5 shrink-0 text-emerald-300" />
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold leading-tight">Atiende clientes</div>
-                  <div className="text-sm text-white/55">Autorizar su atención en el negocio.</div>
+                  <div className="text-sm text-white/55">
+                    {sinPerfilPropio
+                      ? "Todavía no creó su perfil profesional. Pedile que lo cree desde el menú de su foto, en «Crear perfil profesional»."
+                      : "Autorizar su atención en el negocio."}
+                  </div>
                 </div>
-                <Toggle
-                  on={atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)}
-                  onChange={() => {
-                    // La ventana se cierra primero: el cambio puede abrir el alta o la vinculación de un perfil.
-                    closeAccessModal();
-                    setOpen(false);
-                    void cambiarAtiende(atiendeEditado);
-                  }}
-                />
+                {/* Sin perfil profesional propio no se puede autorizar: cada persona crea el suyo. Apagarlo siempre se puede. */}
+                <div className={sinPerfilPropio ? "pointer-events-none opacity-40" : undefined} aria-disabled={sinPerfilPropio}>
+                  <Toggle
+                    on={atiendeActivo}
+                    onChange={() => {
+                      // La ventana se cierra primero: el cambio puede abrir el alta o la vinculación de un perfil.
+                      closeAccessModal();
+                      setOpen(false);
+                      void cambiarAtiende(atiendeEditado);
+                    }}
+                  />
+                </div>
               </div>
             ) : null}
-            {accessForm.job_title === "recepcionista" && accessForm.role !== "profesional" && (
+            {fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && (
               <div className={fila}>
                 <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
                 <div className="min-w-0 flex-1">
@@ -3639,7 +3648,7 @@ export function EquipoSection() {
             })}
           </div>
           <p className="mt-2 text-sm text-white/55">Es informativo: los permisos se definen aparte.</p>
-          {accessForm.job_title === "recepcionista" && accessForm.role !== "profesional" && (
+          {fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && (
             <PermissionToggleRow
               icon={CalendarPlus}
               title="Registrar su jornada"

@@ -1,3 +1,4 @@
+import { mensajeErrorBloqueo } from "@/lib/bloqueo-horario";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, type OcupacionLocal } from "@/lib/ocupacion";
 import { textoReservaCreada } from "@/lib/origen-reserva";
@@ -918,7 +919,7 @@ function AgendaPage() {
     }
     const { error } = await supabase.from("appointments").insert(rows);
     if (error) {
-      toast.error("No se pudo bloquear el horario. Probá de nuevo.");
+      toast.error(mensajeErrorBloqueo(error));
       return false;
     }
     return true;

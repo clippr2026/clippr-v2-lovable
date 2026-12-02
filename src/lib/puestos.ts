@@ -17,6 +17,16 @@ export function puestoDe(acceso: Acceso): Puesto | null {
 
 export const esRecepcion = (acceso: Acceso) => puestoDe(acceso) === "recepcionista";
 
+/**
+ * Quienes pueden «Registrar su jornada» con su propio usuario (no tienen ficha de profesional): encargados y
+ * recepcionistas. Propietario y socios no fichan; los profesionales fichan con su ficha.
+ */
+export const fichaConUsuario = (acceso: Acceso) => {
+  if (!acceso || acceso.role === "profesional" || acceso.role === "admin_general" || acceso.role === "owner" || acceso.role === "socio") return false;
+  const puesto = puestoDe(acceso);
+  return puesto === "recepcionista" || puesto === "encargado";
+};
+
 export const nombrePuesto = (puesto: Puesto | null) => PUESTOS.find((p) => p.id === puesto)?.nombre ?? null;
 
 // Nombres de los roles de acceso. Los identificadores internos no cambian.

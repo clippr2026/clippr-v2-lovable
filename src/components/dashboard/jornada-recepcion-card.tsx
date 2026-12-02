@@ -2,7 +2,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, LogIn, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { esRecepcion } from "@/lib/puestos";
+import { fichaConUsuario } from "@/lib/puestos";
 import { useAuth } from "@/hooks/use-auth";
 import { getJornadaRecepcionMap, jornadaEmailKey } from "@/lib/jornada-recepcion";
 
@@ -23,7 +23,7 @@ export function JornadaRecepcionCard({ businessId, branchId }: { businessId: str
   const [current, setCurrent] = React.useState<Session | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  const isRecepcionista = profile?.role !== "profesional" && esRecepcion({ role: profile?.role, job_title: jobTitle });
+  const isRecepcionista = fichaConUsuario({ role: profile?.role, job_title: jobTitle });
 
   const load = React.useCallback(async () => {
     if (!businessId || !userId || !email) return;

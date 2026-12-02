@@ -37,22 +37,22 @@ describe("Fichaje: cobrar servicios y cerrar la caja", () => {
     expect(readSrc("src/components/professionals/salidas-pendientes-panel.tsx")).toContain(".is(\"clock_out_at\", null)");
   });
 
-  it("la jornada de la recepcionista es opcional (Equipo → Accesos), no bloquea a nadie y no genera descuento", () => {
+  it("la jornada de encargados y recepcionistas es opcional (Equipo → Accesos), no bloquea a nadie y no genera descuento", () => {
     const equipo = readSrc("src/components/settings/equipo-section.tsx");
     expect(equipo).toContain("Registrar su jornada (inicio y cierre)");
-    expect(equipo).toContain('accessForm.job_title === "recepcionista"');
+    expect(equipo).toContain("fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title })");
     const card = readSrc("src/components/dashboard/jornada-recepcion-card.tsx");
-    expect(card).toContain("esRecepcion({ role: profile?.role, job_title: jobTitle })");
+    expect(card).toContain("fichaConUsuario({ role: profile?.role, job_title: jobTitle })");
     expect(card).toContain("late_minutes: 0");
     expect(card).toContain("if (!isRecepcionista || !enabled) return null");
     // la regla de cobro solo mira a profesionales, nunca a la recepción
     expect(readSrc("src/lib/fichaje-cobro-gate.ts")).not.toContain("recepcion");
   });
 
-  it("la recepcionista con jornada encendida aparece entre los que ficharon o los pendientes de Inicio", () => {
+  it("encargados y recepcionistas con jornada encendida aparecen entre los que ficharon o los pendientes de Inicio", () => {
     const src = readSrc("src/lib/fichaje.ts");
     expect(src).toContain("getJornadaRecepcionMap(businessId)");
-    expect(src).toContain('x.role !== "profesional" && esRecepcion(x)');
+    expect(src).toContain("fichaConUsuario(x)");
     expect(src).toContain("jornadaMap[jornadaEmailKey(m.email)] !== true");
   });
 });

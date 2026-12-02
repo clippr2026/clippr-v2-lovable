@@ -1,4 +1,4 @@
-import { esRecepcion } from "@/lib/puestos";
+import { fichaConUsuario } from "@/lib/puestos";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DAY_KEYS,
@@ -274,10 +274,10 @@ export async function getTodayFichajeSummary(
   }
 
   const activos = (employees ?? []) as { id: string; full_name: string | null }[];
-  // Recepcionistas con "Registrar su jornada" encendido (Equipo → Accesos):
+  // Encargados y recepcionistas con "Registrar su jornada" encendido (Equipo → Accesos):
   // aparecen entre los que ficharon o los pendientes, igual que el equipo.
   const recepcion = ((members ?? []) as { role?: string | null; job_title?: string | null }[]).filter(
-    (x) => x.role !== "profesional" && esRecepcion(x),
+    (x) => fichaConUsuario(x),
   );
   for (const m of recepcion as unknown as {
     auth_user_id: string | null;
@@ -289,7 +289,7 @@ export async function getTodayFichajeSummary(
     if (!m.auth_user_id || ["deleted", "removed", "suspended"].includes(String(m.status ?? "").toLowerCase())) continue;
     if (jornadaMap[jornadaEmailKey(m.email)] !== true) continue;
     if (m.branch_id && m.branch_id !== branchId) continue;
-    activos.push({ id: m.auth_user_id, full_name: m.full_name || "Recepción" });
+    activos.push({ id: m.auth_user_id, full_name: m.full_name || "Equipo" });
   }
   const [sinJornada, administradores] = await Promise.all([
     profesionalesSinJornadaHoy(

@@ -1,3 +1,4 @@
+import { mensajeErrorBloqueo } from "@/lib/bloqueo-horario";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock } from "lucide-react";
@@ -212,7 +213,7 @@ export function HorarioEspecialPanel({
     }
     const { error } = await supabase.from("appointments").insert(rows as any);
     if (error) {
-      toast.error("No se pudo bloquear el horario. Probá de nuevo.");
+      toast.error(mensajeErrorBloqueo(error));
       return false;
     }
     return true;
@@ -270,7 +271,7 @@ export function HorarioEspecialPanel({
       updated_at: new Date().toISOString(),
     } as any);
     if (error) {
-      toast.error("No se pudo bloquear el horario. Probá de nuevo.");
+      toast.error(mensajeErrorBloqueo(error));
       setBlock((b) => (b ? { ...b, saving: false } : b));
       return;
     }
