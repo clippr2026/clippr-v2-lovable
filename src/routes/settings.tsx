@@ -123,6 +123,8 @@ type NavItem = {
   imagen?: string;
   /** Solo para quien usa a Clippi (dueño y administrador general). */
   soloClippi?: boolean;
+  /** Solo si la persona tiene este permiso (la suscripción es del propietario). */
+  permiso?: "plan";
 };
 
 // Colores: tonos suaves y todos distintos. En oscuro brillan sobre fondo tenue; en claro van sobre un fondo pastel.
@@ -153,6 +155,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
       { id: "cuenta", label: "Cuenta", icon: CreditCard, hue: 180 },
+      { id: "plan", label: "Mi plan", icon: Rocket, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
     ],
   },
@@ -238,12 +241,12 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile } = useAuth();
+  const { profile, permissions } = useAuth();
   const navigate = useNavigate();
   // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
   const gruposVisibles = useMemo(
     () => groups.map((g) => ({ ...g, items: g.items.filter((it) => !it.soloClippi || usaClippi(profile?.role)) })).filter((g) => g.items.length > 0),
-    [profile?.role],
+    [profile?.role, permissions],
   );
   const { section: sectionParam } = Route.useSearch();
   useEffect(() => {

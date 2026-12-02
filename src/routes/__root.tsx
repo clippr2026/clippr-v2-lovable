@@ -18,6 +18,7 @@ import { VolverAInvitacion } from "@/components/equipo/volver-a-invitacion";
 import { Toaster } from "@/components/ui/sonner";
 import { NeonSkinFlag } from "@/components/neon-skin-flag";
 import { ColorModeFlag } from "@/components/color-mode";
+import { RegistroAceptacion } from "@/components/legal/registro-aceptacion";
 import { COLOR_MODE_BOOT_SCRIPT } from "@/lib/color-mode";
 
 function NotFoundComponent() {
@@ -243,6 +244,7 @@ function RootComponent() {
         <NeonSkinFlag />
         <VolverAInvitacion />
         <ColorModeFlag />
+        <RegistroAceptacion />
         <Outlet />
         <DialogosClippr />
         <Toaster position="top-right" visibleToasts={1} />

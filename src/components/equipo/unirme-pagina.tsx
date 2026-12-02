@@ -1,4 +1,6 @@
 import * as React from "react";
+import { AceptacionLegal } from "@/components/legal/aceptacion-legal";
+import { metadataLegal } from "@/lib/legal/aceptacion";
 import { Building2, CircleCheck, Eye, EyeOff, KeyRound, Mail, Unlink, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +48,8 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   const [aviso, setAviso] = React.useState<string | null>(null);
   const [ocupado, setOcupado] = React.useState(false);
   const [registrando, setRegistrando] = React.useState(false);
+  const [okTerminos, setOkTerminos] = React.useState(false);
+  const [okPrivacidad, setOkPrivacidad] = React.useState(false);
   const [nombre, setNombre] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [clave, setClave] = React.useState("");
@@ -141,6 +145,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     if (!nombre.trim()) return setError("Ingresá tu nombre.");
     if (!correo) return setError("Ingresá tu correo.");
     if (clave.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
+    if (!okTerminos || !okPrivacidad) return setError("Para crear tu cuenta aceptá los Términos y condiciones y confirmá que leíste la Política de privacidad.");
     setOcupado(true);
     setError(null);
     // Cuenta personal: no crea un negocio propio.
@@ -149,7 +154,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
       password: clave,
       options: {
         emailRedirectTo: `${window.location.origin}${volver}`,
-        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code },
+        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code, ...metadataLegal("invitacion") },
       },
     });
     setOcupado(false);
@@ -274,6 +279,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                     {verClave ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </Campo>
+                <AceptacionLegal terminos={okTerminos} privacidad={okPrivacidad} onTerminos={setOkTerminos} onPrivacidad={setOkPrivacidad} />
                 <button type="submit" disabled={ocupado} className={principal}>{ocupado ? "Creando…" : "Crear mi cuenta"}</button>
                 <button type="button" onClick={() => setRegistrando(false)} className="h-11 w-full text-sm font-semibold cj-suave">Volver</button>
               </form>

@@ -1,4 +1,6 @@
 import * as React from "react";
+import { AceptacionLegal } from "@/components/legal/aceptacion-legal";
+import { metadataLegal } from "@/lib/legal/aceptacion";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, KeyRound, Mail, MailCheck, Store, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +37,8 @@ function CrearCuentaPage() {
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const [cooldown, setCooldown] = React.useState(0);
   const [resendMsg, setResendMsg] = React.useState<string | null>(null);
+  const [okTerminos, setOkTerminos] = React.useState(false);
+  const [okPrivacidad, setOkPrivacidad] = React.useState(false);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -61,6 +65,7 @@ function CrearCuentaPage() {
     if (tipo === "negocio" && !negocio.trim()) return setError("Ingresá el nombre de tu barbería.");
     if (!cleanEmail) return setError("Ingresá tu correo.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
+    if (!okTerminos || !okPrivacidad) return setError("Para crear tu cuenta aceptá los Términos y condiciones y confirmá que leíste la Política de privacidad.");
     setError(null);
     setSending(true);
     const { data, error: err } = await supabase.auth.signUp({
@@ -71,6 +76,7 @@ function CrearCuentaPage() {
         data: {
           full_name: nombre.trim(),
           account_type: tipo,
+          ...metadataLegal("registro"),
           ...(tipo === "negocio" ? { business_name: negocio.trim() } : {}),
           ...(tipo === "profesional" ? { role: "profesional" } : {}),
         },
@@ -190,6 +196,8 @@ function CrearCuentaPage() {
             </button>
           </span>
         </label>
+
+        <AceptacionLegal terminos={okTerminos} privacidad={okPrivacidad} onTerminos={setOkTerminos} onPrivacidad={setOkPrivacidad} />
 
         {error && <div className="rounded-2xl bg-red-500/10 px-4 py-3 text-base text-red-200 ring-1 ring-red-400/30">{error}</div>}
 
