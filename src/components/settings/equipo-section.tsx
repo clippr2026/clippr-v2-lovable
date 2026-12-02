@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  Scissors,
   UserRound,
   Check,
   Plus,
@@ -935,25 +936,18 @@ type PersonAccessInfo = {
   expired: boolean;
   resending: boolean;
   onResend: () => void;
-  // Propietario, socios y administradores: interruptor "Atiende clientes" (el rol Profesional lo tiene siempre).
-  atiende?: { on: boolean; onToggle: () => void };
+  /** Un solo nombre para el rol: Propietario, Socio, Encargado, Recepcionista, Administrador o Profesional. */
+  rolNombre: string;
 };
 
-function AccessChips({ access, hideRole }: { access: PersonAccessInfo; hideRole?: boolean }) {
+function AccessChips({ access }: { access: PersonAccessInfo }) {
   // El estado "Acceso activo" es lo normal: solo se muestra lo que merece atención.
   const badge = access.badge && access.badge.label !== "Acceso activo" ? access.badge : null;
-  const showRole = !hideRole && access.roleLabel !== "Profesional" && access.roleLabel !== badge?.label;
-  const showPuesto = !!access.puesto && access.puesto !== access.roleLabel;
   return (
-    <div className="mt-2 space-y-2">
-      {(showRole || showPuesto || badge || access.expired) && (
+    <div className="mt-2 space-y-1.5">
+      <div className="truncate text-sm text-white/65">{access.email}</div>
+      {(badge || access.expired) && (
         <div className="flex flex-wrap items-center gap-2">
-          {showRole && (
-            <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-sm font-semibold text-violet-200 ring-1 ring-violet-400/30">
-              {access.roleLabel}
-            </span>
-          )}
-          {showPuesto && <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-sm font-semibold text-white/70 ring-1 ring-white/15">{access.puesto}</span>}
           {badge && <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1", badge.cls)}>{badge.label}</span>}
           {access.expired && (
             <button
@@ -967,160 +961,130 @@ function AccessChips({ access, hideRole }: { access: PersonAccessInfo; hideRole?
           )}
         </div>
       )}
-      <div className="truncate text-sm text-white/65">{access.email}</div>
     </div>
-  );
-}
-
-function AtiendeToggle({ atiende }: { atiende: { on: boolean; onToggle: () => void } }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={atiende.on}
-      onClick={atiende.onToggle}
-      className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.07] py-2.5 pl-4 pr-3 text-left ring-1 ring-white/15"
-    >
-      <span className="min-w-0">
-        <span className="block text-base font-semibold">Atiende clientes</span>
-        <span className="block text-sm text-white/55">Habilita su perfil profesional, agenda, servicios y reseñas</span>
-      </span>
-      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", atiende.on ? "bg-emerald-500/80" : "bg-white/20")}>
-        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", atiende.on ? "left-6" : "left-1")} />
-      </span>
-    </button>
   );
 }
 
 const editBtnCls =
   "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/15 px-5 text-base font-semibold text-violet-100 transition hover:bg-violet-500/25 disabled:opacity-50";
 
-const ProfessionalCard = React.memo(function ProfessionalCard({
-  emp,
-  tintClass,
-  deleting,
-  online,
-  onEdit,
-  onToggleOnline,
-  onRemove,
-  access,
-  onInvite,
-}: {
-  emp: EmployeeRow;
-  tintClass: string;
-  deleting?: boolean;
-  online: boolean;
-  onEdit: (emp: EmployeeRow) => void;
-  onToggleOnline: (emp: EmployeeRow) => void;
-  onRemove: (emp: EmployeeRow) => void;
-  access?: PersonAccessInfo | null;
-  onInvite?: (emp: EmployeeRow) => void;
-}) {
-  const displayName = emp.full_name || emp.name || "—";
-  return (
-    <div
-      className={cn(
-        "rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition-opacity",
-        (!online || deleting) && "opacity-70",
-      )}
-      style={{
-        backgroundImage:
-          "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
-      }}
-    >
-      <div className="flex items-start gap-3">
-        <div
-          className={cn(
-            "grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br text-xl font-semibold text-white ring-2 ring-violet-400/40",
-            tintClass,
-          )}
-        >
-          {emp.avatar_url ? (
-            <img src={emp.avatar_url} alt={displayName} className="h-full w-full object-cover" loading="lazy" />
-          ) : (
-            displayName[0]?.toUpperCase()
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xl font-semibold text-white">{displayName}</div>
-          <div className="text-base text-white/65">{emp.role?.trim() || "Profesional"}</div>
-        </div>
-      </div>
-      {access ? (
-        <AccessChips access={access} hideRole />
-      ) : (
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <span className="text-sm text-white/55">Sin cuenta en Clippr</span>
-          {onInvite ? (
-            <button type="button" onClick={() => onInvite(emp)} className="h-9 shrink-0 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40">
-              Invitar
-            </button>
-          ) : null}
-        </div>
-      )}
-      <div className="mt-3 flex items-center gap-3">
-        {/* Refleja el único switch "Acepta reservas en línea" del perfil
-            (employees.is_active). Un clic acá alterna ese mismo campo, así
-            que sigue habiendo una sola fuente de verdad para la visibilidad
-            del profesional en la página pública. */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={online}
-          aria-label="En línea"
-          onClick={() => onToggleOnline(emp)}
-          disabled={deleting}
-          className="inline-flex shrink-0 items-center gap-2.5 disabled:opacity-50"
-        >
-          <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", online ? "bg-emerald-500/80" : "bg-white/20")}>
-            <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", online ? "left-6" : "left-1")} />
-          </span>
-          <span className={cn("text-base font-semibold", online ? "text-emerald-300" : "text-white/55")}>En línea</span>
-        </button>
-        <button onClick={() => onEdit(emp)} disabled={deleting} className={editBtnCls}>
-          <Pencil className="h-4 w-4" /> Editar
-        </button>
-      </div>
-      {access?.atiende && <AtiendeToggle atiende={access.atiende} />}
-    </div>
-  );
-});
-
-// Persona con acceso a Clippr que no atiende clientes (administrador, socio, recepcionista…).
-function AccessPersonCard({
-  title,
-  access,
+// Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «En línea» solo lo
+// tienen quienes prestan servicios (los que tienen perfil profesional).
+function TarjetaEquipo({
+  nombre,
+  rol,
+  foto,
+  atenuada,
+  contenido,
+  enLinea,
+  deshabilitada,
   onEdit,
 }: {
-  title: string;
-  access: PersonAccessInfo;
+  nombre: string;
+  rol: string;
+  foto?: string | null;
+  atenuada?: boolean;
+  contenido: React.ReactNode;
+  enLinea?: { on: boolean; onToggle: () => void };
+  deshabilitada?: boolean;
   onEdit?: () => void;
 }) {
   return (
     <div
-      className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+      className={cn("flex h-full min-h-[190px] flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition-opacity", atenuada && "opacity-70")}
       style={{
         backgroundImage:
           "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
       }}
     >
       <div className="flex items-center gap-3">
-        <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-violet-500/20 text-xl font-semibold text-violet-100 ring-2 ring-violet-400/40">
-          {access.puesto === "Recepcionista" ? <Monitor className="h-8 w-8" /> : (title[0] || "A").toUpperCase()}
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-xl font-semibold text-violet-100 ring-2 ring-violet-400/40">
+          {foto ? <img src={foto} alt={nombre} className="h-full w-full object-cover" loading="lazy" /> : (nombre[0] || "A").toUpperCase()}
         </div>
-        <div className="min-w-0 flex-1 truncate text-xl font-semibold text-white">{title}</div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xl font-semibold text-white">{nombre}</div>
+          <div className="truncate text-base font-medium text-violet-200">{rol}</div>
+        </div>
       </div>
-      <AccessChips access={access} hideRole={title.trim().toLowerCase() === access.roleLabel.trim().toLowerCase()} />
-      {onEdit && (
-        <div className="mt-3 flex items-center gap-3">
-          <button type="button" onClick={onEdit} className={editBtnCls}>
+      <div className="flex-1">{contenido}</div>
+      <div className="mt-3 flex items-center gap-3">
+        {enLinea ? (
+          // Refleja el único switch "Acepta reservas en línea" del perfil (employees.is_active): una sola fuente de
+          // verdad para la visibilidad del profesional en la página pública.
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enLinea.on}
+            aria-label="En línea"
+            onClick={enLinea.onToggle}
+            disabled={deshabilitada}
+            className="inline-flex shrink-0 items-center gap-2.5 disabled:opacity-50"
+          >
+            <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", enLinea.on ? "bg-emerald-500/80" : "bg-white/20")}>
+              <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", enLinea.on ? "left-6" : "left-1")} />
+            </span>
+            <span className={cn("text-base font-semibold", enLinea.on ? "text-emerald-300" : "text-white/55")}>En línea</span>
+          </button>
+        ) : null}
+        {onEdit ? (
+          <button type="button" onClick={onEdit} disabled={deshabilitada} className={editBtnCls}>
             <Pencil className="h-4 w-4" /> Editar
           </button>
-        </div>
-      )}
-      {access.atiende && <AtiendeToggle atiende={access.atiende} />}
+        ) : null}
+      </div>
     </div>
   );
+}
+
+const ProfessionalCard = React.memo(function ProfessionalCard({
+  emp,
+  deleting,
+  online,
+  onEdit,
+  onToggleOnline,
+  access,
+  onInvite,
+}: {
+  emp: EmployeeRow;
+  tintClass?: string;
+  deleting?: boolean;
+  online: boolean;
+  onEdit: (emp: EmployeeRow) => void;
+  onToggleOnline: (emp: EmployeeRow) => void;
+  onRemove?: (emp: EmployeeRow) => void;
+  access?: PersonAccessInfo | null;
+  onInvite?: (emp: EmployeeRow) => void;
+}) {
+  return (
+    <TarjetaEquipo
+      nombre={emp.full_name || emp.name || "—"}
+      rol={access?.rolNombre ?? "Profesional"}
+      foto={emp.avatar_url}
+      atenuada={!online || deleting}
+      deshabilitada={deleting}
+      enLinea={{ on: online, onToggle: () => onToggleOnline(emp) }}
+      onEdit={() => onEdit(emp)}
+      contenido={
+        access ? (
+          <AccessChips access={access} />
+        ) : (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span className="text-sm text-white/55">Sin cuenta en Clippr</span>
+            {onInvite ? (
+              <button type="button" onClick={() => onInvite(emp)} className="h-9 shrink-0 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40">
+                Invitar
+              </button>
+            ) : null}
+          </div>
+        )
+      }
+    />
+  );
+});
+
+// Persona con acceso a Clippr que no presta servicios (administración, recepción…).
+function AccessPersonCard({ title, access, onEdit }: { title: string; access: PersonAccessInfo; onEdit?: () => void }) {
+  return <TarjetaEquipo nombre={title} rol={access.rolNombre} contenido={<AccessChips access={access} />} onEdit={onEdit} />;
 }
 
 export function EquipoSection() {
@@ -3146,12 +3110,10 @@ export function EquipoSection() {
       <ProfessionalCard
         key={emp.id}
         emp={emp}
-        tintClass={tintForId(emp.id)}
         deleting={deletingId === emp.id}
         online={emp.is_active !== false}
         onEdit={handleEditPro}
         onToggleOnline={toggleOnline}
-        onRemove={remove}
         access={user ? accessInfoFor(user, true) : null}
         onInvite={(p) => invitarProfesional(p)}
       />
@@ -3320,15 +3282,12 @@ export function EquipoSection() {
     return {
       roleLabel: ROLE_LABEL_BY_ID[user.role],
       puesto: nombrePuesto(user.job_title ?? null),
+      rolNombre: nombreAcceso(user.role, user.job_title) ?? ROLE_LABEL_BY_ID[user.role],
       badge,
       email: user.email,
       expired,
       resending: resendingAccessId === user.id,
       onResend: () => resendAccessInvite(user.id),
-      atiende:
-        user.role === "profesional"
-          ? undefined
-          : { on: atiendeOverride[user.id] ?? atiende(user, rows), onToggle: () => void cambiarAtiende(user) },
     };
   }
 
@@ -3504,8 +3463,28 @@ export function EquipoSection() {
   };
 
   function renderAccessFormCore(opts?: { emailAction?: React.ReactNode }) {
+    // «Atiende clientes»: solo para Propietario, Socio, Encargado y Recepcionista. El rol Profesional siempre atiende.
+    const personaEditada = editingAccessUserId ? accessUsers.find((u) => u.id === editingAccessUserId) : undefined;
+    const atiendeEditado = personaEditada && personaEditada.role !== "profesional" ? personaEditada : null;
     return (
       <>
+        {atiendeEditado ? (
+          <DlgSection title="Atiende clientes" icon={Scissors} tone="emerald">
+            <PermissionToggleRow
+              icon={Scissors}
+              tone="emerald"
+              title="Atiende clientes"
+              description="Habilita su perfil profesional, agenda, servicios y reseñas."
+              on={atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)}
+              onChange={() => {
+                // La ventana se cierra primero: el cambio puede abrir el alta o la vinculación de un perfil.
+                closeAccessModal();
+                setOpen(false);
+                void cambiarAtiende(atiendeEditado);
+              }}
+            />
+          </DlgSection>
+        ) : null}
         <DlgSection title="Puesto de trabajo" icon={UserPlus} tone="violet">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Puesto de trabajo">
             {[{ id: null, nombre: "Sin asignar" }, ...PUESTOS].map((p) => {
@@ -3686,9 +3665,7 @@ export function EquipoSection() {
                   key={user.id}
                   title={user.name && user.name !== ROLE_LABEL_BY_ID[user.role] ? user.name : ROLE_LABEL_BY_ID[user.role]}
                   access={accessInfoFor(user, false)}
-                  // Admin. General sin perfil de barbero: "Editar" pregunta si atiende clientes.
-                  // Si dice que sí se crea/vincula su perfil de barbero; si no, no pasa nada.
-                  onEdit={user.role === "admin_general" ? () => setAskAtiendeFor(user) : () => editAccessUser(user)}
+                  onEdit={() => editAccessUser(user)}
                 />
               ))}
             {rows.filter((emp) => emp.id !== principalBarberRow?.id && !esPerfilApagado(emp, accessUsers)).map(renderBarberCard)}
