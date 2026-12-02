@@ -343,6 +343,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   }, [business?.id]);
 
   const [proProfiles, setProProfiles] = React.useState<Record<string, { age: number | null; nationality: string | null; experience: number | null }>>({});
+  // Profesionales a los que el negocio les ocultó las reseñas en la página de reservas.
+  const [sinResenas, setSinResenas] = React.useState<Set<string>>(new Set());
   React.useEffect(() => {
     const bid = business?.id;
     if (!bid) return;
@@ -371,10 +373,12 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
     if (!bid) return;
     let cancelled = false;
     void (async () => {
-      const { data, error } = await (supabase.from("public_booking_employees" as any) as any)
-        .select("id,age_years,nationality,experience_years")
-        .eq("business_id", bid);
+      const tabla = () => supabase.from("public_booking_employees" as any) as any;
+      let { data, error } = await tabla().select("id,age_years,nationality,experience_years,mostrar_resenas").eq("business_id", bid);
+      // Base todavía sin «mostrar_resenas»: se leen los demás datos igual.
+      if (error) ({ data, error } = await tabla().select("id,age_years,nationality,experience_years").eq("business_id", bid));
       if (cancelled || error || !Array.isArray(data)) return;
+      setSinResenas(new Set((data as { id: string; mostrar_resenas?: boolean | null }[]).filter((x) => x.mostrar_resenas === false).map((x) => x.id)));
       const next: Record<string, { age: number | null; nationality: string | null; experience: number | null }> = {};
       for (const row of data as { id: string; age_years: number | null; nationality: string | null; experience_years: number | null }[]) {
         next[row.id] = { age: row.age_years ?? null, nationality: row.nationality?.trim() || null, experience: row.experience_years ?? null };
@@ -2502,8 +2506,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                         experienceYears: proProfiles[employee.id]?.experience ?? null,
                         perfil: perfiles[employee.id] ?? null,
                       }))}
-                      ratings={proRatings}
-                      reviews={proReviews}
+                      ratings={sinResenas.size ? Object.fromEntries(Object.entries(proRatings).filter(([id]) => !sinResenas.has(id))) : proRatings}
+                      reviews={sinResenas.size ? Object.fromEntries(Object.entries(proReviews).filter(([id]) => !sinResenas.has(id))) : proReviews}
                       openId={proOpenId}
                       light={isLight}
                       onOpenChange={setProOpenId}

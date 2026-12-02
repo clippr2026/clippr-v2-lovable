@@ -281,8 +281,8 @@ type NewProForm = {
   avatarUrl: string;
   // Perfil público (página de reservas): fecha de nacimiento, nacionalidad y desde cuándo trabaja en el rubro.
   birthDate: string;
-  // La página de reservas muestra solo la edad calculada, y solo si se elige.
-  mostrarEdad: boolean;
+  // Qué se muestra en la página de reservas: lo decide el negocio, aunque la persona lo tenga cargado.
+  visible: Visibilidad;
   nationality: string;
   experienceSince: string;
   commissions: Record<string, CommissionConfig>;
@@ -321,6 +321,20 @@ const NATIONALITY_OPTIONS = [
   "Venezuela",
 ];
 
+type Visibilidad = { edad: boolean; bio: boolean; resenas: boolean; experiencia: boolean; nacionalidad: boolean; portafolio: boolean };
+// La edad arranca oculta; lo demás se muestra si está cargado.
+const VISIBILIDAD_INICIAL: Visibilidad = { edad: false, bio: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
+const COLUMNAS_VISIBILIDAD: Record<keyof Visibilidad, string> = {
+  edad: "mostrar_edad",
+  bio: "mostrar_bio",
+  resenas: "mostrar_resenas",
+  experiencia: "mostrar_experiencia",
+  nacionalidad: "mostrar_nacionalidad",
+  portafolio: "mostrar_portafolio",
+};
+const columnasVisibilidad = (v: Visibilidad) =>
+  Object.fromEntries((Object.keys(COLUMNAS_VISIBILIDAD) as (keyof Visibilidad)[]).map((k) => [COLUMNAS_VISIBILIDAD[k], v[k]]));
+
 const EMPTY_FORM: NewProForm = {
   fullName: "",
   email: "",
@@ -336,7 +350,7 @@ const EMPTY_FORM: NewProForm = {
   commissionsEnabled: true,
   avatarUrl: "",
   birthDate: "",
-  mostrarEdad: false,
+  visible: VISIBILIDAD_INICIAL,
   nationality: "",
   experienceSince: "",
   commissions: {},
@@ -2106,10 +2120,10 @@ export function EquipoSection() {
                   full_name: name,
                   avatar_url: form.avatarUrl || null,
                   birth_date: form.birthDate || null,
-                  mostrar_edad: !!form.birthDate && form.mostrarEdad,
                   nationality: form.nationality.trim() || null,
                   experience_since: form.experienceSince || null,
                 }),
+            ...columnasVisibilidad(form.visible),
             branch_id: form.branchId ?? null,
           })
           .eq("id", editingEmp.id);
@@ -2333,7 +2347,7 @@ export function EquipoSection() {
           commission_enabled: form.commissionsEnabled,
           avatar_url: form.avatarUrl || null,
           birth_date: form.birthDate || null,
-          mostrar_edad: !!form.birthDate && form.mostrarEdad,
+          ...columnasVisibilidad(form.visible),
           nationality: form.nationality.trim() || null,
           experience_since: form.experienceSince || null,
           branch_id: form.branchId ?? activeBranchId ?? null,
@@ -2677,7 +2691,7 @@ export function EquipoSection() {
         fullName: emp.full_name ?? emp.name ?? "",
         avatarUrl: emp.avatar_url ?? "",
         birthDate: emp.birth_date ?? "",
-        mostrarEdad: false,
+        visible: VISIBILIDAD_INICIAL,
         nationality: emp.nationality ?? "",
         experienceSince: emp.experience_since ?? "",
         commissionPct: String(emp.commission_pct ?? ""),
@@ -2701,10 +2715,18 @@ export function EquipoSection() {
           ? { approvalEnabled: true, approvalMode: "auto" as const, canAddTurno: true, canCancelTurno: true, canEditSchedule: true, showWhatsapp: true }
           : {}),
       });
-      // «Mostrar edad» se lee aparte: si la base todavía no tiene la columna, la ficha abre igual.
+      // Lo visible en la página de reservas se lee aparte: si la base todavía no tiene las columnas, la ficha abre igual.
       void (async () => {
-        const { data: fila } = await (supabase as any).from("employees").select("mostrar_edad").eq("id", emp.id).maybeSingle();
-        if (fila?.mostrar_edad === true) setForm((f) => (f.birthDate ? { ...f, mostrarEdad: true } : f));
+        const { data: fila } = await (supabase as any)
+          .from("employees")
+          .select(Object.values(COLUMNAS_VISIBILIDAD).join(","))
+          .eq("id", emp.id)
+          .maybeSingle();
+        if (!fila) return;
+        const v = Object.fromEntries(
+          (Object.keys(COLUMNAS_VISIBILIDAD) as (keyof Visibilidad)[]).map((k) => [k, fila[COLUMNAS_VISIBILIDAD[k]] === true]),
+        ) as Visibilidad;
+        setForm((f) => ({ ...f, visible: v }));
       })();
       setDlgTab("perfil");
       // Pestaña "Acceso": precarga el registro vinculado si ya existe
@@ -3876,6 +3898,39 @@ export function EquipoSection() {
       <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
     </div>
   );
+  // El negocio elige qué datos del perfil se ven en la página de reservas (también los del propietario).
+  const OPCIONES_VISIBLES: { k: keyof Visibilidad; t: string }[] = [
+    { k: "bio", t: "Sobre mí" },
+    { k: "resenas", t: "Reseñas" },
+    { k: "portafolio", t: "Fotos del portafolio" },
+    { k: "experiencia", t: "Años de experiencia" },
+    { k: "nacionalidad", t: "Nacionalidad" },
+    { k: "edad", t: "Edad" },
+  ];
+  const seccionVisibles = (
+    <div className="rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
+      <div className="flex items-center gap-2">
+        <Eye className="h-5 w-5 shrink-0 text-violet-300" />
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold leading-tight">Visible en la página de reservas</div>
+          <div className="text-sm text-white/55">Solo se muestra lo que esté cargado y marcado.</div>
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+        {OPCIONES_VISIBLES.map(({ k, t }) => (
+          <label key={k} className="flex cursor-pointer items-center gap-2.5 py-1.5 text-sm font-medium text-white/85">
+            <input
+              type="checkbox"
+              checked={form.visible[k]}
+              onChange={(e) => setForm({ ...form, visible: { ...form.visible, [k]: e.target.checked } })}
+              className="h-5 w-5 shrink-0 accent-violet-500"
+            />
+            {t}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
   const renderConfigProfesional = () => (
                   <section className="space-y-3">
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
@@ -3910,6 +3965,7 @@ export function EquipoSection() {
                   />
                   </div>
                   )}
+                  {seccionVisibles}
                   {filaReservasEnLinea}
                   </section>
   );
@@ -4439,7 +4495,12 @@ export function EquipoSection() {
                     sinBotones
                     simplificado
                     alCambiarFoto={setFotoEncabezado}
-                    filaProfesional={filaReservasEnLinea}
+                    filaProfesional={
+                      <>
+                        {seccionVisibles}
+                        {filaReservasEnLinea}
+                      </>
+                    }
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
                     }}
@@ -4549,22 +4610,12 @@ export function EquipoSection() {
                           className={inputCls + " w-full min-w-0 appearance-none" + (form.birthDate ? " pr-11" : "")}
                         />
                         {form.birthDate ? (
-                          <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, birthDate: "", mostrarEdad: false })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
+                          <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, birthDate: "" })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
                             <X className="h-4 w-4" />
                           </button>
                         ) : null}
                         </div>
                       </Field>
-                      <label className={"mt-2 flex cursor-pointer items-center gap-2.5 px-1 text-sm font-medium " + (form.birthDate ? "text-white/85" : "text-white/40")}>
-                        <input
-                          type="checkbox"
-                          checked={!!form.birthDate && form.mostrarEdad}
-                          disabled={!form.birthDate}
-                          onChange={(e) => setForm({ ...form, mostrarEdad: e.target.checked })}
-                          className="h-5 w-5 shrink-0 accent-violet-500"
-                        />
-                        Mostrar su edad en el perfil público
-                      </label>
                       </div>
                       <Field label="Nacionalidad (opcional)" icon={Flag}>
                         <select
