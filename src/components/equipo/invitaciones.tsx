@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Clock, ConciergeBell, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Mail, Clock, ConciergeBell, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -235,7 +235,7 @@ export function ListaInvitaciones({
 }) {
   const [filas, setFilas] = React.useState<Fila[]>([]);
   const [ocupada, setOcupada] = React.useState<string | null>(null);
-  const [verTodas, setVerTodas] = React.useState(false);
+  const [abierta, setAbierta] = React.useState(false);
 
   const cargar = React.useCallback(async () => {
     const { data, error } = await rpc("team_invitations_list", { p_business: businessId });
@@ -269,16 +269,25 @@ export function ListaInvitaciones({
   if (filas.length === 0) return null;
 
   return (
-    <div className="cj-tarjeta px-3.5 py-1">
-      {[...enCurso, ...(verTodas ? anteriores : [])].map((f) => {
+    <div className="cj-tarjeta px-3.5">
+      <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className="flex h-12 w-full items-center gap-3 text-left">
+        <Mail className="h-5 w-5 shrink-0 cj-violeta" />
+        <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">Invitaciones pendientes ({enCurso.length})</span>
+        <ChevronDown className={cn("h-5 w-5 shrink-0 cj-suave transition-transform", abierta && "rotate-180")} />
+      </button>
+      {abierta ? (
+        <div className="cj-linea border-t">
+      {[...enCurso, ...anteriores].map((f, i) => {
         const estado = estadoDe(f);
         const detalle = nombreAcceso(f.role, f.job_title);
         return (
-          <div key={f.id} className="cj-linea border-b py-3 last:border-b-0">
+          <React.Fragment key={f.id}>
+          {i === enCurso.length && anteriores.length > 0 ? <div className="cj-suave pt-3 text-sm font-semibold">Historial</div> : null}
+          <div className="cj-linea border-b py-3 last:border-b-0">
             <div className="flex items-start justify-between gap-3">
               {f.claimed_name ? (
                 // Quien envió la solicitud: su foto o, si no tiene, la inicial.
-                <span className="pr-campo grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full text-xl font-bold">
+                <span className="pr-campo grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full text-lg font-bold">
                   {f.claimed_avatar ? <img src={f.claimed_avatar} alt="" className="h-full w-full object-cover" /> : f.claimed_name.slice(0, 1).toUpperCase()}
                 </span>
               ) : null}
@@ -303,12 +312,10 @@ export function ListaInvitaciones({
               </div>
             ) : null}
           </div>
+          </React.Fragment>
         );
       })}
-      {anteriores.length > 0 ? (
-        <button type="button" onClick={() => setVerTodas((v) => !v)} className="cj-violeta h-11 w-full text-sm font-semibold">
-          {verTodas ? "Ocultar anteriores" : `Invitaciones anteriores (${anteriores.length})`}
-        </button>
+        </div>
       ) : null}
     </div>
   );

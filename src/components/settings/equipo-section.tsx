@@ -35,6 +35,7 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Search,
 } from "lucide-react";
 import { NOMBRE_ROL, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
@@ -943,9 +944,10 @@ type PersonAccessInfo = {
 function AccessChips({ access }: { access: PersonAccessInfo }) {
   // El estado "Acceso activo" es lo normal: solo se muestra lo que merece atención.
   const badge = access.badge && access.badge.label !== "Acceso activo" ? access.badge : null;
+  // El correo vive dentro de Editar («Datos del acceso»).
+  if (!badge && !access.expired) return null;
   return (
-    <div className="mt-2 space-y-1.5">
-      <div className="truncate text-sm text-white/65">{access.email}</div>
+    <div className="mt-1.5 space-y-1.5">
       {(badge || access.expired) && (
         <div className="flex flex-wrap items-center gap-2">
           {badge && <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1", badge.cls)}>{badge.label}</span>}
@@ -965,9 +967,6 @@ function AccessChips({ access }: { access: PersonAccessInfo }) {
   );
 }
 
-const editBtnCls =
-  "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/15 px-5 text-base font-semibold text-violet-100 transition hover:bg-violet-500/25 disabled:opacity-50";
-
 // Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «En línea» solo lo
 // tienen quienes prestan servicios (los que tienen perfil profesional).
 function TarjetaEquipo({
@@ -984,30 +983,23 @@ function TarjetaEquipo({
   rol: string;
   foto?: string | null;
   atenuada?: boolean;
-  contenido: React.ReactNode;
+  contenido?: React.ReactNode;
   enLinea?: { on: boolean; onToggle: () => void };
   deshabilitada?: boolean;
   onEdit?: () => void;
 }) {
   return (
     <div
-      className={cn("flex h-full min-h-[190px] flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition-opacity", atenuada && "opacity-70")}
-      style={{
-        backgroundImage:
-          "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
-      }}
+      className={cn("cj-tarjeta rounded-2xl px-3 py-2.5 transition-opacity", atenuada && "opacity-70")}
     >
       <div className="flex items-center gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-xl font-semibold text-violet-100 ring-2 ring-violet-400/40">
+        <div className="pr-campo grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full text-lg font-semibold cj-violeta">
           {foto ? <img src={foto} alt={nombre} className="h-full w-full object-cover" loading="lazy" /> : (nombre[0] || "A").toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xl font-semibold text-white">{nombre}</div>
-          <div className="truncate text-base font-medium text-violet-200">{rol}</div>
+          <div className="cj-texto truncate text-base font-semibold leading-tight">{nombre}</div>
+          <div className="cj-suave truncate text-sm leading-tight">{rol}</div>
         </div>
-      </div>
-      <div className="flex-1">{contenido}</div>
-      <div className="mt-3 flex items-center gap-3">
         {enLinea ? (
           // Refleja el único switch "Acepta reservas en línea" del perfil (employees.is_active): una sola fuente de
           // verdad para la visibilidad del profesional en la página pública.
@@ -1018,20 +1010,21 @@ function TarjetaEquipo({
             aria-label="En línea"
             onClick={enLinea.onToggle}
             disabled={deshabilitada}
-            className="inline-flex shrink-0 items-center gap-2.5 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 disabled:opacity-50"
           >
-            <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", enLinea.on ? "bg-emerald-500/80" : "bg-white/20")}>
-              <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", enLinea.on ? "left-6" : "left-1")} />
+            <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", enLinea.on ? "bg-emerald-500/80" : "bg-white/20")}>
+              <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", enLinea.on ? "left-[18px]" : "left-0.5")} />
             </span>
-            <span className={cn("text-base font-semibold", enLinea.on ? "text-emerald-300" : "text-white/55")}>En línea</span>
+            <span className={cn("text-sm font-semibold", enLinea.on ? "cj-verde" : "cj-suave")}>En línea</span>
           </button>
         ) : null}
         {onEdit ? (
-          <button type="button" onClick={onEdit} disabled={deshabilitada} className={editBtnCls}>
-            <Pencil className="h-4 w-4" /> Editar
+          <button type="button" onClick={onEdit} disabled={deshabilitada} aria-label={`Editar a ${nombre}`} className="pr-opcion grid h-9 w-9 shrink-0 place-items-center rounded-xl disabled:opacity-50">
+            <Pencil className="h-4 w-4" />
           </button>
         ) : null}
       </div>
+      {contenido ? <div className="pl-14">{contenido}</div> : null}
     </div>
   );
 }
@@ -1068,10 +1061,10 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
         access ? (
           <AccessChips access={access} />
         ) : (
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-sm text-white/55">Sin cuenta en Clippr</span>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <span className="cj-suave text-sm">Sin cuenta en Clippr</span>
             {onInvite ? (
-              <button type="button" onClick={() => onInvite(emp)} className="h-9 shrink-0 rounded-full bg-violet-500/15 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40">
+              <button type="button" onClick={() => onInvite(emp)} className="pr-opcion h-8 shrink-0 rounded-full px-3.5 text-sm font-semibold">
                 Invitar
               </button>
             ) : null}
@@ -1095,6 +1088,9 @@ export function EquipoSection() {
   // Invitación abierta (nueva o ya creada, para volver a ver su QR).
   const [invitando, setInvitando] = useState<{ pedido: PedidoInvitacion; creada?: { id: string; code: string; expires_at: string } } | null>(null);
   const [versionInvitaciones, setVersionInvitaciones] = useState(0);
+  const [busqueda, setBusqueda] = useState("");
+  const [huecoInvitar, setHuecoInvitar] = useState<HTMLElement | null>(null);
+  useEffect(() => setHuecoInvitar(document.getElementById("ajuste-accion")), []);
   // Alta de un barbero NUEVO junto con su acceso: rol elegido (Barbero, Socio…). La pestaña
   // "Acceso" muestra el formulario completo y un solo "Guardar" crea el barbero y envía la
   // invitación.
@@ -3602,17 +3598,37 @@ export function EquipoSection() {
     );
   }
 
+  const botonInvitar = (
+    <button
+      type="button"
+      onClick={() => setInvitando({ pedido: { sucursal: activeBranchId ?? null } })}
+      className="pr-guardar inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold"
+    >
+      <Plus className="h-4 w-4" /> Invitar
+    </button>
+  );
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const consulta = norm(busqueda.trim());
+  const coincide = (nombre: string, rol: string) => !consulta || norm(`${nombre} ${rol}`).includes(consulta);
+  const rolDeFila = (emp: EmployeeRow) => {
+    const u = accessByEmployeeId.get(emp.id);
+    return u ? accessInfoFor(u, true).rolNombre : "Profesional";
+  };
+  const nombreFila = (emp: EmployeeRow) => emp.full_name || emp.name || "";
+
   return (
     <>
       {/* Oculto en mobile: el drill-down de Configuración ya muestra "←
           Equipo" arriba — repetirlo acá era redundante. Desktop no tiene
           ese header, sigue siendo la única referencia. */}
-      <div className="hidden lg:block">
-        <h2 className="text-xl font-display font-semibold">Equipo</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Administrá tu equipo.
-        </p>
+      <div className="hidden items-center justify-between gap-3 lg:flex">
+        <div>
+          <h2 className="text-xl font-display font-semibold">Equipo</h2>
+          <p className="text-sm text-muted-foreground mt-1">Administrá tu equipo.</p>
+        </div>
+        {botonInvitar}
       </div>
+      {huecoInvitar ? createPortal(<div className="lg:hidden">{botonInvitar}</div>, huecoInvitar) : null}
 
       {/* Equipo unificado: una sola lista de personas. Cada tarjeta junta a quien atiende
           clientes (barbero) con su acceso a Clippr; los administradores/recepcionistas sin
@@ -3635,14 +3651,15 @@ export function EquipoSection() {
             }}
           />
         ) : null}
-        <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setInvitando({ pedido: { sucursal: activeBranchId ?? null } })}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-base font-semibold text-white shadow-lg shadow-sky-500/25"
-        >
-          <Plus className="h-4 w-4" /> Invitar al equipo
-        </button>
+        <div className="relative">
+          <Search className="cj-suave pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2" />
+          <input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar integrante"
+            aria-label="Buscar integrante por nombre o rol"
+            className="pr-campo cj-texto h-11 w-full rounded-full pl-10 pr-4 text-base placeholder:cj-suave focus:outline-none"
+          />
         </div>
 
         {loading ? (
@@ -3654,12 +3671,13 @@ export function EquipoSection() {
             Todavía no hay personas en el equipo. Invitá a la primera con el botón de arriba.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {/* El Admin. General siempre va primero: si atiende clientes es su tarjeta de barbero,
                 que si no iría después de las tarjetas de solo acceso. */}
-            {principalBarberRow && renderBarberCard(principalBarberRow)}
+            {principalBarberRow && coincide(nombreFila(principalBarberRow), rolDeFila(principalBarberRow)) && renderBarberCard(principalBarberRow)}
             {sortedAccessUsers
               .filter((user) => !user.employee_id || !rows.some((emp) => emp.id === user.employee_id))
+              .filter((user) => coincide(user.name ?? "", accessInfoFor(user, false).rolNombre))
               .map((user) => (
                 <AccessPersonCard
                   key={user.id}
@@ -3668,7 +3686,7 @@ export function EquipoSection() {
                   onEdit={() => editAccessUser(user)}
                 />
               ))}
-            {rows.filter((emp) => emp.id !== principalBarberRow?.id && !esPerfilApagado(emp, accessUsers)).map(renderBarberCard)}
+            {rows.filter((emp) => emp.id !== principalBarberRow?.id && !esPerfilApagado(emp, accessUsers) && coincide(nombreFila(emp), rolDeFila(emp))).map(renderBarberCard)}
           </div>
         )}
       </div>

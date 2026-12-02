@@ -19,7 +19,7 @@ export function StartShell({
 }) {
   return (
     <div className={`relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white ${solido ? "cj-hoja cj-texto" : ""}`}>
-      <div className={solido ? "hidden" : "pointer-events-none absolute inset-0"}>
+      <div className={solido ? "pointer-events-none absolute inset-0 in-[.modo-claro]:hidden" : "pointer-events-none absolute inset-0"}>
         <div
           className="absolute -top-[30%] -left-[18%] h-[780px] w-[780px] rounded-full opacity-35"
           style={{ background: "radial-gradient(circle, oklch(0.52 0.22 260 / 0.58), transparent 70%)" }}
