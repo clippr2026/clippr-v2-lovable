@@ -1089,6 +1089,18 @@ export function EquipoSection() {
   const [invitando, setInvitando] = useState<{ pedido: PedidoInvitacion; creada?: { id: string; code: string; expires_at: string } } | null>(null);
   const [versionInvitaciones, setVersionInvitaciones] = useState(0);
   const [busqueda, setBusqueda] = useState("");
+  // Cuentas del equipo que ya crearon su perfil profesional (para avisarle al propietario que puede autorizarlas).
+  const [conPerfil, setConPerfil] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!businessId) return;
+    let vigente = true;
+    void (supabase as any).rpc("equipo_con_perfil_profesional", { p_business: businessId }).then(({ data }: { data: string[] | null }) => {
+      if (vigente) setConPerfil(new Set(data ?? []));
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [businessId, versionInvitaciones]);
   const [huecoInvitar, setHuecoInvitar] = useState<HTMLElement | null>(null);
   useEffect(() => setHuecoInvitar(document.getElementById("ajuste-accion")), []);
   // Alta de un barbero NUEVO junto con su acceso: rol elegido (Barbero, Socio…). La pestaña
@@ -3263,8 +3275,12 @@ export function EquipoSection() {
   function accessInfoFor(user: AccessUser, linkedEmployee: boolean): PersonAccessInfo {
     const isPrincipal = user.id === principalAdminId;
     const expired = isInviteExpired(user);
+    // Creó su perfil profesional pero todavía no atiende clientes: el propietario decide si lo autoriza («Atiende clientes» en Editar).
+    const pideAtender = user.status === "active" && !linkedEmployee && !!user.auth_user_id && conPerfil.has(user.auth_user_id) && !atiende(user, rows);
     // El propietario principal ya se identifica con su rol: no lleva otra etiqueta.
-    const badge = isPrincipal
+    const badge = pideAtender
+      ? { label: "Tiene perfil profesional · podés autorizar que atienda", cls: "bg-violet-500/10 text-violet-200 ring-violet-400/25" }
+      : isPrincipal
       ? null
       : user.status === "active"
         ? { label: "Acceso activo", cls: "bg-emerald-500/10 text-emerald-300 ring-emerald-400/20" }

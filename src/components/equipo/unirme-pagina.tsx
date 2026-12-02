@@ -1,4 +1,6 @@
 import * as React from "react";
+import { PreguntaProfesional } from "@/components/equipo/pregunta-profesional";
+import { crearPerfilProfesional, useTienePerfilProfesional } from "@/lib/perfil-profesional";
 import { AceptacionLegal } from "@/components/legal/aceptacion-legal";
 import { metadataLegal } from "@/lib/legal/aceptacion";
 import { Building2, CircleCheck, Eye, EyeOff, KeyRound, Mail, Unlink, UserRound } from "lucide-react";
@@ -49,12 +51,17 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   const [ocupado, setOcupado] = React.useState(false);
   const [registrando, setRegistrando] = React.useState(false);
   const [okTerminos, setOkTerminos] = React.useState(false);
+  // «¿También sos profesional?» solo se pregunta a quien entra con un rol que no es Profesional.
+  const [quierePerfil, setQuierePerfil] = React.useState(true);
   const [okPrivacidad, setOkPrivacidad] = React.useState(false);
   const [nombre, setNombre] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [clave, setClave] = React.useState("");
   const { nombreCuenta, foto, mismoNegocio } = useCuentaAbierta(user, profile?.full_name, businessId, vista?.business_name);
   const volver = `/unirme?c=${code}`;
+  const preguntaPerfil = !!vista?.role && vista.role !== "profesional";
+  const [versionPerfil, setVersionPerfil] = React.useState(0);
+  const tienePerfil = useTienePerfilProfesional(user?.id, versionPerfil);
 
   const cargar = React.useCallback(async () => {
     if (!code) return;
@@ -124,8 +131,13 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
     setOcupado(true);
     setError(null);
     const { error: err } = await rpc("claim_team_invitation", { p_code: code, p_name: elegido });
+    if (err) {
+      setOcupado(false);
+      return fallo(err.message);
+    }
+    if (preguntaPerfil && quierePerfil && user) await crearPerfilProfesional(user.id, elegido);
     setOcupado(false);
-    if (err) return fallo(err.message);
+    setVersionPerfil((n) => n + 1);
     await cargar();
   }
 
@@ -154,7 +166,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
       password: clave,
       options: {
         emailRedirectTo: `${window.location.origin}${volver}`,
-        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code, ...metadataLegal("invitacion") },
+        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code, ...(preguntaPerfil ? { quiere_perfil: quierePerfil } : {}), ...metadataLegal("invitacion") },
       },
     });
     setOcupado(false);
@@ -241,6 +253,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
               <div className="space-y-3 text-center">
                 <p className="text-2xl font-bold">Solicitud enviada</p>
                 <p className="text-base cj-suave">El negocio debe aprobar tu incorporación al equipo.</p>
+                {tienePerfil ? <button type="button" onClick={() => window.location.assign("/mi-perfil")} className={botonSecundario}>Completar mi perfil profesional</button> : null}
                 <button type="button" onClick={() => void cargar()} className={principal}>Actualizar estado</button>
                 <button type="button" disabled={ocupado} onClick={() => void retirar()} className="cj-rojo h-10 w-full text-sm font-semibold disabled:opacity-50">Cancelar solicitud</button>
               </div>
@@ -267,6 +280,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 </div>
                 {/* Solo se pide el nombre si la cuenta todavía no tiene uno. */}
                 {!nombreCuenta ? <Campo icono={UserRound} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" maxLength={80} /> : null}
+                {preguntaPerfil && tienePerfil === false ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
                 <button type="button" disabled={ocupado} onClick={() => void aceptar()} className={principal}>{ocupado ? "Enviando…" : "Aceptar invitación"}</button>
                 <button type="button" onClick={() => void signOut()} className="cj-violeta h-10 w-full text-sm font-semibold">Usar otra cuenta</button>
               </>
@@ -279,6 +293,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                     {verClave ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </Campo>
+                {preguntaPerfil ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
                 <AceptacionLegal terminos={okTerminos} privacidad={okPrivacidad} onTerminos={setOkTerminos} onPrivacidad={setOkPrivacidad} />
                 <button type="submit" disabled={ocupado} className={principal}>{ocupado ? "Creando…" : "Crear mi cuenta"}</button>
                 <button type="button" onClick={() => setRegistrando(false)} className="h-11 w-full text-sm font-semibold cj-suave">Volver</button>

@@ -24,6 +24,7 @@ import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/compone
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
+import { useTienePerfilProfesional } from "@/lib/perfil-profesional";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
@@ -154,6 +155,7 @@ function UserMenu() {
   const { user, profile, signOut } = useAuth();
   const userId = user?.id ?? null;
   const employeeId = (profile as { employee_id?: string | null } | null)?.employee_id ?? null;
+  const tienePerfilProf = useTienePerfilProfesional(userId);
   // Foto de perfil: la de la ficha de barbero vinculada a la cuenta y, si no hay, la del perfil
   // profesional. Sin ninguna, la imagen predeterminada. null = todavía averiguando.
   const [foto, setFoto] = React.useState<string | null>(null);
@@ -234,6 +236,13 @@ function UserMenu() {
           <DropdownMenuItem asChild className="h-11 cursor-pointer">
             <Link to="/mi-perfil">
               <UserRound className="h-4 w-4 mr-2" /> Mi perfil
+            </Link>
+          </DropdownMenuItem>
+        ) : !employeeId && tienePerfilProf !== null ? (
+          // Una cuenta con rol en el negocio (propietario, socio, encargado, recepcionista) puede tener además su perfil profesional.
+          <DropdownMenuItem asChild className="h-11 cursor-pointer">
+            <Link to="/mi-perfil">
+              <UserRound className="h-4 w-4 mr-2" /> {tienePerfilProf ? "Mi perfil profesional" : "Crear perfil profesional"}
             </Link>
           </DropdownMenuItem>
         ) : null}
