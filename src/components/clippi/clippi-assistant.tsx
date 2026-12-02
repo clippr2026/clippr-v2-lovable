@@ -4,7 +4,8 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ArrowUp, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
-import { alCambiarBurbuja, alPedirClippi, dentroDePantalla, guardarBurbuja, pegarAlBorde, leerBurbuja, seArrastro, sobreBasurero, type Punto } from "@/lib/clippi-burbuja";
+import { lugarLibre, tapaAlgo } from "@/lib/clippi-libre";
+import { TAMANO_BURBUJA, alCambiarBurbuja, alPedirClippi, dentroDePantalla, guardarBurbuja, pegarAlBorde, leerBurbuja, seArrastro, sobreBasurero, type Punto } from "@/lib/clippi-burbuja";
 import { nombreDePila, saludar } from "@/lib/clippi-saludo";
 import { DERIVADO, chatVigente, consultaVisible, type ChatGuardado } from "@/lib/clippi-vigencia";
 // Solo los tipos: las preguntas y respuestas se descargan recién al abrir el chat.
@@ -194,7 +195,8 @@ export function BurbujaClippi({
     return { en, sobre: Boolean(caja) && sobreBasurero(en, { x: caja!.x + caja!.width / 2, y: caja!.y + caja!.height / 2 }) };
   }
 
-  const lugar = arrastre?.en ?? (posicion && dentroDePantalla(posicion, window.innerWidth, window.innerHeight));
+  const libre = useLugarLibre(!posicion && !arrastre);
+  const lugar = arrastre?.en ?? (posicion && dentroDePantalla(posicion, window.innerWidth, window.innerHeight)) ?? libre;
 
   return (
     <>
@@ -256,6 +258,54 @@ export function BurbujaClippi({
       </button>
     </>
   );
+}
+
+// Mientras la persona no la haya movido a mano, la burbuja se corre sola si quedaría encima de un botón, menú,
+// formulario u otro elemento interactivo. Vuelve a su lugar de siempre apenas queda libre.
+function useLugarLibre(activo: boolean): Punto | null {
+  const [lugar, setLugar] = React.useState<Punto | null>(null);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  React.useEffect(() => {
+    if (!activo) {
+      setLugar(null);
+      return;
+    }
+    let reloj = 0;
+    const evaluar = () => {
+      const caja = document.querySelector<HTMLElement>(".clippi-burbuja");
+      if (!caja) return;
+      const ancho = window.innerWidth;
+      const alto = window.innerHeight;
+      // Su lugar de siempre: el que le da el estilo (esquina inferior derecha, sobre la barra).
+      const grande = window.matchMedia("(min-width: 1024px)").matches;
+      const safe = Number.parseFloat(getComputedStyle(caja).getPropertyValue("--safe-b")) || 0;
+      const preferido: Punto = grande
+        ? { x: ancho - TAMANO_BURBUJA - 24, y: alto - TAMANO_BURBUJA - 24 }
+        : { x: ancho - TAMANO_BURBUJA - 12, y: alto - TAMANO_BURBUJA - 80 - safe };
+      const nuevo = lugarLibre(preferido, ancho, alto, (p) => tapaAlgo(p));
+      setLugar((antes) => {
+        const igualAlPreferido = nuevo.x === preferido.x && nuevo.y === preferido.y;
+        const siguiente = igualAlPreferido ? null : nuevo;
+        return antes?.x === siguiente?.x && antes?.y === siguiente?.y ? antes : siguiente;
+      });
+    };
+    const pronto = () => {
+      window.clearTimeout(reloj);
+      reloj = window.setTimeout(evaluar, 250);
+    };
+    pronto();
+    const observador = new MutationObserver(pronto);
+    observador.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("scroll", pronto, true);
+    window.addEventListener("resize", pronto);
+    return () => {
+      window.clearTimeout(reloj);
+      observador.disconnect();
+      window.removeEventListener("scroll", pronto, true);
+      window.removeEventListener("resize", pronto);
+    };
+  }, [activo, pathname]);
+  return lugar;
 }
 
 // Alto visible real: en iPhone el teclado tapa la parte de abajo y la ventana tiene que achicarse.
