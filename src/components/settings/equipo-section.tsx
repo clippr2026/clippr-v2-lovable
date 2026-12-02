@@ -3580,16 +3580,6 @@ export function EquipoSection() {
                 <Toggle on={jornadaRecepcion} onChange={setJornadaRecepcionForm} />
               </div>
             )}
-            {accessForm.role !== "admin_general" && (
-              <div className={fila}>
-                <ShieldCheck className="h-5 w-5 shrink-0 text-violet-300" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold leading-tight">Acceso activo</div>
-                  <div className="text-sm text-white/55">Permitir el ingreso al negocio.</div>
-                </div>
-                <Toggle on={accessForm.status === "active"} onChange={(v) => setAccessForm((f) => ({ ...f, status: v ? "active" : "inactive" }))} />
-              </div>
-            )}
           </section>
 
           {accessForm.role !== "admin_general" && (
