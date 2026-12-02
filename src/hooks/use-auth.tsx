@@ -620,6 +620,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrate]);
 
+  // Si el negocio le quita el acceso (o se desvincula en otro dispositivo) mientras tiene la sesión abierta,
+  // se vuelve a resolver su cuenta: pierde los permisos de ese negocio sin esperar a cerrar sesión.
+  React.useEffect(() => {
+    if (!session || !businessId) return;
+    const revisar = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data, error } = await (supabase as unknown as { rpc: (n: string) => PromiseLike<{ data: { tiene_negocio?: boolean } | null; error: unknown }> }).rpc("mi_cuenta_estado");
+      if (!error && data && data.tiene_negocio === false && sessionRef.current) await hydrate(sessionRef.current);
+    };
+    const reloj = window.setInterval(() => void revisar(), 45_000);
+    document.addEventListener("visibilitychange", revisar);
+    return () => {
+      window.clearInterval(reloj);
+      document.removeEventListener("visibilitychange", revisar);
+    };
+  }, [session, businessId, hydrate]);
+
   const signIn = React.useCallback(async (email: string, password: string, remember = false) => {
     const cleanEmail = email.trim();
 

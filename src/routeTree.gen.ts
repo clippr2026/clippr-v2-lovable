@@ -38,6 +38,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as UnirmeRouteImport } from './routes/unirme'
 import { Route as NegocioProfesionalRouteImport } from './routes/$negocio_.$profesional'
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
@@ -199,6 +200,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SinAccesoRoute = SinAccesoRouteImport.update({
+  id: '/sin-acceso',
+  path: '/sin-acceso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnirmeRoute = UnirmeRouteImport.update({
   id: '/unirme',
   path: '/unirme',
@@ -301,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -346,6 +353,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio_/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -439,6 +448,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/sin-acceso'
     | '/unirme'
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/sin-acceso'
     | '/unirme'
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -529,6 +540,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/set-password'
     | '/settings'
+    | '/sin-acceso'
     | '/unirme'
     | '/$negocio_/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -575,6 +587,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SetPasswordRoute: typeof SetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  SinAccesoRoute: typeof SinAccesoRoute
   UnirmeRoute: typeof UnirmeRoute
   NegocioProfesionalRoute: typeof NegocioProfesionalRoute
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
@@ -796,6 +809,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sin-acceso': {
+      id: '/sin-acceso'
+      path: '/sin-acceso'
+      fullPath: '/sin-acceso'
+      preLoaderRoute: typeof SinAccesoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unirme': {
       id: '/unirme'
       path: '/unirme'
@@ -928,6 +948,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SetPasswordRoute: SetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  SinAccesoRoute: SinAccesoRoute,
   UnirmeRoute: UnirmeRoute,
   NegocioProfesionalRoute: NegocioProfesionalRoute,
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,

@@ -312,31 +312,17 @@ Deno.serve(async (req) => {
 
       const targetAuthId = target.auth_user_id as string | null;
 
+      // El acceso queda como «removed»: la fila se conserva (historial, reseñas y reincorporación con la misma cuenta).
+      // Quitar el acceso a un negocio nunca borra la cuenta de la persona ni su correo y contraseña.
       const { error: tmDelErr } = await admin
         .from("team_members")
-        .delete()
+        .update({ status: "removed" })
         .eq("id", memberId)
         .eq("business_id", businessId);
 
       if (tmDelErr) return json({ error: tmDelErr.message }, 400);
 
-      let authDeleted = false;
-      if (targetAuthId) {
-        const { data: otherMemberships } = await admin
-          .from("team_members")
-          .select("id")
-          .eq("auth_user_id", targetAuthId)
-          .neq("business_id", businessId)
-          .limit(1);
-
-        const belongsElsewhere = (otherMemberships?.length ?? 0) > 0;
-        if (!belongsElsewhere && !(await hasProfessionalProfile(admin, targetAuthId))) {
-          await admin.from("profiles").delete().eq("id", targetAuthId).eq("business_id", businessId);
-          const { error: authErr } = await admin.auth.admin.deleteUser(targetAuthId);
-          if (!authErr) authDeleted = true;
-          if (authErr) console.log("[delete] deleteUser error:", authErr.message);
-        }
-      }
+      const authDeleted = false;
 
       const actorName = await resolveActorName(admin, callerId, callerEmail);
       const { error: auditErr } = await admin.from("team_member_audit").insert({

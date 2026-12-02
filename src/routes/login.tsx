@@ -1,3 +1,4 @@
+import { estadoDeCuenta, rutaSinNegocio } from "@/lib/cuenta-sin-negocio";
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Mail, Lock, Eye, EyeOff, LogIn, Calendar, Wallet, Users, Brain } from "lucide-react";
@@ -100,7 +101,11 @@ function LoginPage() {
     if (!businessId && (codigoDeCuenta(user?.user_metadata) ?? invitacionRecordada())) return;
     // Profesional/embajador sin negocio todavía: pantalla de bienvenida en vez del panel.
     if (profile?.role === "plataforma") navigate({ to: "/clippr", replace: true });
-    else if (!businessId && (tipo === "profesional" || tipo === "embajador" || profile?.role === "profesional")) navigate({ to: "/bienvenida", replace: true });
+    else if (!businessId && tipo === "embajador") navigate({ to: "/bienvenida", replace: true });
+    else if (!businessId) {
+      // Sin negocio: a su panel profesional si tiene perfil; si no, «Sin acceso a un negocio» (nunca al panel de un negocio).
+      void estadoDeCuenta().then((estado) => navigate({ to: rutaSinNegocio(estado), replace: true }));
+    }
     else {
       // Si llegó desde otra pantalla (ej. la bolsa de trabajo) vuelve ahí; solo rutas internas.
       const volver = new URLSearchParams(window.location.search).get("volver");

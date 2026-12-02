@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { olvidarInvitacion } from "@/lib/invitaciones";
+import { rutaSinNegocio } from "@/lib/cuenta-sin-negocio";
 import { nombreAcceso } from "@/lib/puestos";
 
 export type MiNegocio = {
@@ -62,15 +63,16 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
 
   async function confirmar() {
     setOcupado(true);
-    const { error } = await rpc("leave_business", { p_business: negocio.business_id });
+    const { data, error } = await rpc("leave_business", { p_business: negocio.business_id });
     if (error) {
       setOcupado(false);
       return void toast.error("No se pudo completar la desvinculación. Probá de nuevo.");
     }
     // La cuenta queda como profesional independiente y sin invitaciones viejas pendientes.
     olvidarInvitacion();
-    await supabase.auth.updateUser({ data: { account_type: "profesional", invitacion: null } });
-    window.location.assign("/bienvenida");
+    const conPerfil = (data as { tiene_perfil?: boolean } | null)?.tiene_perfil === true;
+    await supabase.auth.updateUser({ data: { ...(conPerfil ? { account_type: "profesional" } : {}), invitacion: null } });
+    window.location.assign(rutaSinNegocio({ tiene_perfil: conPerfil }));
   }
 
   return createPortal(
