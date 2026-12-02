@@ -236,6 +236,9 @@ export function ListaInvitaciones({
   const [filas, setFilas] = React.useState<Fila[]>([]);
   const [ocupada, setOcupada] = React.useState<string | null>(null);
   const [abierta, setAbierta] = React.useState(false);
+  // El historial arranca cerrado y muestra las últimas; así no tapa lo que está en curso.
+  const [verHistorial, setVerHistorial] = React.useState(false);
+  const [cantidadHistorial, setCantidadHistorial] = React.useState(5);
 
   const cargar = React.useCallback(async () => {
     const { data, error } = await rpc("team_invitations_list", { p_business: businessId });
@@ -277,12 +280,11 @@ export function ListaInvitaciones({
       </button>
       {abierta ? (
         <div className="cj-linea border-t">
-      {[...enCurso, ...anteriores].map((f, i) => {
+      {enCurso.map((f) => {
         const estado = estadoDe(f);
         const detalle = nombreAcceso(f.role, f.job_title);
         return (
           <React.Fragment key={f.id}>
-          {i === enCurso.length && anteriores.length > 0 ? <div className="cj-suave pt-3 text-sm font-semibold">Historial</div> : null}
           <div className="cj-linea border-b py-3 last:border-b-0">
             <div className="flex items-start justify-between gap-3">
               {f.claimed_name ? (
@@ -315,6 +317,34 @@ export function ListaInvitaciones({
           </React.Fragment>
         );
       })}
+      {enCurso.length === 0 ? <p className="cj-suave py-3 text-sm">No hay invitaciones en curso.</p> : null}
+      {anteriores.length > 0 ? (
+        <div className="cj-linea border-t">
+          <button type="button" onClick={() => setVerHistorial((v) => !v)} aria-expanded={verHistorial} className="flex h-11 w-full items-center gap-2 text-left">
+            <span className="cj-suave min-w-0 flex-1 text-sm font-semibold">Historial ({anteriores.length})</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 cj-suave transition-transform", verHistorial && "rotate-180")} />
+          </button>
+          {verHistorial ? (
+            <div className="pb-2">
+              {anteriores.slice(0, cantidadHistorial).map((f) => {
+                const estado = estadoDe(f);
+                const detalle = nombreAcceso(f.role, f.job_title);
+                return (
+                  <div key={f.id} className="flex items-center gap-2 py-1.5 text-sm">
+                    <span className="cj-texto min-w-0 flex-1 truncate">{f.claimed_name ? `${f.claimed_name} · ${detalle}` : detalle}</span>
+                    <span className={cn("shrink-0 font-semibold", estado === "accepted" ? "cj-verde" : "cj-suave")}>{ESTADO_INVITACION[estado]}</span>
+                  </div>
+                );
+              })}
+              {anteriores.length > cantidadHistorial ? (
+                <button type="button" onClick={() => setCantidadHistorial((n) => n + 10)} className="cj-violeta h-10 w-full text-sm font-semibold">
+                  Ver más
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
         </div>
       ) : null}
     </div>
