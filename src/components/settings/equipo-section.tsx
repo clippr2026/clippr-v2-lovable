@@ -321,12 +321,13 @@ const NATIONALITY_OPTIONS = [
   "Venezuela",
 ];
 
-type Visibilidad = { edad: boolean; bio: boolean; resenas: boolean; experiencia: boolean; nacionalidad: boolean; portafolio: boolean };
+type Visibilidad = { edad: boolean; bio: boolean; especialidades: boolean; resenas: boolean; experiencia: boolean; nacionalidad: boolean; portafolio: boolean };
 // La edad arranca oculta; lo demás se muestra si está cargado.
-const VISIBILIDAD_INICIAL: Visibilidad = { edad: false, bio: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
+const VISIBILIDAD_INICIAL: Visibilidad = { edad: false, bio: true, especialidades: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
 const COLUMNAS_VISIBILIDAD: Record<keyof Visibilidad, string> = {
   edad: "mostrar_edad",
   bio: "mostrar_bio",
+  especialidades: "mostrar_especialidades",
   resenas: "mostrar_resenas",
   experiencia: "mostrar_experiencia",
   nacionalidad: "mostrar_nacionalidad",
@@ -3901,8 +3902,9 @@ export function EquipoSection() {
   // El negocio elige qué datos del perfil se ven en la página de reservas (también los del propietario).
   const OPCIONES_VISIBLES: { k: keyof Visibilidad; t: string }[] = [
     { k: "bio", t: "Sobre mí" },
-    { k: "resenas", t: "Reseñas" },
+    { k: "especialidades", t: "Especialidades" },
     { k: "portafolio", t: "Fotos del portafolio" },
+    { k: "resenas", t: "Reseñas" },
     { k: "experiencia", t: "Años de experiencia" },
     { k: "nacionalidad", t: "Nacionalidad" },
     { k: "edad", t: "Edad" },
