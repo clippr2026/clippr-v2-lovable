@@ -36,6 +36,7 @@ import {
   Eye,
   EyeOff,
   Search,
+  RotateCcw,
 } from "lucide-react";
 import { NOMBRE_ROL, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
@@ -3478,6 +3479,125 @@ export function EquipoSection() {
     // «Atiende clientes»: solo para Propietario, Socio, Encargado y Recepcionista. El rol Profesional siempre atiende.
     const personaEditada = editingAccessUserId ? accessUsers.find((u) => u.id === editingAccessUserId) : undefined;
     const atiendeEditado = personaEditada && personaEditada.role !== "profesional" ? personaEditada : null;
+    if (editingAccessUserId) {
+      // Integrante existente: solo lo que decide el negocio. Nombre, correo y contraseña son de cada persona
+      // (los edita desde su cuenta): acá el correo es solo informativo.
+      const rotulo = "mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55";
+      const fila = "flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0";
+      const opcionesRol = [
+        { id: "socio", nombre: "Socio", rol: "socio", puesto: null },
+        { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado" },
+        { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista" },
+      ] as const;
+      const rolActualId = accessForm.role === "socio" ? "socio" : puestoDe({ role: accessForm.role, job_title: accessForm.job_title }) === "encargado" ? "encargado" : "recepcionista";
+      const claveRol: RolePermissionId = accessForm.role === "admin_local" && accessForm.job_title === "recepcionista" ? "recepcionista" : accessForm.role;
+      const rolEditable = accessForm.role === "socio" || accessForm.role === "admin_local" || accessForm.role === "recepcionista";
+      const colorPermiso: Record<string, string> = { dashboard: "text-violet-300", agenda: "text-sky-300", caja_cobro: "text-emerald-300", clientes: "text-cyan-300", configuracion: "text-slate-300", asesor_ia: "text-fuchsia-300" };
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 px-1 text-sm text-white/65">
+            <Mail className="h-4 w-4 shrink-0 text-sky-300" />
+            <span className="min-w-0 flex-1 truncate">{accessForm.email || "Sin correo"} · cuenta vinculada</span>
+            {opts?.emailAction}
+          </div>
+
+          <section>
+            <div className={rotulo}>Rol en el negocio</div>
+            {rolEditable ? (
+              <select
+                value={rolActualId}
+                onChange={(e) => {
+                  const o = opcionesRol.find((x) => x.id === e.target.value)!;
+                  const clave: RolePermissionId = o.id === "recepcionista" ? "recepcionista" : o.rol;
+                  setAccessForm((f) => ({ ...f, role: o.rol as typeof f.role, job_title: o.puesto as typeof f.job_title }));
+                  // Cada rol arranca con sus permisos habituales; no se guarda hasta tocar «Guardar cambios».
+                  setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[clave] });
+                }}
+                aria-label="Rol en el negocio"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-black/30 px-4 text-base font-semibold text-white"
+              >
+                {opcionesRol.map((o) => (
+                  <option key={o.id} value={o.id}>{o.nombre}</option>
+                ))}
+              </select>
+            ) : (
+              <div className="flex h-12 items-center rounded-2xl border border-white/10 bg-black/20 px-4 text-base font-semibold text-white/80">
+                {nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role]}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <div className={rotulo}>Configuración laboral</div>
+            {atiendeEditado ? (
+              <div className={fila}>
+                <Scissors className="h-5 w-5 shrink-0 text-emerald-300" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold leading-tight">Atiende clientes</div>
+                  <div className="text-sm text-white/55">Autorizar su atención en el negocio.</div>
+                </div>
+                <Toggle
+                  on={atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)}
+                  onChange={() => {
+                    // La ventana se cierra primero: el cambio puede abrir el alta o la vinculación de un perfil.
+                    closeAccessModal();
+                    setOpen(false);
+                    void cambiarAtiende(atiendeEditado);
+                  }}
+                />
+              </div>
+            ) : null}
+            {accessForm.job_title === "recepcionista" && accessForm.role !== "profesional" && (
+              <div className={fila}>
+                <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold leading-tight">Registrar jornada</div>
+                  <div className="text-sm text-white/55">Habilitar el fichaje de asistencia.</div>
+                </div>
+                <Toggle on={jornadaRecepcion} onChange={setJornadaRecepcionForm} />
+              </div>
+            )}
+            {accessForm.role !== "admin_general" && (
+              <div className={fila}>
+                <ShieldCheck className="h-5 w-5 shrink-0 text-violet-300" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold leading-tight">Acceso activo</div>
+                  <div className="text-sm text-white/55">Permitir el ingreso al negocio.</div>
+                </div>
+                <Toggle on={accessForm.status === "active"} onChange={(v) => setAccessForm((f) => ({ ...f, status: v ? "active" : "inactive" }))} />
+              </div>
+            )}
+          </section>
+
+          {accessForm.role !== "admin_general" && (
+            <section>
+              <div className="mb-1 flex items-center justify-between px-1">
+                <div className="text-xs font-semibold uppercase tracking-wider text-white/55">Permisos</div>
+                <button
+                  type="button"
+                  onClick={() => setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[claveRol] })}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Restablecer
+                </button>
+              </div>
+              {[...getRecommendedPermissionKeys(accessForm.role), ...getAdditionalPermissionKeys(accessForm.role)].map((key) => {
+                const item = getPermissionItem(key);
+                if (!item) return null;
+                const Icono = PERMISSION_ICONS[key] ?? ShieldCheck;
+                return (
+                  <div key={key} className={cn(fila, "min-h-[44px] py-2")}>
+                    <Icono className={cn("h-5 w-5 shrink-0", colorPermiso[key] ?? "text-violet-300")} />
+                    <span className="min-w-0 flex-1 text-base font-semibold">{item.label}</span>
+                    <Toggle on={Boolean(accessPermissionsForm[key])} onChange={() => toggleAccessFormPermission(key)} />
+                  </div>
+                );
+              })}
+            </section>
+          )}
+        </div>
+      );
+    }
     return (
       <>
         {atiendeEditado ? (
@@ -3827,7 +3947,7 @@ export function EquipoSection() {
           >
             <div className="flex shrink-0 items-center justify-between border-b border-white/5 px-5 py-4">
               <h3 className="font-display text-lg font-semibold">
-                {editingAccessUserId ? "Editar acceso" : "Nuevo acceso"}
+                {editingAccessUserId ? "Editar integrante" : "Nuevo acceso"}
               </h3>
               <button
                 type="button"
@@ -3846,6 +3966,17 @@ export function EquipoSection() {
               className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3 [overscroll-behavior:contain]"
             >
               <div className="space-y-4">
+                {editingAccessUserId ? (
+                  <div className="flex items-center gap-3 px-1">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-500/20 text-lg font-semibold text-violet-100 ring-1 ring-violet-400/30">
+                      {(accessForm.name || ROLE_LABEL_BY_ID[accessForm.role] || "A")[0].toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-lg font-semibold">{accessForm.name || ROLE_LABEL_BY_ID[accessForm.role]}</div>
+                      <div className="text-sm text-white/60">Cuenta vinculada</div>
+                    </div>
+                  </div>
+                ) : (
                 <DlgSection title="Persona" icon={UserPlus} tone="violet">
                   {accessForm.role !== "profesional" && (
                     <Field label="Nombre" icon={UserPlus}>
@@ -3886,32 +4017,36 @@ export function EquipoSection() {
                   )}
 
                 </DlgSection>
+                )}
 
                 {renderAccessFormCore()}
+
+                {editingAccessUserId && editingAccessUserId !== principalAdminId ? (
+                  <div className="border-t border-white/10 pt-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = accessUsers.find((u) => u.id === editingAccessUserId);
+                        if (target) setPendingDeleteUser(target);
+                      }}
+                      disabled={saving}
+                      className="h-11 text-base font-semibold text-red-300 disabled:opacity-50"
+                    >
+                      Desvincular del equipo
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pb-1.5 pt-3">
-              {editingAccessUserId && editingAccessUserId !== principalAdminId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = accessUsers.find((u) => u.id === editingAccessUserId);
-                    if (target) setPendingDeleteUser(target);
-                  }}
-                  disabled={saving}
-                  className="inline-flex h-12 shrink-0 items-center justify-center rounded-2xl border border-red-400/50 bg-red-500/25 px-4 text-base font-bold text-red-100 shadow-[0_4px_14px_-4px_rgba(239,68,68,0.5)] transition active:scale-95 disabled:opacity-50"
-                >
-                  Eliminar
-                </button>
-              )}
               <button
                 type="button"
                 onClick={saveAccessUser}
                 disabled={saving}
                 className="inline-flex h-12 flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
               >
-                {saving ? "Guardando…" : "Guardar"}
+                {saving ? "Guardando…" : editingAccessUserId ? "Guardar cambios" : "Guardar"}
               </button>
             </div>
           </div>
@@ -3927,14 +4062,14 @@ export function EquipoSection() {
                 <div className="h-10 w-10 rounded-xl grid place-items-center bg-red-500/15 ring-1 ring-red-500/30">
                   <Trash2 className="h-5 w-5 text-red-300" />
                 </div>
-                <h3 className="text-lg font-semibold">¿Quitar acceso?</h3>
+                <h3 className="text-lg font-semibold">¿Desvincular del equipo?</h3>
               </div>
               <p className="text-sm text-muted-foreground mb-3">
-                Se quita el acceso de{" "}
+                Se desvincula del equipo a{" "}
                 <span className="text-foreground font-medium">
                   {pendingDeleteUser.name || pendingDeleteUser.email}
                 </span>
-                : su usuario, sus permisos y su historial de acceso.
+                : pierde de inmediato el acceso al negocio. Su cuenta personal y los registros históricos se conservan.
               </p>
               {pendingDeleteUser.employee_id && (
                 <p className="text-sm text-emerald-300/90 mb-3">
@@ -3942,7 +4077,7 @@ export function EquipoSection() {
                 </p>
               )}
               <p className="text-sm text-red-300/90 mb-5">
-                {pendingDeleteUser.email} ya no podrá iniciar sesión.
+                Para volver a entrar necesitará una invitación nueva.
               </p>
               <div className="flex justify-end gap-2">
                 <button
@@ -3959,7 +4094,7 @@ export function EquipoSection() {
                   disabled={deletingAccess}
                   className="rounded-xl bg-red-500/90 hover:bg-red-500 text-white font-semibold px-4 py-2 text-sm disabled:opacity-60"
                 >
-                  {deletingAccess ? "Quitando…" : "Quitar acceso"}
+                  {deletingAccess ? "Desvinculando…" : "Desvincular"}
                 </button>
               </div>
             </div>
