@@ -37,6 +37,8 @@ import {
   EyeOff,
   Search,
   RotateCcw,
+  Info,
+  ChevronDown,
 } from "lucide-react";
 import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
@@ -3513,13 +3515,14 @@ export function EquipoSection() {
         <div className="space-y-4">
           <div className="flex items-center gap-2 px-1 text-sm text-white/65">
             <Mail className="h-4 w-4 shrink-0 text-sky-300" />
-            <span className="min-w-0 flex-1 truncate">{accessForm.email || "Sin correo"} · cuenta vinculada</span>
+            <span className="min-w-0 flex-1 truncate">{accessForm.email || "Sin correo"}</span>
             {opts?.emailAction}
           </div>
 
           <section>
             <div className={rotulo}>Rol en el negocio</div>
             {rolEditable ? (
+              <div className="relative">
               <select
                 value={rolActualId}
                 onChange={(e) => {
@@ -3530,12 +3533,14 @@ export function EquipoSection() {
                   setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[clave] });
                 }}
                 aria-label="Rol en el negocio"
-                className="h-12 w-full rounded-2xl border border-white/10 bg-black/30 px-4 text-base font-semibold text-white"
+                className="h-12 w-full appearance-none rounded-2xl border border-white/10 bg-black/30 px-4 pr-11 text-base font-semibold text-white"
               >
                 {opcionesRol.map((o) => (
                   <option key={o.id} value={o.id}>{o.nombre}</option>
                 ))}
               </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/80" />
+              </div>
             ) : (
               <div className="flex h-12 items-center rounded-2xl border border-white/10 bg-black/20 px-4 text-base font-semibold text-white/80">
                 {nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role]}
@@ -3550,10 +3555,15 @@ export function EquipoSection() {
                 <Scissors className="h-5 w-5 shrink-0 text-emerald-300" />
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold leading-tight">Atiende clientes</div>
-                  <div className="text-sm text-white/55">
-                    {sinPerfilPropio
-                      ? "Todavía no creó su perfil profesional. Pedile que lo cree desde el menú de su foto, en «Crear perfil profesional»."
-                      : "Autorizar su atención en el negocio."}
+                  <div className="flex items-center gap-1 text-sm text-white/55">
+                    {sinPerfilPropio ? (
+                      <>
+                        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        Requiere un perfil profesional
+                      </>
+                    ) : (
+                      "Autorizar su atención en el negocio."
+                    )}
                   </div>
                 </div>
                 {/* Sin perfil profesional propio no se puede autorizar: cada persona crea el suyo. Apagarlo siempre se puede. */}
@@ -3574,8 +3584,8 @@ export function EquipoSection() {
               <div className={fila}>
                 <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold leading-tight">Registrar jornada</div>
-                  <div className="text-sm text-white/55">Habilitar el fichaje de asistencia.</div>
+                  <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
+                  <div className="text-sm text-white/55">Debe registrar su entrada y salida.</div>
                 </div>
                 <Toggle on={jornadaRecepcion} onChange={setJornadaRecepcionForm} />
               </div>
@@ -4057,7 +4067,7 @@ export function EquipoSection() {
                 type="button"
                 onClick={saveAccessUser}
                 disabled={saving}
-                className="inline-flex h-12 flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
               >
                 {saving ? "Guardando…" : editingAccessUserId ? "Guardar cambios" : "Guardar"}
               </button>
