@@ -2013,6 +2013,17 @@ export function EquipoSection() {
 
   async function saveProfessional() {
     if (!businessId) return;
+    // El propietario edita su perfil dentro de esta ventana: sus datos personales y profesionales se guardan junto con el resto.
+    if (esMiPerfilPropietario) {
+      setSaving(true);
+      const personal = await (apiPersonal.current?.guardar() ?? Promise.resolve(true));
+      const profesional = personal ? await (apiProfesional.current?.guardar() ?? Promise.resolve(true)) : false;
+      setSaving(false);
+      if (!personal || !profesional) {
+        setDlgTab("perfil");
+        return;
+      }
+    }
     const name = form.fullName.trim();
     if (!name) {
       setDlgTab("perfil");
@@ -3895,6 +3906,8 @@ export function EquipoSection() {
 
   // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
   const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
+  const apiPersonal = useRef<{ guardar: () => Promise<boolean>; sucio: boolean } | null>(null);
+  const apiProfesional = useRef<{ guardar: () => Promise<boolean>; sucio: boolean } | null>(null);
   const botonInvitar = (
     <button
       type="button"
@@ -4376,8 +4389,21 @@ export function EquipoSection() {
                 scrolleara adentro. Mismo bug ya encontrado en el modal de
                 promociones. */}
             <div ref={proModalScrollRef} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 space-y-4">
-              {dlgTab === "perfil" && esMiPerfilPropietario && authUser ? (
-                <MiPerfilContenido userId={authUser.id} defaultName={form.fullName} />
+              {esMiPerfilPropietario && authUser ? (
+                // Siempre montado (solo se oculta): así no se pierde lo escrito al pasar a Horarios y volver.
+                <div className={dlgTab === "perfil" ? "" : "hidden"}>
+                  <MiPerfilContenido
+                    userId={authUser.id}
+                    defaultName={form.fullName}
+                    sinBotones
+                    registrarPersonal={(api) => {
+                      apiPersonal.current = api;
+                    }}
+                    registrarProfesional={(api) => {
+                      apiProfesional.current = api;
+                    }}
+                  />
+                </div>
               ) : null}
               {dlgTab === "perfil" && !esMiPerfilPropietario && (
                 <div className="space-y-4">
@@ -4611,7 +4637,7 @@ export function EquipoSection() {
                   </button>
                 );
               })()}
-              {editingEmp && !editingEmp.user_id ? (
+              {editingEmp && !editingEmp.user_id && !accessByEmployeeId.get(editingEmp.id) && !esMiPerfilPropietario ? (
                 <button
                   type="button"
                   onClick={() => void startRemoveEmp(editingEmp)}

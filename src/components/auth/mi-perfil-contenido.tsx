@@ -7,7 +7,22 @@ import { crearPerfilProfesional, useTienePerfilProfesional } from "@/lib/perfil-
  * Contenido de «Mi perfil»: datos personales (foto, nombre y datos) y, aparte y opcional, el perfil profesional.
  * Es el mismo para toda cuenta; lo usan la pantalla «Mi perfil» y la pestaña Perfil del propietario en Equipo.
  */
-export function MiPerfilContenido({ userId, defaultName }: { userId: string; defaultName: string }) {
+type Api = { guardar: () => Promise<boolean>; sucio: boolean };
+
+export function MiPerfilContenido({
+  userId,
+  defaultName,
+  sinBotones = false,
+  registrarPersonal,
+  registrarProfesional,
+}: {
+  userId: string;
+  defaultName: string;
+  /** Dentro de una ventana con su propio «Guardar cambios»: los formularios no llevan botón y guardan desde afuera. */
+  sinBotones?: boolean;
+  registrarPersonal?: (api: Api) => void;
+  registrarProfesional?: (api: Api) => void;
+}) {
   const [version, setVersion] = React.useState(0);
   const tieneProfesional = useTienePerfilProfesional(userId, version);
   const [creando, setCreando] = React.useState(false);
@@ -19,12 +34,15 @@ export function MiPerfilContenido({ userId, defaultName }: { userId: string; def
     setVersion((n) => n + 1);
   }
   return (
-    <div className="space-y-5">
-      <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} />
+    <div className="space-y-4">
       <section className="space-y-3">
+        <h2 className="cj-texto px-1 text-lg font-bold">Datos personales</h2>
+        <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} registrar={registrarPersonal} />
+      </section>
+      <section className="cj-linea space-y-3 border-t pt-4">
         <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
         {tieneProfesional === null ? null : tieneProfesional ? (
-          <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} />
+          <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} registrar={registrarProfesional} />
         ) : (
           <div className="cj-tarjeta space-y-3 p-4">
             <p className="cj-suave text-sm">

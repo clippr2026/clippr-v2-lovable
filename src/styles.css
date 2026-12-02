@@ -2034,3 +2034,7 @@ html.modo-claro .turno-color.turno-color { color: color-mix(in srgb, var(--tono)
 html.modo-claro .turno-estado span { background-color: var(--tono) !important; }
 .turno-cobrar { background-color: #047857; color: #ffffff; }
 html.modo-claro .turno-cobrar, html.modo-claro .turno-cobrar * { color: #ffffff !important; }
+
+/* Íconos de campos de formulario con su propio tono (--h): suaves, y más oscuros en modo claro. */
+.icono-tono { color: oklch(0.8 0.12 var(--h)); }
+html.modo-claro .icono-tono { color: oklch(0.52 0.14 var(--h)); }

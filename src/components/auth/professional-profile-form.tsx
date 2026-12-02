@@ -136,7 +136,7 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
 }
 
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
-export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo" }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional" }) {
+export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: { guardar: () => Promise<boolean>; sucio: boolean }) => void }) {
   // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
   // portafolio y reseñas. Cada modo guarda solo lo suyo.
   const verPersonal = modo !== "profesional";
@@ -311,10 +311,14 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
     return () => onDirtyChange?.(false);
   }, [dirty, onDirtyChange]);
 
-  async function save(over?: { avatar?: string; photos?: string[] }) {
+  async function save(over?: { avatar?: string; photos?: string[] }): Promise<boolean> {
+    const fallo = (mensaje: string) => {
+      toast.error(mensaje);
+      return false;
+    };
     const f = { ...latest.current, ...(over?.avatar !== undefined ? { avatar: over.avatar } : {}), ...(over?.photos ? { photos: over.photos } : {}) };
-    if (!f.name.trim()) return toast.error("Ingresá tu nombre");
-    if (f.refs.some((r) => !r.place.trim())) return toast.error("Cada referencia necesita el nombre del lugar");
+    if (!f.name.trim()) return fallo("Ingresá tu nombre");
+    if (f.refs.some((r) => !r.place.trim())) return fallo("Cada referencia necesita el nombre del lugar");
     setSaving(true);
     try {
       const camposProf = {
@@ -344,10 +348,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
               { onConflict: "user_id" },
             ),
       ]);
-      if (a.error || b.error) return toast.error("No se pudo guardar tu perfil");
+      if (a.error || b.error) return fallo("No se pudo guardar tu perfil");
       if (modo !== "personal") {
       const del = await (supabase as any).from("professional_references").delete().eq("user_id", userId);
-      if (del.error) return toast.error("No se pudieron guardar tus referencias");
+      if (del.error) return fallo("No se pudieron guardar tus referencias");
       if (f.refs.length > 0) {
         const ins = await (supabase as any).from("professional_references").insert(
           f.refs.map((r) => ({
@@ -359,27 +363,33 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
             instagram: r.instagram.trim().replace(/^@/, "") || null,
           })),
         );
-        if (ins.error) return toast.error("No se pudieron guardar tus referencias");
+        if (ins.error) return fallo("No se pudieron guardar tus referencias");
       }
       }
       setExiste(true);
       await unificarNombre(supabase, userId, f.name).catch(() => false);
       setSavedSnap(makeSnap(f));
       avisarPerfilActualizado();
-      toast.success(modo === "personal" ? "Datos guardados" : "Perfil guardado");
+      if (!sinBoton) toast.success(modo === "personal" ? "Datos guardados" : "Perfil guardado");
+      return true;
     } catch {
-      toast.error("No se pudo guardar tu perfil. Probá de nuevo.");
+      return fallo("No se pudo guardar tu perfil. Probá de nuevo.");
     } finally {
       setSaving(false);
     }
   }
+
+  // El botón «Guardar cambios» de la ventana que contiene este formulario guarda todo junto.
+  React.useEffect(() => {
+    registrar?.({ guardar: () => (dirty ? save() : Promise.resolve(true)), sucio: dirty });
+  });
 
   if (loading) return <div className="cj-suave py-10 text-center">Cargando…</div>;
 
   return (
     <div className="perfil-propio space-y-3">
       {(verPersonal || reviews.count > 0) && (
-      <div className="cj-tarjeta p-3.5">
+      <div className={verPersonal ? "cj-tarjeta p-3.5" : "cj-tarjeta px-3 py-1.5"}>
         <div className="flex items-center gap-4">
           {verPersonal ? (
           <label className="relative h-20 w-20 shrink-0 cursor-pointer">
@@ -426,7 +436,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>Nombre y apellido</Label>
         <span className="relative block">
-          <UserRound className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <UserRound style={{ "--h": 295 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputCls} />
         </span>
       </label>
@@ -436,7 +446,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>Zona</Label>
         <span className="relative block">
-          <MapPin className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <MapPin style={{ "--h": 20 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={zone} onChange={(e) => setZone(e.target.value)} maxLength={60} placeholder="Ej: Palermo, CABA" className={inputCls} />
         </span>
       </label>
@@ -446,7 +456,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
-          <Cake className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <Cake style={{ "--h": 350 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={inputCls} />
         </span>
       </label>
@@ -457,7 +467,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
         <span className="relative block">
-          <Flag className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <Flag style={{ "--h": 215 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <select value={nationality} onChange={(e) => setNationality(e.target.value)} className={inputCls}>
             <option value="">Sin indicar</option>
             {NATIONALITIES.map((n) => (
@@ -631,7 +641,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>WhatsApp</Label>
         <span className="relative block">
-          <MessageCircle className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <MessageCircle style={{ "--h": 150 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input
             inputMode="tel"
             value={whatsapp}
@@ -648,12 +658,13 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>Instagram</Label>
         <span className="relative block">
-          <Instagram className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <Instagram style={{ "--h": 330 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={instagram} onChange={(e) => setInstagram(e.target.value.slice(0, 30))} maxLength={30} placeholder="tu_usuario" className={inputCls} />
         </span>
       </label>
       )}
 
+      {sinBoton ? null : (
       <button
         type="button"
         onClick={() => void save()}
@@ -662,6 +673,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       >
         {saving ? "Guardando…" : modo === "personal" ? "Guardar datos" : "Guardar perfil"}
       </button>
+      )}
 
       {verProf && workCropSrc && (
         <AvatarCropper
