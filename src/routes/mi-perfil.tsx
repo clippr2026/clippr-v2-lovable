@@ -2,9 +2,7 @@ import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
-import { crearPerfilProfesional, useTienePerfilProfesional } from "@/lib/perfil-profesional";
-import { toast } from "sonner";
+import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 
 export const Route = createFileRoute("/mi-perfil")({
   head: () => ({ meta: [{ title: "Mi perfil · Clippr" }, { name: "robots", content: "noindex" }] }),
@@ -19,17 +17,6 @@ function MiPerfilPage() {
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
-  const [version, setVersion] = React.useState(0);
-  const tieneProfesional = useTienePerfilProfesional(user?.id, version);
-  const [creando, setCreando] = React.useState(false);
-  async function crearProfesional() {
-    if (!user) return;
-    setCreando(true);
-    const ok = await crearPerfilProfesional(user.id, profile?.full_name ?? "");
-    setCreando(false);
-    if (!ok) return toast.error("No se pudo crear tu perfil profesional. Probá de nuevo.");
-    setVersion((n) => n + 1);
-  }
 
   return (
     <div className="cj-hoja cj-texto min-h-dvh">
@@ -53,26 +40,7 @@ function MiPerfilPage() {
         </div>
       </div>
       <div className="mx-auto max-w-md px-4 py-4">
-        {user ? (
-          <div className="space-y-5">
-            <ProfessionalProfileForm modo="personal" userId={user.id} defaultName={profile?.full_name ?? ""} />
-            <section className="space-y-3">
-              <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
-              {tieneProfesional === null ? null : tieneProfesional ? (
-                <ProfessionalProfileForm modo="profesional" userId={user.id} defaultName={profile?.full_name ?? ""} />
-              ) : (
-                <div className="cj-tarjeta space-y-3 p-4">
-                  <p className="cj-suave text-sm">
-                    Es opcional. Si realizás cortes, tratamientos u otros servicios, podés crear tu perfil profesional con descripción, especialidades y portafolio. Es independiente de tu rol, y tenerlo no significa atender clientes: eso lo autoriza el negocio.
-                  </p>
-                  <button type="button" onClick={() => void crearProfesional()} disabled={creando} className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50">
-                    {creando ? "Creando…" : "Crear perfil profesional"}
-                  </button>
-                </div>
-              )}
-            </section>
-          </div>
-        ) : null}
+        {user ? <MiPerfilContenido userId={user.id} defaultName={profile?.full_name ?? ""} /> : null}
       </div>
     </div>
   );

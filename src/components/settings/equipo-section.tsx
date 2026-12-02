@@ -44,12 +44,14 @@ import {
   Crown,
   Handshake,
   ConciergeBell,
+  Headset,
 } from "lucide-react";
 import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 import { HorariosSemanales, tieneDiasValidos, type HorarioSemanal } from "@/components/settings/horarios-semanales";
 import { cn } from "@/lib/utils";
 import type {
@@ -981,15 +983,18 @@ function AccessChips({ access }: { access: PersonAccessInfo }) {
 // Ícono del rol junto a su nombre. El del propietario resalta (corona dorada); cada rol tiene su color.
 function RolConIcono({ rol, className }: { rol: string; className?: string }) {
   const dueno = rol === "Propietario";
-  const [Icono, color] =
-    rol === "Propietario" ? [Crown, "text-amber-300"]
-    : rol === "Socio" ? [Handshake, "text-sky-300"]
-    : rol === "Encargado" ? [ShieldCheck, "text-emerald-300"]
-    : rol === "Recepcionista" ? [ConciergeBell, "text-fuchsia-300"]
-    : [Scissors, "text-cyan-300"];
+  // Un ícono por rol, con trazo parejo y un color propio (el mismo en claro y oscuro). Profesional usa uno universal.
+  const [Icono, color, fondo] =
+    rol === "Propietario" ? [Crown, "text-amber-300", "bg-amber-400/15"]
+    : rol === "Socio" ? [Handshake, "text-violet-300", "bg-violet-400/15"]
+    : rol === "Encargado" ? [ShieldCheck, "text-sky-300", "bg-sky-400/15"]
+    : rol === "Recepcionista" ? [Headset, "text-pink-300", "bg-pink-400/15"]
+    : [Briefcase, "text-teal-300", "bg-teal-400/15"];
   return (
-    <span className={cn("inline-flex items-center gap-1 truncate", dueno ? "font-semibold text-amber-300" : "", className)}>
-      <Icono className={cn("h-3.5 w-3.5 shrink-0", color)} aria-hidden />
+    <span className={cn("inline-flex items-center gap-1.5 truncate", dueno ? "font-semibold text-amber-300" : "", className)}>
+      <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg", fondo)}>
+        <Icono className={cn("h-4 w-4", color)} strokeWidth={2.25} aria-hidden />
+      </span>
       <span className="truncate">{rol}</span>
     </span>
   );
@@ -1122,7 +1127,6 @@ function AccessPersonCard({ title, foto, access, onEdit }: { title: string; foto
 
 export function EquipoSection() {
   const { businessId, activeBranchId, user: authUser, profile: perfilAuth } = useAuth();
-  const navegar = useNavigate();
   const esPropietarioActual = !perfilAuth?.role || perfilAuth.role === "owner" || perfilAuth.role === "admin_general";
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
@@ -3838,7 +3842,59 @@ export function EquipoSection() {
   })();
   const fotoEditado = perfilEditado?.avatar_url ?? null;
   const nombreEditado = perfilEditado?.full_name?.trim() ?? "";
-  const fotoPropia = authUser?.id ? (perfilesEquipo.get(authUser.id)?.avatar_url ?? null) : null;
+  const renderConfigProfesional = () => (
+                  <section>
+                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración profesional</div>
+                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+                    <Globe className="h-5 w-5 shrink-0 text-sky-300" />
+                    <div className="min-w-0 flex-1 text-base font-semibold leading-tight">Reservas en línea</div>
+                    <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
+                  </div>
+                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5">
+                    <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
+                      <div className="text-sm text-white/55">Visible en la página de reservas</div>
+                    </div>
+                    <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
+                  </div>
+                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
+                  <div className="mt-2">
+                  <ApprovalModeCard
+                    enabled={form.approvalEnabled}
+                    mode={form.approvalMode}
+                    onToggleEnabled={(v) =>
+                      setForm({ ...form, approvalEnabled: v })
+                    }
+                    onChangeMode={(v) => setForm({ ...form, approvalMode: v })}
+                    canAddTurno={form.canAddTurno}
+                    onToggleCanAddTurno={(v) =>
+                      setForm({ ...form, canAddTurno: v })
+                    }
+                    canCancelTurno={form.canCancelTurno}
+                    onToggleCanCancelTurno={(v) =>
+                      setForm({ ...form, canCancelTurno: v })
+                    }
+                    canEditSchedule={form.canEditSchedule}
+                    onToggleCanEditSchedule={(v) =>
+                      setForm({ ...form, canEditSchedule: v })
+                    }
+                    siemprePor={(() => {
+                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+                      return acceso && acceso.role !== "profesional" ? (nombreAcceso(acceso.role, acceso.job_title) ?? ROLE_LABEL_BY_ID[acceso.role]) : null;
+                    })()}
+                    showWhatsapp={form.showWhatsapp}
+                    onToggleShowWhatsapp={(v) =>
+                      setForm({ ...form, showWhatsapp: v })
+                    }
+                  />
+                  </div>
+                  )}
+                  </section>
+  );
+
+  // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
+  const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
   const botonInvitar = (
     <button
       type="button"
@@ -3875,24 +3931,6 @@ export function EquipoSection() {
           clientes (barbero) con su acceso a Clippr; los administradores/recepcionistas sin
           perfil de barbero aparecen igual, y pueden activar "Atiendo clientes". */}
       <div className="-mt-3 space-y-3">
-        {esPropietarioActual ? (
-          // Solo el propietario: abre el mismo «Mi perfil» que tiene cualquier profesional (no hay un formulario distinto).
-          <button type="button" onClick={() => void navegar({ to: "/mi-perfil" })} className="cj-tarjeta flex w-full items-center gap-3 px-3 py-2.5 text-left transition active:scale-[0.99]">
-            <img
-              src={fotoPropia || AVATAR_PREDETERMINADO}
-              alt=""
-              onError={(e) => {
-                e.currentTarget.src = AVATAR_PREDETERMINADO;
-              }}
-              className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-violet-400/30"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="cj-texto block text-base font-semibold leading-tight">Mi perfil</span>
-              <span className="cj-suave block text-sm leading-tight">Foto, nombre y perfil profesional</span>
-            </span>
-            <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
-          </button>
-        ) : null}
         <SolicitudesPendientes onAccept={(r) => void acceptJoinRequest(r)} refreshKey={joinRefresh} />
         {businessId ? (
           <ListaInvitaciones
@@ -4338,7 +4376,10 @@ export function EquipoSection() {
                 scrolleara adentro. Mismo bug ya encontrado en el modal de
                 promociones. */}
             <div ref={proModalScrollRef} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 space-y-4">
-              {dlgTab === "perfil" && (
+              {dlgTab === "perfil" && esMiPerfilPropietario && authUser ? (
+                <MiPerfilContenido userId={authUser.id} defaultName={form.fullName} />
+              ) : null}
+              {dlgTab === "perfil" && !esMiPerfilPropietario && (
                 <div className="space-y-4">
                   {perfilDeSuCuenta ? null : (
                     <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
@@ -4468,59 +4509,16 @@ export function EquipoSection() {
                     </DlgSection>
                   )}
 
-                  <section>
-                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración profesional</div>
-                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
-                    <Globe className="h-5 w-5 shrink-0 text-sky-300" />
-                    <div className="min-w-0 flex-1 text-base font-semibold leading-tight">Reservas en línea</div>
-                    <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
-                  </div>
-                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5">
-                    <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
-                      <div className="text-sm text-white/55">Visible en la página de reservas</div>
-                    </div>
-                    <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
-                  </div>
-                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
-                  <div className="mt-2">
-                  <ApprovalModeCard
-                    enabled={form.approvalEnabled}
-                    mode={form.approvalMode}
-                    onToggleEnabled={(v) =>
-                      setForm({ ...form, approvalEnabled: v })
-                    }
-                    onChangeMode={(v) => setForm({ ...form, approvalMode: v })}
-                    canAddTurno={form.canAddTurno}
-                    onToggleCanAddTurno={(v) =>
-                      setForm({ ...form, canAddTurno: v })
-                    }
-                    canCancelTurno={form.canCancelTurno}
-                    onToggleCanCancelTurno={(v) =>
-                      setForm({ ...form, canCancelTurno: v })
-                    }
-                    canEditSchedule={form.canEditSchedule}
-                    onToggleCanEditSchedule={(v) =>
-                      setForm({ ...form, canEditSchedule: v })
-                    }
-                    siemprePor={(() => {
-                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
-                      return acceso && acceso.role !== "profesional" ? (nombreAcceso(acceso.role, acceso.job_title) ?? ROLE_LABEL_BY_ID[acceso.role]) : null;
-                    })()}
-                    showWhatsapp={form.showWhatsapp}
-                    onToggleShowWhatsapp={(v) =>
-                      setForm({ ...form, showWhatsapp: v })
-                    }
-                  />
-                  </div>
-                  )}
-                  </section>
+                  {!esMiPerfilPropietario && renderConfigProfesional()}
                 </div>
               )}
 
               {dlgTab === "horarios" && (
-                <HorariosSemanales value={form.schedule} onChange={(schedule) => setForm((f) => ({ ...f, schedule }))} />
+                <div className="space-y-4">
+                  <HorariosSemanales value={form.schedule} onChange={(schedule) => setForm((f) => ({ ...f, schedule }))} />
+                  {/* Reservas en línea y perfil visible: para el propietario viven acá, separados de la edición de su perfil. */}
+                  {esMiPerfilPropietario ? renderConfigProfesional() : null}
+                </div>
               )}
 
               {dlgTab === "acceso" && (
