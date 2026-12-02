@@ -52,6 +52,7 @@ import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/comp
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
+import type { ApiFormulario } from "@/components/auth/professional-profile-form";
 import { HorariosSemanales, tieneDiasValidos, type HorarioSemanal } from "@/components/settings/horarios-semanales";
 import { cn } from "@/lib/utils";
 import type {
@@ -3906,8 +3907,11 @@ export function EquipoSection() {
 
   // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
   const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
-  const apiPersonal = useRef<{ guardar: () => Promise<boolean>; sucio: boolean } | null>(null);
-  const apiProfesional = useRef<{ guardar: () => Promise<boolean>; sucio: boolean } | null>(null);
+  const apiPersonal = useRef<ApiFormulario | null>(null);
+  const apiProfesional = useRef<ApiFormulario | null>(null);
+  // Foto del encabezado (la del propietario se cambia desde ahí) y su menú.
+  const [fotoEncabezado, setFotoEncabezado] = useState<string | null>(null);
+  const [menuFoto, setMenuFoto] = useState(false);
   const botonInvitar = (
     <button
       type="button"
@@ -4315,14 +4319,42 @@ export function EquipoSection() {
               <div className="flex items-center justify-between px-5 py-4">
                 {editingEmp ? (
                   <div className="flex min-w-0 items-center gap-3">
-                    <img
-                      src={form.avatarUrl || AVATAR_PREDETERMINADO}
-                      alt=""
-                      onError={(e) => {
-                        e.currentTarget.src = AVATAR_PREDETERMINADO;
-                      }}
-                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-violet-400/30"
-                    />
+                    {esMiPerfilPropietario ? (
+                      <div className="relative shrink-0">
+                        <button type="button" onClick={() => setMenuFoto((v) => !v)} aria-label="Foto de perfil" className="relative block h-12 w-12 rounded-full">
+                          <img
+                            src={(fotoEncabezado ?? form.avatarUrl) || AVATAR_PREDETERMINADO}
+                            alt=""
+                            onError={(e) => {
+                              e.currentTarget.src = AVATAR_PREDETERMINADO;
+                            }}
+                            className="h-12 w-12 rounded-full object-cover ring-1 ring-violet-400/30"
+                          />
+                          <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-violet-600 text-white ring-2 ring-[oklch(0.12_0.02_275)]">
+                            <Camera className="h-3 w-3" />
+                          </span>
+                        </button>
+                        {menuFoto ? (
+                          <div className="absolute left-0 top-14 z-30 w-44 overflow-hidden rounded-2xl bg-[oklch(0.16_0.03_275)] py-1 text-sm shadow-xl ring-1 ring-white/15">
+                            <button type="button" onClick={() => { setMenuFoto(false); apiPersonal.current?.elegirFoto(); }} className="block h-11 w-full px-4 text-left font-semibold text-white">
+                              Cambiar foto
+                            </button>
+                            <button type="button" onClick={() => { setMenuFoto(false); apiPersonal.current?.quitarFoto(); }} className="block h-11 w-full px-4 text-left font-semibold text-red-300">
+                              Quitar foto
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <img
+                        src={form.avatarUrl || AVATAR_PREDETERMINADO}
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.src = AVATAR_PREDETERMINADO;
+                        }}
+                        className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-violet-400/30"
+                      />
+                    )}
                     <div className="min-w-0">
                       <h3 className="truncate font-display text-lg font-semibold leading-tight">{form.fullName || "Editar integrante"}</h3>
                       <div className="truncate text-sm text-white/60">
@@ -4397,6 +4429,7 @@ export function EquipoSection() {
                     defaultName={form.fullName}
                     sinBotones
                     simplificado
+                    alCambiarFoto={setFotoEncabezado}
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
                     }}

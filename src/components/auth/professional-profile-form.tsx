@@ -1,7 +1,7 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
-import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
+import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Info, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { fmtRating } from "@/lib/rating";
 import { useBlocker } from "@tanstack/react-router";
@@ -14,6 +14,7 @@ const SUGGESTED = ["Corte", "Degradé", "Barba", "Color", "Alisado", "Diseños",
 const MAX_SPECIALTIES = 8;
 const MAX_BIO = 150;
 // Foto que se muestra cuando la cuenta no tiene una cargada.
+export type ApiFormulario = { guardar: () => Promise<boolean>; sucio: boolean; elegirFoto: () => void; quitarFoto: () => void };
 const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 const MAX_PHOTOS = 3;
 const NATIONALITIES = [
@@ -136,7 +137,7 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
 }
 
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
-export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: { guardar: () => Promise<boolean>; sucio: boolean }) => void; simplificado?: boolean }) {
+export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false, alCambiarFoto }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: ApiFormulario) => void; simplificado?: boolean; alCambiarFoto?: (url: string) => void }) {
   // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
   // portafolio y reseñas. Cada modo guarda solo lo suyo.
   const verPersonal = modo !== "profesional";
@@ -161,6 +162,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
   const [photos, setPhotos] = React.useState<string[]>([]);
   const [refs, setRefs] = React.useState<RefDraft[]>([]);
   const [cropSrc, setCropSrc] = React.useState<string | null>(null);
+  const entradaFoto = React.useRef<HTMLInputElement>(null);
   const [workCropSrc, setWorkCropSrc] = React.useState<string | null>(null);
   // Foto que se está reemplazando (null: se agrega una nueva).
   const reemplazar = React.useRef<string | null>(null);
@@ -329,10 +331,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         specialties: f.specialties,
         bio: f.bio.trim() || null,
         instagram: f.instagram.trim().replace(/^@/, "") || null,
-        nationality: f.nationality || null,
+        ...(simplificado ? {} : { nationality: f.nationality || null }),
         photos: f.photos,
       };
-      const camposPersonales = { full_name: f.name.trim(), avatar_url: f.avatar || null };
+      const camposPersonales = { full_name: f.name.trim(), avatar_url: f.avatar || null, ...(simplificado ? { nationality: f.nationality || null } : {}) };
       const [a, b] = await Promise.all([
         modo === "profesional"
           ? // Solo lo profesional: nombre y foto los guarda la parte personal (así no se pisan).
@@ -381,16 +383,42 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
     }
   }
 
+  const campoNacionalidad = (
+      <label className="block">
+        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
+        <span className="relative block">
+          <Flag style={{ "--h": 215 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <select value={nationality} onChange={(e) => setNationality(e.target.value)} className={inputCls}>
+            <option value="">Sin indicar</option>
+            {NATIONALITIES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </span>
+      </label>
+  );
+
   // El botón «Guardar cambios» de la ventana que contiene este formulario guarda todo junto.
   React.useEffect(() => {
-    registrar?.({ guardar: () => (dirty ? save() : Promise.resolve(true)), sucio: dirty });
+    registrar?.({
+      guardar: () => (dirty ? save() : Promise.resolve(true)),
+      sucio: dirty,
+      elegirFoto: () => entradaFoto.current?.click(),
+      quitarFoto: () => setAvatar(""),
+    });
   });
+  // La foto se cambia desde el encabezado de la ventana: se le avisa cada vez que cambia.
+  React.useEffect(() => {
+    if (!loading) alCambiarFoto?.(avatar);
+  }, [avatar, loading, alCambiarFoto]);
 
   if (loading) return <div className="cj-suave py-10 text-center">Cargando…</div>;
 
   return (
     <div className="perfil-propio space-y-3">
-      {(verPersonal || (verExtras && reviews.count > 0)) && (
+      {((verPersonal && !simplificado) || (verExtras && reviews.count > 0)) && (
       <div className={verPersonal ? "cj-tarjeta p-3.5" : "cj-tarjeta px-3 py-1.5"}>
         <div className="flex items-center gap-4">
           {verPersonal ? (
@@ -434,9 +462,23 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </div>
       )}
 
+      {verPersonal && simplificado ? (
+        <input
+          ref={entradaFoto}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) setCropSrc(URL.createObjectURL(f));
+            e.currentTarget.value = "";
+          }}
+        />
+      ) : null}
+
       {verPersonal && (
       <label className="block">
-        <Label>Nombre y apellido</Label>
+        <Label>{simplificado ? "Nombre" : "Nombre y apellido"}</Label>
         <span className="relative block">
           <UserRound style={{ "--h": 295 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputCls} />
@@ -463,36 +505,24 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         </span>
       </label>
       )}
+      {simplificado && verPersonal && campoNacionalidad}
 
       {verProf && (
       <>
-      <label className="block">
-        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
-        <span className="relative block">
-          <Flag style={{ "--h": 215 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
-          <select value={nationality} onChange={(e) => setNationality(e.target.value)} className={inputCls}>
-            <option value="">Sin indicar</option>
-            {NATIONALITIES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
+      {!simplificado && campoNacionalidad}
 
       <hr className="cj-linea" />
 
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
-        {simplificado ? <p className="cj-suave mb-1.5 text-sm">Se muestra en tu perfil de la página de reservas, cuando el negocio lo habilita.</p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
+        {simplificado ? <p className="cj-suave mb-1.5 flex items-center gap-1.5 text-sm">Presentate ante tus clientes.<span title="Se muestra en tu perfil de la página de reservas cuando el negocio lo habilita." aria-label="Se muestra en tu perfil de la página de reservas cuando el negocio lo habilita." role="img"><Info className="h-4 w-4 cj-suave" /></span></p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
         <textarea
           value={bio}
           // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
           onChange={(e) => setBio((antes) => (e.target.value.length <= Math.max(MAX_BIO, antes.length - 1) ? e.target.value : e.target.value.slice(0, MAX_BIO)))}
           maxLength={MAX_BIO}
-          rows={4}
-          placeholder="Contá brevemente sobre vos y tu estilo de trabajo"
+          rows={simplificado ? 2 : 4}
+          placeholder={simplificado ? "Contá brevemente sobre vos." : "Contá brevemente sobre vos y tu estilo de trabajo"}
           className="pr-campo w-full rounded-xl px-3.5 py-2.5 text-base focus:outline-none"
         />
       </label>
@@ -557,7 +587,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
                     setNewSpec("");
                   }
                 }}
-                placeholder="Ej.: Corte clásico, degradé, color"
+                placeholder={simplificado ? "Ej.: Corte, degradé, barba" : "Ej.: Corte clásico, degradé, color"}
                 aria-label="Especialidad personalizada"
                 className="pr-campo h-11 min-w-0 flex-1 rounded-xl px-3.5 text-base focus:outline-none"
               />
@@ -580,7 +610,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
-        {simplificado ? <p className="cj-suave mb-1.5 text-sm">Estas fotos se muestran en tu perfil de la página de reservas, cuando el negocio lo habilita.</p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
+        {simplificado ? <p className="cj-suave mb-1.5 flex items-center gap-1.5 text-sm">Mostrá tus trabajos en la página de reservas.<span title="Se muestran cuando el negocio habilita el perfil en la página de reservas." aria-label="Se muestran cuando el negocio habilita el perfil en la página de reservas." role="img"><Info className="h-4 w-4 cj-suave" /></span></p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
         <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
             <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">

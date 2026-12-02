@@ -1,13 +1,12 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
+import { ProfessionalProfileForm, type ApiFormulario } from "@/components/auth/professional-profile-form";
 import { crearPerfilProfesional, useTienePerfilProfesional } from "@/lib/perfil-profesional";
 
 /**
  * Contenido de «Mi perfil»: datos personales (foto, nombre y datos) y, aparte y opcional, el perfil profesional.
  * Es el mismo para toda cuenta; lo usan la pantalla «Mi perfil» y la pestaña Perfil del propietario en Equipo.
  */
-type Api = { guardar: () => Promise<boolean>; sucio: boolean };
 
 export function MiPerfilContenido({
   userId,
@@ -16,6 +15,7 @@ export function MiPerfilContenido({
   simplificado = false,
   registrarPersonal,
   registrarProfesional,
+  alCambiarFoto,
 }: {
   userId: string;
   defaultName: string;
@@ -23,8 +23,10 @@ export function MiPerfilContenido({
   sinBotones?: boolean;
   /** Perfil del propietario en Equipo: sin WhatsApp, valoración, zona, referencias ni Instagram. */
   simplificado?: boolean;
-  registrarPersonal?: (api: Api) => void;
-  registrarProfesional?: (api: Api) => void;
+  registrarPersonal?: (api: ApiFormulario) => void;
+  registrarProfesional?: (api: ApiFormulario) => void;
+  /** Avisa la foto actual (también la que se está cambiando) a quien la muestra en su encabezado. */
+  alCambiarFoto?: (url: string) => void;
 }) {
   const [version, setVersion] = React.useState(0);
   const tieneProfesional = useTienePerfilProfesional(userId, version);
@@ -40,7 +42,7 @@ export function MiPerfilContenido({
     <div className="space-y-4">
       <section className="space-y-3">
         <h2 className="cj-texto px-1 text-lg font-bold">Datos personales</h2>
-        <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarPersonal} />
+        <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarPersonal} alCambiarFoto={alCambiarFoto} />
       </section>
       <section className="cj-linea space-y-3 border-t pt-4">
         <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
