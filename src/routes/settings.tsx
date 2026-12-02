@@ -123,7 +123,7 @@ type NavItem = {
   imagen?: string;
   /** Solo para quien usa a Clippi (dueño y administrador general). */
   soloClippi?: boolean;
-  /** Solo si la persona tiene este permiso (la suscripción es del propietario). */
+  /** Solo para el propietario (la suscripción es suya). */
   permiso?: "plan";
 };
 
@@ -241,12 +241,17 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile, permissions } = useAuth();
+  const { profile } = useAuth();
   const navigate = useNavigate();
+  // Mi plan es de la suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
+  const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
   const gruposVisibles = useMemo(
-    () => groups.map((g) => ({ ...g, items: g.items.filter((it) => !it.soloClippi || usaClippi(profile?.role)) })).filter((g) => g.items.length > 0),
-    [profile?.role, permissions],
+    () =>
+      groups
+        .map((g) => ({ ...g, items: g.items.filter((it) => (!it.soloClippi || usaClippi(profile?.role)) && (!it.permiso || esPropietario)) }))
+        .filter((g) => g.items.length > 0),
+    [profile?.role, esPropietario],
   );
   const { section: sectionParam } = Route.useSearch();
   useEffect(() => {
@@ -489,9 +494,9 @@ function SettingsPage() {
                 {active === "sucursales" && <SucursalesSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "cuenta" && <CuentaSection />}
-                {active === "plan" && <PlanSection />}
+                {active === "plan" && esPropietario && <PlanSection />}
                 {active === "seguridad" && <SeguridadSection />}
-                {active === "clippi" && <ClippiSoporteSection />}
+                {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>
             </div>
