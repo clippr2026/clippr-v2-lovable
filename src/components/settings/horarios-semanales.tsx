@@ -16,7 +16,7 @@ export const DIAS_SEMANA = [
 export type ClaveDia = (typeof DIAS_SEMANA)[number][0];
 export type HorarioSemanal = Record<ClaveDia, DiaHorario>;
 
-const hora = "h-10 w-[88px] shrink-0 appearance-none rounded-xl bg-white/5 px-2 text-center text-base font-semibold text-white ring-1 ring-white/10 focus:outline-none disabled:opacity-40 [color-scheme:dark]";
+const hora = "h-10 w-[74px] shrink-0 appearance-none rounded-xl bg-white/5 px-1 text-center text-[15px] font-semibold text-white ring-1 ring-white/10 focus:outline-none disabled:opacity-40 [color-scheme:dark]";
 
 /** ¿Hay al menos un día con horario válido? (para exigirlo, por ejemplo, con el fichaje obligatorio) */
 export const tieneDiasValidos = (h: HorarioSemanal) => DIAS_SEMANA.some(([k]) => h[k]?.enabled && h[k].start && h[k].end && h[k].end > h[k].start);
@@ -25,7 +25,7 @@ export const tieneDiasValidos = (h: HorarioSemanal) => DIAS_SEMANA.some(([k]) =>
  * Horario de la semana en filas compactas: cada día con inicio, fin y su interruptor; el descanso se edita tocando
  * el día («Sin descanso»), y «Copiar horario» lo pasa a otros días. Lo usan el profesional y quien ficha con su usuario.
  */
-export function HorariosSemanales({ value, onChange }: { value: HorarioSemanal; onChange: (next: HorarioSemanal) => void }) {
+export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso = true }: { value: HorarioSemanal; onChange: (next: HorarioSemanal) => void; conDescanso?: boolean }) {
   const [abierto, setAbierto] = React.useState<ClaveDia | null>(null);
   const [copiando, setCopiando] = React.useState(false);
   const [origen, setOrigen] = React.useState<ClaveDia>("mon");
@@ -94,16 +94,16 @@ export function HorariosSemanales({ value, onChange }: { value: HorarioSemanal; 
         {DIAS_SEMANA.map(([k, nombre]) => {
           const d = value[k];
           const conDescanso = Boolean(d.breakStart && d.breakEnd);
-          const subtitulo = !d.enabled ? "No trabaja" : conDescanso ? `Descanso ${d.breakStart}–${d.breakEnd}` : "Sin descanso";
+          const subtitulo = !d.enabled ? "No trabaja" : !admiteDescanso ? "" : conDescanso ? `Descanso ${d.breakStart}–${d.breakEnd}` : "Sin descanso";
           return (
             <div key={k} className="border-t border-white/10 py-2 first:border-t-0">
               <div className="flex items-center gap-2">
-                <button type="button" disabled={!d.enabled} onClick={() => setAbierto(abierto === k ? null : k)} className="flex min-w-0 flex-1 items-center gap-1 text-left disabled:cursor-default">
+                <button type="button" disabled={!d.enabled || !admiteDescanso} onClick={() => setAbierto(abierto === k ? null : k)} className="flex min-w-0 flex-1 items-center gap-1 text-left disabled:cursor-default">
                   <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold leading-tight">{nombre}</span>
-                    <span className={cn("block truncate text-xs", d.enabled ? "text-white/55" : "text-white/40")}>{subtitulo}</span>
+                    <span className="block text-base font-semibold leading-tight">{nombre}</span>
+                    {subtitulo ? <span className={cn("block truncate text-xs", d.enabled ? "text-white/55" : "text-white/40")}>{subtitulo}</span> : null}
                   </span>
-                  {d.enabled ? <ChevronDown className={cn("h-4 w-4 shrink-0 text-white/50 transition-transform", abierto === k && "rotate-180")} /> : null}
+                  {d.enabled && admiteDescanso ? <ChevronDown className={cn("h-4 w-4 shrink-0 text-white/50 transition-transform", abierto === k && "rotate-180")} /> : null}
                 </button>
                 {d.enabled ? (
                   <>
@@ -114,7 +114,7 @@ export function HorariosSemanales({ value, onChange }: { value: HorarioSemanal; 
                 ) : null}
                 <Toggle on={d.enabled} onChange={(v) => { setDia(k, { enabled: v }); if (!v && abierto === k) setAbierto(null); }} />
               </div>
-              {abierto === k && d.enabled ? (
+              {admiteDescanso && abierto === k && d.enabled ? (
                 <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2">
                   <Coffee className="h-4 w-4 shrink-0 text-amber-300" />
                   <span className="min-w-0 flex-1 text-sm font-semibold">Descanso</span>

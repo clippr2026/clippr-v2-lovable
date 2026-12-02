@@ -3637,7 +3637,7 @@ export function EquipoSection() {
             {fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && jornadaRecepcion ? (
               <div className="border-t border-white/10 pt-3">
                 <p className="mb-2 px-1 text-sm text-white/60">Indicá los días y horarios en que debe fichar.</p>
-                <HorariosSemanales value={jornadaHorario} onChange={setJornadaHorarioForm} />
+                <HorariosSemanales value={jornadaHorario} onChange={setJornadaHorarioForm} conDescanso={false} />
               </div>
             ) : null}
           </section>
