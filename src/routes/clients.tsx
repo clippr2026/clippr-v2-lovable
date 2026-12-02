@@ -1253,12 +1253,23 @@ function ClientDetailModal({
 
 // Sin el permiso de esta sección (por ejemplo, una cuenta Profesional), no se muestra aunque entre por el link.
 function ClientsPageGuarded() {
+  const { permissions, profile, loading } = useAuth();
+  const { clientId } = Route.useSearch();
+  const esDueno = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
+  // Quien tiene Agenda pero no «Clientes» (por ejemplo una recepcionista) puede abrir la ficha del cliente de un turno:
+  // se muestra solo esa ficha, sin el listado, y al cerrarla vuelve a la Agenda.
+  const soloFicha = !loading && !esDueno && permissions.clientes !== true && permissions.agenda === true && !!clientId;
+  if (soloFicha) return <ClientsPage soloFicha />;
+  return <ClientsPageConPermiso />;
+}
+
+function ClientsPageConPermiso() {
   const hasAccess = usePermGuard("clientes");
   if (!hasAccess) return <AccessDenied />;
   return <ClientsPage />;
 }
 
-function ClientsPage() {
+function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const { businessId, profile } = useAuth();
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -1406,6 +1417,39 @@ function ClientsPage() {
     setSelected(null);
   }, [deepLink, selected, navigate]);
 
+  // La ficha del cliente (la usa el listado y también el acceso directo desde un turno de la Agenda).
+  const modalFicha = selected
+    ? createPortal(
+
+          <ClientDetailModal
+            open
+            loading={detailLoading}
+            client={current}
+            onClose={closeClientDetail}
+            onDelete={handleDeleteClient}
+            onSaveNotes={saveNotes}
+            savingNotes={updateNotes.isPending}
+            businessId={businessId}
+            profile={profile}
+            initialTab={deepLink.openRecurring && current?.id === deepLink.clientId ? "reservas" : undefined}
+            abrirSerie={!serieAbierta.current && current?.id === deepLink.clientId ? deepLink.openRecurring : undefined}
+            onSerieAbierta={() => {
+              serieAbierta.current = true;
+            }}
+          />,
+          document.body,
+      )
+    : null;
+
+  if (soloFicha) {
+    return (
+      <AppShell>
+        <div className="min-h-[60vh]" />
+        {modalFicha}
+      </AppShell>
+    );
+  }
+
   if (isLoading && clients.length === 0) {
     return (
       <AppShell>
@@ -1519,26 +1563,7 @@ function ClientsPage() {
           solo se agrega la X de cierre flotante sobre ese header propio.
           useBodyScrollLock además deja al usuario en el mismo scroll del
           listado al cerrar (no hace falta recordar la posición a mano). */}
-      {selected &&
-        createPortal(
-          <ClientDetailModal
-            open
-            loading={detailLoading}
-            client={current}
-            onClose={closeClientDetail}
-            onDelete={handleDeleteClient}
-            onSaveNotes={saveNotes}
-            savingNotes={updateNotes.isPending}
-            businessId={businessId}
-            profile={profile}
-            initialTab={deepLink.openRecurring && current?.id === deepLink.clientId ? "reservas" : undefined}
-            abrirSerie={!serieAbierta.current && current?.id === deepLink.clientId ? deepLink.openRecurring : undefined}
-            onSerieAbierta={() => {
-              serieAbierta.current = true;
-            }}
-          />,
-          document.body,
-        )}
+      {modalFicha}
 
       <ComoNosConocieron businessId={businessId} abierta={acquisitionModalOpen} onClose={() => setAcquisitionModalOpen(false)} onCliente={setSelected} />
 

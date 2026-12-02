@@ -855,7 +855,8 @@ const DEFAULT_ROLE_PERMISSIONS: RolePermissions = {
     "caja_cobro",
     "clientes",
   ]),
-  recepcionista: buildPermissions(["dashboard", "agenda", "caja_cobro", "clientes"]),
+  // La recepcionista arranca sin «Clientes»: se le habilita cuando haga falta.
+  recepcionista: buildPermissions(["dashboard", "agenda", "caja_cobro"]),
   profesional: buildPermissions(["panel_profesionales"]),
 };
 
