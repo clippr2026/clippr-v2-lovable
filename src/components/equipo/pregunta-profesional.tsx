@@ -27,12 +27,12 @@ export function PreguntaProfesional({ valor, onChange }: { valor: boolean; onCha
   return (
     <div role="radiogroup" aria-label="¿También sos profesional?" className="space-y-2.5">
       <div>
-        <p className="cj-suave text-sm">Completá tu perfil</p>
         <h2 className="cj-texto text-xl font-bold">¿También sos profesional?</h2>
-        <p className="cj-suave mt-1 text-sm">Si realizás cortes, tratamientos u otros servicios, podés crear tu perfil profesional. Tu rol en el negocio no cambia.</p>
+        <p className="cj-suave mt-1 text-sm">Creá tu perfil profesional si también realizás servicios o querés acceder a oportunidades laborales.</p>
       </div>
-      {opcion(true, Scissors, "Sí, soy profesional", "Quiero crear mi perfil profesional.")}
-      {opcion(false, UserRound, "No, por ahora", "Continuar con mi rol asignado.")}
+      {opcion(true, Scissors, "Sí, soy profesional", "Crear mi perfil profesional.")}
+      {opcion(false, UserRound, "No, por ahora", "Continuar sin perfil profesional.")}
+      <p className="cj-suave text-center text-sm">También podés crearlo más adelante desde Mi perfil.</p>
     </div>
   );
 }

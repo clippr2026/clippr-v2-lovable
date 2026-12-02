@@ -166,7 +166,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
       password: clave,
       options: {
         emailRedirectTo: `${window.location.origin}${volver}`,
-        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code, ...(preguntaPerfil ? { quiere_perfil: quierePerfil } : {}), ...metadataLegal("invitacion") },
+        data: { full_name: nombre.trim(), account_type: "profesional", role: "profesional", invitacion: code, ...(preguntaPerfil ? { quiere_perfil: quierePerfil } : vista?.role === "profesional" ? { quiere_perfil: true } : {}), ...metadataLegal("invitacion") },
       },
     });
     setOcupado(false);

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PreguntaProfesional } from "@/components/equipo/pregunta-profesional";
 import { AceptacionLegal } from "@/components/legal/aceptacion-legal";
 import { metadataLegal } from "@/lib/legal/aceptacion";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -38,6 +39,8 @@ function CrearCuentaPage() {
   const [cooldown, setCooldown] = React.useState(0);
   const [resendMsg, setResendMsg] = React.useState<string | null>(null);
   const [okTerminos, setOkTerminos] = React.useState(false);
+  // Quien crea un negocio puede ser también profesional; quien se registra como profesional ya lo es.
+  const [quierePerfil, setQuierePerfil] = React.useState(true);
   const [okPrivacidad, setOkPrivacidad] = React.useState(false);
 
   React.useEffect(() => {
@@ -77,6 +80,7 @@ function CrearCuentaPage() {
           full_name: nombre.trim(),
           account_type: tipo,
           ...metadataLegal("registro"),
+          ...(tipo === "profesional" ? { quiere_perfil: true } : tipo === "negocio" ? { quiere_perfil: quierePerfil } : {}),
           ...(tipo === "negocio" ? { business_name: negocio.trim() } : {}),
           ...(tipo === "profesional" ? { role: "profesional" } : {}),
         },
@@ -196,6 +200,8 @@ function CrearCuentaPage() {
             </button>
           </span>
         </label>
+
+        {tipo === "negocio" ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
 
         <AceptacionLegal terminos={okTerminos} privacidad={okPrivacidad} onTerminos={setOkTerminos} onPrivacidad={setOkPrivacidad} />
 

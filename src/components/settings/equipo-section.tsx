@@ -44,6 +44,7 @@ import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUES
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
+import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -970,6 +971,9 @@ function AccessChips({ access }: { access: PersonAccessInfo }) {
   );
 }
 
+// Foto que se muestra cuando la persona no cargó una.
+const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
+
 // Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «En línea» solo lo
 // tienen quienes prestan servicios (los que tienen perfil profesional).
 function TarjetaEquipo({
@@ -996,8 +1000,17 @@ function TarjetaEquipo({
       className={cn("cj-tarjeta rounded-2xl px-3 py-2.5 transition-opacity", atenuada && "opacity-70")}
     >
       <div className="flex items-center gap-3">
-        <div className="pr-campo grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full text-lg font-semibold cj-violeta">
-          {foto ? <img src={foto} alt={nombre} className="h-full w-full object-cover" loading="lazy" /> : (nombre[0] || "A").toUpperCase()}
+        <div className="pr-campo grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full">
+          <img
+            src={foto || AVATAR_PREDETERMINADO}
+            alt={nombre}
+            loading="lazy"
+            // Si la foto cargada no abre, queda la predeterminada de Clippr.
+            onError={(e) => {
+              e.currentTarget.src = AVATAR_PREDETERMINADO;
+            }}
+            className="h-full w-full object-cover"
+          />
         </div>
         <div className="min-w-0 flex-1">
           <div className="cj-texto truncate text-base font-semibold leading-tight">{nombre}</div>
@@ -1079,8 +1092,8 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
 });
 
 // Persona con acceso a Clippr que no presta servicios (administración, recepción…).
-function AccessPersonCard({ title, access, onEdit }: { title: string; access: PersonAccessInfo; onEdit?: () => void }) {
-  return <TarjetaEquipo nombre={title} rol={access.rolNombre} contenido={<AccessChips access={access} />} onEdit={onEdit} />;
+function AccessPersonCard({ title, foto, access, onEdit }: { title: string; foto?: string | null; access: PersonAccessInfo; onEdit?: () => void }) {
+  return <TarjetaEquipo nombre={title} rol={access.rolNombre} foto={foto} contenido={<AccessChips access={access} />} onEdit={onEdit} />;
 }
 
 export function EquipoSection() {
@@ -1092,6 +1105,22 @@ export function EquipoSection() {
   const [invitando, setInvitando] = useState<{ pedido: PedidoInvitacion; creada?: { id: string; code: string; expires_at: string } } | null>(null);
   const [versionInvitaciones, setVersionInvitaciones] = useState(0);
   const [busqueda, setBusqueda] = useState("");
+  // Nombre y foto personales de cada integrante (los carga cada persona en «Mi perfil»).
+  const [perfilesEquipo, setPerfilesEquipo] = useState<Map<string, { full_name: string | null; avatar_url: string | null }>>(new Map());
+  const [versionPerfiles, setVersionPerfiles] = useState(0);
+  useEffect(() => alActualizarPerfil(() => setVersionPerfiles((n) => n + 1)), []);
+  useEffect(() => {
+    if (!businessId) return;
+    let vigente = true;
+    void (supabase as any)
+      .rpc("equipo_perfiles", { p_business: businessId })
+      .then(({ data }: { data: { auth_user_id: string; full_name: string | null; avatar_url: string | null }[] | null }) => {
+        if (vigente) setPerfilesEquipo(new Map((data ?? []).map((r) => [r.auth_user_id, { full_name: r.full_name, avatar_url: r.avatar_url }])));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [businessId, versionInvitaciones, versionPerfiles]);
   // Cuentas del equipo que ya crearon su perfil profesional (para avisarle al propietario que puede autorizarlas).
   const [conPerfil, setConPerfil] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -3757,6 +3786,12 @@ export function EquipoSection() {
     );
   }
 
+  const perfilEditado = (() => {
+    const u = editingAccessUserId ? accessUsers.find((x) => x.id === editingAccessUserId) : undefined;
+    return u?.auth_user_id ? perfilesEquipo.get(u.auth_user_id) : undefined;
+  })();
+  const fotoEditado = perfilEditado?.avatar_url ?? null;
+  const nombreEditado = perfilEditado?.full_name?.trim() ?? "";
   const botonInvitar = (
     <button
       type="button"
@@ -3840,7 +3875,8 @@ export function EquipoSection() {
               .map((user) => (
                 <AccessPersonCard
                   key={user.id}
-                  title={user.name && user.name !== ROLE_LABEL_BY_ID[user.role] ? user.name : ROLE_LABEL_BY_ID[user.role]}
+                  foto={user.auth_user_id ? perfilesEquipo.get(user.auth_user_id)?.avatar_url : null}
+                  title={(user.auth_user_id ? perfilesEquipo.get(user.auth_user_id)?.full_name?.trim() : "") || (user.name && user.name !== ROLE_LABEL_BY_ID[user.role] ? user.name : ROLE_LABEL_BY_ID[user.role])}
                   access={accessInfoFor(user, false)}
                   onEdit={() => editAccessUser(user)}
                 />
@@ -3991,11 +4027,16 @@ export function EquipoSection() {
               <div className="space-y-4">
                 {editingAccessUserId ? (
                   <div className="flex items-center gap-3 px-1">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-500/20 text-lg font-semibold text-violet-100 ring-1 ring-violet-400/30">
-                      {(accessForm.name || ROLE_LABEL_BY_ID[accessForm.role] || "A")[0].toUpperCase()}
-                    </span>
+                    <img
+                      src={fotoEditado || AVATAR_PREDETERMINADO}
+                      alt=""
+                      onError={(e) => {
+                        e.currentTarget.src = AVATAR_PREDETERMINADO;
+                      }}
+                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-violet-400/30"
+                    />
                     <div className="min-w-0">
-                      <div className="truncate text-lg font-semibold">{accessForm.name || ROLE_LABEL_BY_ID[accessForm.role]}</div>
+                      <div className="truncate text-lg font-semibold">{nombreEditado || accessForm.name || ROLE_LABEL_BY_ID[accessForm.role]}</div>
                       <div className="text-sm text-white/60">Cuenta vinculada</div>
                     </div>
                   </div>

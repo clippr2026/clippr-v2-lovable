@@ -1,5 +1,6 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
+import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { fmtRating } from "@/lib/rating";
@@ -12,6 +13,8 @@ import { usePerfilEnReserva } from "@/hooks/use-perfil-en-reserva";
 const SUGGESTED = ["Corte", "Degradé", "Barba", "Color", "Alisado", "Diseños", "Niños"];
 const MAX_SPECIALTIES = 8;
 const MAX_BIO = 150;
+// Foto que se muestra cuando la cuenta no tiene una cargada.
+const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 const MAX_PHOTOS = 3;
 const NATIONALITIES = [
   "Argentina", "Bolivia", "Brasil", "Chile", "Colombia", "Cuba", "Ecuador", "España", "Italia", "México",
@@ -133,7 +136,12 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
 }
 
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
-export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void }) {
+export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo" }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional" }) {
+  // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
+  // portafolio y reseñas. Cada modo guarda solo lo suyo.
+  const verPersonal = modo !== "profesional";
+  const verProf = modo !== "personal";
+  const [existe, setExiste] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [name, setName] = React.useState(defaultName);
@@ -191,6 +199,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       }));
       setRefs(loadedRefs);
       const row = pub.data as ProfileRow | null;
+      setExiste(!!row);
       if (row) {
         setName(row.full_name);
         // Cuentas que quedaron con dos nombres distintos: vale el de «Mi perfil».
@@ -308,28 +317,35 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
     if (f.refs.some((r) => !r.place.trim())) return toast.error("Cada referencia necesita el nombre del lugar");
     setSaving(true);
     try {
+      const camposProf = {
+        zone: f.zone.trim() || null,
+        experience_since: f.since || null,
+        specialties: f.specialties,
+        bio: f.bio.trim() || null,
+        instagram: f.instagram.trim().replace(/^@/, "") || null,
+        nationality: f.nationality || null,
+        photos: f.photos,
+      };
+      const camposPersonales = { full_name: f.name.trim(), avatar_url: f.avatar || null };
       const [a, b] = await Promise.all([
-        (supabase as any).from("professional_profiles").upsert(
-          {
-            user_id: userId,
-            full_name: f.name.trim(),
-            avatar_url: f.avatar || null,
-            zone: f.zone.trim() || null,
-            experience_since: f.since || null,
-            specialties: f.specialties,
-            bio: f.bio.trim() || null,
-            instagram: f.instagram.trim().replace(/^@/, "") || null,
-            nationality: f.nationality || null,
-            photos: f.photos,
-          },
-          { onConflict: "user_id" },
-        ),
-        (supabase as any).from("professional_private").upsert(
-          { user_id: userId, birth_date: f.birth || null, whatsapp: f.whatsapp.replace(/\D/g, "") || null },
-          { onConflict: "user_id" },
-        ),
+        modo === "profesional"
+          ? // Solo lo profesional: nombre y foto los guarda la parte personal (así no se pisan).
+            (supabase as any).from("professional_profiles").update(camposProf).eq("user_id", userId)
+          : modo === "personal"
+            ? (supabase as any).from("professional_profiles").upsert(
+                { user_id: userId, ...camposPersonales, ...(existe ? {} : { es_profesional: false, is_public: false, is_listed: false }) },
+                { onConflict: "user_id" },
+              )
+            : (supabase as any).from("professional_profiles").upsert({ user_id: userId, ...camposPersonales, ...camposProf }, { onConflict: "user_id" }),
+        modo === "profesional"
+          ? Promise.resolve({ error: null })
+          : (supabase as any).from("professional_private").upsert(
+              { user_id: userId, birth_date: f.birth || null, whatsapp: f.whatsapp.replace(/\D/g, "") || null },
+              { onConflict: "user_id" },
+            ),
       ]);
       if (a.error || b.error) return toast.error("No se pudo guardar tu perfil");
+      if (modo !== "personal") {
       const del = await (supabase as any).from("professional_references").delete().eq("user_id", userId);
       if (del.error) return toast.error("No se pudieron guardar tus referencias");
       if (f.refs.length > 0) {
@@ -345,9 +361,12 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         );
         if (ins.error) return toast.error("No se pudieron guardar tus referencias");
       }
+      }
+      setExiste(true);
       await unificarNombre(supabase, userId, f.name).catch(() => false);
       setSavedSnap(makeSnap(f));
-      toast.success("Perfil guardado");
+      avisarPerfilActualizado();
+      toast.success(modo === "personal" ? "Datos guardados" : "Perfil guardado");
     } catch {
       toast.error("No se pudo guardar tu perfil. Probá de nuevo.");
     } finally {
@@ -359,11 +378,13 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
 
   return (
     <div className="perfil-propio space-y-3">
+      {(verPersonal || reviews.count > 0) && (
       <div className="cj-tarjeta p-3.5">
         <div className="flex items-center gap-4">
+          {verPersonal ? (
           <label className="relative h-20 w-20 shrink-0 cursor-pointer">
             <span className="pr-campo grid h-20 w-20 place-items-center overflow-hidden rounded-full text-2xl font-semibold">
-              {avatar ? <img src={avatar} alt={name} className="h-full w-full object-cover" /> : (name[0] || "?").toUpperCase()}
+              <img src={avatar || AVATAR_PREDETERMINADO} alt={name} onError={(e) => { e.currentTarget.src = AVATAR_PREDETERMINADO; }} className="h-full w-full object-cover" />
             </span>
             <span className="pr-guardar absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full">
               <Camera className="h-4 w-4" />
@@ -379,9 +400,19 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
               }}
             />
           </label>
+          ) : null}
           <div className="min-w-0 flex-1">
-            <div className="cj-texto text-base font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
-            {reviews.count > 0 && (
+            {verPersonal ? (
+              <>
+                <div className="cj-texto text-base font-semibold">{uploading ? "Subiendo…" : avatar ? "Foto de perfil" : "Agregá tu foto"}</div>
+                {avatar ? (
+                  <button type="button" onClick={() => setAvatar("")} className="cj-rojo mt-1 text-sm font-semibold">
+                    Quitar foto
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            {verProf && reviews.count > 0 && (
               <div className="mt-1">
                 <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} />
               </div>
@@ -389,7 +420,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           </div>
         </div>
       </div>
+      )}
 
+      {verPersonal && (
       <label className="block">
         <Label>Nombre y apellido</Label>
         <span className="relative block">
@@ -397,7 +430,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputCls} />
         </span>
       </label>
+      )}
 
+      {verProf && (
       <label className="block">
         <Label>Zona</Label>
         <span className="relative block">
@@ -405,7 +440,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           <input value={zone} onChange={(e) => setZone(e.target.value)} maxLength={60} placeholder="Ej: Palermo, CABA" className={inputCls} />
         </span>
       </label>
+      )}
 
+      {verPersonal && (
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
@@ -413,7 +450,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={inputCls} />
         </span>
       </label>
+      )}
 
+      {verProf && (
+      <>
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
         <span className="relative block">
@@ -581,7 +621,11 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
       </div>
 
       <ReferencesEditor refs={refs} setRefs={setRefs} />
+      </>
+      )}
 
+      {verPersonal && (
+      <>
       <hr className="cj-linea" />
 
       <label className="block">
@@ -597,7 +641,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           />
         </span>
       </label>
+      </>
+      )}
 
+      {verProf && (
       <label className="block">
         <Label>Instagram</Label>
         <span className="relative block">
@@ -605,6 +652,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
           <input value={instagram} onChange={(e) => setInstagram(e.target.value.slice(0, 30))} maxLength={30} placeholder="tu_usuario" className={inputCls} />
         </span>
       </label>
+      )}
 
       <button
         type="button"
@@ -612,10 +660,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         disabled={saving || !dirty}
         className="pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-[0.99] disabled:opacity-40"
       >
-        {saving ? "Guardando…" : "Guardar perfil"}
+        {saving ? "Guardando…" : modo === "personal" ? "Guardar datos" : "Guardar perfil"}
       </button>
 
-      {workCropSrc && (
+      {verProf && workCropSrc && (
         <AvatarCropper
           shape="square"
           size={640}
@@ -629,7 +677,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange }: 
         />
       )}
 
-      {cropSrc && (
+      {verPersonal && cropSrc && (
         <AvatarCropper
           size={256}
           quality={0.6}

@@ -21,10 +21,9 @@ import {
 } from "lucide-react";
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
-import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
-import { useTienePerfilProfesional } from "@/lib/perfil-profesional";
+import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
@@ -155,13 +154,14 @@ function UserMenu() {
   const { user, profile, signOut } = useAuth();
   const userId = user?.id ?? null;
   const employeeId = (profile as { employee_id?: string | null } | null)?.employee_id ?? null;
-  const tienePerfilProf = useTienePerfilProfesional(userId);
   // Foto de perfil: la de la ficha de barbero vinculada a la cuenta y, si no hay, la del perfil
   // profesional. Sin ninguna, la imagen predeterminada. null = todavía averiguando.
   const [foto, setFoto] = React.useState<string | null>(null);
+  const [versionFoto, setVersionFoto] = React.useState(0);
+  React.useEffect(() => alActualizarPerfil(() => setVersionFoto((n) => n + 1)), []);
   React.useEffect(() => {
     let cancelled = false;
-    setFoto(null);
+    if (versionFoto === 0) setFoto(null);
     if (!userId) return;
     void (async () => {
       let url: string | null = null;
@@ -178,7 +178,7 @@ function UserMenu() {
     return () => {
       cancelled = true;
     };
-  }, [userId, employeeId]);
+  }, [userId, employeeId, versionFoto]);
   const avatar = (className: string) =>
     foto ? (
       <img
@@ -193,7 +193,6 @@ function UserMenu() {
     );
   const roleLabel = (profile?.role && ROLE_LABELS[profile.role]) || "Sin rol asignado";
   const negocio = useMiNegocio(userId);
-  const perfilPropio = usePerfilPropio();
   const [saliendo, setSaliendo] = React.useState(false);
 
   return (
@@ -232,20 +231,13 @@ function UserMenu() {
             <DropdownMenuSeparator className="my-2" />
           </>
         ) : null}
-        {perfilPropio && employeeId ? (
-          <DropdownMenuItem asChild className="h-11 cursor-pointer">
-            <Link to="/mi-perfil">
-              <UserRound className="h-4 w-4 mr-2" /> Mi perfil
-            </Link>
-          </DropdownMenuItem>
-        ) : !employeeId && tienePerfilProf !== null ? (
-          // Una cuenta con rol en el negocio (propietario, socio, encargado, recepcionista) puede tener además su perfil profesional.
-          <DropdownMenuItem asChild className="h-11 cursor-pointer">
-            <Link to="/mi-perfil">
-              <UserRound className="h-4 w-4 mr-2" /> {tienePerfilProf ? "Mi perfil profesional" : "Crear perfil profesional"}
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
+        {/* «Mi perfil» lo tiene toda cuenta, con cualquier rol: foto, nombre, datos personales y contraseña. El perfil
+            profesional es opcional y se crea desde ahí. */}
+        <DropdownMenuItem asChild className="h-11 cursor-pointer">
+          <Link to="/mi-perfil">
+            <UserRound className="h-4 w-4 mr-2" /> Mi perfil
+          </Link>
+        </DropdownMenuItem>
         <PushAvisosButton app="clippr" className="w-full" />
         <DropdownMenuSeparator className="my-2" />
         {negocio?.puede_irse ? (
