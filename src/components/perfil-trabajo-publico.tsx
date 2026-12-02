@@ -6,10 +6,10 @@ import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 export type PerfilTrabajo = { bio?: string | null; specialties?: string[] | null; photos?: string[] | null };
 
 /** Descripción, especialidades y portafolio en la página de reservas. Lo que no está cargado no ocupa lugar. */
-export function PerfilTrabajoPublico({ perfil, nombre, fondo, borde, texto }: { perfil: PerfilTrabajo; nombre: string; fondo: string; borde: string; texto: string }) {
+export function PerfilTrabajoPublico({ perfil, nombre, fondo, borde, texto, sinEspecialidades = false }: { perfil: PerfilTrabajo; nombre: string; fondo: string; borde: string; texto: string; /** Las especialidades se muestran aparte, dentro de la tarjeta del profesional. */ sinEspecialidades?: boolean }) {
   const [ampliada, setAmpliada] = React.useState<number | null>(null);
   const bio = perfil.bio?.trim() ?? "";
-  const especialidades = (perfil.specialties ?? []).filter((x) => x.trim());
+  const especialidades = sinEspecialidades ? [] : (perfil.specialties ?? []).filter((x) => x.trim());
   const fotos = (perfil.photos ?? []).filter(Boolean);
   if (!bio && especialidades.length === 0 && fotos.length === 0) return null;
   const letra: React.CSSProperties = { color: texto, WebkitTextFillColor: texto };

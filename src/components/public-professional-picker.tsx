@@ -297,6 +297,30 @@ export function PublicProfessionalPicker({
                   ))}
               </div>
             ) : null}
+            {(() => {
+              // Las especialidades ayudan a elegir con quién atenderse: van antes del botón (solo si están cargadas y el perfil está habilitado).
+              const especialidades = (open.perfil?.specialties ?? []).filter((x) => x.trim());
+              return especialidades.length > 0 ? (
+                <div className="mt-3 text-center">
+                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider" style={solid(fgMuted)}>Especialidades</span>
+                  <ul className="flex flex-wrap justify-center gap-1.5">
+                    {especialidades.map((e) => (
+                      <li
+                        key={e}
+                        className="rounded-full border px-3 py-1 text-xs font-semibold"
+                        style={{
+                          ...solid(fg),
+                          borderColor: `color-mix(in oklch, ${accent} 55%, transparent)`,
+                          background: light ? `color-mix(in oklch, ${accent} 10%, white)` : `color-mix(in oklch, ${accent} 18%, transparent)`,
+                        }}
+                      >
+                        {e}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            })()}
             {hasServices ? (
               <p className="mt-2 text-xs" style={solid(fgMuted)}>🕒 {open.duration} min</p>
             ) : null}
@@ -314,6 +338,7 @@ export function PublicProfessionalPicker({
             <PerfilTrabajoPublico
               key={`perfil-${open.id}`}
               perfil={open.perfil}
+              sinEspecialidades
               nombre={open.name}
               fondo={light ? "#ffffff" : "rgba(255,255,255,0.04)"}
               borde={light ? "rgba(17,24,39,0.12)" : "rgba(255,255,255,0.1)"}
