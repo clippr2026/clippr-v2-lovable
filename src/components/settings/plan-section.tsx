@@ -3,8 +3,7 @@ import { CalendarDays, CreditCard, FileText, MessageCircle, Receipt, RefreshCw, 
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { abrirClippi } from "@/lib/clippi-burbuja";
-import { cambiarBurbujaDesdeFuera } from "@/lib/clippi-burbuja";
+import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
 
 const DIAS_PRUEBA = 30;
 const FECHA = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", year: "numeric" });
@@ -29,6 +28,8 @@ export function PlanSection() {
   const { businessId } = useAuth();
   const navigate = useNavigate();
   const [creado, setCreado] = React.useState<Date | null>(null);
+  const [pidiendo, setPidiendo] = React.useState(false);
+  const [version, setVersion] = React.useState(0);
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -50,11 +51,6 @@ export function PlanSection() {
   const vence = creado ? new Date(creado.getTime() + DIAS_PRUEBA * 86_400_000) : null;
   const restantes = vence ? Math.max(0, Math.ceil((vence.getTime() - Date.now()) / 86_400_000)) : null;
   const avance = restantes === null ? 0 : ((DIAS_PRUEBA - restantes) / DIAS_PRUEBA) * 100;
-
-  const pedirReembolso = () => {
-    cambiarBurbujaDesdeFuera({ guardada: false });
-    abrirClippi();
-  };
 
   return (
     <div className="space-y-4">
@@ -91,9 +87,11 @@ export function PlanSection() {
       </div>
 
       <div className="cj-tarjeta divide-y divide-white/10 px-3 [html.modo-claro_&]:divide-[#eeedf5]">
-        <Fila icono={Undo2} titulo="Solicitar reembolso" onClick={pedirReembolso} />
+        <Fila icono={Undo2} titulo="Solicitar reembolso" onClick={() => setPidiendo(true)} />
         <Fila icono={FileText} titulo="Reembolsos y cancelaciones" onClick={() => void navigate({ to: "/reembolsos" })} />
       </div>
+
+      {businessId ? <MisSolicitudesReembolso negocio={businessId} version={version} /> : null}
 
       <div className="cj-tarjeta space-y-2 p-4">
         <div className="flex items-center gap-2">
@@ -106,8 +104,10 @@ export function PlanSection() {
       </div>
 
       <p className="cj-suave flex items-center gap-2 px-1 text-xs">
-        <MessageCircle className="h-4 w-4" /> Para pedir un reembolso, Clippi te toma los datos y, si hace falta, te pasa con una persona de soporte.
+        <MessageCircle className="h-4 w-4" /> Cada solicitud recibe una referencia para consultar su estado. Si necesitás ayuda, Clippi te pasa con una persona de soporte.
       </p>
+
+      {pidiendo && businessId ? <SolicitudReembolso negocio={businessId} onCerrar={() => setPidiendo(false)} onEnviada={() => setVersion((n) => n + 1)} /> : null}
     </div>
   );
 }

@@ -48,7 +48,7 @@ export const REEMBOLSOS: DocumentoLegal = {
     {
       titulo: "Solicitud de devolución",
       parrafos: [
-        "Podés pedir un reembolso desde Mi plan o a través de Clippi. Cada solicitud recibe una referencia para identificarla y consultar su estado.",
+        "Podés pedir un reembolso desde Mi plan (también te ayuda Clippi, que puede pasarte con una persona de soporte). Cada solicitud recibe una referencia para identificarla y consultar su estado en Mi plan.",
         "Nunca te vamos a pedir el número completo de tu tarjeta, contraseñas ni códigos de seguridad.",
       ],
     },

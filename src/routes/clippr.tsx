@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUp, Check, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ModeracionResenas, type ColaModeracion } from "@/components/resenas/moderacion-resenas";
+import { ESTADOS_REEMBOLSO, cambiarEstadoReembolso, reembolsosBandeja, textoMotivo, type EstadoReembolso, type ReembolsoBandeja } from "@/lib/reembolsos";
 import { bandeja, cerrarConsulta, esPedidoDeAsesor, mensajesDe, responder, textoCierre, type ConsultaBandeja, type ConsultaEstado, type ConsultaMensaje } from "@/lib/soporte";
 
 export const Route = createFileRoute("/clippr")({
@@ -75,19 +76,19 @@ const pedirDenuncias = async () => {
 };
 
 function Secciones() {
-  const [seccion, setSeccion] = React.useState<"consultas" | "denuncias">("consultas");
+  const [seccion, setSeccion] = React.useState<"consultas" | "denuncias" | "reembolsos">("consultas");
   const denuncias = useActualizado<ColaModeracion>(pedirDenuncias);
   const pendientes = denuncias.dato?.pendientes.length ?? 0;
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
-        {(["consultas", "denuncias"] as const).map((s) => (
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+        {(["consultas", "denuncias", "reembolsos"] as const).map((s) => (
           <button key={s} type="button" aria-pressed={seccion === s} onClick={() => setSeccion(s)} className={`h-10 rounded-full text-sm font-semibold ${seccion === s ? "bg-violet-600 text-white" : "text-white/60"}`}>
-            {s === "consultas" ? "Consultas" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
+            {s === "consultas" ? "Consultas" : s === "reembolsos" ? "Reembolsos" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
           </button>
         ))}
       </div>
-      {seccion === "consultas" ? <Consultas /> : <ModeracionResenas cola={denuncias.dato} error={denuncias.error} recargar={() => void denuncias.recargar()} />}
+      {seccion === "consultas" ? <Consultas /> : seccion === "reembolsos" ? <Reembolsos /> : <ModeracionResenas cola={denuncias.dato} error={denuncias.error} recargar={() => void denuncias.recargar()} />}
     </>
   );
 }
@@ -186,6 +187,42 @@ function Conversacion({ consulta, volver }: { consulta: ConsultaBandeja; volver:
       ) : (
         <p className="text-center text-sm text-white/50">{textoCierre(consulta.cerrada_por)}</p>
       )}
+    </section>
+  );
+}
+
+function Reembolsos() {
+  const { dato, error, recargar } = useActualizado<ReembolsoBandeja[]>(reembolsosBandeja);
+  const abiertas = dato?.filter((r) => r.estado === "recibida" || r.estado === "en_revision").length ?? 0;
+  return (
+    <section>
+      <h1 className="font-display text-2xl font-semibold text-white">Reembolsos</h1>
+      <p className="mt-1 text-sm text-white/60">{abiertas ? `${abiertas} sin resolver` : "No hay solicitudes sin resolver"}</p>
+      {error && <p className="mt-3 text-sm text-rose-300">No se pudieron cargar las solicitudes.</p>}
+      {dato?.length === 0 && <p className="mt-6 text-center text-sm text-white/60">Todavía no hay solicitudes.</p>}
+      <div className="mt-4 space-y-2">
+        {dato?.map((r) => (
+          <div key={r.referencia} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-semibold tracking-wide text-white">{r.referencia}</span>
+              <span className="text-xs text-white/50">{cuando(r.creado_en)}</span>
+            </div>
+            <div className="mt-0.5 text-sm text-white/80">{r.negocio || "Local sin nombre"} · {r.usuario ?? "—"}</div>
+            <div className="mt-0.5 text-sm font-semibold text-white/90">{textoMotivo(r.motivo)}</div>
+            {r.detalle ? <p className="mt-1 whitespace-pre-wrap text-sm text-white/65">{r.detalle}</p> : null}
+            <select
+              value={r.estado}
+              onChange={(e) => void cambiarEstadoReembolso(r.referencia, e.target.value as EstadoReembolso).then(() => recargar())}
+              aria-label="Estado"
+              className="mt-2 h-10 w-full rounded-full border border-white/10 bg-black/40 px-3 text-sm text-white"
+            >
+              {(Object.keys(ESTADOS_REEMBOLSO) as EstadoReembolso[]).map((e) => (
+                <option key={e} value={e}>{ESTADOS_REEMBOLSO[e]}</option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
