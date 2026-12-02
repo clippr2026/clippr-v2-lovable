@@ -1,14 +1,13 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
 import * as React from "react";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
-import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Info, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
+import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { fmtRating } from "@/lib/rating";
 import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { unificarNombre } from "@/lib/nombre-cuenta";
 import { AvatarCropper } from "@/components/settings/avatar-cropper";
-import { usePerfilEnReserva } from "@/hooks/use-perfil-en-reserva";
 
 const SUGGESTED = ["Corte", "Degradé", "Barba", "Color", "Alisado", "Diseños", "Niños"];
 const MAX_SPECIALTIES = 8;
@@ -136,6 +135,21 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
   );
 }
 
+// Botón para dejar una fecha vacía (en el celular el selector de fecha no trae «Borrar»).
+function BorrarFecha({ visible, onClick }: { visible: boolean; onClick: () => void }) {
+  if (!visible) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Borrar fecha"
+      className="cj-suave absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full"
+    >
+      <X className="h-4 w-4" />
+    </button>
+  );
+}
+
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
 export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false, alCambiarFoto }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: ApiFormulario) => void; simplificado?: boolean; alCambiarFoto?: (url: string) => void }) {
   // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
@@ -153,6 +167,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
   const [since, setSince] = React.useState("");
   const [nationality, setNationality] = React.useState("");
   const [birth, setBirth] = React.useState("");
+  // La página de reservas muestra solo la edad calculada, y solo si la persona lo elige.
+  const [mostrarEdad, setMostrarEdad] = React.useState(false);
   const [whatsapp, setWhatsapp] = React.useState("");
   const [specialties, setSpecialties] = React.useState<string[]>([]);
   const [adding, setAdding] = React.useState(false);
@@ -166,7 +182,6 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
   const [workCropSrc, setWorkCropSrc] = React.useState<string | null>(null);
   // Foto que se está reemplazando (null: se agrega una nueva).
   const reemplazar = React.useRef<string | null>(null);
-  const { activo: perfilEnReserva, habilitado: seMuestra } = usePerfilEnReserva();
   const [uploading, setUploading] = React.useState(false);
   const [savedSnap, setSavedSnap] = React.useState<string | null>(null);
   const [reviews, setReviews] = React.useState<{ count: number; avg: number | null }>({ count: 0, avg: null });
@@ -185,7 +200,11 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
           .select("full_name,avatar_url,zone,experience_since,specialties,bio,instagram,nationality,photos")
           .eq("user_id", userId)
           .maybeSingle(),
-        (supabase as any).from("professional_private").select("birth_date,whatsapp").eq("user_id", userId).maybeSingle(),
+        (async () => {
+          const conEdad = await (supabase as any).from("professional_private").select("birth_date,whatsapp,mostrar_edad").eq("user_id", userId).maybeSingle();
+          // Base todavía sin «mostrar_edad»: se lee lo demás igual.
+          return conEdad.error ? (supabase as any).from("professional_private").select("birth_date,whatsapp").eq("user_id", userId).maybeSingle() : conEdad;
+        })(),
         (supabase as any)
           .from("professional_references")
           .select("place_name,locality,from_date,to_date,instagram")
@@ -217,17 +236,18 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         setNationality(row.nationality ?? "");
         setPhotos(row.photos ?? []);
       }
-      const pv = priv.data as { birth_date?: string | null; whatsapp?: string | null } | null;
+      const pv = priv.data as { birth_date?: string | null; whatsapp?: string | null; mostrar_edad?: boolean | null } | null;
       setSavedSnap(
         makeSnap({
           name: row?.full_name ?? defaultName, avatar: row?.avatar_url ?? "", zone: row?.zone ?? "", since: row?.experience_since ?? "",
-          nationality: row?.nationality ?? "", birth: pv?.birth_date ?? "", whatsapp: pv?.whatsapp ?? "", specialties: row?.specialties ?? [],
+          nationality: row?.nationality ?? "", birth: pv?.birth_date ?? "", mostrarEdad: pv?.mostrar_edad === true, whatsapp: pv?.whatsapp ?? "", specialties: row?.specialties ?? [],
           bio: row?.bio ?? "", instagram: row?.instagram ?? "", photos: row?.photos ?? [], refs: loadedRefs,
         }),
       );
       const p = priv.data as { birth_date: string | null; whatsapp: string | null } | null;
       if (p) {
         setBirth(p.birth_date ?? "");
+        setMostrarEdad(pv?.mostrar_edad === true);
         setWhatsapp(p.whatsapp ?? "");
       }
       setLoading(false);
@@ -292,16 +312,16 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
 
   // Valores más recientes de los campos: las subidas de fotos guardan solas, y sin esto guardaban lo que había en
   // pantalla cuando empezó la subida (pisando lo que se escribió mientras tanto).
-  const latest = React.useRef({ name, avatar, zone, since, nationality, birth, whatsapp, specialties, bio, instagram, photos, refs });
-  latest.current = { name, avatar, zone, since, nationality, birth, whatsapp, specialties, bio, instagram, photos, refs };
+  const latest = React.useRef({ name, avatar, zone, since, nationality, birth, mostrarEdad, whatsapp, specialties, bio, instagram, photos, refs });
+  latest.current = { name, avatar, zone, since, nationality, birth, mostrarEdad, whatsapp, specialties, bio, instagram, photos, refs };
 
   const makeSnap = (f: typeof latest.current) =>
     JSON.stringify([
-      f.name.trim(), f.avatar, f.zone.trim(), f.since, f.nationality, f.birth, f.whatsapp.replace(/\D/g, ""), f.specialties, f.bio.trim(),
+      f.name.trim(), f.avatar, f.zone.trim(), f.since, f.nationality, f.birth, f.mostrarEdad, f.whatsapp.replace(/\D/g, ""), f.specialties, f.bio.trim(),
       f.instagram.trim().replace(/^@/, ""), f.photos,
       f.refs.map((r) => [r.place.trim(), r.locality.trim(), r.from, r.to, r.instagram.trim().replace(/^@/, "")]),
     ]);
-  const snap = makeSnap({ name, avatar, zone, since, nationality, birth, whatsapp, specialties, bio, instagram, photos, refs });
+  const snap = makeSnap({ name, avatar, zone, since, nationality, birth, mostrarEdad, whatsapp, specialties, bio, instagram, photos, refs });
   const dirty = savedSnap !== null && snap !== savedSnap;
 
   // Cambios sin guardar: avisa al salir de la pantalla, al recargar o al cerrar la pestaña.
@@ -347,10 +367,16 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
             : (supabase as any).from("professional_profiles").upsert({ user_id: userId, ...camposPersonales, ...camposProf }, { onConflict: "user_id" }),
         modo === "profesional"
           ? Promise.resolve({ error: null })
-          : (supabase as any).from("professional_private").upsert(
-              { user_id: userId, birth_date: f.birth || null, whatsapp: f.whatsapp.replace(/\D/g, "") || null },
-              { onConflict: "user_id" },
-            ),
+          : (async () => {
+              const fila = { user_id: userId, birth_date: f.birth || null, whatsapp: f.whatsapp.replace(/\D/g, "") || null };
+              const res = await (supabase as any)
+                .from("professional_private")
+                .upsert({ ...fila, mostrar_edad: !!f.birth && f.mostrarEdad }, { onConflict: "user_id" });
+              // Base todavía sin «mostrar_edad»: se guarda lo demás.
+              return res.error && String(res.error.message ?? "").includes("mostrar_edad")
+                ? (supabase as any).from("professional_private").upsert(fila, { onConflict: "user_id" })
+                : res;
+            })(),
       ]);
       if (a.error || b.error) return fallo("No se pudo guardar tu perfil");
       if (modo !== "personal") {
@@ -501,9 +527,22 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
           <Cake style={{ "--h": 350 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
-          <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={inputCls} />
+          <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirth(e.target.value)} className={inputCls + (birth ? " pr-12" : "")} />
+          <BorrarFecha visible={!!birth} onClick={() => setBirth("")} />
         </span>
       </label>
+      )}
+      {verPersonal && (
+        <label className={"flex cursor-pointer items-center gap-2.5 px-1 text-sm font-medium " + (birth ? "cj-texto" : "cj-suave opacity-60")}>
+          <input
+            type="checkbox"
+            checked={!!birth && mostrarEdad}
+            disabled={!birth}
+            onChange={(e) => setMostrarEdad(e.target.checked)}
+            className="h-5 w-5 shrink-0 accent-violet-500"
+          />
+          Mostrar mi edad en el perfil público
+        </label>
       )}
       {simplificado && verPersonal && campoNacionalidad}
 
@@ -514,8 +553,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <hr className="cj-linea" />
 
       <label className="block">
-        <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
-        {simplificado ? <p className="cj-suave mb-1.5 flex items-center gap-1.5 text-sm">Presentate ante tus clientes.<span title="Se muestra en tu perfil de la página de reservas cuando el negocio lo habilita." aria-label="Se muestra en tu perfil de la página de reservas cuando el negocio lo habilita." role="img"><Info className="h-4 w-4 cj-suave" /></span></p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
+        <Label extra={<span className="cj-suave text-xs font-medium">Opcional · {bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
+        <p className="cj-suave mb-1.5 text-sm">{simplificado ? "Presentate ante tus clientes." : "Se muestra en tu perfil y en la página de reservas."}</p>
         <textarea
           value={bio}
           // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
@@ -528,15 +567,16 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </label>
 
       <label className="block">
-        <Label>Trabajo en el rubro desde</Label>
+        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Trabajo en el rubro desde</Label>
         <span className="relative block">
           <Briefcase className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
-          <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className={inputCls} />
+          <input type="date" value={since} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSince(e.target.value)} className={inputCls + (since ? " pr-12" : "")} />
+          <BorrarFecha visible={!!since} onClick={() => setSince("")} />
         </span>
       </label>
 
       <div>
-        <Label icon={Tag} extra={<span className="cj-suave text-xs font-medium">{specialties.length}/{MAX_SPECIALTIES}</span>}>
+        <Label icon={Tag} extra={<span className="cj-suave text-xs font-medium">Opcional · {specialties.length}/{MAX_SPECIALTIES}</span>}>
           Especialidades
         </Label>
         <div className="flex flex-wrap gap-2">
@@ -607,10 +647,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </div>
 
       <div>
-        <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
+        <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">Opcional · {photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
-        {simplificado ? <p className="cj-suave mb-1.5 flex items-center gap-1.5 text-sm">Mostrá tus trabajos en la página de reservas.<span title="Se muestran cuando el negocio habilita el perfil en la página de reservas." aria-label="Se muestran cuando el negocio habilita el perfil en la página de reservas." role="img"><Info className="h-4 w-4 cj-suave" /></span></p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
+        <p className="cj-suave mb-1.5 text-sm">Mostrá tus trabajos en la página de reservas.</p>
         <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
             <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">

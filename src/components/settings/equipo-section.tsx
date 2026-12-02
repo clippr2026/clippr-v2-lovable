@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
   Scissors,
-  UserRound,
+  X,
   Check,
   Plus,
   Trash2,
@@ -281,6 +281,8 @@ type NewProForm = {
   avatarUrl: string;
   // Perfil público (página de reservas): fecha de nacimiento, nacionalidad y desde cuándo trabaja en el rubro.
   birthDate: string;
+  // La página de reservas muestra solo la edad calculada, y solo si se elige.
+  mostrarEdad: boolean;
   nationality: string;
   experienceSince: string;
   commissions: Record<string, CommissionConfig>;
@@ -334,6 +336,7 @@ const EMPTY_FORM: NewProForm = {
   commissionsEnabled: true,
   avatarUrl: "",
   birthDate: "",
+  mostrarEdad: false,
   nationality: "",
   experienceSince: "",
   commissions: {},
@@ -2103,6 +2106,7 @@ export function EquipoSection() {
                   full_name: name,
                   avatar_url: form.avatarUrl || null,
                   birth_date: form.birthDate || null,
+                  mostrar_edad: !!form.birthDate && form.mostrarEdad,
                   nationality: form.nationality.trim() || null,
                   experience_since: form.experienceSince || null,
                 }),
@@ -2329,6 +2333,7 @@ export function EquipoSection() {
           commission_enabled: form.commissionsEnabled,
           avatar_url: form.avatarUrl || null,
           birth_date: form.birthDate || null,
+          mostrar_edad: !!form.birthDate && form.mostrarEdad,
           nationality: form.nationality.trim() || null,
           experience_since: form.experienceSince || null,
           branch_id: form.branchId ?? activeBranchId ?? null,
@@ -2672,6 +2677,7 @@ export function EquipoSection() {
         fullName: emp.full_name ?? emp.name ?? "",
         avatarUrl: emp.avatar_url ?? "",
         birthDate: emp.birth_date ?? "",
+        mostrarEdad: false,
         nationality: emp.nationality ?? "",
         experienceSince: emp.experience_since ?? "",
         commissionPct: String(emp.commission_pct ?? ""),
@@ -2695,6 +2701,11 @@ export function EquipoSection() {
           ? { approvalEnabled: true, approvalMode: "auto" as const, canAddTurno: true, canCancelTurno: true, canEditSchedule: true, showWhatsapp: true }
           : {}),
       });
+      // «Mostrar edad» se lee aparte: si la base todavía no tiene la columna, la ficha abre igual.
+      void (async () => {
+        const { data: fila } = await (supabase as any).from("employees").select("mostrar_edad").eq("id", emp.id).maybeSingle();
+        if (fila?.mostrar_edad === true) setForm((f) => (f.birthDate ? { ...f, mostrarEdad: true } : f));
+      })();
       setDlgTab("perfil");
       // Pestaña "Acceso": precarga el registro vinculado si ya existe
       // (mismo mapeo que editAccessUser, vía loadAccessRecordIntoForm), o
@@ -3854,26 +3865,21 @@ export function EquipoSection() {
   })();
   const fotoEditado = perfilEditado?.avatar_url ?? null;
   const nombreEditado = perfilEditado?.full_name?.trim() ?? "";
-  const renderConfigProfesional = (sinMostrarPerfil = false) => (
-                  <section>
-                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración profesional</div>
-                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
-                    <Globe className="h-5 w-5 shrink-0 text-sky-300" />
-                    <div className="min-w-0 flex-1 text-base font-semibold leading-tight">Reservas en línea</div>
-                    <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
-                  </div>
-                  {!sinMostrarPerfil && (
-                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5">
-                    <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
-                      <div className="text-sm text-white/55">Visible en la página de reservas</div>
-                    </div>
-                    <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
-                  </div>
-                  )}
+  // Único interruptor al final del perfil: el profesional sigue en el equipo y en la agenda interna aunque esté apagado.
+  const filaReservasEnLinea = (
+    <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
+      <Globe className="h-5 w-5 shrink-0 text-sky-300" />
+      <div className="min-w-0 flex-1">
+        <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
+        <div className="text-sm text-white/55">Permití que los clientes reserven turnos con vos.</div>
+      </div>
+      <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
+    </div>
+  );
+  const renderConfigProfesional = () => (
+                  <section className="space-y-3">
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
-                  <div className="mt-2">
+                  <div>
                   <ApprovalModeCard
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
@@ -3904,6 +3910,7 @@ export function EquipoSection() {
                   />
                   </div>
                   )}
+                  {filaReservasEnLinea}
                   </section>
   );
 
@@ -4432,16 +4439,7 @@ export function EquipoSection() {
                     sinBotones
                     simplificado
                     alCambiarFoto={setFotoEncabezado}
-                    filaProfesional={
-                      <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
-                        <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
-                          <div className="text-sm text-white/55">Visible en la página de reservas</div>
-                        </div>
-                        <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
-                      </div>
-                    }
+                    filaProfesional={filaReservasEnLinea}
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
                     }}
@@ -4540,16 +4538,35 @@ export function EquipoSection() {
 
                     {/* Perfil público: lo ve el cliente al elegir profesional en la página de reservas. */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <Field label="Fecha de nacimiento" icon={Cake}>
+                      <div>
+                      <Field label="Fecha de nacimiento (opcional)" icon={Cake}>
+                        <div className="relative">
                         <input
                           type="date"
                           value={form.birthDate}
                           max={new Date().toISOString().slice(0, 10)}
                           onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                          className={inputCls + " w-full min-w-0 appearance-none"}
+                          className={inputCls + " w-full min-w-0 appearance-none" + (form.birthDate ? " pr-11" : "")}
                         />
+                        {form.birthDate ? (
+                          <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, birthDate: "", mostrarEdad: false })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
+                            <X className="h-4 w-4" />
+                          </button>
+                        ) : null}
+                        </div>
                       </Field>
-                      <Field label="Nacionalidad" icon={Flag}>
+                      <label className={"mt-2 flex cursor-pointer items-center gap-2.5 px-1 text-sm font-medium " + (form.birthDate ? "text-white/85" : "text-white/40")}>
+                        <input
+                          type="checkbox"
+                          checked={!!form.birthDate && form.mostrarEdad}
+                          disabled={!form.birthDate}
+                          onChange={(e) => setForm({ ...form, mostrarEdad: e.target.checked })}
+                          className="h-5 w-5 shrink-0 accent-violet-500"
+                        />
+                        Mostrar su edad en el perfil público
+                      </label>
+                      </div>
+                      <Field label="Nacionalidad (opcional)" icon={Flag}>
                         <select
                           value={form.nationality}
                           onChange={(e) => setForm({ ...form, nationality: e.target.value })}
@@ -4566,14 +4583,21 @@ export function EquipoSection() {
                           ))}
                         </select>
                       </Field>
-                      <Field label="Trabaja en el rubro desde" icon={Briefcase}>
+                      <Field label="Trabaja en el rubro desde (opcional)" icon={Briefcase}>
+                        <div className="relative">
                         <input
                           type="date"
                           value={form.experienceSince}
                           max={new Date().toISOString().slice(0, 10)}
                           onChange={(e) => setForm({ ...form, experienceSince: e.target.value })}
-                          className={inputCls + " w-full min-w-0 appearance-none"}
+                          className={inputCls + " w-full min-w-0 appearance-none" + (form.experienceSince ? " pr-11" : "")}
                         />
+                        {form.experienceSince ? (
+                          <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, experienceSince: "" })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
+                            <X className="h-4 w-4" />
+                          </button>
+                        ) : null}
+                        </div>
                       </Field>
                     </div>
 
@@ -4588,8 +4612,6 @@ export function EquipoSection() {
               {dlgTab === "horarios" && (
                 <div className="space-y-4">
                   <HorariosSemanales value={form.schedule} onChange={(schedule) => setForm((f) => ({ ...f, schedule }))} />
-                  {/* Reservas en línea y perfil visible: para el propietario viven acá, separados de la edición de su perfil. */}
-                  {esMiPerfilPropietario ? renderConfigProfesional(true) : null}
                 </div>
               )}
 

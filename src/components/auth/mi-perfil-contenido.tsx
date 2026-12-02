@@ -49,9 +49,12 @@ export function MiPerfilContenido({
       </section>
       <section className="cj-linea space-y-3 border-t pt-4">
         <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
-        {tieneProfesional ? filaProfesional : null}
         {tieneProfesional === null ? null : tieneProfesional ? (
-          <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarProfesional} />
+          <>
+            <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarProfesional} />
+            {/* Al final, después de Portafolio (p. ej. «Aceptar reservas en línea» en Equipo). */}
+            {filaProfesional}
+          </>
         ) : (
           <div className="cj-tarjeta space-y-3 p-4">
             <p className="cj-suave text-sm">
