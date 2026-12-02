@@ -3167,12 +3167,29 @@ export function EquipoSection() {
     return true;
   }
 
-  function startNewBarberFor(user: AccessUser) {
-    // Perfil nuevo: se abre el alta del barbero y, al guardarlo, se vincula solo.
+  // Abre el alta del profesional con lo que la persona ya cargó en su propio perfil (nombre, foto, nacionalidad y
+  // experiencia): el propietario solo completa servicios, horarios y comisiones.
+  async function abrirAltaDesde(user: AccessUser) {
     linkAfterCreateRef.current = user.id;
     openNew();
     const own = user.name && user.name !== ROLE_LABEL_BY_ID[user.role] ? user.name : "";
     if (own) setForm((f) => ({ ...f, fullName: own }));
+    if (!businessId || !user.auth_user_id) return;
+    const { data } = await (supabase as any).rpc("perfil_de_integrante", { p_business: businessId, p_auth_user: user.auth_user_id });
+    const perfil = data as { full_name?: string | null; avatar_url?: string | null; nationality?: string | null; experience_since?: string | null } | null;
+    if (!perfil) return;
+    setForm((f) => ({
+      ...f,
+      fullName: perfil.full_name?.trim() || f.fullName,
+      avatarUrl: perfil.avatar_url || f.avatarUrl,
+      nationality: perfil.nationality || f.nationality,
+      experienceSince: perfil.experience_since || f.experienceSince,
+    }));
+  }
+
+  function startNewBarberFor(user: AccessUser) {
+    // Perfil nuevo: se abre el alta del barbero y, al guardarlo, se vincula solo.
+    void abrirAltaDesde(user);
   }
 
   function answerAtiende(yes: boolean) {
@@ -3187,11 +3204,8 @@ export function EquipoSection() {
     if (!user) return;
     if (linkChoice === "new") {
       // Perfil nuevo: se abre el alta del barbero y, al guardarlo, se vincula solo.
-      linkAfterCreateRef.current = user.id;
       setLinkBarberFor(null);
-      openNew();
-      const own = user.name && user.name !== ROLE_LABEL_BY_ID[user.role] ? user.name : "";
-      if (own) setForm((f) => ({ ...f, fullName: own }));
+      void abrirAltaDesde(user);
       return;
     }
     const ok = await linkAccessToBarber(user, linkChoice);
