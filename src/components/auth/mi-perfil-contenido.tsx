@@ -16,6 +16,7 @@ export function MiPerfilContenido({
   registrarPersonal,
   registrarProfesional,
   alCambiarFoto,
+  filaProfesional,
 }: {
   userId: string;
   defaultName: string;
@@ -27,6 +28,8 @@ export function MiPerfilContenido({
   registrarProfesional?: (api: ApiFormulario) => void;
   /** Avisa la foto actual (también la que se está cambiando) a quien la muestra en su encabezado. */
   alCambiarFoto?: (url: string) => void;
+  /** Fila extra al comienzo del perfil profesional (por ejemplo, el interruptor de visibilidad en la página de reservas). */
+  filaProfesional?: React.ReactNode;
 }) {
   const [version, setVersion] = React.useState(0);
   const tieneProfesional = useTienePerfilProfesional(userId, version);
@@ -46,6 +49,7 @@ export function MiPerfilContenido({
       </section>
       <section className="cj-linea space-y-3 border-t pt-4">
         <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
+        {tieneProfesional ? filaProfesional : null}
         {tieneProfesional === null ? null : tieneProfesional ? (
           <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarProfesional} />
         ) : (

@@ -3854,7 +3854,7 @@ export function EquipoSection() {
   })();
   const fotoEditado = perfilEditado?.avatar_url ?? null;
   const nombreEditado = perfilEditado?.full_name?.trim() ?? "";
-  const renderConfigProfesional = () => (
+  const renderConfigProfesional = (sinMostrarPerfil = false) => (
                   <section>
                   <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración profesional</div>
                   <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
@@ -3862,6 +3862,7 @@ export function EquipoSection() {
                     <div className="min-w-0 flex-1 text-base font-semibold leading-tight">Reservas en línea</div>
                     <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
                   </div>
+                  {!sinMostrarPerfil && (
                   <div className="flex items-center gap-3 border-t border-white/10 py-2.5">
                     <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
                     <div className="min-w-0 flex-1">
@@ -3870,6 +3871,7 @@ export function EquipoSection() {
                     </div>
                     <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
                   </div>
+                  )}
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
                   <div className="mt-2">
                   <ApprovalModeCard
@@ -4430,6 +4432,16 @@ export function EquipoSection() {
                     sinBotones
                     simplificado
                     alCambiarFoto={setFotoEncabezado}
+                    filaProfesional={
+                      <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
+                        <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
+                          <div className="text-sm text-white/55">Visible en la página de reservas</div>
+                        </div>
+                        <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
+                      </div>
+                    }
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
                     }}
@@ -4577,7 +4589,7 @@ export function EquipoSection() {
                 <div className="space-y-4">
                   <HorariosSemanales value={form.schedule} onChange={(schedule) => setForm((f) => ({ ...f, schedule }))} />
                   {/* Reservas en línea y perfil visible: para el propietario viven acá, separados de la edición de su perfil. */}
-                  {esMiPerfilPropietario ? renderConfigProfesional() : null}
+                  {esMiPerfilPropietario ? renderConfigProfesional(true) : null}
                 </div>
               )}
 
