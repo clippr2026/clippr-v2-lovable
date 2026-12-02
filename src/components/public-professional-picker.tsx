@@ -3,6 +3,7 @@ import { ArrowRight, Briefcase, Star, UserRound, UsersRound } from "lucide-react
 import { cn } from "@/lib/utils";
 import { legibleAccent, publicButtonStyle } from "@/lib/public-button";
 import { PerfilTrabajoPublico, type PerfilTrabajo } from "@/components/perfil-trabajo-publico";
+import { ComentarioPublico } from "@/components/comentario-publico";
 
 export type ProfessionalPickerItem = {
   id: string;
@@ -350,7 +351,7 @@ export function PublicProfessionalPicker({
                         </span>
                         <span className="text-[11px] text-white/50">{reviewDate(r.review_date)}</span>
                       </div>
-                      {r.comment ? <p className="mt-2 break-words text-sm text-white/85">"{r.comment}"</p> : null}
+                      {r.comment ? <ComentarioPublico texto={r.comment} className="mt-2" /> : null}
                       <p className="mt-2 text-xs font-semibold">{r.client_name}</p>
                     </div>
                   ))}

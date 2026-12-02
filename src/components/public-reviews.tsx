@@ -1,3 +1,4 @@
+import { ComentarioPublico } from "@/components/comentario-publico";
 import * as React from "react";
 import { accentFill, publicButtonStyle } from "@/lib/public-button";
 import { textoCantidad, textoPromedio } from "@/lib/texto-resenas";
@@ -274,7 +275,7 @@ function ReviewCard({ r, className = "" }: { r: PublicReview; className?: string
         <StarRow value={r.rating} size={15} />
         <span className="text-[11px] text-white/50">{formatReviewDate(r.review_date)}</span>
       </div>
-      {r.comment ? <p className="mt-2 line-clamp-4 break-words text-sm text-white/85">"{r.comment}"</p> : null}
+      {r.comment ? <ComentarioPublico texto={r.comment} className="mt-2" /> : null}
       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold">{r.client_name}</span>
         {r.professional_name ? <span className="text-xs text-white/55">· para {r.professional_name}</span> : null}
