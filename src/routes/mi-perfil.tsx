@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
-import { CambiarContrasena } from "@/components/auth/cambiar-contrasena";
 import { crearPerfilProfesional, useTienePerfilProfesional } from "@/lib/perfil-profesional";
 import { toast } from "sonner";
 
@@ -12,7 +11,7 @@ export const Route = createFileRoute("/mi-perfil")({
   component: MiPerfilPage,
 });
 
-// «Mi perfil»: lo tiene toda cuenta, con cualquier rol. Los datos personales (foto, nombre, datos y contraseña) son de cada
+// «Mi perfil»: lo tiene toda cuenta, con cualquier rol. Los datos personales (foto, nombre y datos) son de cada
 // persona; el perfil profesional (descripción, especialidades, portafolio) es opcional y no significa atender clientes.
 function MiPerfilPage() {
   const { loading, session, user, profile } = useAuth();
@@ -57,7 +56,6 @@ function MiPerfilPage() {
         {user ? (
           <div className="space-y-5">
             <ProfessionalProfileForm modo="personal" userId={user.id} defaultName={profile?.full_name ?? ""} />
-            <CambiarContrasena />
             <section className="space-y-3">
               <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
               {tieneProfesional === null ? null : tieneProfesional ? (

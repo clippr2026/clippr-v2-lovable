@@ -4,6 +4,7 @@ import { Lock, ShieldCheck, CheckCircle2, Loader2, History } from "lucide-react"
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { CambiarContrasena as CambiarContrasenaIngreso } from "@/components/auth/cambiar-contrasena";
 import { SectionCard, Field, inputCls, reportSaveStatus } from "@/components/settings/shared";
 import {
   hasCajaAuthorizationPassword,
@@ -294,9 +295,12 @@ export function SeguridadSection() {
       <div>
         <h2 className="text-xl font-display font-semibold">Seguridad</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Contraseñas de autorización para acciones sensibles de Caja.
+          Tu contraseña de ingreso y las contraseñas de autorización de Caja.
         </p>
       </div>
+
+      {/* La contraseña de ingreso se cambia desde acá, no desde «Mi perfil». */}
+      <CambiarContrasenaIngreso />
 
       {!isAdmin || !businessId ? (
         <SectionCard label="Autorizaciones de caja">
