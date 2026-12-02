@@ -11,7 +11,7 @@ import {
   type ScheduleMap,
   type SpecialDateMap,
 } from "@/lib/availability";
-import { getJornadaRecepcionMap, jornadaEmailKey } from "@/lib/jornada-recepcion";
+import { getJornadaHorarios, getJornadaRecepcionMap, horarioDeHoy, jornadaEmailKey } from "@/lib/jornada-recepcion";
 
 // Fichaje de jornada — kiosco QR/código por sucursal, entrada/salida desde
 // el panel del propio profesional, descuento por tardanza configurable.
@@ -279,6 +279,8 @@ export async function getTodayFichajeSummary(
   const recepcion = ((members ?? []) as { role?: string | null; job_title?: string | null }[]).filter(
     (x) => fichaConUsuario(x),
   );
+  // Quien tiene días y horarios cargados y hoy no trabaja no figura entre los pendientes.
+  const horariosJornada = await getJornadaHorarios(businessId).catch(() => ({}) as Awaited<ReturnType<typeof getJornadaHorarios>>);
   for (const m of recepcion as unknown as {
     auth_user_id: string | null;
     full_name: string | null;
@@ -288,6 +290,8 @@ export async function getTodayFichajeSummary(
   }[]) {
     if (!m.auth_user_id || ["deleted", "removed", "suspended"].includes(String(m.status ?? "").toLowerCase())) continue;
     if (jornadaMap[jornadaEmailKey(m.email)] !== true) continue;
+    const hoyJornada = horarioDeHoy(horariosJornada[jornadaEmailKey(m.email)]);
+    if (hoyJornada && !hoyJornada.trabaja) continue;
     if (m.branch_id && m.branch_id !== branchId) continue;
     activos.push({ id: m.auth_user_id, full_name: m.full_name || "Equipo" });
   }

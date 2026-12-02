@@ -45,6 +45,7 @@ import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/li
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { HorariosSemanales, tieneDiasValidos, type HorarioSemanal } from "@/components/settings/horarios-semanales";
 import { cn } from "@/lib/utils";
 import type {
   SpecialDateMap,
@@ -71,7 +72,7 @@ import {
   FloatingSaveButton,
   useUnsavedGuard,
 } from "@/components/settings/shared";
-import { getJornadaRecepcionMap, jornadaEmailKey, setJornadaRecepcion } from "@/lib/jornada-recepcion";
+import { getJornadaHorarios, setJornadaHorario, getJornadaRecepcionMap, jornadaEmailKey, setJornadaRecepcion } from "@/lib/jornada-recepcion";
 
 // ─────────── Equipo ───────────
 const PRO_TINTS = [
@@ -1177,6 +1178,9 @@ export function EquipoSection() {
   // por defecto (ver lib/jornada-recepcion). Se guarda por mail del acceso.
   const [jornadaRecepcion, setJornadaRecepcionForm] = useState(false);
   const [jornadaMap, setJornadaMap] = useState<Record<string, boolean>>({});
+  // Días y horarios de quien ficha con su usuario; se piden al encender «Fichaje obligatorio».
+  const [jornadaHorarios, setJornadaHorarios] = useState<Record<string, HorarioSemanal>>({});
+  const [jornadaHorario, setJornadaHorarioForm] = useState<HorarioSemanal>(() => JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)));
   const [editingAccessUserId, setEditingAccessUserId] = useState<string | null>(
     null,
   );
@@ -1352,6 +1356,7 @@ export function EquipoSection() {
   useEffect(() => {
     if (!businessId) return;
     getJornadaRecepcionMap(businessId).then(setJornadaMap).catch(() => {});
+    getJornadaHorarios(businessId).then((h) => setJornadaHorarios(h as Record<string, HorarioSemanal>)).catch(() => {});
   }, [businessId]);
 
   const loadTeamMembers = useCallback(async (): Promise<
@@ -2896,6 +2901,11 @@ export function EquipoSection() {
       toast.error("No se pudo determinar el negocio");
       return false;
     }
+    // Con el fichaje obligatorio hay que decir qué días y a qué hora trabaja.
+    if (jornadaRecepcion && fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && !tieneDiasValidos(jornadaHorario)) {
+      toast.error("Con el fichaje obligatorio cargá los días y horarios de trabajo (al menos un día, con inicio y fin).");
+      return false;
+    }
     const password = accessForm.password;
     if (!editingAccessUserId && password.length < 8) {
       toast.error("La contraseña debe tener al menos 8 caracteres");
@@ -2948,13 +2958,17 @@ export function EquipoSection() {
         : null;
       if (previousEmail && jornadaEmailKey(previousEmail) !== jornadaEmailKey(email)) {
         await setJornadaRecepcion(businessId, previousEmail, false);
+        await setJornadaHorario(businessId, previousEmail, null);
       }
       if (fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title })) {
         await setJornadaRecepcion(businessId, email, jornadaRecepcion);
+        await setJornadaHorario(businessId, email, jornadaRecepcion ? jornadaHorario : null);
       } else if (jornadaMap[jornadaEmailKey(email)]) {
         await setJornadaRecepcion(businessId, email, false);
+        await setJornadaHorario(businessId, email, null);
       }
       setJornadaMap(await getJornadaRecepcionMap(businessId));
+      setJornadaHorarios((await getJornadaHorarios(businessId)) as Record<string, HorarioSemanal>);
     } catch {
       toast.error("El acceso se guardó, pero no se pudo guardar la opción de jornada. Probá de nuevo.");
     }
@@ -3011,6 +3025,7 @@ export function EquipoSection() {
   function loadAccessRecordIntoForm(user: AccessUser) {
     setEditingAccessUserId(user.id);
     setJornadaRecepcionForm(jornadaMap[jornadaEmailKey(user.email)] === true);
+    setJornadaHorarioForm(jornadaHorarios[jornadaEmailKey(user.email)] ?? JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)));
     setAccessForm({
       name: user.name,
       password: "",
@@ -3619,6 +3634,12 @@ export function EquipoSection() {
                 <Toggle on={jornadaRecepcion} onChange={setJornadaRecepcionForm} />
               </div>
             )}
+            {fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && jornadaRecepcion ? (
+              <div className="border-t border-white/10 pt-3">
+                <p className="mb-2 px-1 text-sm text-white/60">Indicá los días y horarios en que debe fichar.</p>
+                <HorariosSemanales value={jornadaHorario} onChange={setJornadaHorarioForm} />
+              </div>
+            ) : null}
           </section>
 
           {accessForm.role !== "admin_general" && (
@@ -4197,12 +4218,32 @@ export function EquipoSection() {
                 pestaña; solo el contenido de abajo scrollea internamente. */}
             <div className="shrink-0 border-b border-white/5">
               <div className="flex items-center justify-between px-5 py-4">
-                <div className="min-w-0">
-                  <h3 className="truncate font-display text-lg font-semibold">
-                    {editingEmp ? form.fullName || "Editar persona" : "Nuevo profesional"}
-                  </h3>
-                  {!editingEmp && <div className="text-sm text-muted-foreground">Completá los datos y guardá una sola vez</div>}
-                </div>
+                {editingEmp ? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img
+                      src={form.avatarUrl || AVATAR_PREDETERMINADO}
+                      alt=""
+                      onError={(e) => {
+                        e.currentTarget.src = AVATAR_PREDETERMINADO;
+                      }}
+                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-violet-400/30"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate font-display text-lg font-semibold leading-tight">{form.fullName || "Editar integrante"}</h3>
+                      <div className="truncate text-sm text-white/60">
+                        {(() => {
+                          const acc = accessByEmployeeId.get(editingEmp.id);
+                          return acc ? (nombreAcceso(acc.role, acc.job_title) ?? ROLE_LABEL_BY_ID[acc.role]) : "Profesional";
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    <h3 className="truncate font-display text-lg font-semibold">Nuevo profesional</h3>
+                    <div className="text-sm text-muted-foreground">Completá los datos y guardá una sola vez</div>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
@@ -4231,12 +4272,13 @@ export function EquipoSection() {
                     onClick={() => setDlgTab(id)}
                     aria-label={label}
                     className={cn(
-                      "inline-flex h-11 items-center justify-center gap-2 rounded-full text-base font-semibold transition",
-                      dlgTab === id ? "shrink-0 bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-white" : "flex-1 bg-white/[0.06] px-3 text-white/65",
+                      // Las tres pestañas miden lo mismo y muestran siempre ícono y texto, esté o no elegida.
+                      "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-3 text-base font-semibold transition",
+                      dlgTab === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "bg-white/[0.06] text-white/65",
                     )}
                   >
                     <TabIcon className="h-5 w-5 shrink-0" />
-                    {dlgTab === id && label}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -4252,19 +4294,7 @@ export function EquipoSection() {
             <div ref={proModalScrollRef} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 space-y-4">
               {dlgTab === "perfil" && (
                 <div className="space-y-4">
-                  {perfilDeSuCuenta ? (
-                    <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-lg font-semibold ring-1 ring-white/10">
-                          {form.avatarUrl ? <img src={form.avatarUrl} alt="" className="h-full w-full object-cover" /> : (form.fullName[0] || "A").toUpperCase()}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate text-lg font-semibold">{form.fullName}</div>
-                          <div className="text-sm leading-snug text-muted-foreground">Sus datos y su foto los edita cada persona desde «Mi perfil».</div>
-                        </div>
-                      </div>
-                    </DlgSection>
-                  ) : (
+                  {perfilDeSuCuenta ? null : (
                     <DlgSection title="Datos del profesional" icon={UserPlus} tone="sky">
                     <div className="flex items-center gap-3">
                       <label className="group relative h-14 w-14 shrink-0 cursor-pointer rounded-full">
@@ -4392,27 +4422,23 @@ export function EquipoSection() {
                     </DlgSection>
                   )}
 
-                  <DlgSection title="Permisos" icon={ShieldCheck} tone="emerald">
-                  <div className="space-y-2">
-                  <PermissionToggleRow
-                    icon={Globe}
-                    tone="sky"
-                    title="Reservas en línea"
-                    on={form.isActive}
-                    onChange={(v) => setForm({ ...form, isActive: v })}
-                  />
-                  <PermissionToggleRow
-                    icon={UserRound}
-                    tone="sky"
-                    title="Mostrar Sobre mí y portafolio"
-                    description="En su perfil de la página de reservas: descripción, especialidades y fotos de trabajo."
-                    on={form.mostrarPerfil}
-                    onChange={(v) => setForm({ ...form, mostrarPerfil: v })}
-                  />
-
-                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? (
-                    <p className="px-1 text-sm leading-snug text-muted-foreground">Como propietario tiene todo permitido.</p>
-                  ) : (
+                  <section>
+                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración profesional</div>
+                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+                    <Globe className="h-5 w-5 shrink-0 text-sky-300" />
+                    <div className="min-w-0 flex-1 text-base font-semibold leading-tight">Reservas en línea</div>
+                    <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
+                  </div>
+                  <div className="flex items-center gap-3 border-t border-white/10 py-2.5">
+                    <UserRound className="h-5 w-5 shrink-0 text-fuchsia-300" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-base font-semibold leading-tight">Mostrar perfil profesional</div>
+                      <div className="text-sm text-white/55">Visible en la página de reservas</div>
+                    </div>
+                    <Toggle on={form.mostrarPerfil} onChange={(v) => setForm({ ...form, mostrarPerfil: v })} />
+                  </div>
+                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
+                  <div className="mt-2">
                   <ApprovalModeCard
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
@@ -4441,90 +4467,14 @@ export function EquipoSection() {
                       setForm({ ...form, showWhatsapp: v })
                     }
                   />
-                  )}
                   </div>
-                  </DlgSection>
+                  )}
+                  </section>
                 </div>
               )}
 
               {dlgTab === "horarios" && (
-                <div className="space-y-4">
-                  <DlgSection title="Días y horarios" icon={CalendarPlus} tone="emerald">
-                  {WEEKDAYS.map(([key, label]) => {
-                    const d = form.schedule[key];
-                    const hasBreak = Boolean(d.breakStart && d.breakEnd);
-                    return (
-                      <div
-                        key={key}
-                        className={cn(
-                          "rounded-2xl border border-white/10 bg-black/30 p-3.5",
-                          !d.enabled && "opacity-55",
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 text-lg font-semibold text-white">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25">
-                              <CalendarDays className="h-4.5 w-4.5 text-violet-200" />
-                            </span>
-                            {label}
-                          </div>
-                          <Toggle on={d.enabled} onChange={(v) => setDay(key, { enabled: v })} />
-                        </div>
-                        <div className="mt-3 grid grid-cols-2 gap-3">
-                          <input
-                            type="time"
-                            value={d.start}
-                            disabled={!d.enabled}
-                            onChange={(e) => setDay(key, { start: e.target.value })}
-                            className={timeCls}
-                          />
-                          <input
-                            type="time"
-                            value={d.end}
-                            disabled={!d.enabled}
-                            onChange={(e) => setDay(key, { end: e.target.value })}
-                            className={timeCls}
-                          />
-                        </div>
-                        {d.enabled && (
-                          <div className="mt-3.5 border-t border-white/10 pt-3.5">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-2.5 text-base text-white/75">
-                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/20 ring-1 ring-violet-300/25">
-                                  <Coffee className="h-4.5 w-4.5 text-violet-200" />
-                                </span>
-                                Descanso
-                              </div>
-                              <Toggle
-                                on={hasBreak}
-                                onChange={(v) =>
-                                  setDay(key, v ? { breakStart: "13:00", breakEnd: "14:00" } : { breakStart: undefined, breakEnd: undefined })
-                                }
-                              />
-                            </div>
-                            {hasBreak && (
-                              <div className="mt-3 grid grid-cols-2 gap-3">
-                                <input
-                                  type="time"
-                                  value={d.breakStart}
-                                  onChange={(e) => setDay(key, { breakStart: e.target.value })}
-                                  className={timeCls}
-                                />
-                                <input
-                                  type="time"
-                                  value={d.breakEnd}
-                                  onChange={(e) => setDay(key, { breakEnd: e.target.value })}
-                                  className={timeCls}
-                                />
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  </DlgSection>
-                </div>
+                <HorariosSemanales value={form.schedule} onChange={(schedule) => setForm((f) => ({ ...f, schedule }))} />
               )}
 
               {dlgTab === "acceso" && (
@@ -4602,15 +4552,21 @@ export function EquipoSection() {
               className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pt-3"
               style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
             >
-              {editingEmp?.user_id ? (
-                <button
-                  type="button"
-                  onClick={() => void unlinkProfessional(editingEmp)}
-                  className="inline-flex h-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/5 px-4 text-base font-bold text-white/85 transition active:scale-95"
-                >
-                  Desvincular
-                </button>
-              ) : null}
+              {(() => {
+                // El propietario no se desvincula; los demás integrantes con cuenta, sí (pierden el acceso al negocio al instante).
+                const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+                if (!acceso || acceso.id === principalAdminId || acceso.role === "admin_general") return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeleteUser(acceso)}
+                    disabled={saving}
+                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-2xl px-3 text-base font-semibold text-red-300 transition active:scale-95 disabled:opacity-50"
+                  >
+                    Desvincular del equipo
+                  </button>
+                );
+              })()}
               {editingEmp && !editingEmp.user_id ? (
                 <button
                   type="button"
@@ -4632,9 +4588,9 @@ export function EquipoSection() {
               <button
                 onClick={saveProfessional}
                 disabled={saving}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
               >
-                {saving ? "Guardando…" : "Guardar"}
+                {saving ? "Guardando…" : editingEmp ? "Guardar cambios" : "Guardar"}
               </button>
             </div>
           </div>

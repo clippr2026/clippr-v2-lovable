@@ -4,7 +4,7 @@ import { Loader2, LogIn, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fichaConUsuario } from "@/lib/puestos";
 import { useAuth } from "@/hooks/use-auth";
-import { getJornadaRecepcionMap, jornadaEmailKey } from "@/lib/jornada-recepcion";
+import { getJornadaHorarios, getJornadaRecepcionMap, horarioDeHoy, jornadaEmailKey } from "@/lib/jornada-recepcion";
 
 type Session = { id: string; clock_in_at: string; clock_out_at: string | null };
 
@@ -22,6 +22,8 @@ export function JornadaRecepcionCard({ businessId, branchId }: { businessId: str
   const [enabled, setEnabled] = React.useState(false);
   const [current, setCurrent] = React.useState<Session | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Horario de hoy cargado al encender el fichaje obligatorio (null: sin horarios cargados).
+  const [hoy, setHoy] = React.useState<ReturnType<typeof horarioDeHoy>>(null);
 
   const isRecepcionista = fichaConUsuario({ role: profile?.role, job_title: jobTitle });
 
@@ -31,6 +33,7 @@ export function JornadaRecepcionCard({ businessId, branchId }: { businessId: str
     const on = map[email] === true;
     setEnabled(on);
     if (!on) return;
+    void getJornadaHorarios(businessId).then((h) => setHoy(horarioDeHoy(h[email]))).catch(() => {});
     const dayStart = new Date(`${new Date().toLocaleDateString("sv-SE")}T00:00:00`).toISOString();
     const { data } = await supabase
       .from("work_sessions" as any)
@@ -92,7 +95,13 @@ export function JornadaRecepcionCard({ businessId, branchId }: { businessId: str
         <div className="min-w-0">
           <div className="text-sm font-semibold text-foreground">Jornada de hoy</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            {open ? `Iniciada a las ${hora(current!.clock_in_at)}` : "Sin iniciar"}
+            {open
+              ? `Iniciada a las ${hora(current!.clock_in_at)}`
+              : hoy?.trabaja === false
+                ? "Hoy no tenés jornada programada"
+                : hoy?.trabaja
+                  ? `Sin iniciar · Horario de hoy ${hoy.start}–${hoy.end}`
+                  : "Sin iniciar"}
           </div>
         </div>
         <button
