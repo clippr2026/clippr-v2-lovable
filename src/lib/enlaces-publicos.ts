@@ -3,7 +3,7 @@
 /** Primer tramo de las pantallas de la app (con sesión). */
 export const RUTAS_APP = [
   "advisor", "advisorl", "agenda", "api", "appointments", "cash-register", "cash-register-liquidaciones-compacto", "clients", "clippr",
-  "dashboard", "fichaje-kiosco", "fichar", "inventory", "marketing", "mi-perfil", "professionals", "reports", "services", "settings", "unirme",
+  "dashboard", "fichaje-kiosco", "fichar", "inventory", "marketing", "mi-perfil", "privacidad", "professionals", "reembolsos", "reports", "services", "settings", "terminos", "unirme",
 ];
 /** Primer tramo de las pantallas para clientes y de ingreso. «auro-stylo» no está: es el enlace corto de ese local. */
 export const RUTAS_PUBLICAS = [

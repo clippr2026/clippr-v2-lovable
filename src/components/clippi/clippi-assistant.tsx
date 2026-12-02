@@ -4,7 +4,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ArrowUp, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
-import { alPedirClippi, dentroDePantalla, guardarBurbuja, pegarAlBorde, leerBurbuja, seArrastro, sobreBasurero, type Punto } from "@/lib/clippi-burbuja";
+import { alCambiarBurbuja, alPedirClippi, dentroDePantalla, guardarBurbuja, pegarAlBorde, leerBurbuja, seArrastro, sobreBasurero, type Punto } from "@/lib/clippi-burbuja";
 import { nombreDePila, saludar } from "@/lib/clippi-saludo";
 import { DERIVADO, chatVigente, consultaVisible, type ChatGuardado } from "@/lib/clippi-vigencia";
 // Solo los tipos: las preguntas y respuestas se descargan recién al abrir el chat.
@@ -111,6 +111,9 @@ export function ClippiAssistant() {
       }),
     [cambiarBurbuja],
   );
+
+  // Desde Configuración → Asistente Clippi: mostrar, ocultar o restablecer la posición.
+  React.useEffect(() => alCambiarBurbuja(cambiarBurbuja), [cambiarBurbuja]);
 
   // Punto rojo en la burbuja cuando el asesor respondió.
   const [sinLeer, setSinLeer] = React.useState(0);

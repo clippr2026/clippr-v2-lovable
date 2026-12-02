@@ -69,3 +69,14 @@ export function alPedirClippi(abrir: () => void) {
   window.addEventListener(ABRIR, abrir);
   return () => window.removeEventListener(ABRIR, abrir);
 }
+
+const CAMBIO = "clippr:burbuja-cambio";
+
+/** Desde Configuración: muestra, oculta o devuelve la burbuja a su lugar. */
+export const cambiarBurbujaDesdeFuera = (cambio: Partial<Burbuja>) => window.dispatchEvent(new CustomEvent(CAMBIO, { detail: cambio }));
+
+export function alCambiarBurbuja(aplicar: (cambio: Partial<Burbuja>) => void) {
+  const oyente = (e: Event) => aplicar((e as CustomEvent<Partial<Burbuja>>).detail ?? {});
+  window.addEventListener(CAMBIO, oyente);
+  return () => window.removeEventListener(CAMBIO, oyente);
+}

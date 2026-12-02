@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,7 +6,7 @@ import React from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
-import { abrirClippi, leerBurbuja } from "@/lib/clippi-burbuja";
+import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
 import {
   Check,
@@ -52,6 +52,7 @@ import {
   Percent,
   Banknote,
   Briefcase,
+  Undo2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -104,107 +105,68 @@ type SectionId =
   | "tardanza"
   | "cuenta"
   | "plan"
-  | "seguridad";
+  | "seguridad"
+  | "clippi"
+  | "terminos"
+  | "privacidad"
+  | "reembolsos";
 
 type NavItem = {
   id: SectionId;
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  tint: string;
-  glow: string;
+  /** Tono del ícono (0–360): cada opción tiene el suyo y se mantiene en modo claro y oscuro. */
+  hue: number;
+  /** Abre otra pantalla en vez de una sección (documentos legales). */
+  to?: "/terminos" | "/privacidad" | "/reembolsos";
+  /** Imagen en lugar del ícono (Clippi usa su avatar). */
+  imagen?: string;
+  /** Solo para quien usa a Clippi (dueño y administrador general). */
+  soloClippi?: boolean;
 };
+
+// Colores: tonos suaves y todos distintos. En oscuro brillan sobre fondo tenue; en claro van sobre un fondo pastel.
+export const TINTE = "text-[oklch(0.82_0.12_var(--h))]";
+export const BRILLO = "from-[oklch(0.82_0.12_var(--h)/0.22)] to-[oklch(0.7_0.12_var(--h)/0.05)]";
 
 const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "General",
     items: [
-      {
-        id: "branding",
-        label: "Página de reservas",
-        icon: Globe,
-        tint: "text-white",
-        glow: "from-[oklch(0.7_0.25_300/0.25)] to-[oklch(0.55_0.27_285/0.05)]",
-      },
-      {
-        id: "resenas",
-        label: "Reseñas y reputación",
-        icon: Star,
-        tint: "text-[oklch(0.85_0.17_85)]",
-        glow: "from-[oklch(0.85_0.17_85/0.25)] to-[oklch(0.75_0.18_70/0.05)]",
-      },
+      { id: "branding", label: "Página de reservas", icon: Globe, hue: 295 },
+      { id: "resenas", label: "Reseñas y reputación", icon: Star, hue: 88 },
     ],
   },
   {
     label: "Operaciones",
     items: [
-      {
-        id: "servicios",
-        label: "Servicios",
-        icon: Zap,
-        tint: "text-[oklch(0.85_0.18_160)]",
-        glow: "from-[oklch(0.85_0.18_160/0.25)] to-[oklch(0.7_0.2_170/0.05)]",
-      },
-      {
-        id: "catalogo",
-        label: "Catálogo",
-        icon: Store,
-        tint: "text-[oklch(0.82_0.14_75)]",
-        glow: "from-[oklch(0.82_0.14_75/0.25)] to-[oklch(0.78_0.17_55/0.05)]",
-      },
-      {
-        id: "equipo",
-        label: "Equipo",
-        icon: Users,
-        tint: "text-[oklch(0.82_0.16_200)]",
-        glow: "from-[oklch(0.82_0.16_200/0.25)] to-[oklch(0.7_0.2_220/0.05)]",
-      },
-      {
-        id: "bolsa",
-        label: "Bolsa de trabajo",
-        icon: Briefcase,
-        tint: "text-[oklch(0.8_0.16_300)]",
-        glow: "from-[oklch(0.8_0.16_300/0.25)] to-[oklch(0.68_0.2_290/0.05)]",
-      },
-      {
-        id: "senas",
-        label: "Reservas",
-        icon: Banknote,
-        tint: "text-[oklch(0.85_0.17_140)]",
-        glow: "from-[oklch(0.85_0.17_140/0.25)] to-[oklch(0.72_0.19_150/0.05)]",
-      },
+      { id: "servicios", label: "Servicios", icon: Zap, hue: 160 },
+      { id: "catalogo", label: "Catálogo", icon: Store, hue: 60 },
+      { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
+      { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
+      { id: "senas", label: "Reservas", icon: Banknote, hue: 128 },
+      { id: "tardanza", label: "Reglas de tardanza", icon: AlarmClock, hue: 32 },
     ],
   },
   {
     label: "Sistema",
     items: [
-      {
-        id: "sucursales" as const,
-        label: "Sucursales",
-        icon: Building2,
-        tint: "text-[oklch(0.8_0.14_240)]",
-        glow: "from-[oklch(0.8_0.14_240/0.25)] to-[oklch(0.68_0.18_255/0.05)]",
-      },
-      {
-        id: "tardanza" as const,
-        label: "Reglas de tardanza",
-        icon: AlarmClock,
-        tint: "text-[oklch(0.78_0.18_50)]",
-        glow: "from-[oklch(0.78_0.18_50/0.25)] to-[oklch(0.7_0.2_30/0.05)]",
-      },
-      {
-        id: "cuenta" as const,
-        label: "Cuenta",
-        icon: CreditCard,
-        tint: "text-[oklch(0.82_0.16_210)]",
-        glow: "from-[oklch(0.82_0.16_210/0.25)] to-[oklch(0.68_0.20_230/0.05)]",
-      },
-      {
-        id: "seguridad" as const,
-        label: "Seguridad",
-        icon: Lock,
-        tint: "text-[oklch(0.75_0.18_25)]",
-        glow: "from-[oklch(0.75_0.18_25/0.25)] to-[oklch(0.65_0.2_10/0.05)]",
-      },
+      { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
+      { id: "cuenta", label: "Cuenta", icon: CreditCard, hue: 180 },
+      { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
+    ],
+  },
+  // «Integraciones» (Mercado Pago) todavía no existe: no se muestra hasta que esté implementado.
+  {
+    label: "Soporte",
+    items: [{ id: "clippi", label: "Asistente Clippi", icon: Headphones, hue: 330, imagen: "/clippi-v4.webp", soloClippi: true }],
+  },
+  {
+    label: "Legal",
+    items: [
+      { id: "terminos", label: "Términos y condiciones", icon: FileText, hue: 255, to: "/terminos" },
+      { id: "privacidad", label: "Política de privacidad", icon: ShieldCheck, hue: 150, to: "/privacidad" },
+      { id: "reembolsos", label: "Reembolsos y cancelaciones", icon: Undo2, hue: 45, to: "/reembolsos" },
     ],
   },
 ];
@@ -276,10 +238,13 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile, user } = useAuth();
-  // Si la burbuja de Clippi está oculta, la opción se llama "Mostrar asistente Clippi" (la vuelve a mostrar y abre el chat).
-  const [clippiOculto, setClippiOculto] = useState(false);
-  useEffect(() => setClippiOculto(Boolean(user?.id) && leerBurbuja(user!.id).guardada), [user?.id]);
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
+  const gruposVisibles = useMemo(
+    () => groups.map((g) => ({ ...g, items: g.items.filter((it) => !it.soloClippi || usaClippi(profile?.role)) })).filter((g) => g.items.length > 0),
+    [profile?.role],
+  );
   const { section: sectionParam } = Route.useSearch();
   useEffect(() => {
     if (!sectionParam || !groups.some((g) => g.items.some((i) => i.id === sectionParam))) return;
@@ -395,39 +360,20 @@ function SettingsPage() {
                   visible, lado a lado con la sección — mobileDrilledIn no
                   se usa ahí. */}
               <aside className={cn("space-y-5", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
-                {usaClippi(profile?.role) && (
-                  // Abre el chat; no es una sección de Configuración.
-                  <button
-                    type="button"
-                    onClick={() => {
-                      abrirClippi();
-                      setClippiOculto(false);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-violet-400/40 bg-violet-500/10 px-2.5 py-2.5 text-left transition hover:bg-violet-500/20 active:scale-[0.99]"
-                  >
-                    <img src="/clippi-v4.webp" alt="" className="no-invert h-11 w-11 shrink-0 rounded-full border border-violet-400/70 bg-white object-cover shadow-[0_0_16px_-4px_rgba(139,92,246,0.9)]" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-foreground">{clippiOculto ? "Mostrar asistente Clippi" : "Clippi"}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {clippiOculto ? "Vuelve a aparecer abajo a la derecha" : "Hablá con tu asistente"}
-                      </span>
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
-                  </button>
-                )}
-                {groups.map((g) => (
+                {gruposVisibles.map((g) => (
                   <div key={g.label}>
                     <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70 px-3 mb-2">
                       {g.label}
                     </div>
                     <div className="ajuste-grupo space-y-1">
                       {g.items.map((it) => {
-                        const isActive = active === it.id;
+                        const isActive = active === it.id && !it.to;
                         const Icon = it.icon;
                         return (
                           <button
                             key={it.id}
-                            onClick={() => requestSectionChange(it.id)}
+                            style={{ "--h": it.hue } as React.CSSProperties}
+                            onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
                             className={cn(
                               "ajuste-item relative w-full flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-all group",
                               isActive
@@ -440,28 +386,29 @@ function SettingsPage() {
                               <>
                                 <span
                                   aria-hidden
-                                  className={cn("pointer-events-none absolute inset-0 hidden rounded-xl bg-gradient-to-r opacity-60 blur-md lg:block", it.glow)}
+                                  className={cn("pointer-events-none absolute inset-0 hidden rounded-xl bg-gradient-to-r opacity-60 blur-md lg:block", BRILLO)}
                                 />
                                 <span
                                   aria-hidden
-                                  className={cn("pointer-events-none absolute -left-1 bottom-2 top-2 hidden w-[3px] rounded-full bg-current shadow-[0_0_12px_currentColor] lg:block", it.tint)}
+                                  className={cn("pointer-events-none absolute -left-1 bottom-2 top-2 hidden w-[3px] rounded-full bg-current shadow-[0_0_12px_currentColor] lg:block", TINTE)}
                                 />
                               </>
                             ) : null}
                             <span
                               className={cn(
                                 "ajuste-icono h-8 w-8 rounded-lg grid place-items-center bg-gradient-to-br ring-1 transition-all shrink-0",
-                                it.glow,
+                                BRILLO,
                                 isActive
                                   ? "relative ring-current/40 shadow-[0_0_22px_-2px_currentColor]"
                                   : "relative ring-white/10 shadow-[0_0_12px_-6px_currentColor] group-hover:ring-white/20 group-hover:shadow-[0_0_16px_-4px_currentColor]",
-                                it.tint,
+                                TINTE,
                               )}
                             >
-                              <Icon
-                                className={cn("h-4 w-4", it.tint)}
-                                strokeWidth={2}
-                              />
+                              {it.imagen ? (
+                                <img src={it.imagen} alt="" className="no-invert h-7 w-7 rounded-full border border-violet-400/60 bg-white object-cover" />
+                              ) : (
+                                <Icon className={cn("h-4 w-4", TINTE)} strokeWidth={2} />
+                              )}
                             </span>
                             <span className={cn("relative flex-1 text-left", isActive && "font-semibold")}>
                               {it.label}
@@ -476,8 +423,8 @@ function SettingsPage() {
                     </div>
                   </div>
                 ))}
-                <div className="px-3 pt-3 text-[11px] text-muted-foreground/60">
-                  Clippr v1.0.0
+                <div className="px-3 pt-1 text-[11px] text-muted-foreground/60">
+                  Clippr v1.0.0 · {String(__APP_BUILD_ID__).slice(0, 7)}
                 </div>
               </aside>
 
@@ -541,6 +488,7 @@ function SettingsPage() {
                 {active === "cuenta" && <CuentaSection />}
                 {active === "plan" && <PlanSection />}
                 {active === "seguridad" && <SeguridadSection />}
+                {active === "clippi" && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>
             </div>

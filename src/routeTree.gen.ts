@@ -32,13 +32,16 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketingRouteImport } from './routes/marketing'
 import { Route as MiPerfilRouteImport } from './routes/mi-perfil'
 import { Route as OpinarRouteImport } from './routes/opinar'
+import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
+import { Route as ReembolsosRouteImport } from './routes/reembolsos'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
+import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as UnirmeRouteImport } from './routes/unirme'
 import { Route as NegocioProfesionalRouteImport } from './routes/$negocio_.$profesional'
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
@@ -170,9 +173,19 @@ const OpinarRoute = OpinarRouteImport.update({
   path: '/opinar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadRoute = PrivacidadRouteImport.update({
+  id: '/privacidad',
+  path: '/privacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfessionalsRoute = ProfessionalsRouteImport.update({
   id: '/professionals',
   path: '/professionals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReembolsosRoute = ReembolsosRouteImport.update({
+  id: '/reembolsos',
+  path: '/reembolsos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportsRoute = ReportsRouteImport.update({
@@ -203,6 +216,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SinAccesoRoute = SinAccesoRouteImport.update({
   id: '/sin-acceso',
   path: '/sin-acceso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerminosRoute = TerminosRouteImport.update({
+  id: '/terminos',
+  path: '/terminos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnirmeRoute = UnirmeRouteImport.update({
@@ -301,13 +319,16 @@ export interface FileRoutesByFullPath {
   '/marketing': typeof MarketingRoute
   '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
+  '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/terminos': typeof TerminosRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -347,13 +368,16 @@ export interface FileRoutesByTo {
   '/marketing': typeof MarketingRoute
   '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
+  '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/terminos': typeof TerminosRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -394,13 +418,16 @@ export interface FileRoutesById {
   '/marketing': typeof MarketingRoute
   '/mi-perfil': typeof MiPerfilRoute
   '/opinar': typeof OpinarRoute
+  '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/set-password': typeof SetPasswordRoute
   '/settings': typeof SettingsRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/terminos': typeof TerminosRoute
   '/unirme': typeof UnirmeRoute
   '/$negocio_/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
@@ -442,13 +469,16 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/mi-perfil'
     | '/opinar'
+    | '/privacidad'
     | '/professionals'
+    | '/reembolsos'
     | '/reports'
     | '/reset-password'
     | '/services'
     | '/set-password'
     | '/settings'
     | '/sin-acceso'
+    | '/terminos'
     | '/unirme'
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -488,13 +518,16 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/mi-perfil'
     | '/opinar'
+    | '/privacidad'
     | '/professionals'
+    | '/reembolsos'
     | '/reports'
     | '/reset-password'
     | '/services'
     | '/set-password'
     | '/settings'
     | '/sin-acceso'
+    | '/terminos'
     | '/unirme'
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -534,13 +567,16 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/mi-perfil'
     | '/opinar'
+    | '/privacidad'
     | '/professionals'
+    | '/reembolsos'
     | '/reports'
     | '/reset-password'
     | '/services'
     | '/set-password'
     | '/settings'
     | '/sin-acceso'
+    | '/terminos'
     | '/unirme'
     | '/$negocio_/$profesional'
     | '/api/cleanup-fichaje-selfies'
@@ -581,13 +617,16 @@ export interface RootRouteChildren {
   MarketingRoute: typeof MarketingRoute
   MiPerfilRoute: typeof MiPerfilRoute
   OpinarRoute: typeof OpinarRoute
+  PrivacidadRoute: typeof PrivacidadRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
+  ReembolsosRoute: typeof ReembolsosRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
   SetPasswordRoute: typeof SetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   SinAccesoRoute: typeof SinAccesoRoute
+  TerminosRoute: typeof TerminosRoute
   UnirmeRoute: typeof UnirmeRoute
   NegocioProfesionalRoute: typeof NegocioProfesionalRoute
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
@@ -767,11 +806,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpinarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidad': {
+      id: '/privacidad'
+      path: '/privacidad'
+      fullPath: '/privacidad'
+      preLoaderRoute: typeof PrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/professionals': {
       id: '/professionals'
       path: '/professionals'
       fullPath: '/professionals'
       preLoaderRoute: typeof ProfessionalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reembolsos': {
+      id: '/reembolsos'
+      path: '/reembolsos'
+      fullPath: '/reembolsos'
+      preLoaderRoute: typeof ReembolsosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -814,6 +867,13 @@ declare module '@tanstack/react-router' {
       path: '/sin-acceso'
       fullPath: '/sin-acceso'
       preLoaderRoute: typeof SinAccesoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terminos': {
+      id: '/terminos'
+      path: '/terminos'
+      fullPath: '/terminos'
+      preLoaderRoute: typeof TerminosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unirme': {
@@ -942,13 +1002,16 @@ const rootRouteChildren: RootRouteChildren = {
   MarketingRoute: MarketingRoute,
   MiPerfilRoute: MiPerfilRoute,
   OpinarRoute: OpinarRoute,
+  PrivacidadRoute: PrivacidadRoute,
   ProfessionalsRoute: ProfessionalsRoute,
+  ReembolsosRoute: ReembolsosRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
   SetPasswordRoute: SetPasswordRoute,
   SettingsRoute: SettingsRoute,
   SinAccesoRoute: SinAccesoRoute,
+  TerminosRoute: TerminosRoute,
   UnirmeRoute: UnirmeRoute,
   NegocioProfesionalRoute: NegocioProfesionalRoute,
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,

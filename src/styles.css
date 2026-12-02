@@ -735,23 +735,24 @@ html.modo-claro .senas-casillero > :nth-child(2) { color: #17172b; }
 html.modo-claro .senas-casillero[data-activo="true"] > :nth-child(2),
 html.modo-claro .senas-casillero[data-activo="true"] > :nth-child(3) { color: #0369a1; }
 
-/* Configuración: opciones agrupadas en tarjetas blancas, íconos violetas sobre lavanda y nombres oscuros. */
+/* Configuración: cada opción conserva su color (tono --h) en claro y oscuro; separadores sutiles entre opciones. */
+.ajuste-grupo > .ajuste-item + .ajuste-item { border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0; }
 html.modo-claro .ajuste-grupo {
-  border: 1px solid #e4e2ee;
   border-radius: 1rem;
   background: #ffffff;
-  padding: 0.25rem;
+  box-shadow: 0 1px 2px rgba(23, 23, 43, 0.06);
+  padding: 0.125rem 0.25rem;
 }
+html.modo-claro .ajuste-grupo > .ajuste-item + .ajuste-item { border-top-color: #eeedf5; }
 html.modo-claro .ajuste-item { color: #17172b; }
 html.modo-claro .ajuste-item:is(:hover, [class*="lg:bg-white"]) { background-color: #f3f2f8; }
 html.modo-claro .ajuste-icono {
-  background: #e6e3f1;
+  background: oklch(0.945 0.04 var(--h));
   background-image: none;
-  color: #491a89;
   box-shadow: none;
   --tw-ring-color: transparent;
 }
-html.modo-claro .ajuste-icono svg { color: #491a89; }
+html.modo-claro .ajuste-icono svg { color: oklch(0.5 0.14 var(--h)); }
 
 /* Avisos (toasts) con estilo Clippr en toda la app: tarjeta oscura con borde violeta y luz;
    el borde y el brillo cambian de color según el tipo (error, éxito, aviso). */
@@ -1397,23 +1398,24 @@ html.modo-claro .senas-casillero > :nth-child(2) { color: #17172b; }
 html.modo-claro .senas-casillero[data-activo="true"] > :nth-child(2),
 html.modo-claro .senas-casillero[data-activo="true"] > :nth-child(3) { color: #0369a1; }
 
-/* Configuración: opciones agrupadas en tarjetas blancas, íconos violetas sobre lavanda y nombres oscuros. */
+/* Configuración: cada opción conserva su color (tono --h) en claro y oscuro; separadores sutiles entre opciones. */
+.ajuste-grupo > .ajuste-item + .ajuste-item { border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0; }
 html.modo-claro .ajuste-grupo {
-  border: 1px solid #e4e2ee;
   border-radius: 1rem;
   background: #ffffff;
-  padding: 0.25rem;
+  box-shadow: 0 1px 2px rgba(23, 23, 43, 0.06);
+  padding: 0.125rem 0.25rem;
 }
+html.modo-claro .ajuste-grupo > .ajuste-item + .ajuste-item { border-top-color: #eeedf5; }
 html.modo-claro .ajuste-item { color: #17172b; }
 html.modo-claro .ajuste-item:is(:hover, [class*="lg:bg-white"]) { background-color: #f3f2f8; }
 html.modo-claro .ajuste-icono {
-  background: #e6e3f1;
+  background: oklch(0.945 0.04 var(--h));
   background-image: none;
-  color: #491a89;
   box-shadow: none;
   --tw-ring-color: transparent;
 }
-html.modo-claro .ajuste-icono svg { color: #491a89; }
+html.modo-claro .ajuste-icono svg { color: oklch(0.5 0.14 var(--h)); }
 
 /* Avisos (toasts): tarjeta blanca; el color queda en el ícono. */
 html.modo-claro [data-sonner-toaster] [data-sonner-toast],
