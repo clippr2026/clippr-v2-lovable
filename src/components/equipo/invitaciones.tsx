@@ -238,7 +238,7 @@ export function ListaInvitaciones({
   const [abierta, setAbierta] = React.useState(false);
   // El historial arranca cerrado y muestra las últimas; así no tapa lo que está en curso.
   const [verHistorial, setVerHistorial] = React.useState(false);
-  const [cantidadHistorial, setCantidadHistorial] = React.useState(5);
+  const [cantidadHistorial, setCantidadHistorial] = React.useState(3);
 
   const cargar = React.useCallback(async () => {
     const { data, error } = await rpc("team_invitations_list", { p_business: businessId });
@@ -337,7 +337,7 @@ export function ListaInvitaciones({
                 );
               })}
               {anteriores.length > cantidadHistorial ? (
-                <button type="button" onClick={() => setCantidadHistorial((n) => n + 10)} className="cj-violeta h-10 w-full text-sm font-semibold">
+                <button type="button" onClick={() => setCantidadHistorial((n) => n + 5)} className="cj-violeta h-10 w-full text-sm font-semibold">
                   Ver más
                 </button>
               ) : null}
