@@ -13,6 +13,7 @@ export function MiPerfilContenido({
   userId,
   defaultName,
   sinBotones = false,
+  simplificado = false,
   registrarPersonal,
   registrarProfesional,
 }: {
@@ -20,6 +21,8 @@ export function MiPerfilContenido({
   defaultName: string;
   /** Dentro de una ventana con su propio «Guardar cambios»: los formularios no llevan botón y guardan desde afuera. */
   sinBotones?: boolean;
+  /** Perfil del propietario en Equipo: sin WhatsApp, valoración, zona, referencias ni Instagram. */
+  simplificado?: boolean;
   registrarPersonal?: (api: Api) => void;
   registrarProfesional?: (api: Api) => void;
 }) {
@@ -37,12 +40,12 @@ export function MiPerfilContenido({
     <div className="space-y-4">
       <section className="space-y-3">
         <h2 className="cj-texto px-1 text-lg font-bold">Datos personales</h2>
-        <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} registrar={registrarPersonal} />
+        <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarPersonal} />
       </section>
       <section className="cj-linea space-y-3 border-t pt-4">
         <h2 className="cj-texto px-1 text-lg font-bold">Perfil profesional</h2>
         {tieneProfesional === null ? null : tieneProfesional ? (
-          <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} registrar={registrarProfesional} />
+          <ProfessionalProfileForm modo="profesional" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarProfesional} />
         ) : (
           <div className="cj-tarjeta space-y-3 p-4">
             <p className="cj-suave text-sm">

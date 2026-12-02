@@ -4396,6 +4396,7 @@ export function EquipoSection() {
                     userId={authUser.id}
                     defaultName={form.fullName}
                     sinBotones
+                    simplificado
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
                     }}

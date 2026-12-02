@@ -136,11 +136,13 @@ function ReferencesEditor({ refs, setRefs }: { refs: RefDraft[]; setRefs: React.
 }
 
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
-export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: { guardar: () => Promise<boolean>; sucio: boolean }) => void }) {
+export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: { guardar: () => Promise<boolean>; sucio: boolean }) => void; simplificado?: boolean }) {
   // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
   // portafolio y reseñas. Cada modo guarda solo lo suyo.
   const verPersonal = modo !== "profesional";
   const verProf = modo !== "personal";
+  // Perfil del propietario dentro de Equipo: sin WhatsApp, valoración, zona, referencias ni Instagram (los datos guardados no se tocan).
+  const verExtras = !simplificado;
   const [existe, setExiste] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -388,7 +390,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
 
   return (
     <div className="perfil-propio space-y-3">
-      {(verPersonal || reviews.count > 0) && (
+      {(verPersonal || (verExtras && reviews.count > 0)) && (
       <div className={verPersonal ? "cj-tarjeta p-3.5" : "cj-tarjeta px-3 py-1.5"}>
         <div className="flex items-center gap-4">
           {verPersonal ? (
@@ -422,7 +424,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
                 ) : null}
               </>
             ) : null}
-            {verProf && reviews.count > 0 && (
+            {verProf && verExtras && reviews.count > 0 && (
               <div className="mt-1">
                 <ComentariosProfesional cantidad={reviews.count} promedio={reviews.avg} />
               </div>
@@ -442,7 +444,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </label>
       )}
 
-      {verProf && (
+      {verProf && verExtras && (
       <label className="block">
         <Label>Zona</Label>
         <span className="relative block">
@@ -483,7 +485,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
 
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">{bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
-        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
+        {simplificado ? <p className="cj-suave mb-1.5 text-sm">Se muestra en tu perfil de la página de reservas, cuando el negocio lo habilita.</p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Esta descripción se mostrará en tu perfil laboral y en la página de reservas." : "Esta descripción se mostrará en tu perfil laboral. En la página de reservas aparece cuando el negocio lo habilita."}</p> : null}
         <textarea
           value={bio}
           // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
@@ -578,7 +580,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         <Label icon={ImageIcon} extra={<span className="cj-suave text-xs font-medium">{photos.length}/{MAX_PHOTOS}</span>}>
           Portafolio
         </Label>
-        {perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
+        {simplificado ? <p className="cj-suave mb-1.5 text-sm">Estas fotos se muestran en tu perfil de la página de reservas, cuando el negocio lo habilita.</p> : perfilEnReserva ? <p className="cj-suave mb-1.5 text-sm">{seMuestra ? "Estas fotos se mostrarán en tu perfil laboral y en la página de reservas." : "Estas fotos se mostrarán en tu perfil laboral. En la página de reservas aparecen cuando el negocio lo habilita."}</p> : null}
         <div className="grid grid-cols-3 gap-2">
           {photos.map((url) => (
             <div key={url} className="cj-linea relative aspect-square overflow-hidden rounded-xl border">
@@ -630,11 +632,11 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         </div>
       </div>
 
-      <ReferencesEditor refs={refs} setRefs={setRefs} />
+      {verExtras ? <ReferencesEditor refs={refs} setRefs={setRefs} /> : null}
       </>
       )}
 
-      {verPersonal && (
+      {verPersonal && verExtras && (
       <>
       <hr className="cj-linea" />
 
@@ -654,7 +656,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </>
       )}
 
-      {verProf && (
+      {verProf && verExtras && (
       <label className="block">
         <Label>Instagram</Label>
         <span className="relative block">
