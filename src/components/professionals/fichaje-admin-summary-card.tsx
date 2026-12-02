@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSinFichaje } from "@/hooks/use-sin-fichaje";
 import { createPortal } from "react-dom";
 import { ScanLine, History, X } from "lucide-react";
 import { getTodaySessionForEmployee, type WorkSession } from "@/lib/fichaje";
@@ -36,6 +37,7 @@ export function FichajeAdminSummaryCard({
   const [loading, setLoading] = React.useState(true);
   const [historialOpen, setHistorialOpen] = React.useState(false);
   const [fichajeOpen, setFichajeOpen] = React.useState(false);
+  const sinFichaje = useSinFichaje(businessId, employeeId);
 
   const loadSession = React.useCallback(async () => {
     setLoading(true);
@@ -47,6 +49,8 @@ export function FichajeAdminSummaryCard({
   React.useEffect(() => {
     loadSession();
   }, [loadSession]);
+
+  if (sinFichaje) return null;
 
   return (
     <div className="glass rounded-2xl p-4 sm:p-5 ring-1 ring-white/5">

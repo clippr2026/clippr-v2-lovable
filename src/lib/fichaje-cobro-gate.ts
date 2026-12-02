@@ -9,7 +9,7 @@ function todayKey(date = new Date()) {
 // y la recepción cuando cobran en su nombre. En un local que USA el fichaje (alguien fichó en los últimos 14 días) se exige también
 // un día en que el local está cerrado o el profesional tiene el día libre. En un local que no usa el fichaje, solo se exige a quien
 // figura en el horario de hoy (como siempre), así no se frena a quien nunca ficha.
-// Tampoco se exige al administrador general ni al dueño cuando además atienden como barberos: no ficha su propia jornada.
+// Tampoco se exige al administrador general, al dueño ni a los socios cuando además atienden como barberos: no ficha su propia jornada.
 // Si una consulta falla, no se frena la venta por un dato que no se pudo confirmar.
 async function isAdminGeneralBarber(businessId: string, employeeId: string): Promise<boolean> {
   const { data: tm } = await supabase
@@ -17,7 +17,7 @@ async function isAdminGeneralBarber(businessId: string, employeeId: string): Pro
     .select("id")
     .eq("business_id", businessId)
     .eq("professional_id", employeeId)
-    .in("role", ["admin_general", "owner"])
+    .in("role", ["admin_general", "owner", "socio"])
     .limit(1)
     .maybeSingle();
   if (tm) return true;
@@ -26,7 +26,7 @@ async function isAdminGeneralBarber(businessId: string, employeeId: string): Pro
     .select("id")
     .eq("business_id", businessId)
     .eq("employee_id", employeeId)
-    .in("role", ["admin_general", "owner"])
+    .in("role", ["admin_general", "owner", "socio"])
     .limit(1)
     .maybeSingle();
   return Boolean(prof);

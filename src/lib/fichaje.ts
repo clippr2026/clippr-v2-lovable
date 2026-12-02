@@ -168,10 +168,13 @@ export type FichajeHoySummary = {
 // Fichas del dueño o del administrador general que además atienden como barberos: no fichan su jornada, así que no
 // figuran en el fichaje. Mismo criterio que el bloqueo de cobro (fichaje-cobro-gate): team_members y, para la propia
 // cuenta, profiles. Si una consulta falla no se excluye a nadie.
+// Propietario, administrador general y socio: no fichan su jornada (aunque atiendan clientes).
+export const ROLES_SIN_FICHAJE = ["admin_general", "owner", "socio"] as const;
+
 export async function getFichasDeAdministradores(businessId: string): Promise<Set<string>> {
   const [tm, prof] = await Promise.all([
-    supabase.from("team_members").select("professional_id").eq("business_id", businessId).in("role", ["admin_general", "owner"]),
-    supabase.from("profiles").select("employee_id").eq("business_id", businessId).in("role", ["admin_general", "owner"]),
+    supabase.from("team_members").select("professional_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
+    supabase.from("profiles").select("employee_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
   ]);
   const ids = new Set<string>();
   for (const r of (tm.data ?? []) as { professional_id: string | null }[]) if (r.professional_id) ids.add(r.professional_id);

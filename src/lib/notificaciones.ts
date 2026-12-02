@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { findAllPendingCierres } from "@/lib/caja-cierre";
 import { agruparDeudas } from "@/lib/deudas-clientes";
-import { getTodayFichajeSummary } from "@/lib/fichaje";
+import { getFichasDeAdministradores, getTodayFichajeSummary } from "@/lib/fichaje";
 import type { PermKey } from "@/hooks/use-auth";
 import { avisosDeResenas, type ResenaNueva } from "@/lib/aviso-resena";
 
@@ -405,7 +405,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
   if (!propio && (esDueno || puede("profesionales"))) {
     tareas.push(
       seguro(async () => {
-        const [{ data, error }, { data: emps }] = await Promise.all([
+        const [{ data, error }, { data: emps }, sinFichaje] = await Promise.all([
           porSucursal(
             (supabase.from("work_sessions" as any) as any)
               .select("id,employee_id,clock_in_at,clock_out_at,branch_id")
@@ -416,11 +416,12 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
             branchId,
           ),
           supabase.from("employees").select("id,full_name").eq("business_id", businessId),
+          getFichasDeAdministradores(businessId),
         ]);
         if (error) throw error;
         const nombre = new Map(((emps ?? []) as any[]).map((e) => [e.id, e.full_name as string]));
         const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-        return ((data ?? []) as any[]).flatMap((w) => {
+        return ((data ?? []) as any[]).filter((w) => !sinFichaje.has(w.employee_id)).flatMap((w) => {
           const quien = nombre.get(w.employee_id) || "Un profesional";
           const filas: Aviso[] = [
             { id: `act-ficha-in-${w.id}`, tipo: "fichaje", titulo: "Fichaje de entrada", detalle: `${quien} fichó a las ${hora(w.clock_in_at)}.`, fecha: w.clock_in_at, to: "/dashboard" },

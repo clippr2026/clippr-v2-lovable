@@ -1,4 +1,5 @@
 import * as React from "react";
+import { getFichasDeAdministradores } from "@/lib/fichaje";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,7 +42,7 @@ export function SalidasPendientesPanel({
 
   const load = React.useCallback(async () => {
     const win = dayWindowBA(date);
-    const [{ data: sessions }, { data: emps }, { data: members }, closing] = await Promise.all([
+    const [{ data: sessions }, { data: emps }, { data: members }, closing, sinFichaje] = await Promise.all([
       supabase
         .from("work_sessions" as any)
         .select("id,employee_id,clock_in_at")
@@ -55,6 +56,7 @@ export function SalidasPendientesPanel({
       // La recepcionista ficha con su usuario (no tiene ficha de empleado).
       supabase.from("team_members").select("auth_user_id,full_name").eq("business_id", businessId),
       fetchBusinessClosingTime(businessId, date),
+      getFichasDeAdministradores(businessId),
     ]);
     const names = new Map(((emps ?? []) as { id: string; full_name: string | null }[]).map((e) => [e.id, e.full_name ?? "Profesional"]));
     for (const m of (members ?? []) as { auth_user_id: string | null; full_name: string | null }[]) {
@@ -62,7 +64,7 @@ export function SalidasPendientesPanel({
     }
     const excluded = new Set(excludeKey ? excludeKey.split(",") : []);
     const list = ((sessions ?? []) as { id: string; employee_id: string; clock_in_at: string }[])
-      .filter((s) => !excluded.has(s.employee_id))
+      .filter((s) => !excluded.has(s.employee_id) && !sinFichaje.has(s.employee_id))
       .map((s) => ({ ...s, name: names.get(s.employee_id) ?? "Profesional" }));
     setDefaultOut(closing);
     setRows(list);

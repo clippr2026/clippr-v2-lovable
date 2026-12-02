@@ -545,7 +545,8 @@ function MobileBottomNavSkeleton() {
 export function useMobileNavItems() {
   const { permissions, profile, jobTitle, loading } = useAuth();
   const isOwner = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
-  const isProfessional = profile?.role === "profesional" || !!profile?.employee_id;
+  const atiendeClientes = !!profile?.employee_id;
+  const isProfessional = profile?.role === "profesional" || atiendeClientes;
 
   const order =
     profile?.role === "profesional"
@@ -562,7 +563,9 @@ export function useMobileNavItems() {
   const items: MobileNavEntry[] = order
     .map((key) => ALL_NAV.find((item) => item.permKey === key))
     .filter((item): item is (typeof ALL_NAV)[number] & { permKey: PermKey } => !!item)
-    .filter((item) => item.permKey === "profesionales" || isOwner || permissions[item.permKey] === true)
+    // Mi Panel solo aparece para quien atiende clientes (tiene su perfil profesional), sea cual sea su rol;
+    // el resto de los ítems sigue sus permisos.
+    .filter((item) => (item.permKey === "profesionales" ? atiendeClientes : isOwner || permissions[item.permKey] === true))
     .map((item) => {
       if (item.permKey === "profesionales" && isProfessional) {
         return { ...item, label: "Mi Panel", icon: ClipboardList };

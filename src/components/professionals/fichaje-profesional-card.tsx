@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSinFichaje } from "@/hooks/use-sin-fichaje";
 import { getOpenWorkSession, type WorkSession } from "@/lib/fichaje";
 import { FichajeFlowModal } from "@/components/professionals/fichaje-flow-modal";
 import { ScanLine } from "lucide-react";
@@ -35,6 +36,7 @@ export function FichajeProfesionalCard({
   const [openSession, setOpenSession] = React.useState<WorkSession | null>(null);
   const [loadingStatus, setLoadingStatus] = React.useState(true);
   const [modalOpen, setModalOpen] = React.useState(false);
+  const sinFichaje = useSinFichaje(businessId, employeeId);
 
   const loadStatus = React.useCallback(async () => {
     if (!employeeId) {
@@ -51,7 +53,7 @@ export function FichajeProfesionalCard({
     loadStatus();
   }, [loadStatus]);
 
-  if (!employeeId) return null;
+  if (!employeeId || sinFichaje) return null;
 
   return (
     <div className={compact ? "" : "glass rounded-2xl p-4 sm:p-5 ring-1 ring-white/5"}>
