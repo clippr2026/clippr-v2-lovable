@@ -61,7 +61,7 @@ export const PROGRAMA_INICIAL: Programa = {
   servicios: [],
   modalidad: "nuevos",
   correo: "cada_sello",
-  diseno: { color: "#7c3aed", fondo: "oscuro", logo: true },
+  diseno: { color: "#a78bfa", fondo: "oscuro", logo: true },
   activado_at: null,
 };
 
