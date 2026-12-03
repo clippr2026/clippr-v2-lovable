@@ -147,7 +147,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
       { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
       { id: "senas", label: "Reservas", icon: Banknote, hue: 128 },
-      { id: "tardanza", label: "Reglas de tardanza", icon: AlarmClock, hue: 32 },
+      { id: "tardanza", label: "Tardanzas", icon: AlarmClock, hue: 32 },
     ],
   },
   {

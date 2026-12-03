@@ -160,7 +160,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("fichar-corregir", "Corregir un fichaje", "me olvide de fichar|editar la hora de entrada|marcar ausente|el barbero no marco la salida|justificar llegada tarde",
     "Al validar el personal en el cierre de caja se puede editar la hora, cargar la salida, marcar ausente o ajustar la penalización, con un motivo.", caja("resumen")),
   n("puntualidad-historial", "Historial de puntualidad", "ver llegadas tarde del mes|quien corrigio una tardanza|llegadas registradas de un barbero",
-    "Las llegadas se ven en Caja → Liquidaciones dentro de cada profesional, y los ajustes manuales en Configuración → Reglas de tardanza.", config("tardanza", "Ir a Reglas de tardanza")),
+    "Las llegadas se ven en Caja → Liquidaciones dentro de cada profesional, y los ajustes manuales en Configuración → Tardanzas.", config("tardanza", "Ir a Tardanzas")),
 
   // ───── Mi Panel ─────
   n("panel-bloqueado", "Dice que Mi Panel es solo para barberos", "no puedo entrar a mi panel|acceso profesional sin profesional asociado|mi panel esta vacio",

@@ -136,7 +136,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("asistencia", "Ver quién fichó", ["quien llego hoy", "ver asistencia del equipo", "quien falta fichar", "donde esta el qr de fichaje", "como saco el qr", "mostrar qr"],
     "En Inicio, «Fichaje de hoy» muestra quién fichó; «Ver asistencia» da el detalle y «Mostrar QR» el código para fichar.", inicio),
   t("tardanza", "Reglas de tardanza", ["descontar por llegar tarde", "configurar puntualidad", "multa por tardanza", "llego tarde un barbero"],
-    "En Configuración → Reglas de tardanza definís desde qué minuto aplica y si descuenta puntos de comisión o un monto fijo. Sin reglas, no se descuenta nada.", config("tardanza", "Ir a Reglas de tardanza")),
+    "En Configuración → Tardanzas definís desde qué minuto aplica y si descuenta puntos de comisión o un monto fijo. Sin reglas, no se descuenta nada.", config("tardanza", "Ir a Tardanzas")),
   t("mi-panel", "Mi Panel", ["donde veo mis turnos", "mi agenda de barbero", "mis comisiones", "cuanto gane yo", "mis movimientos"],
     "En Mi Panel cada barbero ve su agenda, ficha su jornada y consulta sus movimientos.", panel),
   t("enviar-caja", "Enviar una venta a caja", ["como mando el cobro a recepcion", "enviar a caja", "soy barbero y termine un servicio"],
