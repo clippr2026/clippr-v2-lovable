@@ -18099,11 +18099,12 @@ export function NuevaVentaTab({
                     </button>
                     {received === "" ? null : pagoPendiente ? (
                       <span className="whitespace-nowrap text-base font-semibold text-blue-200">
-                        Restante ${Math.round(subtotalAfterDiscount - receivedAmount).toLocaleString("es-AR")}
+                        Restante ${Math.round(saldoPorCobrar).toLocaleString("es-AR")}
                       </span>
-                    ) : receivedAmount > finalTotal - depositApplied + 0.01 ? (
+                    ) : receivedAmount > finalTotal + 0.01 ? (
+                      // receivedAmount ya incluye la seña: lo que sobra es sobre el total, no sobre el saldo.
                       <span className="whitespace-nowrap text-base font-semibold text-emerald-300">
-                        {method !== "cash" ? "Propina" : "Sobra"} ${Math.round(receivedAmount - (finalTotal - depositApplied)).toLocaleString("es-AR")}
+                        {method !== "cash" ? "Propina" : "Sobra"} ${Math.round(receivedAmount - finalTotal).toLocaleString("es-AR")}
                       </span>
                     ) : (
                       <span className="whitespace-nowrap text-base font-semibold text-emerald-300">Pago completo ✓</span>
