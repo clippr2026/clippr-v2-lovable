@@ -22,6 +22,7 @@ import {
   Banknote,
   UserMinus,
   type LucideIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import {
@@ -54,6 +55,7 @@ const ICONO: Record<TipoAviso, LucideIcon> = {
   reprogramacion: CalendarClock,
   horario: AlarmClock,
   desvinculacion: UserMinus,
+  rol: ShieldCheck,
   resena: Star,
   deuda: Clock,
 };

@@ -2981,6 +2981,19 @@ export function EquipoSection() {
       toast.error("Con el fichaje obligatorio cargá los días y horarios de trabajo (al menos un día, con inicio y fin).");
       return false;
     }
+    // Cambio de rol: se confirma antes de aplicarlo (la persona recibe un aviso).
+    const antes = editingAccessUserId ? accessUsers.find((u) => u.id === editingAccessUserId) : undefined;
+    if (antes && (antes.role !== accessForm.role || (antes.job_title ?? null) !== (accessForm.job_title ?? null))) {
+      const de = nombreAcceso(antes.role, antes.job_title ?? null) ?? ROLE_LABEL_BY_ID[antes.role];
+      const a = nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role];
+      if (
+        !window.confirm(
+          `¿Cambiar el rol de ${antes.name || "esta persona"} de ${de} a ${a}?\n\nSe aplican los permisos que revisaste y se le avisa. Su perfil profesional, reseñas, horarios e historial no cambian.`,
+        )
+      ) {
+        return false;
+      }
+    }
     const password = accessForm.password;
     if (!editingAccessUserId && password.length < 8) {
       toast.error("La contraseña debe tener al menos 8 caracteres");
@@ -3619,14 +3632,37 @@ export function EquipoSection() {
       // (los edita desde su cuenta): acá el correo es solo informativo.
       const rotulo = "mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55";
       const fila = "flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0";
+      // Roles que puede asignar quien edita: el Propietario nunca; Socio solo el propietario; nadie se cambia a sí mismo.
+      const esSocioActual = perfilAuth?.role === "socio";
+      const esUnoMismo = !!personaEditada?.auth_user_id && personaEditada.auth_user_id === authUser?.id;
+      // Profesional: solo si ya tiene perfil profesional y ficha en el negocio (no se crea al cambiar el rol).
+      const puedeSerProfesional = !!accessForm.employee_id && !!personaEditada?.auth_user_id && conPerfil.has(personaEditada.auth_user_id);
       const opcionesRol = [
-        { id: "socio", nombre: "Socio", rol: "socio", puesto: null },
+        ...(esPropietarioActual ? [{ id: "socio", nombre: "Socio", rol: "socio", puesto: null }] : []),
         { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado" },
         { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista" },
+        ...(puedeSerProfesional || accessForm.role === "profesional" ? [{ id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional" }] : []),
       ] as const;
-      const rolActualId = accessForm.role === "socio" ? "socio" : puestoDe({ role: accessForm.role, job_title: accessForm.job_title }) === "encargado" ? "encargado" : "recepcionista";
+      const rolActualId =
+        accessForm.role === "socio"
+          ? "socio"
+          : accessForm.role === "profesional"
+            ? "profesional"
+            : puestoDe({ role: accessForm.role, job_title: accessForm.job_title }) === "encargado"
+              ? "encargado"
+              : "recepcionista";
       const claveRol: RolePermissionId = accessForm.role === "admin_local" && accessForm.job_title === "recepcionista" ? "recepcionista" : accessForm.role;
-      const rolEditable = accessForm.role === "socio" || accessForm.role === "admin_local" || accessForm.role === "recepcionista";
+      const motivoSinCambio = esUnoMismo
+        ? "No podés cambiar tu propio rol ni tus permisos."
+        : accessForm.role === "admin_general"
+          ? "El rol Propietario está protegido."
+          : personaEditada?.role === "socio" && !esPropietarioActual
+            ? "Solo el propietario puede modificar a un socio."
+            : !esPropietarioActual && !esSocioActual
+              ? "Solo el propietario o un socio pueden cambiar el rol."
+              : null;
+      const rolEditable = motivoSinCambio === null;
+      const rolCambiado = !!personaEditada && (personaEditada.role !== accessForm.role || (personaEditada.job_title ?? null) !== (accessForm.job_title ?? null));
       const atiendeActivo = atiendeEditado ? (atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)) : false;
       const sinPerfilPropio = !!atiendeEditado && !atiendeActivo && !(atiendeEditado.auth_user_id && conPerfil.has(atiendeEditado.auth_user_id));
       const colorPermiso: Record<string, string> = { dashboard: "text-violet-300", agenda: "text-sky-300", caja_cobro: "text-emerald-300", clientes: "text-cyan-300", configuracion: "text-slate-300", asesor_ia: "text-fuchsia-300" };
@@ -3646,7 +3682,7 @@ export function EquipoSection() {
                 value={rolActualId}
                 onChange={(e) => {
                   const o = opcionesRol.find((x) => x.id === e.target.value)!;
-                  const clave: RolePermissionId = o.id === "recepcionista" ? "recepcionista" : o.rol;
+                  const clave: RolePermissionId = o.id === "recepcionista" ? "recepcionista" : (o.rol as RolePermissionId);
                   setAccessForm((f) => ({ ...f, role: o.rol as typeof f.role, job_title: o.puesto as typeof f.job_title }));
                   // Cada rol arranca con sus permisos habituales; no se guarda hasta tocar «Guardar cambios».
                   setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[clave] });
@@ -3665,6 +3701,17 @@ export function EquipoSection() {
                 {nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role]}
               </div>
             )}
+            {motivoSinCambio ? (
+              <p className="mt-1.5 flex items-center gap-1 px-1 text-sm text-white/55">
+                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {motivoSinCambio}
+              </p>
+            ) : rolCambiado ? (
+              <p className="mt-1.5 flex items-center gap-1 px-1 text-sm text-amber-200/90">
+                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> Se cargaron los permisos de este rol: revisalos antes de guardar.
+              </p>
+            ) : !puedeSerProfesional && accessForm.role !== "profesional" ? (
+              <p className="mt-1.5 px-1 text-xs text-white/45">Para pasarlo a Profesional necesita un perfil profesional y «Atiende clientes» activo.</p>
+            ) : null}
           </section>
 
           <section>
@@ -3723,8 +3770,9 @@ export function EquipoSection() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-white/55">Permisos</div>
                 <button
                   type="button"
+                  disabled={!rolEditable}
                   onClick={() => setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[claveRol] })}
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300"
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300 disabled:opacity-40"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Restablecer
                 </button>
@@ -3737,7 +3785,9 @@ export function EquipoSection() {
                   <div key={key} className={cn(fila, "min-h-[44px] py-2")}>
                     <Icono className={cn("h-5 w-5 shrink-0", colorPermiso[key] ?? "text-violet-300")} />
                     <span className="min-w-0 flex-1 text-base font-semibold">{item.label}</span>
-                    <Toggle on={Boolean(accessPermissionsForm[key])} onChange={() => toggleAccessFormPermission(key)} />
+                    <div className={rolEditable ? undefined : "pointer-events-none opacity-40"} aria-disabled={!rolEditable}>
+                      <Toggle on={Boolean(accessPermissionsForm[key])} onChange={() => toggleAccessFormPermission(key)} />
+                    </div>
                   </div>
                 );
               })}

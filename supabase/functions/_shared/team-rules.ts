@@ -31,18 +31,24 @@ export type Pedido = {
 export function motivoRechazo({ nivel, objetivo, rolNuevo, permisosNuevos, permisosPropios }: Pedido): string | null {
   if (nivel === "ninguno") return "No tenés permisos para administrar el equipo.";
   if (rolNuevo && !ROLES_ASIGNABLES.includes(rolNuevo)) return "Ese rol no existe.";
+  // El rol Propietario está protegido: no se asigna a nadie ni se le quita al propietario.
+  if (rolNuevo === "admin_general" && objetivo?.role !== "admin_general") return "El rol Propietario no se puede asignar.";
+  if (objetivo?.role === "admin_general" && rolNuevo && rolNuevo !== "admin_general") return "El rol del propietario no se puede cambiar.";
   if (nivel === "propietario") return null;
   if (objetivo && (objetivo.esDueno || objetivo.role === "admin_general")) return "Solo el propietario puede modificar al propietario.";
-  if (rolNuevo === "admin_general") return "Solo el propietario puede asignar ese rol.";
-  if (nivel === "socio") return null;
-  // Administrador: solo gestiona profesionales y no puede dar permisos que no tiene.
-  if (objetivo && objetivo.role !== "profesional") return "Solo el propietario o un socio pueden modificar a esa persona.";
-  if (objetivo?.esUnoMismo) return "No podés cambiar tu propio acceso.";
-  if (rolNuevo && rolNuevo !== "profesional") return "Solo el propietario o un socio pueden asignar ese rol.";
+  // Nadie (salvo el propietario) puede cambiar su propio rol ni sus permisos.
+  if (objetivo?.esUnoMismo) return "No podés cambiar tu propio rol ni tus permisos.";
+  if (objetivo?.role === "socio" || rolNuevo === "socio") return "Solo el propietario puede asignar o modificar el rol Socio.";
+  // Nadie da permisos que no tiene.
   const extra = Object.entries(permisosNuevos ?? {}).some(
     ([clave, valor]) => valor === true && clave !== "panel_profesionales" && permisosPropios?.[clave] !== true,
   );
-  return extra ? "No podés dar permisos que no tenés." : null;
+  if (extra) return "No podés dar permisos que no tenés.";
+  if (nivel === "socio") return null;
+  // Administrador: solo gestiona profesionales.
+  if (objetivo && objetivo.role !== "profesional") return "Solo el propietario o un socio pueden modificar a esa persona.";
+  if (rolNuevo && rolNuevo !== "profesional") return "Solo el propietario o un socio pueden asignar ese rol.";
+  return null;
 }
 
 /** La suscripción es exclusiva del propietario. */

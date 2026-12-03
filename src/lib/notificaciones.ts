@@ -32,6 +32,7 @@ export type TipoAviso =
   | "reprogramacion"
   | "horario"
   | "desvinculacion"
+  | "rol"
   | "resena"
   | "deuda";
 
@@ -90,6 +91,41 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
 
   // Un profesional tiene una sola lista con todo lo suyo, de lo más nuevo a lo más viejo.
   if (soloDe != null) tareas.push(cargarActividad(ctx));
+
+  // El negocio le cambió el rol: lo ve la propia persona.
+  tareas.push(
+    seguro(async () => {
+      const { data: sesion } = await supabase.auth.getSession();
+      const uid = sesion.session?.user?.id;
+      if (!uid) return [];
+      const { data, error } = await (supabase.from("team_member_audit" as any) as any)
+        .select("id,target_role,actor_name,created_at")
+        .eq("business_id", businessId)
+        .eq("action", "cambio_rol")
+        .eq("target_auth_user_id", uid)
+        .gte("created_at", desde(30))
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      const NOMBRE: Record<string, string> = {
+        socio: "Socio",
+        admin_local: "Encargado",
+        "admin_local:encargado": "Encargado",
+        "admin_local:recepcionista": "Recepcionista",
+        recepcionista: "Recepcionista",
+        profesional: "Profesional",
+      };
+      return ((data ?? []) as any[]).map((a) => ({
+        id: `rol-${a.id}`,
+        tipo: "rol" as const,
+        titulo: "Cambió tu rol en el negocio",
+        detalle: `Ahora sos ${NOMBRE[String(a.target_role)] ?? "parte del equipo"}${a.actor_name ? ` (lo cambió ${a.actor_name})` : ""}. Tus permisos se actualizaron.`,
+        fecha: a.created_at,
+        to: "/",
+        importante: true,
+      }));
+    }),
+  );
 
   // Alguien del equipo se desvinculó: lo ve quien administra.
   if (soloDe == null && (esDueno || puede("equipo"))) {

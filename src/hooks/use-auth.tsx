@@ -620,6 +620,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrate]);
 
+  // Rol y permisos con los que está funcionando la app (para notar un cambio hecho por el negocio).
+  const accesoRef = React.useRef<{ miembro: boolean; firma: string }>({ miembro: false, firma: "" });
+  accesoRef.current = {
+    miembro: teamPermissions !== null,
+    firma: JSON.stringify([profile?.role ?? null, jobTitle ?? null, teamPermissions]),
+  };
+
   // Si el negocio le quita el acceso (o se desvincula en otro dispositivo) mientras tiene la sesión abierta,
   // se vuelve a resolver su cuenta: pierde los permisos de ese negocio sin esperar a cerrar sesión.
   React.useEffect(() => {
@@ -627,9 +634,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const revisar = async () => {
       if (document.visibilityState !== "visible") return;
       const { data, error } = await (supabase as unknown as { rpc: (n: string) => PromiseLike<{ data: { tiene_negocio?: boolean } | null; error: unknown }> }).rpc("mi_cuenta_estado");
-      if (!error && data && data.tiene_negocio === false && sessionRef.current) await hydrate(sessionRef.current);
+      if (!error && data && data.tiene_negocio === false && sessionRef.current) {
+        await hydrate(sessionRef.current);
+        return;
+      }
+      // Rol o permisos cambiados por el negocio: se aplican sin cerrar sesión.
+      const uid = sessionRef.current?.user?.id;
+      if (!uid || !accesoRef.current.miembro) return;
+      const { data: fila } = await supabase
+        .from("team_members")
+        .select("role,job_title,status,permissions")
+        .eq("auth_user_id", uid)
+        .eq("business_id", businessId)
+        .maybeSingle();
+      if (!fila) return;
+      const firma = JSON.stringify([fila.role, puestoDe(fila as Parameters<typeof puestoDe>[0]) ?? null, mapTeamPermissions(fila.permissions)]);
+      if (firma !== accesoRef.current.firma && sessionRef.current) await hydrate(sessionRef.current);
     };
-    const reloj = window.setInterval(() => void revisar(), 45_000);
+    const reloj = window.setInterval(() => void revisar(), 30_000);
     document.addEventListener("visibilitychange", revisar);
     return () => {
       window.clearInterval(reloj);

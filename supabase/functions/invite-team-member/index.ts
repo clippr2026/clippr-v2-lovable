@@ -440,7 +440,7 @@ Deno.serve(async (req) => {
       // si cambia, saber qué identidad de Auth hay que desvincular.
       const { data: currentRow, error: currentErr } = await admin
         .from("team_members")
-        .select("email, auth_user_id, status, role")
+        .select("email, auth_user_id, status, role, job_title, full_name")
         .eq("id", memberId)
         .eq("business_id", businessId)
         .maybeSingle();
@@ -602,6 +602,25 @@ Deno.serve(async (req) => {
           return json({ error: "Este correo ya está asociado a otro acceso." }, 409);
         }
         return json({ error: error.message }, 400);
+      }
+      // Cambio de rol: queda en el historial del equipo y le aparece como aviso a la persona.
+      const puestoAntes = (currentRow as { job_title?: string | null }).job_title ?? null;
+      const puestoDespues = "job_title" in conPuesto ? (conPuesto as { job_title: string | null }).job_title : puestoAntes;
+      if (currentRow.role !== role || puestoAntes !== puestoDespues) {
+        const actorName = await resolveActorName(admin, callerId, callerEmail);
+        const { error: auditErr } = await admin.from("team_member_audit").insert({
+          business_id: businessId,
+          actor_id: callerId,
+          actor_email: callerEmail,
+          actor_name: actorName,
+          target_auth_user_id: (update.auth_user_id as string | null | undefined) ?? (currentRow.auth_user_id as string | null),
+          target_email: (update.email as string | undefined) ?? currentRow.email,
+          target_name: fullName ?? (currentRow as { full_name?: string | null }).full_name ?? null,
+          // Rol nuevo, con el puesto cuando lo tiene (p. ej. admin_local:recepcionista).
+          target_role: puestoDespues && role === "admin_local" ? `${role}:${puestoDespues}` : role,
+          action: "cambio_rol",
+        });
+        if (auditErr) console.log("[update] aviso de cambio de rol no guardado (no bloquea):", auditErr.message);
       }
       return json({ ok: true, password_applied: passwordApplied });
     }
