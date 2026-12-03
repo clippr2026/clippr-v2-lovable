@@ -17,4 +17,15 @@ describe("Condiciones de la seña según Reglas de reservas", () => {
     expect(mensajeAdicionalSena(DEFAULT_SENAS_MESSAGE)).toBe("");
     expect(mensajeAdicionalSena("¡Gracias!")).toBe("¡Gracias!");
   });
+  it("las condiciones copiadas en el mensaje se sacan y lo personalizado se conserva", () => {
+    const viejo = `${condicionesSena(2, 2)}\n\nTraé tu DNI.\n¡Te esperamos!`;
+    expect(mensajeAdicionalSena(viejo)).toBe("Traé tu DNI.\n¡Te esperamos!");
+    expect(mensajeAdicionalSena(condicionesSena(2, 2))).toBe("");
+    expect(mensajeAdicionalSena("Llegá 5 minutos antes.")).toBe("Llegá 5 minutos antes.");
+  });
+  it("retención según la política real y plazo cero", () => {
+    expect(condicionesSena(2, 2)).toContain("el negocio puede retener la seña");
+    expect(condicionesSena(0, 0)).toContain("hasta el horario del turno");
+    expect(condicionesSena(0, 0)).toContain("Si no asistís al turno");
+  });
 });

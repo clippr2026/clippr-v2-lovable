@@ -16,19 +16,37 @@ function plazo(horas: number): string {
  * al cliente nunca contradice lo que la página permite.
  */
 export function condicionesSena(minCancel: number, minReschedule: number): string {
+  const hasta = (h: number) => (Number.isFinite(h) && h > 0 ? `hasta ${plazo(h)} antes` : "hasta el horario del turno");
   const lineas = ["• La seña se descuenta del valor total del servicio."];
   if (minCancel === minReschedule) {
-    lineas.push(`• Podés cancelar o reprogramar tu turno hasta ${plazo(minCancel)} antes sin perder la seña.`);
+    lineas.push(`• Podés cancelar o reprogramar tu turno ${hasta(minCancel)} sin perder la seña.`);
   } else {
-    lineas.push(`• Podés cancelar tu turno hasta ${plazo(minCancel)} antes sin perder la seña.`);
-    lineas.push(`• Podés reprogramarlo hasta ${plazo(minReschedule)} antes.`);
+    lineas.push(`• Podés cancelar tu turno ${hasta(minCancel)} sin perder la seña.`);
+    lineas.push(`• Podés reprogramarlo ${hasta(minReschedule)}.`);
   }
-  lineas.push(`• Si cancelás con menos de ${plazo(minCancel)} de anticipación o no asistís al turno, la seña no es reembolsable.`);
+  // Política real: si cancela tarde o no asiste, el negocio decide en cada turno si la retiene o la devuelve.
+  lineas.push(
+    Number.isFinite(minCancel) && minCancel > 0
+      ? `• Si cancelás con menos de ${plazo(minCancel)} de anticipación o no asistís al turno, el negocio puede retener la seña.`
+      : "• Si no asistís al turno, el negocio puede retener la seña.",
+  );
   return lineas.join("\n");
 }
 
-/** Mensaje adicional del negocio (vacío si es el texto por defecto de antes, que ya está cubierto por las condiciones). */
+// Líneas de condiciones que se copiaban dentro del mensaje (las arma la app sola: no se repiten).
+const LINEA_CONDICION = /^[•\-*]\s*.*(seña|cancel|reprogram|reembols|anticipaci|no asist)/i;
+
+/**
+ * Mensaje adicional del negocio: solo lo personalizado. Se sacan las condiciones copiadas (ya se muestran solas)
+ * y el texto por defecto de antes; cualquier otro texto se conserva tal cual.
+ */
 export function mensajeAdicionalSena(message: string | null | undefined): string {
   const m = (message ?? "").trim();
-  return !m || m === DEFAULT_SENAS_MESSAGE.trim() ? "" : m;
+  if (!m || m === DEFAULT_SENAS_MESSAGE.trim()) return "";
+  return m
+    .split("\n")
+    .filter((l) => !LINEA_CONDICION.test(l.trim()))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

@@ -1,14 +1,14 @@
 import { HorariosSection } from "@/components/settings/horarios-section";
 import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-message";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
 import { ChevronRight, Landmark, Loader2, MessageSquareText, Percent, ReceiptText, Timer, Users, Wallet, X } from "lucide-react";
-import { condicionesSena } from "@/lib/senas-default-message";
+import { condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Field, SectionCard, Toggle, inputCls, useUnsavedGuard, FloatingSaveButton } from "@/components/settings/shared";
+import { Field, Toggle, inputCls, useUnsavedGuard } from "@/components/settings/shared";
 
 // Se guarda en business_settings.senas_config (JSON). Los campos que esta pantalla
 // no maneja (por ejemplo el texto viejo "msg") se conservan al guardar.
@@ -106,7 +106,7 @@ function fromRaw(raw: Record<string, any> | null): SenasConfig {
     hold_minutes: Number(r.hold_minutes) > 0 ? Number(r.hold_minutes) : DEFAULTS.hold_minutes,
     lost_dist: ["local", "professional", "split", "custom"].includes(r.lost_dist) ? r.lost_dist : "local",
     lost_prof: Math.min(100, Math.max(0, Number(r.lost_prof) || 0)),
-    message: typeof r.message === "string" ? r.message : typeof r.msg === "string" ? r.msg : DEFAULT_MESSAGE,
+    message: mensajeAdicionalSena(typeof r.message === "string" ? r.message : typeof r.msg === "string" ? r.msg : DEFAULT_MESSAGE),
     payment: {
       transfer: {
         enabled: t.enabled !== false,
@@ -240,7 +240,14 @@ export function SenasSection() {
   const [dirty, setDirty] = useState(false);
   // Opción de señas abierta en su ventana.
   type Ventana = "quien" | "importe" | "pago" | "validacion" | "tiempo" | "reparto" | "mensaje";
-  const [ventana, setVentana] = useState<Ventana | null>(null);
+  const [ventana, setVentanaAbierta] = useState<Ventana | null>(null);
+  const antesDeVentana = useRef<{ cfg: SenasConfig; dirty: boolean } | null>(null);
+  // Reglas de reservas (arriba) se guardan con el mismo botón de abajo.
+  const [horariosDirty, setHorariosDirty] = useState(false);
+  const guardarHorarios = useRef<(() => Promise<boolean>) | null>(null);
+  const registrarGuardadoHorarios = useCallback((fn: () => Promise<boolean>) => {
+    guardarHorarios.current = fn;
+  }, []);
   // Plazos de Reglas de reservas (sucursal activa): para mostrar las condiciones automáticas de la seña.
   const [plazos, setPlazos] = useState({ minCancel: 3, minReschedule: 3 });
   useEffect(() => {
@@ -256,6 +263,18 @@ export function SenasSection() {
   }, [ventana, businessId, activeBranchId]);
 
   useUnsavedGuard(dirty);
+  const setVentana = (v: Ventana | null) => {
+    if (v) antesDeVentana.current = { cfg, dirty };
+    setVentanaAbierta(v);
+  };
+  const cerrarSinGuardar = () => {
+    if (antesDeVentana.current) {
+      setCfg(antesDeVentana.current.cfg);
+      setDirty(antesDeVentana.current.dirty);
+    }
+    antesDeVentana.current = null;
+    setVentanaAbierta(null);
+  };
 
   const load = useCallback(async () => {
     if (!businessId) {
@@ -365,7 +384,8 @@ export function SenasSection() {
         lost_dist: cfg.lost_dist,
         lost_prof: cfg.lost_dist === "custom" ? cfg.lost_prof : cfg.lost_dist === "professional" ? 100 : cfg.lost_dist === "split" ? 50 : 0,
         lost_local: cfg.lost_dist === "custom" ? 100 - cfg.lost_prof : cfg.lost_dist === "professional" ? 0 : cfg.lost_dist === "split" ? 50 : 100,
-        message: cfg.message.trim(),
+        // Solo el texto personalizado: las condiciones las arma la app con los plazos.
+        message: mensajeAdicionalSena(cfg.message),
         payment: {
           ...(raw.payment ?? {}),
           transfer: {
@@ -395,6 +415,11 @@ export function SenasSection() {
     }
   };
 
+  const guardarPantalla = async () => {
+    if (horariosDirty && guardarHorarios.current && !(await guardarHorarios.current())) return;
+    if (dirty) await save();
+  };
+
   if (loading) {
     return (
       <div className="grid place-items-center py-16">
@@ -407,8 +432,11 @@ export function SenasSection() {
   const example = cfg.amount_type === "percent" ? Math.round((25000 * Math.min(cfg.amount_value, 100)) / 100) : Math.min(cfg.amount_value, 25000);
 
   // Resúmenes de cada opción (se ven en la lista; cada una abre su ventana).
-  const nombresRegla: Record<RuleKey, string> = { all: "Todos los clientes", first: "Primera vez", noshow: "Clientes que no asistieron" };
-  const reglasActivas = (Object.keys(cfg.rules) as RuleKey[]).filter((k) => cfg.rules[k].enabled).map((k) => nombresRegla[k]);
+  const nombresRegla: Record<RuleKey, string> = { all: "Todos los clientes", first: "Clientes nuevos", noshow: "Clientes con inasistencias" };
+  // Una regla sin servicios no pide seña: no se muestra como activa.
+  const reglasActivas = (Object.keys(cfg.rules) as RuleKey[])
+    .filter((k) => cfg.rules[k].enabled && cfg.rules[k].services.length > 0)
+    .map((k) => nombresRegla[k]);
   const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
   const profPct = cfg.lost_dist === "custom" ? cfg.lost_prof : cfg.lost_dist === "professional" ? 100 : cfg.lost_dist === "split" ? 50 : 0;
   const t = cfg.payment.transfer;
@@ -418,19 +446,19 @@ export function SenasSection() {
       id: "importe",
       icono: Percent,
       titulo: "Importe de la seña",
-      resumen: cfg.amount_type === "fixed" ? `${pesos(cfg.amount_value)} fijos` : cfg.amount_value >= 100 ? "Total del servicio" : `${cfg.amount_value}% del servicio`,
+      resumen: cfg.amount_type === "fixed" ? `Monto fijo · ${pesos(cfg.amount_value)}` : cfg.amount_value >= 100 ? "Pago total" : `Porcentaje · ${cfg.amount_value}% del servicio`,
     },
     { id: "pago", icono: Landmark, titulo: "Medios de pago", resumen: t.enabled ? `Transferencia bancaria${t.alias.trim() ? ` · ${t.alias.trim()}` : t.cbu.trim() ? "" : " · falta el alias"}` : "Sin medio de pago" },
     { id: "validacion", icono: ReceiptText, titulo: "Validación del pago", resumen: cfg.proof_mode === "auto" ? "Confirmación al recibir el comprobante" : "Revisión manual" },
     { id: "tiempo", icono: Timer, titulo: "Tiempo para pagar", resumen: HOLD_OPTIONS.find((o) => o.v === cfg.hold_minutes)?.l ?? `${cfg.hold_minutes} minutos` },
     { id: "reparto", icono: Wallet, titulo: "Distribución de señas retenidas", resumen: `${100 - profPct}% negocio · ${profPct}% profesional` },
-    { id: "mensaje", icono: MessageSquareText, titulo: "Mensaje para el cliente", resumen: cfg.message.trim() && cfg.message.trim() !== DEFAULT_MESSAGE.trim() ? "Condiciones automáticas + mensaje adicional" : "Condiciones automáticas" },
+    { id: "mensaje", icono: MessageSquareText, titulo: "Mensaje para el cliente", resumen: mensajeAdicionalSena(cfg.message) ? "Condiciones automáticas y mensaje propio" : "Condiciones automáticas" },
   ];
   const tituloVentana = opciones.find((o) => o.id === ventana)?.titulo ?? "";
 
   return (
-    <div className="space-y-4 pb-24">
-      <HorariosSection parte="reservas" />
+    <div className="space-y-4 pb-6">
+      <HorariosSection parte="reservas" registrarGuardado={registrarGuardadoHorarios} onDirtyChange={setHorariosDirty} />
 
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración de señas</div>
@@ -449,7 +477,7 @@ export function SenasSection() {
                 <Icono className="h-5 w-5 shrink-0 text-violet-300" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-semibold leading-tight">{titulo}</span>
-                  <span className="block truncate text-sm text-white/55">{resumen}</span>
+                  <span className="block break-words text-sm text-white/55">{resumen}</span>
                 </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-white/45" />
               </button>
@@ -461,27 +489,27 @@ export function SenasSection() {
       {ventana && typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
-            onClick={() => !saving && setVentana(null)}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-[calc(1rem+env(safe-area-inset-top,0px))] backdrop-blur-sm"
+            onClick={() => !saving && cerrarSinGuardar()}
           >
             <div
-              className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+              className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#08070f] text-white shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
-                <h3 className="font-display text-lg font-semibold">{tituloVentana}</h3>
-                <button type="button" onClick={() => setVentana(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/80">
+                <h3 className="text-lg font-semibold">{tituloVentana}</h3>
+                <button type="button" onClick={cerrarSinGuardar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/70">
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">
                 {ventana === "quien" && (
                   <>
                     <p className="text-sm text-white/60">
                       Activá cada caso y elegí en qué servicios se pide. Un servicio va en un solo caso: los que ya elegiste en otro no aparecen.
                     </p>
                     <RuleBlock
-                      title="Para todos los clientes"
+                      title="Todos los clientes"
                       hint="Se pide siempre, sin importar quién reserve."
                       rule={cfg.rules.all}
                       grouped={grouped}
@@ -490,8 +518,8 @@ export function SenasSection() {
                       onToggleService={(id) => toggleRuleService("all", id)}
                     />
                     <RuleBlock
-                      title="Clientes que vienen por primera vez"
-                      hint="Solo si es su primer turno."
+                      title="Clientes nuevos"
+                      hint="Solo en su primer turno."
                       rule={cfg.rules.first}
                       grouped={grouped}
                       takenByOthers={takenBy("first")}
@@ -499,8 +527,8 @@ export function SenasSection() {
                       onToggleService={(id) => toggleRuleService("first", id)}
                     />
                     <RuleBlock
-                      title="Clientes que no asistieron"
-                      hint="Si faltaron una vez a un turno, ya se les pide."
+                      title="Clientes con inasistencias"
+                      hint="Si faltaron al menos una vez a un turno."
                       rule={cfg.rules.noshow}
                       grouped={grouped}
                       takenByOthers={takenBy("noshow")}
@@ -516,14 +544,14 @@ export function SenasSection() {
                       <Choice
                         on={cfg.amount_type === "percent" && cfg.amount_value === 100}
                         onClick={() => { set("amount_type", "percent"); set("amount_value", 100); }}
-                        title="El total del servicio"
+                        title="Pago total"
                       />
                       <Choice
                         on={cfg.amount_type === "percent" && cfg.amount_value !== 100}
                         onClick={() => { set("amount_type", "percent"); if (cfg.amount_value === 100) set("amount_value", 30); }}
-                        title="Un porcentaje"
+                        title="Porcentaje"
                       />
-                      <Choice on={cfg.amount_type === "fixed"} onClick={() => set("amount_type", "fixed")} title="Un monto fijo" />
+                      <Choice on={cfg.amount_type === "fixed"} onClick={() => set("amount_type", "fixed")} title="Monto fijo" />
                     </div>
                     {!(cfg.amount_type === "percent" && cfg.amount_value === 100) && (
                       <div className="max-w-[200px]">
@@ -559,7 +587,6 @@ export function SenasSection() {
                         <input value={t.bank} onChange={(e) => setTransfer({ bank: e.target.value })} className={inputCls} />
                       </Field>
                     </div>
-                    <div className="rounded-xl bg-white/[0.03] p-3 text-sm text-white/55 ring-1 ring-white/10">Mercado Pago: próximamente.</div>
                   </>
                 )}
 
@@ -632,9 +659,9 @@ export function SenasSection() {
                         {condicionesSena(plazos.minCancel, plazos.minReschedule)}
                       </p>
                     </div>
-                    <Field label="Mensaje adicional (opcional)" hint="Se muestra debajo de las condiciones. No repitas los plazos: ya se incluyen solos.">
+                    <Field label="Mensaje adicional (opcional)" hint="Solo información propia del negocio; se muestra debajo de las condiciones, que se arman solas.">
                       <textarea
-                        value={cfg.message.trim() === DEFAULT_MESSAGE.trim() ? "" : cfg.message}
+                        value={cfg.message}
                         onChange={(e) => set("message", e.target.value)}
                         rows={4}
                         placeholder="Ej: ¡Muchas gracias! Te esperamos."
@@ -644,14 +671,28 @@ export function SenasSection() {
                   </>
                 )}
               </div>
-              <div className="shrink-0 border-t border-white/10 px-4 py-3">
+              <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-5 py-4">
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void save().then((ok) => ok && setVentana(null))}
-                  className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+                  onClick={cerrarSinGuardar}
+                  className="h-12 flex-1 rounded-full bg-white/5 px-4 text-base text-white/70 ring-1 ring-white/10 disabled:opacity-50"
                 >
-                  {saving ? "Guardando…" : "Guardar cambios"}
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    void save().then((ok) => {
+                      if (!ok) return;
+                      antesDeVentana.current = null;
+                      setVentanaAbierta(null);
+                    })
+                  }
+                  className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
+                >
+                  {saving ? "Guardando…" : "Guardar"}
                 </button>
               </div>
             </div>
@@ -659,7 +700,18 @@ export function SenasSection() {
           document.body,
         )}
 
-      <FloatingSaveButton visible={dirty && !ventana} saving={saving} onClick={() => void save()} />
+      {(dirty || horariosDirty) && !ventana ? (
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom,0px)+6rem)] z-30 md:bottom-6">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void guardarPantalla()}
+            className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white shadow-lg shadow-violet-500/25 disabled:opacity-50"
+          >
+            {saving ? "Guardando…" : "Guardar cambios"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
