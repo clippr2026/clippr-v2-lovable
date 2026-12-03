@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
   UserCheck,
+  UserRound,
   Clock,
   X,
   Check,
@@ -532,6 +533,32 @@ function DlgSection({
  * dentro de su diálogo de edición. Sin lógica de cobro propia: solo define
  * `approvalEnabled`/`approvalMode`, que Mi Agenda ya sabe interpretar.
  */
+// Tarjeta de sección: encabezado con ícono, título y descripción; contenido debajo.
+function TarjetaSeccion({
+  icon: Icono,
+  titulo,
+  descripcion,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  titulo: string;
+  descripcion?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+      <div className="flex items-center gap-3 bg-white/[0.06] px-3.5 py-2.5">
+        <Icono className="h-5 w-5 shrink-0 text-violet-300" />
+        <div className="min-w-0">
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/80">{titulo}</div>
+          {descripcion ? <div className="text-xs text-white/55">{descripcion}</div> : null}
+        </div>
+      </div>
+      <div className="px-3.5 py-1">{children}</div>
+    </section>
+  );
+}
+
 function ApprovalModeCard({
   enabled,
   mode,
@@ -575,10 +602,13 @@ function ApprovalModeCard({
     if (modeOpen) modeListRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [modeOpen]);
   const fila = "flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0";
-  const Fila = ({ icon: Icono, color, titulo, on, onChange }: { icon: React.ComponentType<{ className?: string }>; color: string; titulo: string; on: boolean; onChange: (v: boolean) => void }) => (
+  const Fila = ({ icon: Icono, color, titulo, desc, on, onChange }: { icon: React.ComponentType<{ className?: string }>; color: string; titulo: string; desc?: string; on: boolean; onChange: (v: boolean) => void }) => (
     <div className={fila}>
       <Icono className={cn("h-5 w-5 shrink-0", color)} />
-      <span className="min-w-0 flex-1 text-base font-semibold leading-tight">{titulo}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-base font-semibold leading-tight">{titulo}</div>
+        {desc ? <div className="text-sm text-white/55">{desc}</div> : null}
+      </div>
       <Toggle on={on} onChange={onChange} />
     </div>
   );
@@ -594,23 +624,17 @@ function ApprovalModeCard({
         </div>
       ) : (
         <>
-          <Fila icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" on={canAddTurno} onChange={onToggleCanAddTurno} />
-          <Fila icon={Trash2} color="text-rose-300" titulo="Cancelar turnos" on={canCancelTurno} onChange={onToggleCanCancelTurno} />
-          <Fila icon={CalendarDays} color="text-sky-300" titulo="Editar sus horarios" on={canEditSchedule} onChange={onToggleCanEditSchedule} />
+          <Fila icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" desc="Puede crear turnos desde su agenda." on={canAddTurno} onChange={onToggleCanAddTurno} />
+          <Fila icon={Trash2} color="text-rose-300" titulo="Cancelar turnos" desc="Puede cancelar sus propios turnos." on={canCancelTurno} onChange={onToggleCanCancelTurno} />
+          <Fila icon={CalendarDays} color="text-sky-300" titulo="Editar sus horarios" desc="Puede modificar sus horarios de trabajo." on={canEditSchedule} onChange={onToggleCanEditSchedule} />
         </>
       )}
-      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de clientes" on={showWhatsapp} onChange={onToggleShowWhatsapp} />
+      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de clientes" desc="Puede ver el WhatsApp de sus clientes." on={showWhatsapp} onChange={onToggleShowWhatsapp} />
       {conFichaje ? (
         // Lo decide el negocio por profesional: apagado, cobra sin fichar y no figura como pendiente.
-        <div className={fila}>
-          <Clock className="h-5 w-5 shrink-0 text-amber-300" />
-          <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold leading-tight">Fichar entrada y salida</div>
-          </div>
-          <Toggle on={fichajeObligatorio} onChange={onToggleFichaje ?? (() => {})} />
-        </div>
+        <Fila icon={Clock} color="text-amber-300" titulo="Fichar entrada y salida" desc="Debe registrar su entrada y salida." on={fichajeObligatorio} onChange={onToggleFichaje ?? (() => {})} />
       ) : null}
-      <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" on={enabled} onChange={onToggleEnabled} />
+      <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" desc="Puede cobrar servicios." on={enabled} onChange={onToggleEnabled} />
       {enabled && (
         <div className="pb-1">
           <button
@@ -3998,27 +4022,23 @@ export function EquipoSection() {
   ];
   // Configuración de reservas: aceptar reservas (independiente) y qué datos se ven. Separadores sutiles, sin cajas.
   const seccionReservas = (
-    <section>
-      <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración de reservas</div>
-      <div className="flex items-center gap-3 px-1 py-2.5">
-        <Globe className="h-5 w-5 shrink-0 text-sky-300" />
-        <div className="min-w-0 flex-1">
-          <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
-          <div className="text-sm text-white/55">
-            {esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id
-              ? "Permití que los clientes reserven turnos con vos."
-              : "Permití que los clientes reserven con este profesional."}
+    <>
+      <TarjetaSeccion icon={CalendarDays} titulo="Reservas online">
+        <div className="flex items-center gap-3 py-2.5">
+          <Globe className="h-5 w-5 shrink-0 text-sky-300" />
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
+            <div className="text-sm text-white/55">
+              {esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id
+                ? "Permite que los clientes reserven turnos con vos."
+                : "Permite que los clientes reserven con este profesional."}
+            </div>
           </div>
+          <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
         </div>
-        <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
-      </div>
-      <div className="border-t border-white/10 px-1 pt-2.5">
-        <div className="flex items-center gap-2">
-          <Eye className="h-5 w-5 shrink-0 text-violet-300" />
-          <div className="text-base font-semibold leading-tight">Visible en la página de reservas</div>
-        </div>
-        <div className="mt-0.5 text-sm text-white/55">Solo se muestra la información cargada y seleccionada.</div>
-        <div className="mt-1.5 grid grid-cols-2 gap-x-3">
+      </TarjetaSeccion>
+      <TarjetaSeccion icon={Eye} titulo="Visible en la página de reservas" descripcion="Solo se muestra la información cargada y seleccionada.">
+        <div className="grid grid-cols-2 gap-x-3 py-1.5">
           {OPCIONES_VISIBLES.map(({ k, t }) => (
             <label key={k} className="flex cursor-pointer items-center gap-2 py-1.5 text-sm font-medium text-white/85">
               <input
@@ -4031,14 +4051,13 @@ export function EquipoSection() {
             </label>
           ))}
         </div>
-      </div>
-    </section>
+      </TarjetaSeccion>
+    </>
   );
   const renderConfigProfesional = () => (
                   <section className="space-y-3">
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
-                  <div>
-                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración laboral</div>
+                  <TarjetaSeccion icon={ShieldCheck} titulo="Permisos del profesional" descripcion="Activá lo que este profesional puede hacer desde Mi Panel.">
                   <ApprovalModeCard
                     conFichaje={(() => {
                       const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
@@ -4073,7 +4092,7 @@ export function EquipoSection() {
                       setForm({ ...form, showWhatsapp: v })
                     }
                   />
-                  </div>
+                  </TarjetaSeccion>
                   )}
                   {seccionReservas}
                   </section>
@@ -4582,7 +4601,7 @@ export function EquipoSection() {
                     aria-label={label}
                     className={cn(
                       // Las tres pestañas miden lo mismo y muestran siempre ícono y texto, esté o no elegida.
-                      "inline-flex h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 text-sm font-semibold transition",
+                      "inline-flex h-11 min-w-0 flex-1 basis-0 items-center justify-center gap-2 rounded-full px-2 text-base font-semibold transition",
                       dlgTab === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "bg-white/[0.06] text-white/65",
                     )}
                   >
@@ -4817,9 +4836,6 @@ export function EquipoSection() {
                         </Field>
                       </>
                     )}
-                    {dlgTab === "perfil" ? (
-                      <div className="border-t border-white/10 px-1 pt-3 text-xs font-semibold uppercase tracking-wider text-white/55">Acceso</div>
-                    ) : null}
                     {!editingAccessUserId ? (
                       <div className="space-y-3 rounded-2xl bg-violet-400/10 p-4 text-sm text-violet-100 ring-1 ring-violet-300/20">
                         <p>Este profesional todavía no tiene cuenta. Invitalo para que use la suya: conserva su historial.</p>
@@ -4827,6 +4843,10 @@ export function EquipoSection() {
                           Invitar a Clippr
                         </button>
                       </div>
+                    ) : dlgTab === "perfil" ? (
+                      <TarjetaSeccion icon={UserRound} titulo="Acceso">
+                        <div className="py-2">{renderAccessFormCore()}</div>
+                      </TarjetaSeccion>
                     ) : (
                       renderAccessFormCore()
                     )}
