@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { SelectClippr } from "@/components/ui/select-clippr";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -358,7 +359,7 @@ export function HorariosSection({
     {
       key: "minCancel",
       icon: AlarmClock,
-      title: "Cancelación",
+      title: "Cancelar hasta",
       hint: "Hasta cuánto antes del turno el cliente puede cancelar",
       options: MIN_CANCEL_OPTIONS,
       unit: "horas",
@@ -366,7 +367,7 @@ export function HorariosSection({
     {
       key: "minReschedule",
       icon: CalendarSync,
-      title: "Reprogramación",
+      title: "Reprogramar hasta",
       hint: "Hasta cuánto antes del turno el cliente puede reprogramar",
       options: MIN_CANCEL_OPTIONS,
       unit: "horas",
@@ -507,54 +508,34 @@ export function HorariosSection({
       )}
 
       {parte === "reservas" && (
-      <SectionCard label="Turnos y reservas de clientes">
-        <p className="mb-3 text-xs text-muted-foreground">
-          Aplica a lo que hacen los clientes desde la página pública. No afecta lo que agendás vos desde la Agenda.
-        </p>
-        <div className="divide-y divide-white/5">
+      <section>
+        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Reglas de reservas</div>
+        <div className="cj-tarjeta rounded-2xl px-3.5 pb-1 pt-3">
+          <p className="text-sm text-white/55">Aplica únicamente a las reservas realizadas desde la página pública.</p>
           {reservationRows.map((r) => {
             const Icon = r.icon;
+            const actual = reservationSettings[r.key];
+            const opciones = [
+              // Si había un valor guardado que no está en la lista (de antes), se conserva.
+              ...(!r.options.some((o) => String(o.value) === actual) ? [{ id: actual, label: `${actual} ${r.unit}` }] : []),
+              ...r.options.map((o) => ({ id: String(o.value), label: o.label })),
+            ];
             return (
-              <div
-                key={r.key}
-                className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="h-10 w-10 rounded-xl bg-white/5 ring-1 ring-white/10 grid place-items-center">
-                  <Icon className="h-4.5 w-4.5 text-muted-foreground" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm">{r.title}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    {r.hint}
-                  </div>
-                </div>
-                <select
-                  value={reservationSettings[r.key]}
-                  onChange={(e) =>
-                    setReservationSettings((state) => ({
-                      ...state,
-                      [r.key]: e.target.value,
-                    }))
-                  }
-                  className="min-w-[10rem] h-11 rounded-xl bg-white/5 px-3 text-base font-semibold ring-1 ring-white/10 focus:outline-none focus:ring-primary/40 [color-scheme:dark]"
-                >
-                  {/* Si había un valor guardado que no está en la lista (de antes), se conserva. */}
-                  {!r.options.some((o) => String(o.value) === reservationSettings[r.key]) ? (
-                    <option value={reservationSettings[r.key]}>
-                      {reservationSettings[r.key]} {r.unit}
-                    </option>
-                  ) : null}
-                  {r.options.map((o) => (
-                    <option key={o.value} value={String(o.value)}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+              <div key={r.key} className="flex items-center gap-3 border-t border-white/10 py-2.5">
+                <Icon className="h-5 w-5 shrink-0 text-violet-300" />
+                <span className="min-w-0 flex-1 text-base font-semibold leading-tight">{r.title}</span>
+                <SelectClippr
+                  className="w-36 shrink-0"
+                  ariaLabel={r.title}
+                  opciones={opciones}
+                  valor={actual}
+                  onChange={(v) => setReservationSettings((state) => ({ ...state, [r.key]: v }))}
+                />
               </div>
             );
           })}
         </div>
-      </SectionCard>
+      </section>
       )}
       {!registrarGuardado && <FloatingSaveButton visible={dirty} saving={saving} onClick={() => void saveSchedule()} />}
     </>

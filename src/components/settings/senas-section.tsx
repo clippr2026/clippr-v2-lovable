@@ -2,7 +2,9 @@ import { HorariosSection } from "@/components/settings/horarios-section";
 import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-message";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronRight, Landmark, Loader2, MessageSquareText, Percent, ReceiptText, Timer, Users, Wallet, X } from "lucide-react";
+import { condicionesSena } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -134,11 +136,11 @@ function Choice({
       onClick={onClick}
       className={cn(
         "w-full rounded-xl px-3.5 py-3 text-left ring-1 transition",
-        on ? "bg-primary/15 ring-primary/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]",
+        on ? "bg-violet-500/20 ring-violet-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]",
       )}
     >
       <div className="text-sm font-semibold">{title}</div>
-      {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs text-white/55">{hint}</div>}
     </button>
   );
 }
@@ -210,7 +212,7 @@ function RuleBlock({
   onToggleService: (id: string) => void;
 }) {
   return (
-    <div className={cn("rounded-xl p-3.5 ring-1 transition", rule.enabled ? "bg-primary/10 ring-primary/40" : "bg-white/[0.03] ring-white/10")}>
+    <div className={cn("rounded-xl p-3 ring-1 transition", rule.enabled ? "bg-violet-500/10 ring-violet-400/40" : "bg-white/[0.03] ring-white/10")}>
       <label className="flex cursor-pointer items-center justify-between gap-3">
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{title}</span>
@@ -236,6 +238,22 @@ export function SenasSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // Opción de señas abierta en su ventana.
+  type Ventana = "quien" | "importe" | "pago" | "validacion" | "tiempo" | "reparto" | "mensaje";
+  const [ventana, setVentana] = useState<Ventana | null>(null);
+  // Plazos de Reglas de reservas (sucursal activa): para mostrar las condiciones automáticas de la seña.
+  const [plazos, setPlazos] = useState({ minCancel: 3, minReschedule: 3 });
+  useEffect(() => {
+    if (ventana !== "mensaje" || !businessId) return;
+    void (async () => {
+      let q = (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId);
+      if (activeBranchId) q = q.eq("branch_id", activeBranchId);
+      const { data } = await q.limit(1).maybeSingle();
+      const st = ((data?.schedule ?? {}) as Record<string, any>)._settings ?? {};
+      const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : d);
+      setPlazos({ minCancel: num(st.minCancel, 3), minReschedule: num(st.minReschedule, 3) });
+    })();
+  }, [ventana, businessId, activeBranchId]);
 
   useUnsavedGuard(dirty);
 
@@ -388,178 +406,260 @@ export function SenasSection() {
   const off = !cfg.enabled;
   const example = cfg.amount_type === "percent" ? Math.round((25000 * Math.min(cfg.amount_value, 100)) / 100) : Math.min(cfg.amount_value, 25000);
 
+  // Resúmenes de cada opción (se ven en la lista; cada una abre su ventana).
+  const nombresRegla: Record<RuleKey, string> = { all: "Todos los clientes", first: "Primera vez", noshow: "Clientes que no asistieron" };
+  const reglasActivas = (Object.keys(cfg.rules) as RuleKey[]).filter((k) => cfg.rules[k].enabled).map((k) => nombresRegla[k]);
+  const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+  const profPct = cfg.lost_dist === "custom" ? cfg.lost_prof : cfg.lost_dist === "professional" ? 100 : cfg.lost_dist === "split" ? 50 : 0;
+  const t = cfg.payment.transfer;
+  const opciones: { id: Ventana; icono: React.ComponentType<{ className?: string }>; titulo: string; resumen: string }[] = [
+    { id: "quien", icono: Users, titulo: "¿A quién se le solicita?", resumen: reglasActivas.length ? reglasActivas.join(" · ") : "Sin configurar" },
+    {
+      id: "importe",
+      icono: Percent,
+      titulo: "Importe de la seña",
+      resumen: cfg.amount_type === "fixed" ? `${pesos(cfg.amount_value)} fijos` : cfg.amount_value >= 100 ? "Total del servicio" : `${cfg.amount_value}% del servicio`,
+    },
+    { id: "pago", icono: Landmark, titulo: "Medios de pago", resumen: t.enabled ? `Transferencia bancaria${t.alias.trim() ? ` · ${t.alias.trim()}` : t.cbu.trim() ? "" : " · falta el alias"}` : "Sin medio de pago" },
+    { id: "validacion", icono: ReceiptText, titulo: "Validación del pago", resumen: cfg.proof_mode === "auto" ? "Confirmación al recibir el comprobante" : "Revisión manual" },
+    { id: "tiempo", icono: Timer, titulo: "Tiempo para pagar", resumen: HOLD_OPTIONS.find((o) => o.v === cfg.hold_minutes)?.l ?? `${cfg.hold_minutes} minutos` },
+    { id: "reparto", icono: Wallet, titulo: "Distribución de señas retenidas", resumen: `${100 - profPct}% negocio · ${profPct}% profesional` },
+    { id: "mensaje", icono: MessageSquareText, titulo: "Mensaje para el cliente", resumen: cfg.message.trim() && cfg.message.trim() !== DEFAULT_MESSAGE.trim() ? "Condiciones automáticas + mensaje adicional" : "Condiciones automáticas" },
+  ];
+  const tituloVentana = opciones.find((o) => o.id === ventana)?.titulo ?? "";
+
   return (
     <div className="space-y-4 pb-24">
       <HorariosSection parte="reservas" />
-      <SectionCard
-        label="Pedir seña"
-        headerRight={<Toggle on={cfg.enabled} onChange={(v) => set("enabled", v)} />}
-      >
-        <p className="text-sm text-muted-foreground">
-          Con la seña activa, el cliente paga una parte (o el total) para asegurar su turno. La seña se descuenta del cobro
-          final y la comisión del barbero se calcula recién cuando el turno se realiza.
-        </p>
-      </SectionCard>
 
-      <div className={cn("space-y-4 transition-opacity", off && "pointer-events-none opacity-40")}>
-        <SectionCard label="¿Cuándo se pide seña?">
-          <p className="text-sm text-muted-foreground">
-            Activá cada caso y elegí en qué servicios se pide. Un servicio va en un solo caso: los que ya elegiste en otro no aparecen.
-          </p>
-          <div className="mt-3 space-y-3">
-            <RuleBlock
-              title="Para todos los clientes"
-              hint="Piden seña siempre, sin importar quién reserve."
-              rule={cfg.rules.all}
-              grouped={grouped}
-              takenByOthers={takenBy("all")}
-              onPatch={(patch) => patchRule("all", patch)}
-              onToggleService={(id) => toggleRuleService("all", id)}
-            />
-            <RuleBlock
-              title="Clientes que vienen por primera vez"
-              hint="Solo si es su primer turno."
-              rule={cfg.rules.first}
-              grouped={grouped}
-              takenByOthers={takenBy("first")}
-              onPatch={(patch) => patchRule("first", patch)}
-              onToggleService={(id) => toggleRuleService("first", id)}
-            />
-            <RuleBlock
-              title="Clientes que no asistieron"
-              hint="Si faltaron una vez a un turno, ya se les pide."
-              rule={cfg.rules.noshow}
-              grouped={grouped}
-              takenByOthers={takenBy("noshow")}
-              onPatch={(patch) => patchRule("noshow", patch)}
-              onToggleService={(id) => toggleRuleService("noshow", id)}
-            />
-          </div>
-        </SectionCard>
-
-        <SectionCard label="¿Cuánto se pide?">
-          <div className="grid gap-2">
-            <Choice
-              on={cfg.amount_type === "percent" && cfg.amount_value === 100}
-              onClick={() => { set("amount_type", "percent"); set("amount_value", 100); }}
-              title="El total del servicio"
-            />
-            <Choice
-              on={cfg.amount_type === "percent" && cfg.amount_value !== 100}
-              onClick={() => { set("amount_type", "percent"); if (cfg.amount_value === 100) set("amount_value", 30); }}
-              title="Un porcentaje"
-            />
-            <Choice on={cfg.amount_type === "fixed"} onClick={() => set("amount_type", "fixed")} title="Un monto fijo" />
-          </div>
-          {!(cfg.amount_type === "percent" && cfg.amount_value === 100) && (
-            <div className="mt-3 max-w-[200px]">
-              <Field label={cfg.amount_type === "percent" ? "Porcentaje (%)" : "Monto ($)"}>
-                <input
-                  type="number"
-                  min={1}
-                  value={cfg.amount_value || ""}
-                  onChange={(e) => set("amount_value", Number(e.target.value))}
-                  className={inputCls}
-                />
-              </Field>
+      <section>
+        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración de señas</div>
+        <div className="cj-tarjeta rounded-2xl px-3.5">
+          <div className="flex items-center gap-3 py-3">
+            <Wallet className="h-5 w-5 shrink-0 text-emerald-300" />
+            <div className="min-w-0 flex-1">
+              <div className="text-base font-semibold leading-tight">Solicitar seña</div>
+              <div className="text-sm text-white/55">Se descuenta del cobro final; la comisión del profesional se calcula al realizarse el turno.</div>
             </div>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Ejemplo: en un servicio de $25.000 se pediría ${example.toLocaleString("es-AR")}.
-          </p>
-        </SectionCard>
+            <Toggle on={cfg.enabled} onChange={(v) => set("enabled", v)} />
+          </div>
+          <div className={cn("transition-opacity", off && "pointer-events-none opacity-40")}>
+            {opciones.map(({ id, icono: Icono, titulo, resumen }) => (
+              <button key={id} type="button" onClick={() => setVentana(id)} className="flex w-full items-center gap-3 border-t border-white/10 py-3 text-left">
+                <Icono className="h-5 w-5 shrink-0 text-violet-300" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold leading-tight">{titulo}</span>
+                  <span className="block truncate text-sm text-white/55">{resumen}</span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-white/45" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
-        <SectionCard label="¿Cómo pagan?">
-          <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10">
-            <div className="mb-3 text-sm font-semibold">Transferencia bancaria</div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Alias">
-                <input value={cfg.payment.transfer.alias} onChange={(e) => setTransfer({ alias: e.target.value })} className={inputCls} />
-              </Field>
-              <Field label="CBU / CVU">
-                <input value={cfg.payment.transfer.cbu} onChange={(e) => setTransfer({ cbu: e.target.value })} className={inputCls} inputMode="numeric" />
-              </Field>
-              <Field label="Titular">
-                <input value={cfg.payment.transfer.holder} onChange={(e) => setTransfer({ holder: e.target.value })} className={inputCls} />
-              </Field>
-              <Field label="Banco (opcional)">
-                <input value={cfg.payment.transfer.bank} onChange={(e) => setTransfer({ bank: e.target.value })} className={inputCls} />
-              </Field>
+      {ventana && typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
+            onClick={() => !saving && setVentana(null)}
+          >
+            <div
+              className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
+                <h3 className="font-display text-lg font-semibold">{tituloVentana}</h3>
+                <button type="button" onClick={() => setVentana(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/80">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
+                {ventana === "quien" && (
+                  <>
+                    <p className="text-sm text-white/60">
+                      Activá cada caso y elegí en qué servicios se pide. Un servicio va en un solo caso: los que ya elegiste en otro no aparecen.
+                    </p>
+                    <RuleBlock
+                      title="Para todos los clientes"
+                      hint="Se pide siempre, sin importar quién reserve."
+                      rule={cfg.rules.all}
+                      grouped={grouped}
+                      takenByOthers={takenBy("all")}
+                      onPatch={(patch) => patchRule("all", patch)}
+                      onToggleService={(id) => toggleRuleService("all", id)}
+                    />
+                    <RuleBlock
+                      title="Clientes que vienen por primera vez"
+                      hint="Solo si es su primer turno."
+                      rule={cfg.rules.first}
+                      grouped={grouped}
+                      takenByOthers={takenBy("first")}
+                      onPatch={(patch) => patchRule("first", patch)}
+                      onToggleService={(id) => toggleRuleService("first", id)}
+                    />
+                    <RuleBlock
+                      title="Clientes que no asistieron"
+                      hint="Si faltaron una vez a un turno, ya se les pide."
+                      rule={cfg.rules.noshow}
+                      grouped={grouped}
+                      takenByOthers={takenBy("noshow")}
+                      onPatch={(patch) => patchRule("noshow", patch)}
+                      onToggleService={(id) => toggleRuleService("noshow", id)}
+                    />
+                  </>
+                )}
+
+                {ventana === "importe" && (
+                  <>
+                    <div className="grid gap-2">
+                      <Choice
+                        on={cfg.amount_type === "percent" && cfg.amount_value === 100}
+                        onClick={() => { set("amount_type", "percent"); set("amount_value", 100); }}
+                        title="El total del servicio"
+                      />
+                      <Choice
+                        on={cfg.amount_type === "percent" && cfg.amount_value !== 100}
+                        onClick={() => { set("amount_type", "percent"); if (cfg.amount_value === 100) set("amount_value", 30); }}
+                        title="Un porcentaje"
+                      />
+                      <Choice on={cfg.amount_type === "fixed"} onClick={() => set("amount_type", "fixed")} title="Un monto fijo" />
+                    </div>
+                    {!(cfg.amount_type === "percent" && cfg.amount_value === 100) && (
+                      <div className="max-w-[200px]">
+                        <Field label={cfg.amount_type === "percent" ? "Porcentaje (%)" : "Monto ($)"}>
+                          <input
+                            type="number"
+                            min={1}
+                            value={cfg.amount_value || ""}
+                            onChange={(e) => set("amount_value", Number(e.target.value))}
+                            className={inputCls}
+                          />
+                        </Field>
+                      </div>
+                    )}
+                    <p className="text-xs text-white/55">Ejemplo: en un servicio de $25.000 se pediría ${example.toLocaleString("es-AR")}.</p>
+                  </>
+                )}
+
+                {ventana === "pago" && (
+                  <>
+                    <div className="text-sm font-semibold">Transferencia bancaria</div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Alias">
+                        <input value={t.alias} onChange={(e) => setTransfer({ alias: e.target.value })} className={inputCls} />
+                      </Field>
+                      <Field label="CBU / CVU">
+                        <input value={t.cbu} onChange={(e) => setTransfer({ cbu: e.target.value })} className={inputCls} inputMode="numeric" />
+                      </Field>
+                      <Field label="Titular">
+                        <input value={t.holder} onChange={(e) => setTransfer({ holder: e.target.value })} className={inputCls} />
+                      </Field>
+                      <Field label="Banco (opcional)">
+                        <input value={t.bank} onChange={(e) => setTransfer({ bank: e.target.value })} className={inputCls} />
+                      </Field>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.03] p-3 text-sm text-white/55 ring-1 ring-white/10">Mercado Pago: próximamente.</div>
+                  </>
+                )}
+
+                {ventana === "validacion" && (
+                  <div className="grid gap-2">
+                    <Choice
+                      on={cfg.proof_mode === "auto"}
+                      onClick={() => set("proof_mode", "auto")}
+                      title="Confirmación al recibir el comprobante"
+                      hint="El turno se confirma apenas el cliente sube el comprobante. No verifica que el dinero se haya acreditado en tu cuenta."
+                    />
+                    <Choice
+                      on={cfg.proof_mode === "review"}
+                      onClick={() => set("proof_mode", "review")}
+                      title="Revisión manual"
+                      hint="El turno queda pendiente hasta que revises y apruebes el comprobante."
+                    />
+                  </div>
+                )}
+
+                {ventana === "tiempo" && (
+                  <>
+                    <p className="text-sm text-white/60">Si el cliente no paga a tiempo, el turno puede liberarse.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {HOLD_OPTIONS.map((o) => (
+                        <Choice key={o.v} on={cfg.hold_minutes === o.v} onClick={() => set("hold_minutes", o.v)} title={o.l} />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {ventana === "reparto" && (
+                  <>
+                    <p className="text-sm text-white/60">
+                      Cuando un turno con seña se cancela o el cliente no asiste, la app te pregunta si la retenés o la devolvés. Si la
+                      retenés, así se reparte por defecto (podés cambiarlo en cada turno):
+                    </p>
+                    <div className="grid gap-2">
+                      <Choice on={cfg.lost_dist === "local"} onClick={() => set("lost_dist", "local")} title="100% negocio" />
+                      <Choice on={cfg.lost_dist === "professional"} onClick={() => set("lost_dist", "professional")} title="100% profesional" />
+                      <Choice on={cfg.lost_dist === "split"} onClick={() => set("lost_dist", "split")} title="50% negocio · 50% profesional" />
+                      <Choice on={cfg.lost_dist === "custom"} onClick={() => set("lost_dist", "custom")} title="Otro reparto" />
+                    </div>
+                    {cfg.lost_dist === "custom" && (
+                      <div className="max-w-[220px]">
+                        <Field label="Para el profesional (%)" hint={`El negocio recibe el ${100 - cfg.lost_prof}%.`}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={cfg.lost_prof}
+                            onChange={(e) => set("lost_prof", Math.min(100, Math.max(0, Number(e.target.value))))}
+                            className={inputCls}
+                          />
+                        </Field>
+                      </div>
+                    )}
+                    <p className="text-xs text-white/55">
+                      Si el cliente cancela dentro del plazo de «Cancelar hasta» (Reglas de reservas, arriba en esta misma pantalla), la app te sugiere devolverla.
+                    </p>
+                  </>
+                )}
+
+                {ventana === "mensaje" && (
+                  <>
+                    <div>
+                      <div className="mb-1 text-sm font-semibold">Condiciones (automáticas)</div>
+                      <p className="mb-1.5 text-xs text-white/55">Se arman con los plazos de Reglas de reservas, así nunca se contradicen.</p>
+                      <p className="whitespace-pre-line rounded-xl bg-white/[0.04] p-3 text-sm text-white/80 ring-1 ring-white/10">
+                        {condicionesSena(plazos.minCancel, plazos.minReschedule)}
+                      </p>
+                    </div>
+                    <Field label="Mensaje adicional (opcional)" hint="Se muestra debajo de las condiciones. No repitas los plazos: ya se incluyen solos.">
+                      <textarea
+                        value={cfg.message.trim() === DEFAULT_MESSAGE.trim() ? "" : cfg.message}
+                        onChange={(e) => set("message", e.target.value)}
+                        rows={4}
+                        placeholder="Ej: ¡Muchas gracias! Te esperamos."
+                        className={cn(inputCls, "h-auto resize-y py-2.5")}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+              <div className="shrink-0 border-t border-white/10 px-4 py-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void save().then((ok) => ok && setVentana(null))}
+                  className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+                >
+                  {saving ? "Guardando…" : "Guardar cambios"}
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="mt-2 rounded-xl bg-white/[0.02] p-3 text-sm text-muted-foreground ring-1 ring-white/5">
-            Mercado Pago: próximamente.
-          </div>
+          </div>,
+          document.body,
+        )}
 
-          <div className="mt-4 grid gap-2">
-            <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">Comprobante</div>
-            <Choice
-              on={cfg.proof_mode === "auto"}
-              onClick={() => set("proof_mode", "auto")}
-              title="Con enviar el comprobante alcanza"
-              hint="El turno queda reservado apenas el cliente sube el comprobante."
-            />
-            <Choice
-              on={cfg.proof_mode === "review"}
-              onClick={() => set("proof_mode", "review")}
-              title="Yo reviso el comprobante"
-              hint="El turno queda pendiente hasta que apruebes la seña."
-            />
-          </div>
-
-          <div className="mt-4 max-w-[240px]">
-            <Field label="Tiempo para pagar" hint="Si no paga a tiempo, el turno puede liberarse.">
-              <select value={cfg.hold_minutes} onChange={(e) => set("hold_minutes", Number(e.target.value))} className={inputCls}>
-                {HOLD_OPTIONS.map((o) => (
-                  <option key={o.v} value={o.v}>{o.l}</option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        </SectionCard>
-
-        <SectionCard label="Si el cliente pierde la seña">
-          <p className="mb-3 text-sm text-muted-foreground">
-            Cuando un turno con seña se cancela o el cliente no asiste, la app te pregunta si la retenés o la devolvés. Si la
-            retenés, así se reparte por defecto (podés cambiarlo en cada turno):
-          </p>
-          <div className="grid gap-2">
-            <Choice on={cfg.lost_dist === "local"} onClick={() => set("lost_dist", "local")} title="Se queda en el local" />
-            <Choice on={cfg.lost_dist === "professional"} onClick={() => set("lost_dist", "professional")} title="Es para el barbero" />
-            <Choice on={cfg.lost_dist === "split"} onClick={() => set("lost_dist", "split")} title="Mitad y mitad" />
-            <Choice on={cfg.lost_dist === "custom"} onClick={() => set("lost_dist", "custom")} title="Otro reparto" />
-          </div>
-          {cfg.lost_dist === "custom" && (
-            <div className="mt-3 max-w-[200px]">
-              <Field label="Para el barbero (%)" hint={`El local recibe el ${100 - cfg.lost_prof}%.`}>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={cfg.lost_prof}
-                  onChange={(e) => set("lost_prof", Math.min(100, Math.max(0, Number(e.target.value))))}
-                  className={inputCls}
-                />
-              </Field>
-            </div>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Si el cliente cancela dentro del plazo de Cancelación (Configuración → Horarios), la app te sugiere devolverla.
-          </p>
-        </SectionCard>
-
-        <SectionCard label="Mensaje para el cliente (opcional)">
-          <textarea
-            value={cfg.message}
-            onChange={(e) => set("message", e.target.value)}
-            rows={4}
-            placeholder="Ej: La seña se descuenta del valor del servicio. Si cancelás con menos de 3 horas, no se devuelve."
-            className={cn(inputCls, "resize-y")}
-          />
-        </SectionCard>
-      </div>
-
-      <FloatingSaveButton visible={dirty} saving={saving} onClick={() => void save()} />
+      <FloatingSaveButton visible={dirty && !ventana} saving={saving} onClick={() => void save()} />
     </div>
   );
 }

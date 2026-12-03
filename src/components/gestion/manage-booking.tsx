@@ -4,7 +4,7 @@ import { prepareProof } from "@/lib/comprobante";
 import * as React from "react";
 import { AppLocalInstalar } from "@/components/app-local-instalar";
 import { INSTALAR_APP_ACTIVO } from "@/lib/feature-flags";
-import { DEFAULT_SENAS_MESSAGE } from "@/lib/senas-default-message";
+import { DEFAULT_SENAS_MESSAGE, condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Copy, MapPin, MessageCircle, RefreshCw, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { loadRescheduleDays, type RescheduleDay } from "@/lib/gestion-availability";
@@ -285,7 +285,7 @@ export function ManageBooking({ token, action }: { token: string; action?: strin
           </div>
 
           {data.deposit && active && !past && (
-            <DepositCard deposit={data.deposit} token={token} colors={depositFlow ? { ...c, ...raised } : c} primaryBtn={primaryBtn} onChanged={refresh} waHref={wa ? `https://wa.me/${wa}` : null} />
+            <DepositCard deposit={data.deposit} limits={limits} token={token} colors={depositFlow ? { ...c, ...raised } : c} primaryBtn={primaryBtn} onChanged={refresh} waHref={wa ? `https://wa.me/${wa}` : null} />
           )}
 
           {notice && (
@@ -488,8 +488,10 @@ function DepositSummary({
 }
 
 function DepositCard({
-  deposit, token, colors, primaryBtn, onChanged, waHref,
+  deposit, token, colors, primaryBtn, onChanged, waHref, limits,
 }: {
+  /** Plazos de Reglas de reservas: las condiciones de la seña se arman con ellos. */
+  limits?: { minCancel: number; minReschedule: number };
   waHref?: string | null;
   deposit: Deposit;
   token: string;
@@ -588,12 +590,20 @@ function DepositCard({
 
   return (
     <div style={box}>
-      {(deposit.instructions?.message?.trim() || DEFAULT_SENAS_MESSAGE) && (
-        <div style={{ marginTop: 10, color: colors.muted, fontSize: 13.5 }}>
-          <div style={{ fontWeight: 800, color: colors.text, fontSize: 16 }}>IMPORTANTE:</div>
-          <p style={{ margin: "8px 0 0", whiteSpace: "pre-line" }}>{fillDepositMessage((deposit.instructions?.message?.trim() || DEFAULT_SENAS_MESSAGE).replace(/^\s*IMPORTANTE:?\s*/i, ""), t)}</p>
-        </div>
-      )}
+      {(() => {
+        // Condiciones generadas con los plazos actuales (nunca contradicen la página) + mensaje adicional del negocio.
+        const condiciones = limits ? condicionesSena(limits.minCancel, limits.minReschedule) : DEFAULT_SENAS_MESSAGE;
+        const adicional = limits ? mensajeAdicionalSena(deposit.instructions?.message) : "";
+        return (
+          <div style={{ marginTop: 10, color: colors.muted, fontSize: 13.5 }}>
+            <div style={{ fontWeight: 800, color: colors.text, fontSize: 16 }}>IMPORTANTE:</div>
+            <p style={{ margin: "8px 0 0", whiteSpace: "pre-line" }}>{condiciones}</p>
+            {adicional ? (
+              <p style={{ margin: "8px 0 0", whiteSpace: "pre-line" }}>{fillDepositMessage(adicional.replace(/^\s*IMPORTANTE:?\s*/i, ""), t)}</p>
+            ) : null}
+          </div>
+        );
+      })()}
       <div style={{ marginTop: 10 }}>
         {row("Alias", t?.alias)}
         {row("CBU / CVU", t?.cbu)}

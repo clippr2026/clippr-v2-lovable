@@ -491,7 +491,7 @@ export function DepositPanel({
           <div>
             <div className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">Si la retenés, ¿para quién es?</div>
             <div className="grid grid-cols-2 gap-1.5">
-              {([["local", "Local"], ["professional", "Barbero"], ["split", "Mitad y mitad"], ["custom", "Otro %"]] as const).map(([k, l]) => (
+              {([["local", "Negocio"], ["professional", "Profesional"], ["split", "50% · 50%"], ["custom", "Otro %"]] as const).map(([k, l]) => (
                 <button
                   key={k}
                   type="button"
@@ -544,19 +544,19 @@ export function DepositPanel({
       {dep.status === "retained" && (
         <div className="space-y-2">
           <div className="text-xs text-muted-foreground">
-            Retenida: barbero {money(dep.retained_prof_amount)} · local {money(dep.retained_local_amount)}
+            Retenida: profesional {money(dep.retained_prof_amount)} · negocio {money(dep.retained_local_amount)}
           </div>
           {dep.retained_prof_amount > 0 && !dep.prof_share_paid_at && (
             <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
               <div className="text-xs">
-                La parte del barbero ({money(dep.retained_prof_amount)}) se paga acá, aparte de su liquidación. Sale de Caja.
+                La parte del profesional ({money(dep.retained_prof_amount)}) se paga acá, aparte de su liquidación. Sale de Caja.
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <select value={shareMethod} onChange={(e) => setShareMethod(e.target.value as "cash" | "transfer")} className="rounded-lg bg-white/5 px-2.5 py-2 text-sm ring-1 ring-white/10 outline-none">
                   <option value="cash">En efectivo</option>
                   <option value="transfer">Por transferencia</option>
                 </select>
-                <Button className="h-9" disabled={busy} onClick={() => run("pay_deposit_prof_share_v1", { p_deposit_id: dep.id, p_method: shareMethod }, "Parte del barbero pagada")}>
+                <Button className="h-9" disabled={busy} onClick={() => run("pay_deposit_prof_share_v1", { p_deposit_id: dep.id, p_method: shareMethod }, "Parte del profesional pagada")}>
                   Pagar parte
                 </Button>
               </div>
@@ -564,7 +564,7 @@ export function DepositPanel({
           )}
           {dep.prof_share_paid_at && (
             <div className="text-xs text-emerald-300">
-              ✓ Parte del barbero pagada ({dep.prof_share_method === "cash" ? "efectivo" : "transferencia"}) el{" "}
+              ✓ Parte del profesional pagada ({dep.prof_share_method === "cash" ? "efectivo" : "transferencia"}) el{" "}
               {new Date(dep.prof_share_paid_at).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}
             </div>
           )}
@@ -573,7 +573,7 @@ export function DepositPanel({
       {dep.status === "rejected" && (
         <div className="space-y-2.5">
           <div className="text-xs text-muted-foreground">
-            El cliente ya no puede volver a subir el comprobante: se comunica con el local. Si te confirma el pago, registrá la seña recibida; si no, cancelá el turno.
+            El cliente ya no puede volver a subir el comprobante: se comunica con el negocio. Si te confirma el pago, registrá la seña recibida; si no, cancelá el turno.
           </div>
           {!recording && !isPast && onCancelAppointment && (
             <button
