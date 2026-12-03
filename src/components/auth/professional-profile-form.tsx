@@ -1,4 +1,6 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
+import { DateClippr } from "@/components/ui/date-clippr";
+import { SelectClippr } from "@/components/ui/select-clippr";
 import * as React from "react";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
@@ -400,6 +402,16 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Nacionalidad</Label>
         <span className="relative block">
+          {simplificado ? (
+            // En Equipo: lista con estilo Clippr (la nativa del celular se abre blanca).
+            <SelectClippr
+              icono={<Flag style={{ "--h": 215 } as React.CSSProperties} className="icono-tono h-5 w-5 shrink-0" />}
+              opciones={[{ id: "", label: "Sin indicar" }, ...NATIONALITIES.map((n) => ({ id: n, label: n }))]}
+              valor={nationality}
+              onChange={setNationality}
+            />
+          ) : (
+            <>
           <Flag style={{ "--h": 215 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <select value={nationality} onChange={(e) => setNationality(e.target.value)} className={inputCls}>
             <option value="">Sin indicar</option>
@@ -409,6 +421,8 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
               </option>
             ))}
           </select>
+            </>
+          )}
         </span>
       </label>
   );
@@ -513,8 +527,23 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
+          {simplificado ? (
+            <DateClippr
+              value={birth}
+              onChange={setBirth}
+              max={new Date().toLocaleDateString("sv-SE")}
+              elegirAnio
+              conHoy={false}
+              placeholder="Sin indicar"
+              className={birth ? "pr-12 text-base font-semibold" : "text-base font-semibold"}
+              icono={<Cake style={{ "--h": 350 } as React.CSSProperties} className="icono-tono h-5 w-5 shrink-0" />}
+            />
+          ) : (
+            <>
           <Cake style={{ "--h": 350 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirth(e.target.value)} className={inputCls + (birth ? " pr-12" : "")} />
+            </>
+          )}
           <BorrarFecha visible={!!birth} onClick={() => setBirth("")} />
         </span>
       </label>
@@ -545,8 +574,23 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Trabajo en el rubro desde</Label>
         <span className="relative block">
+          {simplificado ? (
+            <DateClippr
+              value={since}
+              onChange={setSince}
+              max={new Date().toLocaleDateString("sv-SE")}
+              elegirAnio
+              conHoy={false}
+              placeholder="Sin indicar"
+              className={since ? "pr-12 text-base font-semibold" : "text-base font-semibold"}
+              icono={<Briefcase className="cj-violeta h-5 w-5 shrink-0" />}
+            />
+          ) : (
+            <>
           <Briefcase className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input type="date" value={since} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSince(e.target.value)} className={inputCls + (since ? " pr-12" : "")} />
+            </>
+          )}
           <BorrarFecha visible={!!since} onClick={() => setSince("")} />
         </span>
       </label>

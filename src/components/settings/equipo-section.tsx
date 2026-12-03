@@ -54,6 +54,8 @@ import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/comp
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { TarjetaSeccion } from "@/components/ui/tarjeta-seccion";
+import { DateClippr } from "@/components/ui/date-clippr";
+import { SelectClippr } from "@/components/ui/select-clippr";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 import type { ApiFormulario } from "@/components/auth/professional-profile-form";
 import { HorariosSemanales, tieneDiasValidos, type HorarioSemanal } from "@/components/settings/horarios-semanales";
@@ -3705,11 +3707,12 @@ export function EquipoSection() {
           <section>
             <div className={rotulo}>Rol en el negocio</div>
             {rolEditable ? (
-              <div className="relative">
-              <select
-                value={rolActualId}
-                onChange={(e) => {
-                  const o = opcionesRol.find((x) => x.id === e.target.value)!;
+              <SelectClippr
+                ariaLabel="Rol en el negocio"
+                opciones={opcionesRol.map((o) => ({ id: o.id, label: o.nombre }))}
+                valor={rolActualId}
+                onChange={(id) => {
+                  const o = opcionesRol.find((x) => x.id === id)!;
                   if (o.id === "profesional" && !tienePerfilProfesional && accessForm.role !== "profesional") {
                     setAvisoSinPerfil(true);
                     return;
@@ -3720,15 +3723,7 @@ export function EquipoSection() {
                   // Cada rol arranca con sus permisos habituales; no se guarda hasta tocar «Guardar cambios».
                   setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[clave] });
                 }}
-                aria-label="Rol en el negocio"
-                className="h-12 w-full appearance-none rounded-2xl border border-white/10 bg-black/30 px-4 pr-11 text-base font-semibold text-white"
-              >
-                {opcionesRol.map((o) => (
-                  <option key={o.id} value={o.id}>{o.nombre}</option>
-                ))}
-              </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/80" />
-              </div>
+              />
             ) : (
               <div className="flex h-12 items-center rounded-2xl border border-white/10 bg-black/20 px-4 text-base font-semibold text-white/80">
                 {nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role]}
@@ -4350,22 +4345,17 @@ export function EquipoSection() {
                   {accessForm.role === "profesional" && (
                     <div>
                       <Field label="Profesional" icon={UserPlus}>
-                        <select
-                          value={accessForm.employee_id ?? ""}
-                          onChange={(e) =>
-                            setAccessForm((f) => ({ ...f, employee_id: e.target.value || null }))
-                          }
-                          className={cn(inputCls, accessTouched && !accessForm.employee_id && "!border-red-500/70")}
-                        >
-                          <option value="">Elegí un profesional</option>
-                          {rows
-                            .filter((emp) => !accessByEmployeeId.has(emp.id) || emp.id === accessForm.employee_id)
-                            .map((emp) => (
-                              <option key={emp.id} value={emp.id}>
-                                {emp.full_name || emp.name || "Sin nombre"}
-                              </option>
-                            ))}
-                        </select>
+                        <SelectClippr
+                          className={cn(accessTouched && !accessForm.employee_id && "rounded-xl ring-1 ring-red-500/70")}
+                          opciones={[
+                            { id: "", label: "Elegí un profesional" },
+                            ...rows
+                              .filter((emp) => !accessByEmployeeId.has(emp.id) || emp.id === accessForm.employee_id)
+                              .map((emp) => ({ id: emp.id, label: emp.full_name || emp.name || "Sin nombre" })),
+                          ]}
+                          valor={accessForm.employee_id ?? ""}
+                          onChange={(id) => setAccessForm((f) => ({ ...f, employee_id: id || null }))}
+                        />
                       </Field>
                       {accessTouched && !accessForm.employee_id && (
                         <div className="mt-1 text-sm text-red-400">Elegí un profesional.</div>
@@ -4709,12 +4699,14 @@ export function EquipoSection() {
                       <div>
                       <Field label="Fecha de nacimiento (opcional)" icon={Cake}>
                         <div className="relative">
-                        <input
-                          type="date"
+                        <DateClippr
                           value={form.birthDate}
-                          max={new Date().toISOString().slice(0, 10)}
-                          onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                          className={inputCls + " w-full min-w-0 appearance-none" + (form.birthDate ? " pr-11" : "")}
+                          onChange={(v) => setForm({ ...form, birthDate: v })}
+                          max={new Date().toLocaleDateString("sv-SE")}
+                          elegirAnio
+                          conHoy={false}
+                          placeholder="Sin indicar"
+                          className={"text-base font-semibold" + (form.birthDate ? " pr-11" : "")}
                         />
                         {form.birthDate ? (
                           <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, birthDate: "" })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
@@ -4725,30 +4717,28 @@ export function EquipoSection() {
                       </Field>
                       </div>
                       <Field label="Nacionalidad (opcional)" icon={Flag}>
-                        <select
-                          value={form.nationality}
-                          onChange={(e) => setForm({ ...form, nationality: e.target.value })}
-                          className={inputCls}
-                        >
-                          <option value="">Sin indicar</option>
-                          {(form.nationality && !NATIONALITY_OPTIONS.includes(form.nationality)
-                            ? [form.nationality, ...NATIONALITY_OPTIONS]
-                            : NATIONALITY_OPTIONS
-                          ).map((n) => (
-                            <option key={n} value={n}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
+                        <SelectClippr
+                          opciones={[
+                            { id: "", label: "Sin indicar" },
+                            ...(form.nationality && !NATIONALITY_OPTIONS.includes(form.nationality)
+                              ? [form.nationality, ...NATIONALITY_OPTIONS]
+                              : NATIONALITY_OPTIONS
+                            ).map((n) => ({ id: n, label: n })),
+                          ]}
+                          valor={form.nationality}
+                          onChange={(v) => setForm({ ...form, nationality: v })}
+                        />
                       </Field>
                       <Field label="Trabaja en el rubro desde (opcional)" icon={Briefcase}>
                         <div className="relative">
-                        <input
-                          type="date"
+                        <DateClippr
                           value={form.experienceSince}
-                          max={new Date().toISOString().slice(0, 10)}
-                          onChange={(e) => setForm({ ...form, experienceSince: e.target.value })}
-                          className={inputCls + " w-full min-w-0 appearance-none" + (form.experienceSince ? " pr-11" : "")}
+                          onChange={(v) => setForm({ ...form, experienceSince: v })}
+                          max={new Date().toLocaleDateString("sv-SE")}
+                          elegirAnio
+                          conHoy={false}
+                          placeholder="Sin indicar"
+                          className={"text-base font-semibold" + (form.experienceSince ? " pr-11" : "")}
                         />
                         {form.experienceSince ? (
                           <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, experienceSince: "" })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">

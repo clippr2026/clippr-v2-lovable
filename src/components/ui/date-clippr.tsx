@@ -17,13 +17,27 @@ export function DateClippr({
   onChange,
   className,
   placeholder = "Elegí una fecha",
+  max,
+  elegirAnio = false,
+  conHoy = true,
+  icono,
 }: {
   value: string;
   onChange: (iso: string) => void;
   className?: string;
   placeholder?: string;
+  /** Última fecha elegible (YYYY-MM-DD), p. ej. hoy para una fecha de nacimiento. */
+  max?: string;
+  /** Tocar «mes año» abre la lista de años (fechas lejanas, como el nacimiento). */
+  elegirAnio?: boolean;
+  /** Botón «Hoy» abajo (no tiene sentido para un nacimiento). */
+  conHoy?: boolean;
+  /** Ícono a la izquierda del texto. */
+  icono?: React.ReactNode;
 }) {
   const [abierto, setAbierto] = React.useState(false);
+  const [viendoAnios, setViendoAnios] = React.useState(false);
+  const anioActualRef = React.useRef<HTMLButtonElement>(null);
   const hoy = aISO(new Date());
   const base = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date();
   const [mes, setMes] = React.useState(base.getMonth());
@@ -33,8 +47,15 @@ export function DateClippr({
     const b = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date();
     setMes(b.getMonth());
     setAnio(b.getFullYear());
+    setViendoAnios(elegirAnio && !value);
     setAbierto(true);
   };
+  React.useEffect(() => {
+    if (viendoAnios) anioActualRef.current?.scrollIntoView({ block: "center" });
+  }, [viendoAnios]);
+  const anioTope = max ? Number(max.slice(0, 4)) : new Date().getFullYear() + 5;
+  const anios: number[] = [];
+  for (let y = anioTope; y >= 1930; y--) anios.push(y);
   const mover = (delta: number) => {
     const d = new Date(anio, mes + delta, 1);
     setMes(d.getMonth());
@@ -62,8 +83,11 @@ export function DateClippr({
           className,
         )}
       >
-        <span className="truncate">{etiqueta || placeholder}</span>
-        <CalendarDays className="size-5 shrink-0 text-white/55" />
+        <span className="flex min-w-0 items-center gap-2">
+          {icono}
+          <span className="truncate">{etiqueta || placeholder}</span>
+        </span>
+        {icono ? null : <CalendarDays className="size-5 shrink-0 text-white/55" />}
       </button>
       {abierto &&
         typeof document !== "undefined" &&
@@ -77,13 +101,40 @@ export function DateClippr({
                 <button type="button" onClick={() => mover(-1)} aria-label="Mes anterior" className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white transition active:scale-95">
                   <ChevronLeft className="size-5" />
                 </button>
-                <div className="text-lg font-semibold text-white">
-                  {MESES[mes]} {anio}
-                </div>
+                {elegirAnio ? (
+                  <button type="button" onClick={() => setViendoAnios((v) => !v)} className="rounded-full px-3 py-1.5 text-lg font-semibold text-white transition hover:bg-white/[0.06]">
+                    {MESES[mes]} {anio} <span className="text-violet-300">▾</span>
+                  </button>
+                ) : (
+                  <div className="text-lg font-semibold text-white">
+                    {MESES[mes]} {anio}
+                  </div>
+                )}
                 <button type="button" onClick={() => mover(1)} aria-label="Mes siguiente" className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white transition active:scale-95">
                   <ChevronRight className="size-5" />
                 </button>
               </div>
+              {viendoAnios ? (
+                <div className="grid max-h-72 grid-cols-4 gap-1.5 overflow-y-auto pr-1">
+                  {anios.map((y) => (
+                    <button
+                      key={y}
+                      ref={y === anio ? anioActualRef : undefined}
+                      type="button"
+                      onClick={() => {
+                        setAnio(y);
+                        setViendoAnios(false);
+                      }}
+                      className={cn(
+                        "h-11 rounded-full text-base font-semibold tabular-nums transition",
+                        y === anio ? "bg-gradient-to-br from-sky-400 to-violet-500 text-white" : "text-white/85 hover:bg-white/[0.08]",
+                      )}
+                    >
+                      {y}
+                    </button>
+                  ))}
+                </div>
+              ) : (
               <div className="grid grid-cols-7 gap-1 text-center">
                 {DIAS.map((d, i) => (
                   <div key={i} className="py-1 text-sm font-semibold text-white/50">
@@ -97,12 +148,13 @@ export function DateClippr({
                     <button
                       key={i}
                       type="button"
+                      disabled={!!max && iso > max}
                       onClick={() => {
                         onChange(iso);
                         setAbierto(false);
                       }}
                       className={cn(
-                        "grid h-11 touch-manipulation place-items-center rounded-full text-base font-semibold tabular-nums transition",
+                        "grid h-11 touch-manipulation place-items-center rounded-full text-base font-semibold tabular-nums transition disabled:opacity-25",
                         iso === value
                           ? "bg-gradient-to-br from-sky-400 to-violet-500 text-white shadow-[0_0_18px_rgba(139,92,246,0.5)]"
                           : iso === hoy
@@ -115,7 +167,9 @@ export function DateClippr({
                   ),
                 )}
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              )}
+              <div className={cn("mt-3 grid gap-2", conHoy ? "grid-cols-2" : "grid-cols-1")}>
+                {conHoy ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -126,6 +180,7 @@ export function DateClippr({
                 >
                   Hoy
                 </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setAbierto(false)}

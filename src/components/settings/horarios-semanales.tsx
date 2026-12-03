@@ -2,6 +2,7 @@ import * as React from "react";
 import { ChevronDown, Coffee, Copy } from "lucide-react";
 import { Toggle } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
+import { SelectClippr } from "@/components/ui/select-clippr";
 
 export type DiaHorario = { enabled: boolean; start: string; end: string; breakStart?: string; breakEnd?: string };
 export const DIAS_SEMANA = [
@@ -16,7 +17,21 @@ export const DIAS_SEMANA = [
 export type ClaveDia = (typeof DIAS_SEMANA)[number][0];
 export type HorarioSemanal = Record<ClaveDia, DiaHorario>;
 
-const hora = "h-10 w-[74px] shrink-0 appearance-none rounded-xl bg-white/5 px-1 text-center text-[15px] font-semibold text-white ring-1 ring-white/10 focus:outline-none disabled:opacity-40 [color-scheme:dark]";
+// Horas cada 15 minutos; si el horario guardado tiene otra, también aparece.
+const HORAS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+function HoraClippr({ value, onChange, ariaLabel }: { value: string; onChange: (v: string) => void; ariaLabel: string }) {
+  const lista = value && !HORAS.includes(value) ? [...HORAS, value].sort() : HORAS;
+  return (
+    <SelectClippr
+      className="w-[78px] shrink-0"
+      ariaLabel={ariaLabel}
+      botonClassName="flex h-10 w-full items-center justify-center rounded-xl bg-white/5 px-1 text-center text-[15px] font-semibold text-white ring-1 ring-white/10 [&>svg]:hidden"
+      opciones={lista.map((h) => ({ id: h, label: h }))}
+      valor={value}
+      onChange={onChange}
+    />
+  );
+}
 
 /** ¿Hay al menos un día con horario válido? (para exigirlo, por ejemplo, con el fichaje obligatorio) */
 export const tieneDiasValidos = (h: HorarioSemanal) => DIAS_SEMANA.some(([k]) => h[k]?.enabled && h[k].start && h[k].end && h[k].end > h[k].start);
@@ -55,11 +70,13 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
         <div className="mb-2 space-y-2 rounded-2xl bg-white/[0.04] p-3 ring-1 ring-white/10">
           <div className="flex items-center gap-2 text-sm text-white/80">
             Copiar el horario del
-            <select value={origen} onChange={(e) => setOrigen(e.target.value as ClaveDia)} className="h-9 rounded-lg bg-black/30 px-2 text-sm font-semibold text-white ring-1 ring-white/10">
-              {DIAS_SEMANA.map(([k, n]) => (
-                <option key={k} value={k}>{n}</option>
-              ))}
-            </select>
+            <SelectClippr
+              className="w-36"
+              botonClassName="flex h-9 w-full items-center justify-between gap-1 rounded-lg bg-black/30 px-2.5 text-sm font-semibold text-white ring-1 ring-white/10"
+              opciones={DIAS_SEMANA.map(([k, n]) => ({ id: k, label: n }))}
+              valor={origen}
+              onChange={(v) => setOrigen(v as ClaveDia)}
+            />
             a:
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -107,9 +124,9 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
                 </button>
                 {d.enabled ? (
                   <>
-                    <input type="time" aria-label={`${nombre}: inicio`} value={d.start} onChange={(e) => setDia(k, { start: e.target.value })} className={hora} />
+                    <HoraClippr ariaLabel={`${nombre}: inicio`} value={d.start ?? ""} onChange={(v) => setDia(k, { start: v })} />
                     <span className="text-white/40">–</span>
-                    <input type="time" aria-label={`${nombre}: fin`} value={d.end} onChange={(e) => setDia(k, { end: e.target.value })} className={hora} />
+                    <HoraClippr ariaLabel={`${nombre}: fin`} value={d.end ?? ""} onChange={(v) => setDia(k, { end: v })} />
                   </>
                 ) : null}
                 <Toggle on={d.enabled} onChange={(v) => { setDia(k, { enabled: v }); if (!v && abierto === k) setAbierto(null); }} />
@@ -120,9 +137,9 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
                   <span className="min-w-0 flex-1 text-sm font-semibold">Descanso</span>
                   {conDescanso ? (
                     <>
-                      <input type="time" aria-label={`${nombre}: inicio del descanso`} value={d.breakStart} onChange={(e) => setDia(k, { breakStart: e.target.value })} className={hora} />
+                      <HoraClippr ariaLabel={`${nombre}: inicio del descanso`} value={d.breakStart ?? ""} onChange={(v) => setDia(k, { breakStart: v })} />
                       <span className="text-white/40">–</span>
-                      <input type="time" aria-label={`${nombre}: fin del descanso`} value={d.breakEnd} onChange={(e) => setDia(k, { breakEnd: e.target.value })} className={hora} />
+                      <HoraClippr ariaLabel={`${nombre}: fin del descanso`} value={d.breakEnd ?? ""} onChange={(v) => setDia(k, { breakEnd: v })} />
                     </>
                   ) : null}
                   <Toggle on={conDescanso} onChange={(v) => setDia(k, v ? { breakStart: "13:00", breakEnd: "14:00" } : { breakStart: undefined, breakEnd: undefined })} />

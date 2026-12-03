@@ -12,7 +12,12 @@ export function SelectClippr({
   pill = false,
   compact = false,
   icono,
+  botonClassName,
+  ariaLabel,
 }: {
+  /** Reemplaza el estilo del botón (p. ej. los campos de hora de Horarios). */
+  botonClassName?: string;
+  ariaLabel?: string;
   opciones: Array<{ id: string; label: string }>;
   valor: string;
   onChange: (id: string) => void;
@@ -28,6 +33,11 @@ export function SelectClippr({
   const [pos, setPos] = React.useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
   const botonRef = React.useRef<HTMLButtonElement>(null);
   const actual = opciones.find((o) => o.id === valor) ?? opciones[0];
+  const activoRef = React.useRef<HTMLButtonElement>(null);
+  // Listas largas (horas): abre mostrando la opción elegida.
+  React.useEffect(() => {
+    if (abierto) activoRef.current?.scrollIntoView({ block: "center" });
+  }, [abierto]);
 
   // La lista va en un portal con posición fija: dentro de una ventana con scroll se cortaba.
   const abrir = () => {
@@ -58,11 +68,14 @@ export function SelectClippr({
         ref={botonRef}
         type="button"
         aria-haspopup="listbox"
+        aria-label={ariaLabel}
         aria-expanded={abierto}
         onClick={() => (abierto ? setAbierto(false) : abrir())}
         className={cn(
           "flex w-full touch-manipulation items-center justify-between gap-1.5 text-left text-[15px] font-semibold text-white outline-none",
-          compact
+          botonClassName
+            ? botonClassName
+            : compact
             ? "selector-sucursal h-9 rounded-full border border-violet-400/25 bg-violet-500/12 pl-3.5 pr-3 text-sm focus:border-violet-400/50"
             : pill
             ? "h-11 rounded-full border border-blue-300/25 bg-black/45 pl-4 pr-3 focus:border-blue-300/55"
@@ -89,6 +102,7 @@ export function SelectClippr({
                 return (
                   <li key={o.id} role="option" aria-selected={activo}>
                     <button
+                      ref={activo ? activoRef : undefined}
                       type="button"
                       onClick={() => {
                         onChange(o.id);
