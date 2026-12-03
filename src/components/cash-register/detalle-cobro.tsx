@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { FileText, Loader2, X } from "lucide-react";
+import { ArrowLeftRight, Banknote, CreditCard, FileText, Loader2, QrCode, Wallet, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
@@ -9,6 +9,16 @@ import { getPaymentCollectionHistory } from "@/components/cash-register/cobrar-p
 import { paymentMethodLabel } from "@/components/liquidaciones/movimiento-format";
 import { armarDesgloseCobro, type CobroParcial, type FilaCobro, type SenaDelTurno } from "@/lib/desglose-cobro";
 
+const ICONO_METODO: Record<string, React.ComponentType<{ className?: string }>> = {
+  cash: Banknote,
+  transfer: ArrowLeftRight,
+  card: CreditCard,
+  debit: CreditCard,
+  credit: CreditCard,
+  qr: QrCode,
+  mp: QrCode,
+  cuenta: Wallet,
+};
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const METODO_SENA: Record<string, string> = { transfer: "Transferencia", cash: "Efectivo", mercadopago: "Mercado Pago", other: "Otro" };
 const fechaCorta = (iso: string | null) => {
@@ -134,41 +144,46 @@ export function DetalleCobro({
   });
 
   return (
-    <div className="mt-2 rounded-xl bg-white/[0.03] px-4 py-2.5 ring-1 ring-white/5">
-      <p className="mb-1 text-xs font-semibold text-white/80">Detalle del cobro</p>
+    <div className="border-t border-white/10 pt-3">
+      <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">Detalle del cobro</p>
       {cargando ? (
-        <div className="flex items-center gap-2 py-1.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> Cargando pagos…
         </div>
       ) : (
-        <div className="divide-y divide-white/[0.06]">
-          {desglose.filas.length === 0 ? <div className="py-1.5 text-xs text-muted-foreground">Todavía no se cobró nada de esta venta.</div> : null}
+        <div>
+          {desglose.filas.length === 0 ? <div className="py-2 text-xs text-muted-foreground">Todavía no se cobró nada de esta venta.</div> : null}
           {desglose.filas.map((f) => {
             const metodo = f.tipo === "sena" ? (f.metodo ? METODO_SENA[f.metodo] ?? f.metodo : null) : paymentMethodLabel(f.metodo);
             const fecha = fechaCorta(f.fecha);
+            // Un pago simple se nombra por su medio; la seña y el resto llevan su título y el medio abajo.
+            const titulo = f.titulo === "Pago" && metodo ? metodo : f.titulo;
+            const detalle = [titulo === metodo ? null : metodo, fecha ? (f.tipo === "sena" ? `acreditada ${fecha}` : fecha) : null].filter(Boolean).join(" · ");
+            const Icono = f.tipo === "sena" ? Wallet : ICONO_METODO[f.metodo ?? ""] ?? Banknote;
             return (
-              <div key={f.key} className="flex items-start justify-between gap-3 py-2 text-xs">
-                <div className="flex min-w-0 flex-col">
-                  <span className="font-semibold text-foreground/90">{f.titulo}</span>
-                  <span className="text-muted-foreground">
-                    {[metodo, fecha ? (f.tipo === "sena" ? `acreditada ${fecha}` : fecha) : null].filter(Boolean).join(" · ")}
-                  </span>
+              <div key={f.key} className="flex items-start gap-3 border-b border-white/[0.06] py-2.5">
+                <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", f.tipo === "sena" ? "bg-emerald-400/10 text-emerald-300" : f.tipo === "reversa" ? "bg-rose-400/10 text-rose-300" : "bg-sky-400/10 text-sky-300")}>
+                  <Icono className="h-4 w-4" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-sm font-semibold text-foreground/90">{titulo}</span>
+                  {detalle ? <span className="text-xs tabular-nums text-muted-foreground">{detalle}</span> : null}
                   {f.tipo === "sena" && f.depositId && f.senaConComprobante ? <ComprobanteSena depositId={f.depositId} /> : f.tipo !== "sena" ? renderComprobante(f) : null}
                 </div>
-                <span className={cn("shrink-0 font-bold tabular-nums", f.tipo === "sena" ? "text-emerald-300" : f.tipo === "reversa" ? "text-rose-300" : "text-foreground")}>
+                <span className={cn("shrink-0 pt-0.5 text-sm font-bold tabular-nums", f.tipo === "sena" ? "text-emerald-300" : f.tipo === "reversa" ? "text-rose-300" : "text-foreground")}>
                   {f.monto < 0 ? "−" : ""}
                   {pesos(Math.abs(f.monto))}
                 </span>
               </div>
             );
           })}
-          <div className="flex items-center justify-between gap-3 pt-2 text-xs">
-            <span className="font-semibold text-foreground/90">Total abonado</span>
-            <span className="font-bold tabular-nums text-foreground">{pesos(desglose.totalAbonado)}</span>
+          <div className="flex items-center justify-between gap-3 pt-2.5">
+            <span className="text-sm font-semibold text-foreground/90">Total abonado</span>
+            <span className="text-base font-bold tabular-nums text-emerald-300">{pesos(desglose.totalAbonado)}</span>
           </div>
-          <div className="flex items-center justify-between gap-3 !border-t-0 pb-0.5 pt-1 text-xs">
-            <span className="text-muted-foreground">Saldo pendiente</span>
-            <span className={cn("font-bold tabular-nums", desglose.saldo > 0 ? "text-amber-300" : "text-emerald-300")}>{pesos(desglose.saldo)}</span>
+          <div className="flex items-center justify-between gap-3 pb-2.5 pt-1">
+            <span className="text-sm text-muted-foreground">Saldo pendiente</span>
+            <span className={cn("text-sm font-semibold tabular-nums", desglose.saldo > 0 ? "text-amber-300" : "text-foreground/80")}>{pesos(desglose.saldo)}</span>
           </div>
         </div>
       )}

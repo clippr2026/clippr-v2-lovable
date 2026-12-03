@@ -171,6 +171,8 @@ import {
   Camera,
   Image as ImageIcon,
   ChevronDown,
+  History as IconoHistorial,
+  RotateCcw,
   ArrowLeftRight,
   UserRound,
   ChevronLeft,
@@ -11173,45 +11175,31 @@ function DetailModal({
         className="w-full max-w-lg rounded-2xl bg-[oklch(0.11_0.04_275)] ring-1 ring-white/10 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h3 className="text-sm font-semibold">{soloAcciones ? "Venta" : "Detalle de venta"}</h3>
-              <span className="text-[11px] font-mono text-primary/80 bg-primary/10 px-2 py-0.5 rounded-lg">
-                {ventaNum}
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {fmtDT(payment.created_at)}
+        {/* Encabezado: número, fecha y hora solo acá; importe total y estado. Cerrar con la X. */}
+        <div className="flex items-start justify-between gap-3 px-5 pt-4">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold">{soloAcciones ? "Venta" : "Detalle de venta"}</h3>
+            <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+              {ventaNum} · {fmtDT(payment.created_at)}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {/* "Eliminar cobro" (borrado físico) se sacó de acá — quedaba
-                redundante con "Anular venta" (Acciones, más abajo), que
-                hace lo mismo pero de forma auditable y sin perder el
-                registro. Sigue existiendo en el detalle de un retiro de
-                stock (rama de arriba), que no tiene esa alternativa. */}
-            <button
-              onClick={onClose}
-              className="rounded-lg bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs transition"
-            >
-              Cerrar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-white/80 transition hover:bg-white/10"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         {!soloAcciones && (
-          <div className="mx-5 py-2 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap">
-            <span className="font-display text-2xl font-semibold tabular-nums">
+          <div className="mx-5 flex items-center justify-between gap-3 border-b border-white/10 pb-3 pt-1">
+            <span className="font-display text-3xl font-semibold tabular-nums">
               ${totalCobrado.toLocaleString("es-AR")}
             </span>
-            <div className="flex gap-2 flex-wrap">
-              <StatusPill status={status} />
-              <ChargeTypePill type={chargeType} />
-            </div>
+            <StatusPill status={status} />
           </div>
-
         )}
 
         {/* overscroll-contain: aunque el body ya está bloqueado (arriba),
@@ -11235,17 +11223,17 @@ function DetailModal({
               ahora — este desglose aclara cuánto se cobró de verdad y
               cuánto falta. */}
 
-          {/* Bloque: Quién */}
-          <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5 space-y-0">
-            <p className="text-xs font-semibold text-white/80 mb-1">
-              Venta
+          {/* Información de la venta */}
+          <div className="pt-3">
+            <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              Información de la venta
             </p>
             <Row label="Cliente" value={payment.client_name ?? "—"} />
             <Row label="Profesional" value={empName ?? "—"} />
             <Row label="Cobrado por" value={chargedBy ?? "—"} />
             {sucursal && <Row label="Sucursal" value={sucursal} />}
             <Row
-              label="Servicio / Producto"
+              label="Servicio"
               value={payment.service_name ?? "—"}
             />
             {/* Desglose Servicio/Descuento/Propina/Total cobrado — las
@@ -11253,7 +11241,7 @@ function DetailModal({
                 los dos, para no ensuciar el detalle de un cobro simple. */}
             {(discountAmount > 0 || tipAmount > 0) && (
               <Row
-                label="Servicio"
+                label="Precio del servicio"
                 value={`$${servicioAmount.toLocaleString("es-AR")}`}
               />
             )}
@@ -11318,42 +11306,17 @@ function DetailModal({
             }
           />
 
-          {/* Bloque: Cómo se cobró */}
-          <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5 space-y-0">
-            <p className="text-xs font-semibold text-white/80 mb-1">
-              Cobro
-            </p>
-            <Row
-              label="Origen"
-              value={<ChargeTypePill type={chargeType} />}
-            />
-            {comprobante && (
-              <Row label="Referencia / Comprobante" value={comprobante} />
-            )}
-            <Row
-              label="Nº de venta"
-              value={<span className="font-mono">{ventaNum}</span>}
-            />
-            {(() => {
-              const cobradoEn =
-                ((payment as Record<string, unknown>).charged_at as string | null) ?? payment.created_at;
-              const mismoMomento = Math.abs(new Date(cobradoEn).getTime() - new Date(payment.created_at).getTime()) < 60_000;
-              return mismoMomento ? (
-                <Row label="Registrado y cobrado" value={fmtDT(payment.created_at)} />
-              ) : (
-                <>
-                  <Row label="Registrado" value={fmtDT(payment.created_at)} />
-                  <Row label="Cobrado" value={fmtDT(cobradoEn)} />
-                </>
-              );
-            })()}
-          </div>
+          {comprobante && (
+            <div className="border-t border-white/10">
+              <Row label="Referencia" value={comprobante} />
+            </div>
+          )}
 
 
           {realNote(obs) && (
-            <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5">
-              <p className="text-xs font-semibold text-white/80 mb-1">
-                Nota / Observaciones
+            <div className="border-t border-white/10 py-2.5">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                Nota
               </p>
               <p className="break-words text-xs text-muted-foreground whitespace-pre-wrap">
                 {realNote(obs)}
@@ -11366,12 +11329,16 @@ function DetailModal({
               otras ventas. Mismo componente que usa el Historial de
               actividad general de Configuración → Seguridad — nunca una
               segunda lista implementada aparte. */}
-          <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5">
-            <p className="text-xs font-semibold text-white/80 mb-1">
-              Historial
-            </p>
-            <PaymentAuthorizationHistoryPanel paymentId={payment.id} />
-          </div>
+          <details className="group border-t border-white/10 py-1">
+            <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <IconoHistorial className="h-4 w-4 text-violet-300" />
+              <span className="flex-1">Historial de modificaciones</span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" />
+            </summary>
+            <div className="pb-2">
+              <PaymentAuthorizationHistoryPanel paymentId={payment.id} />
+            </div>
+          </details>
 
           </>)}
 
@@ -11380,16 +11347,13 @@ function DetailModal({
               restore_payment_authorized, 20261025110000). No disponible
               sobre un retiro de stock ni sobre un ajuste. */}
           {cajaAbierta && isVoided && !isStockWithdrawal && !isAdjustment && (
-            <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-3 space-y-2.5">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground/60">
-                Acciones
-              </p>
+            <div className="border-t border-white/10 py-3">
               <button
                 type="button"
                 onClick={() => setRestoreAuthOpen(true)}
-                className="rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/10 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
               >
-                Restablecer venta
+                <RotateCcw className="h-4 w-4" /> Restablecer venta
               </button>
             </div>
           )}
@@ -11399,24 +11363,23 @@ function DetailModal({
               Autorizaciones de caja). No disponible sobre algo ya anulado
               ni sobre un ajuste en sí mismo (ver canCorrectOrVoid). */}
           {canCorrectOrVoid && (
-            <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-3 space-y-2.5">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground/60">
-                Acciones
-              </p>
+            <div className="space-y-2.5 border-t border-white/10 py-3">
               {!correctFormOpen ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={openCorrectForm}
-                    className="rounded-lg bg-blue-500/10 hover:bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-300 transition"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-500/15 text-sm font-semibold text-violet-200 ring-1 ring-violet-400/25 transition hover:bg-violet-500/25"
                   >
+                    <Pencil className="h-4 w-4" />
                     {soloAcciones ? "Corregir venta" : "Corregir cobro"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setVoidAuthOpen(true)}
-                    className="rounded-lg bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-300 transition"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-500/10 text-sm font-semibold text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500/20"
                   >
+                    <XCircle className="h-4 w-4" />
                     Anular venta
                   </button>
                 </div>
