@@ -1,7 +1,8 @@
 import * as React from "react";
-import { CalendarCheck, CalendarDays, CalendarX, Info, Loader2, RefreshCw, UserPlus, UserX, Users } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarX, Info, Loader2, Repeat, UserPlus, UserX, Users } from "lucide-react";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
+import { cn } from "@/lib/utils";
 import {
   DIAS_PARA_VOLVER,
   MINIMO_CASOS,
@@ -10,101 +11,137 @@ import {
   evolucionConDatos,
   horas,
   indicadores,
+  mesEnCurso,
+  ocupacionMes,
   porcentaje,
   rangoDePeriodo,
   type Estadisticas,
   type Periodo,
 } from "@/lib/estadisticas";
 
+// Mi Panel → Estadísticas: solo datos reales del profesional y el promedio de su sucursal.
+// Sin recomendaciones ni análisis. Colores con clases cj-* (se adaptan a modo claro y oscuro).
+
 const SIN_DATOS = "Sin datos suficientes";
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const VIOLETA = "#8b5cf6";
+const VERDE = "#10b981";
+const GRIS = "rgba(140,140,160,0.55)";
+const PISTA = "rgba(140,140,160,0.18)";
 
-function Tarjeta({ titulo, info, children }: { titulo: string; info: string; children: React.ReactNode }) {
+function Tarjeta({ titulo, info, children, className }: { titulo: string; info?: string; children: React.ReactNode; className?: string }) {
   const [abierta, setAbierta] = React.useState(false);
   return (
-    <section className="cj-tarjeta space-y-3 rounded-2xl px-4 py-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg font-semibold">{titulo}</h3>
-        <button
-          type="button"
-          onClick={() => setAbierta((v) => !v)}
-          aria-label={`Cómo se calcula: ${titulo}`}
-          aria-expanded={abierta}
-          className="-mr-2 grid h-9 w-9 place-items-center rounded-full text-white/55"
-        >
-          <Info className="h-5 w-5" />
-        </button>
+    <section className={cn("cj-tarjeta space-y-2.5 rounded-2xl! px-3.5 py-3", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="cj-texto text-base font-semibold">{titulo}</h3>
+        {info ? (
+          <button
+            type="button"
+            onClick={() => setAbierta((v) => !v)}
+            aria-label={`Qué significa: ${titulo}`}
+            aria-expanded={abierta}
+            className="cj-suave -mr-1.5 grid size-8 place-items-center rounded-full"
+          >
+            <Info className="size-4" />
+          </button>
+        ) : null}
       </div>
-      {abierta ? <p className="rounded-xl bg-white/[0.05] px-3 py-2 text-sm text-white/70">{info}</p> : null}
+      {abierta && info ? <p className="cj-suave rounded-xl px-3 py-2 text-[13px] leading-snug ring-1 ring-current/10">{info}</p> : null}
       {children}
     </section>
   );
 }
 
-function Fila({ titulo, valor, tono }: { titulo: string; valor: React.ReactNode; tono?: string }) {
+function Barra({ valor, color, alto = "h-1.5" }: { valor: number | null; color: string; alto?: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-white/10 py-2 first:border-t-0">
-      <span className="text-base text-white/70">{titulo}</span>
-      <span className={`text-right text-base font-semibold tabular-nums ${tono ?? ""}`}>{valor}</span>
+    <div className={cn("w-full overflow-hidden rounded-full", alto)} style={{ background: PISTA }}>
+      <div className="h-full rounded-full" style={{ width: `${Math.min(100, valor ?? 0)}%`, background: color }} />
     </div>
   );
 }
 
-function Barra({ titulo, valor, color }: { titulo: string; valor: number | null; color: string }) {
+function Dato({ titulo, valor, tono }: { titulo: string; valor: React.ReactNode; tono?: string }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-base font-semibold">{titulo}</span>
-        {valor === null ? <span className="text-sm text-white/50">{SIN_DATOS}</span> : <span className="font-display text-xl font-bold tabular-nums">{valor}%</span>}
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full" style={{ width: `${valor ?? 0}%`, background: color }} />
-      </div>
+    <div className="flex items-baseline justify-between gap-3 py-1">
+      <span className="cj-suave text-sm">{titulo}</span>
+      <span className={cn("text-sm font-semibold tabular-nums", tono ?? "cj-texto")}>{valor}</span>
     </div>
   );
 }
 
-const VIOLETA = "#a78bfa";
-const GRIS = "rgba(255,255,255,0.35)";
-
-function Comparacion({ titulo, propio, equipo, sufijo = "%" }: { titulo: string; propio: number | null; equipo: number | null; sufijo?: string }) {
-  const tope = Math.max(100, propio ?? 0, equipo ?? 0);
-  const fila = (v: number | null, color: string, etiqueta: string) => (
-    <div className="flex items-center gap-3">
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10" aria-label={etiqueta}>
-        <div className="h-full rounded-full" style={{ width: `${((v ?? 0) / tope) * 100}%`, background: color }} />
+function Comparacion({ titulo, propio, equipo }: { titulo: string; propio: number | null; equipo: number | null }) {
+  if (propio === null && equipo === null) {
+    return (
+      <div className="flex items-baseline justify-between gap-3 py-1.5">
+        <span className="cj-texto text-sm font-medium">{titulo}</span>
+        <span className="cj-suave text-xs">{SIN_DATOS}</span>
       </div>
-      <span className="w-14 text-right text-base font-bold tabular-nums" style={{ color: v === null ? undefined : color }}>
-        {v === null ? "—" : `${v}${sufijo}`}
-      </span>
-    </div>
-  );
+    );
+  }
   return (
-    <div className="space-y-1.5 border-t border-white/10 pt-2.5 first:border-t-0 first:pt-0">
-      <div className="text-base font-semibold">{titulo}</div>
-      {fila(propio, VIOLETA, "Vos")}
-      {fila(equipo, GRIS, "Promedio del equipo")}
+    <div className="space-y-1 py-1.5">
+      <div className="cj-texto text-sm font-medium">{titulo}</div>
+      {(
+        [
+          [propio, VIOLETA, "cj-violeta", "Vos"],
+          [equipo, GRIS, "cj-suave", "Promedio del equipo"],
+        ] as const
+      ).map(([v, color, tono, etiqueta]) => (
+        <div key={etiqueta} className="flex items-center gap-2.5" aria-label={etiqueta}>
+          <Barra valor={v} color={color} alto="h-1" />
+          <span className={cn("w-10 shrink-0 text-right text-sm font-semibold tabular-nums", tono)}>{v === null ? "—" : `${v}%`}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
-function MiniGrafico({ titulo, puntos, sufijo = "" }: { titulo: string; puntos: Array<{ mes: string; valor: number | null }>; sufijo?: string }) {
+type Serie = "atendidos" | "ocupacion" | "nuevos" | "retencion";
+const SERIES: Array<{ id: Serie; label: string; sufijo: string }> = [
+  { id: "atendidos", label: "Atendidos", sufijo: "" },
+  { id: "ocupacion", label: "Ocupación", sufijo: "%" },
+  { id: "nuevos", label: "Nuevos", sufijo: "" },
+  { id: "retencion", label: "Retención", sufijo: "%" },
+];
+
+function Evolucion({ meses }: { meses: Estadisticas["evolucion"] }) {
+  const [serie, setSerie] = React.useState<Serie>("atendidos");
+  const conf = SERIES.find((s) => s.id === serie)!;
+  const puntos = meses.map((m) => ({
+    mes: m.mes,
+    enCurso: mesEnCurso(m.mes),
+    valor: serie === "atendidos" ? m.turnos : serie === "nuevos" ? m.nuevos : serie === "ocupacion" ? ocupacionMes(m) : porcentaje(m.volvieron_propio, m.evaluables),
+  }));
   const max = Math.max(1, ...puntos.map((p) => p.valor ?? 0));
   return (
-    <div className="space-y-1.5">
-      <div className="text-sm font-semibold text-white/75">{titulo}</div>
-      <div className="flex h-24 items-end gap-2">
-        {puntos.map((p, i) => (
+    <div className="space-y-3">
+      <div className="cj-menu grid grid-cols-4 gap-1 rounded-full p-1">
+        {SERIES.map((s) => (
+          <button key={s.id} type="button" aria-pressed={serie === s.id} onClick={() => setSerie(s.id)} className="cj-chip min-h-9 px-1! text-[0.78rem]!">
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex h-32 items-end gap-1.5">
+        {puntos.map((p) => (
           <div key={p.mes} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <span className="text-xs tabular-nums text-white/70">{p.valor === null ? "—" : `${p.valor}${sufijo}`}</span>
+            <span className="cj-texto text-xs font-semibold tabular-nums">{p.valor === null ? "—" : `${p.valor}${conf.sufijo}`}</span>
             <div
-              className="w-full max-w-10 rounded-md"
-              style={{ height: `${p.valor === null ? 4 : Math.max(4, (p.valor / max) * 60)}px`, background: p.valor === null ? "rgba(255,255,255,0.12)" : i === puntos.length - 1 ? VIOLETA : "rgba(167,139,250,0.55)" }}
+              className="w-full max-w-9 rounded-md"
+              style={{
+                height: `${p.valor === null ? 3 : Math.max(3, (p.valor / max) * 80)}px`,
+                background: p.valor === null ? PISTA : p.enCurso ? "rgba(139,92,246,0.45)" : VIOLETA,
+                border: p.enCurso && p.valor !== null ? `1px dashed ${VIOLETA}` : undefined,
+              }}
             />
-            <span className="text-xs text-white/50">{MESES[Number(p.mes.slice(5, 7)) - 1]}</span>
+            <span className="cj-suave text-[11px] leading-tight">{MESES[Number(p.mes.slice(5, 7)) - 1]}</span>
+            <span className={cn("text-[10px] leading-none", p.enCurso ? "cj-violeta" : "invisible")}>En curso</span>
           </div>
         ))}
       </div>
+      {serie === "retencion" ? <p className="cj-suave text-xs">Clientes nuevos de cada mes que volvieron con vos. «—»: menos de {MINIMO_CASOS} clientes con {DIAS_PARA_VOLVER} días para volver.</p> : null}
+      {serie === "ocupacion" ? <p className="cj-suave text-xs">Ocupación atendida sobre jornadas ya terminadas. «—»: sin jornadas en ese mes.</p> : null}
     </div>
   );
 }
@@ -135,22 +172,26 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
     };
   }, [empId, rango.desde, rango.hasta]);
 
-  if (!empId) return <p className="px-1 text-base text-white/60">Las estadísticas son para quien atiende clientes.</p>;
+  if (!empId) return <p className="cj-suave px-1 text-base">Las estadísticas son para quien atiende clientes.</p>;
 
   const p = datos?.propio;
   const ind = p ? indicadores(p) : null;
   const evolucion = evolucionConDatos(datos?.evolucion ?? []);
-  const totalVisitas = p ? p.una + p.dos + p.tres_mas : 0;
+  const a = datos?.asistencia ?? null;
+  const jornadasTrabajadas = a?.jornadas_trabajadas ?? null;
+  const ficha = a ? a.fichaje ?? a.jornadas !== undefined : false;
+  const jornadasFichadas = a?.jornadas_fichadas ?? a?.jornadas ?? 0;
+  const enCurso = rango.hasta >= rangoDePeriodo("este_mes", hoy).desde;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-3 pb-24">
       <div className="space-y-2">
         <SelectClippr
           opciones={PERIODOS}
           valor={periodo}
           onChange={(id) => setPeriodo(id as Periodo)}
           ariaLabel="Período"
-          icono={<CalendarDays className="h-5 w-5 text-violet-300" />}
+          icono={<CalendarDays className="cj-violeta h-5 w-5" />}
         />
         {periodo === "personalizado" ? (
           <div className="grid grid-cols-2 gap-2">
@@ -158,34 +199,38 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
             <DateClippr value={hastaP} onChange={setHastaP} placeholder="Hasta" />
           </div>
         ) : null}
-        {periodo === "personalizado" && hastaP < desdeP ? <p className="px-1 text-sm text-rose-300">La fecha «hasta» tiene que ser posterior a «desde».</p> : null}
+        {periodo === "personalizado" && hastaP < desdeP ? <p className="cj-rojo px-1 text-sm">La fecha «hasta» tiene que ser posterior a «desde».</p> : null}
+        {enCurso && periodo !== "personalizado" ? <p className="cj-suave px-1 text-xs">Período en curso: los números se completan a medida que pasan los días.</p> : null}
       </div>
 
-      {error ? <p className="cj-tarjeta rounded-2xl px-4 py-3 text-base text-rose-300">{error}</p> : null}
+      {error ? <p className="cj-tarjeta cj-rojo rounded-2xl! px-4 py-3 text-sm">{error}</p> : null}
       {cargando && !datos ? (
         <div className="grid place-items-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-white/50" />
+          <Loader2 className="cj-suave h-6 w-6 animate-spin" />
         </div>
       ) : null}
 
       {p && ind ? (
-        <div className={`space-y-4 transition-opacity ${cargando ? "opacity-60" : ""}`}>
+        <div className={cn("space-y-3 transition-opacity", cargando && "opacity-60")}>
           <Tarjeta
             titulo="Resumen de actividad"
-            info="Turnos atendidos: servicios cobrados (un turno con pagos parciales, seña o varios medios de pago cuenta una vez). Clientes únicos: personas distintas que atendiste. Nuevos: su primera visita al negocio fue con vos en este período. Cancelados y no asistieron salen de tu agenda."
+            info="Atendidos: servicios cobrados (un turno con seña o varios pagos cuenta una vez). Clientes: personas distintas que atendiste. Nuevos: su primera visita al negocio fue con vos en el período. Recurrentes: clientes del período que ya se atendieron con vos 2 veces o más. Cancelados y no asistieron salen de tu agenda."
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {[
-                { icono: CalendarCheck, valor: p.turnos, texto: "Turnos atendidos", tono: "text-emerald-300" },
-                { icono: Users, valor: p.clientes, texto: "Clientes únicos", tono: "text-violet-300" },
-                { icono: UserPlus, valor: p.nuevos, texto: "Clientes nuevos", tono: "text-sky-300" },
-                { icono: CalendarX, valor: p.cancelados, texto: "Turnos cancelados", tono: "text-amber-300" },
-                { icono: UserX, valor: p.no_asistieron, texto: "No asistieron", tono: "text-rose-300" },
+                { icono: CalendarCheck, valor: p.turnos, texto: "Atendidos", tono: "cj-verde" },
+                { icono: Users, valor: p.clientes, texto: "Clientes", tono: "cj-violeta" },
+                { icono: UserPlus, valor: p.nuevos, texto: "Nuevos", tono: "cj-azul" },
+                { icono: Repeat, valor: ind.recurrentesCantidad, texto: "Recurrentes", tono: "cj-violeta" },
+                { icono: CalendarX, valor: p.cancelados, texto: "Cancelados", tono: "cj-amarillo" },
+                { icono: UserX, valor: p.no_asistieron, texto: "No asistieron", tono: "cj-rojo" },
               ].map(({ icono: Icono, valor, texto, tono }) => (
-                <div key={texto} className="rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
-                  <Icono className={`h-5 w-5 ${tono}`} />
-                  <div className={`mt-1 font-display text-3xl font-bold tabular-nums ${tono}`}>{valor}</div>
-                  <div className="text-sm text-white/65">{texto}</div>
+                <div key={texto} className="min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-current/10">
+                  <div className="flex items-center gap-1.5">
+                    <Icono className={cn("size-4 shrink-0", tono)} />
+                    <span className={cn("text-xl font-bold leading-none tabular-nums", tono)}>{valor}</span>
+                  </div>
+                  <div className="cj-suave mt-1 truncate text-xs">{texto}</div>
                 </div>
               ))}
             </div>
@@ -193,116 +238,122 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
 
           <Tarjeta
             titulo="Ocupación"
-            info="Sobre tus horarios reales de trabajo, descontando descansos y bloqueos, solo en los días que trabajaste y hasta hoy. Agendada: tiempo reservado (los cancelados liberan el horario). Atendida: tiempo de los servicios que cobraste, con turno o por orden de llegada. Cada día tiene un tope de 100%."
+            info="Sobre tus horarios de trabajo (con descansos, horarios especiales y bloqueos), solo en jornadas ya terminadas en las que trabajaste. Agendada: tiempo reservado (los cancelados liberan el horario). Atendida: duración de los servicios que cobraste. Tope de 100% por día."
           >
-            <Barra titulo="Agendada" valor={ind.ocupacionAgendada} color={VIOLETA} />
-            <Barra titulo="Atendida" valor={ind.ocupacionAtendida} color="#6ee7b7" />
-            <div className="pt-1">
-              <Fila titulo="Horas disponibles" valor={p.min_disponible > 0 ? horas(p.min_disponible) : SIN_DATOS} />
-              <Fila titulo="Horas atendidas" valor={p.min_disponible > 0 ? horas(p.min_atendido) : SIN_DATOS} />
-            </div>
-          </Tarjeta>
-
-          <Tarjeta
-            titulo="Retención de clientes nuevos"
-            info={`De tus clientes nuevos del período, cuántos volvieron después (al negocio, con cualquier profesional, o con vos). Solo cuentan los que ya tuvieron al menos ${DIAS_PARA_VOLVER} días para volver; los más recientes se muestran aparte para no bajar el porcentaje. Hacen falta ${MINIMO_CASOS} clientes o más para calcularlo.`}
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="font-display text-3xl font-bold tabular-nums">{ind.retencionNegocio === null ? "—" : `${ind.retencionNegocio}%`}</div>
-                <div className="text-sm text-white/65">Volvieron al negocio</div>
-                {ind.retencionNegocio !== null ? <div className="text-sm text-white/50">{p.volvieron_negocio} de {p.evaluables}</div> : null}
-              </div>
-              <div>
-                <div className="font-display text-3xl font-bold tabular-nums text-violet-300">{ind.retencionPropia === null ? "—" : `${ind.retencionPropia}%`}</div>
-                <div className="text-sm text-white/65">Volvieron con vos</div>
-                {ind.retencionPropia !== null ? <div className="text-sm text-white/50">{p.volvieron_propio} de {p.evaluables}</div> : null}
-              </div>
-            </div>
-            {ind.retencionNegocio === null ? <p className="text-sm text-white/55">{SIN_DATOS}: hacen falta al menos {MINIMO_CASOS} clientes nuevos con {DIAS_PARA_VOLVER} días o más desde su primera visita.</p> : null}
-            <div>
-              <Fila titulo="Clientes nuevos atendidos" valor={p.nuevos} />
-              <Fila titulo={`Todavía en plazo (menos de ${DIAS_PARA_VOLVER} días)`} valor={p.recientes} />
-            </div>
-          </Tarjeta>
-
-          <Tarjeta
-            titulo="Clientes recurrentes"
-            info="Clientes que atendiste en el período, según cuántas veces se atendieron con vos en total (hasta el final del período). Recurrentes: los que vinieron 2 veces o más."
-          >
-            <div className="flex items-center gap-4">
-              <div className="shrink-0 text-center">
-                <div className="font-display text-3xl font-bold tabular-nums text-violet-300">{ind.recurrentes === null ? "—" : `${ind.recurrentes}%`}</div>
-                <div className="text-sm text-white/60">Recurrentes</div>
-              </div>
-              <div className="min-w-0 flex-1">
-                <Fila titulo="Una visita" valor={p.una} />
-                <Fila titulo="Dos visitas" valor={p.dos} />
-                <Fila titulo="Tres o más" valor={p.tres_mas} />
-              </div>
-            </div>
-            {ind.recurrentes === null && totalVisitas < MINIMO_CASOS ? <p className="text-sm text-white/55">{SIN_DATOS}.</p> : null}
-          </Tarjeta>
-
-          <Tarjeta
-            titulo="Evolución mensual"
-            info={`Tus últimos meses con actividad, hasta el mes del período elegido. La retención de los meses recientes aparece sin datos hasta que sus clientes nuevos tengan ${DIAS_PARA_VOLVER} días para volver.`}
-          >
-            {evolucion.length === 0 ? (
-              <p className="text-base text-white/55">{SIN_DATOS}.</p>
+            {p.min_disponible > 0 ? (
+              <>
+                {(
+                  [
+                    ["Agendada", ind.ocupacionAgendada, VIOLETA],
+                    ["Atendida", ind.ocupacionAtendida, VERDE],
+                  ] as const
+                ).map(([t, v, color]) => (
+                  <div key={t} className="space-y-1">
+                    <div className="flex items-baseline justify-between">
+                      <span className="cj-texto text-sm">{t}</span>
+                      <span className="cj-texto text-base font-bold tabular-nums">{v}%</span>
+                    </div>
+                    <Barra valor={v} color={color} />
+                  </div>
+                ))}
+                <p className="cj-suave text-xs">
+                  {horas(p.min_atendido)} atendidas de {horas(p.min_disponible)} disponibles
+                </p>
+              </>
             ) : (
-              <div className="space-y-4">
-                <MiniGrafico titulo="Turnos atendidos" puntos={evolucion.map((m) => ({ mes: m.mes, valor: m.turnos }))} />
-                <MiniGrafico
-                  titulo="Ocupación atendida"
-                  sufijo="%"
-                  puntos={evolucion.map((m) => ({ mes: m.mes, valor: m.min_disponible > 0 ? Math.min(100, Math.round((100 * m.min_atendido) / m.min_disponible)) : null }))}
-                />
-                <MiniGrafico titulo="Clientes nuevos" puntos={evolucion.map((m) => ({ mes: m.mes, valor: m.nuevos }))} />
-                <MiniGrafico titulo="Retención con vos" sufijo="%" puntos={evolucion.map((m) => ({ mes: m.mes, valor: porcentaje(m.volvieron_propio, m.evaluables) }))} />
+              <p className="cj-suave text-sm">{SIN_DATOS}: todavía no hay jornadas terminadas en el período.</p>
+            )}
+          </Tarjeta>
+
+          <Tarjeta
+            titulo="Clientes nuevos y recurrentes"
+            info={`Retención: de tus clientes nuevos del período, cuántos volvieron después (al negocio con cualquier profesional, o con vos). Solo cuentan los que ya tuvieron ${DIAS_PARA_VOLVER} días para volver, y hacen falta ${MINIMO_CASOS} o más. Recurrencia: clientes que atendiste en el período según cuántas veces se atendieron con vos en total.`}
+          >
+            {ind.retencionNegocio === null ? (
+              <p className="cj-suave text-sm">
+                Retención: {SIN_DATOS.toLowerCase()} ({p.evaluables} de {MINIMO_CASOS} clientes nuevos con {DIAS_PARA_VOLVER} días para volver).
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["Volvieron al negocio", ind.retencionNegocio, p.volvieron_negocio, "cj-texto"],
+                    ["Volvieron con vos", ind.retencionPropia, p.volvieron_propio, "cj-violeta"],
+                  ] as const
+                ).map(([t, v, n, tono]) => (
+                  <div key={t}>
+                    <div className={cn("text-2xl font-bold tabular-nums", tono)}>{v}%</div>
+                    <div className="cj-suave text-xs">
+                      {t} · {n} de {p.evaluables}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
+            <div className="cj-linea border-t pt-1.5">
+              <Dato titulo="Nuevos (todavía en plazo)" valor={`${p.nuevos} (${p.recientes})`} />
+              <Dato titulo="Con una visita" valor={p.una} />
+              <Dato titulo="Con dos visitas" valor={p.dos} />
+              <Dato titulo="Con tres o más" valor={p.tres_mas} />
+            </div>
+          </Tarjeta>
+
+          <Tarjeta titulo="Evolución mensual" info="Tus últimos meses con actividad hasta el mes del período elegido. El mes actual figura «En curso».">
+            {evolucion.length === 0 ? <p className="cj-suave text-sm">{SIN_DATOS}.</p> : <Evolucion meses={evolucion} />}
           </Tarjeta>
 
           <Tarjeta
             titulo="Comparado con el equipo"
-            info="Promedio de los profesionales de tu sucursal que atendieron en el período (incluyéndote), con los mismos cálculos. No se muestran nombres ni números de otras personas; con menos de 3 profesionales no se muestra para que no se pueda deducir el de nadie. Inasistencias: turnos en los que el cliente no vino, sobre el total."
+            info="Promedio de los profesionales de tu sucursal que atendieron en el mismo período, con los mismos cálculos (incluyéndote). No se muestran nombres ni números de otras personas; con menos de 3 profesionales no se muestra."
           >
             {datos?.equipo ? (
               <>
-                <div className="flex items-center gap-4 text-sm text-white/65">
-                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: VIOLETA }} /> Vos</span>
-                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GRIS }} /> Promedio del equipo</span>
+                <div className="cj-suave flex items-center gap-4 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <span className="size-2 rounded-full" style={{ background: VIOLETA }} /> Vos
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="size-2 rounded-full" style={{ background: GRIS }} /> Promedio del equipo
+                  </span>
                 </div>
-                <div className="space-y-3">
+                <div className="cj-linea divide-y divide-current/10">
                   <Comparacion titulo="Ocupación atendida" propio={ind.ocupacionAtendida} equipo={datos.equipo.ocupacion} />
-                  <Comparacion titulo="Retención propia" propio={ind.retencionPropia} equipo={datos.equipo.retencion_propia} />
+                  <Comparacion titulo="Retención con vos" propio={ind.retencionPropia} equipo={datos.equipo.retencion_propia} />
                   <Comparacion titulo="Clientes recurrentes" propio={ind.recurrentes} equipo={datos.equipo.recurrentes} />
-                  <Comparacion titulo="Inasistencias" propio={ind.inasistencias} equipo={datos.equipo.inasistencias} />
+                  <Comparacion titulo="Clientes que no asistieron" propio={ind.inasistencias} equipo={datos.equipo.inasistencias} />
                 </div>
               </>
             ) : (
-              <p className="text-base text-white/55">{SIN_DATOS} para comparar: hacen falta al menos 3 profesionales con actividad en tu sucursal.</p>
+              <p className="cj-suave text-sm">{SIN_DATOS}: hacen falta al menos 3 profesionales con actividad en tu sucursal.</p>
             )}
           </Tarjeta>
 
-          {datos?.asistencia ? (
+          {a ? (
             <Tarjeta
-              titulo="Asistencia y puntualidad"
-              info="Sale de tus fichajes del período. Tardanza: entrada registrada después del horario esperado. Los minutos son la suma de todas las tardanzas."
+              titulo={ficha ? "Asistencia y puntualidad" : "Asistencia"}
+              info={
+                ficha
+                  ? "Jornadas trabajadas: días con servicios atendidos o con fichaje. Con fichaje: días en que registraste la entrada. Tardanza: entrada después del horario esperado."
+                  : "Jornadas trabajadas: días con servicios atendidos. No tenés fichaje obligatorio, por eso no se muestra la puntualidad."
+              }
             >
-              <div>
-                <Fila titulo="Jornadas trabajadas" valor={datos.asistencia.jornadas} />
-                <Fila titulo="Llegadas a horario" valor={datos.asistencia.a_horario} tono="text-emerald-300" />
-                <Fila titulo="Tardanzas" valor={datos.asistencia.tardanzas} tono={datos.asistencia.tardanzas > 0 ? "text-rose-300" : undefined} />
-                <Fila titulo="Minutos de tardanza" valor={`${datos.asistencia.minutos_tarde} min`} />
+              <div className="grid grid-cols-2 gap-x-4">
+                <Dato titulo="Jornadas trabajadas" valor={jornadasTrabajadas ?? "—"} />
+                {ficha ? (
+                  <>
+                    <Dato titulo="Con fichaje" valor={jornadasFichadas} />
+                    {jornadasFichadas > 0 ? (
+                      <>
+                        <Dato titulo="A horario" valor={a.a_horario ?? 0} tono="cj-verde" />
+                        <Dato titulo="Tardanzas" valor={`${a.tardanzas ?? 0}${(a.minutos_tarde ?? 0) > 0 ? ` · ${a.minutos_tarde} min` : ""}`} tono={(a.tardanzas ?? 0) > 0 ? "cj-rojo" : undefined} />
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
+              {ficha && jornadasFichadas === 0 ? <p className="cj-suave text-xs">Sin fichajes registrados en el período.</p> : null}
             </Tarjeta>
           ) : null}
-
-          <p className="flex items-center gap-2 px-1 text-xs text-white/45">
-            <RefreshCw className="h-3.5 w-3.5" /> Datos reales de Clippr, actualizados al abrir la pestaña.
-          </p>
         </div>
       ) : null}
     </div>

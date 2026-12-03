@@ -56,7 +56,17 @@ export type Estadisticas = {
   propio: MetricasPropias;
   equipo: { profesionales: number; ocupacion: number | null; retencion_propia: number | null; recurrentes: number | null; inasistencias: number | null } | null;
   evolucion: Array<{ mes: string; turnos: number; nuevos: number; min_disponible: number; min_atendido: number; evaluables: number; volvieron_propio: number }>;
-  asistencia: { jornadas: number; a_horario: number; tardanzas: number; minutos_tarde: number } | null;
+  /** Jornadas trabajadas (con servicios atendidos o fichaje); la puntualidad solo si el profesional ficha. */
+  asistencia: {
+    jornadas_trabajadas?: number;
+    fichaje?: boolean;
+    jornadas_fichadas?: number;
+    /** Formato anterior (solo fichajes). */
+    jornadas?: number;
+    a_horario?: number;
+    tardanzas?: number;
+    minutos_tarde?: number;
+  } | null;
 };
 
 export async function cargarEstadisticas(empleado: string, desde: string, hasta: string): Promise<Estadisticas> {
@@ -77,6 +87,7 @@ export function indicadores(p: MetricasPropias) {
     retencionNegocio: porcentaje(p.volvieron_negocio, p.evaluables),
     retencionPropia: porcentaje(p.volvieron_propio, p.evaluables),
     recurrentes: porcentaje(p.dos + p.tres_mas, conVisitas),
+    recurrentesCantidad: p.dos + p.tres_mas,
     inasistencias: porcentaje(p.no_asistieron, p.turnos + p.no_asistieron),
   };
 }
@@ -88,3 +99,12 @@ export function evolucionConDatos<T extends { turnos: number }>(meses: T[]): T[]
 }
 
 export const horas = (min: number) => `${Math.round(min / 60)} h`;
+
+/** Mes «YYYY-MM» que todavía no terminó. */
+export function mesEnCurso(mes: string, hoy = new Date()): boolean {
+  return mes === `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Ocupación (%) de un mes, o null si no hubo jornadas terminadas. */
+export const ocupacionMes = (m: { min_disponible: number; min_atendido: number }) =>
+  m.min_disponible > 0 ? Math.min(100, Math.round((100 * m.min_atendido) / m.min_disponible)) : null;

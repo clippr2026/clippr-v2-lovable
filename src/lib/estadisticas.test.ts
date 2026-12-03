@@ -23,12 +23,26 @@ describe("estadísticas del profesional", () => {
 
   it("indicadores", () => {
     const i = indicadores({ ...base, turnos: 95, no_asistieron: 5, evaluables: 10, volvieron_negocio: 6, volvieron_propio: 4, una: 6, dos: 2, tres_mas: 2, min_disponible: 600, min_agendado: 300, min_atendido: 720 });
-    expect(i).toEqual({ ocupacionAgendada: 50, ocupacionAtendida: 100, retencionNegocio: 60, retencionPropia: 40, recurrentes: 40, inasistencias: 5 });
-    expect(indicadores(base)).toEqual({ ocupacionAgendada: null, ocupacionAtendida: null, retencionNegocio: null, retencionPropia: null, recurrentes: null, inasistencias: null });
+    expect(i).toMatchObject({ ocupacionAgendada: 50, ocupacionAtendida: 100, retencionNegocio: 60, retencionPropia: 40, recurrentes: 40, inasistencias: 5 });
+    expect(indicadores(base)).toMatchObject({ ocupacionAgendada: null, ocupacionAtendida: null, retencionNegocio: null, retencionPropia: null, recurrentes: null, inasistencias: null });
   });
 
   it("la evolución arranca en el primer mes con actividad", () => {
     expect(evolucionConDatos([{ turnos: 0 }, { turnos: 3 }, { turnos: 0 }])).toEqual([{ turnos: 3 }, { turnos: 0 }]);
     expect(evolucionConDatos([{ turnos: 0 }])).toEqual([]);
+  });
+});
+
+import { mesEnCurso, ocupacionMes } from "./estadisticas";
+describe("evolución: mes en curso y ocupación", () => {
+  it("marca solo el mes actual como en curso", () => {
+    const hoy = new Date(2026, 11, 3);
+    expect(mesEnCurso("2026-12", hoy)).toBe(true);
+    expect(mesEnCurso("2026-11", hoy)).toBe(false);
+  });
+  it("sin jornadas terminadas no da 0%, da null", () => {
+    expect(ocupacionMes({ min_disponible: 0, min_atendido: 0 })).toBeNull();
+    expect(ocupacionMes({ min_disponible: 600, min_atendido: 420 })).toBe(70);
+    expect(ocupacionMes({ min_disponible: 100, min_atendido: 300 })).toBe(100);
   });
 });
