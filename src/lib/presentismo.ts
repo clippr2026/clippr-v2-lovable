@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getSinFichaje } from "@/lib/fichaje-opcional";
 import { puntualidadMessage } from "@/lib/puntualidad-text";
 
 // Presentismo — confirmación administrativa de asistencia por profesional
@@ -75,10 +76,14 @@ export async function getScheduledProfessionalsForDate(
     p_date: date,
   });
   if (error) throw new Error(puntualidadMessage(error.message));
-  return ((data ?? []) as any[]).map((r) => ({
-    employeeId: r.employee_id as string,
-    expectedStartAt: (r.expected_start_at as string | null) ?? null,
-  }));
+  // Quien no tiene fichaje obligatorio no se espera en el presentismo.
+  const sinFichaje = await getSinFichaje(businessId);
+  return ((data ?? []) as any[])
+    .filter((r) => !sinFichaje.has(String(r.employee_id)))
+    .map((r) => ({
+      employeeId: r.employee_id as string,
+      expectedStartAt: (r.expected_start_at as string | null) ?? null,
+    }));
 }
 
 export async function previewAttendance(

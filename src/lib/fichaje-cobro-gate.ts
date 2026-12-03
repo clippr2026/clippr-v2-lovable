@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getScheduledProfessionalsForDate } from "@/lib/presentismo";
+import { getSinFichaje } from "@/lib/fichaje-opcional";
 
 function todayKey(date = new Date()) {
   return date.toLocaleDateString("sv-SE");
@@ -38,6 +39,8 @@ export async function assertProfessionalClockedIn(
   employeeId: string,
 ): Promise<void> {
   if (await isAdminGeneralBarber(businessId, employeeId)) return;
+  // Profesional sin fichaje obligatorio (lo decide el negocio en Equipo): cobra sin fichar.
+  if ((await getSinFichaje(businessId)).has(employeeId)) return;
 
   const today = todayKey();
   const dayStart = new Date(`${today}T00:00:00`).toISOString();

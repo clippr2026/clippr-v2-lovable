@@ -295,6 +295,8 @@ type NewProForm = {
   canCancelTurno: boolean;
   canEditSchedule: boolean;
   mostrarPerfil: boolean;
+  // Fichaje obligatorio (por defecto sí). Apagado: puede cobrar sin fichar y no figura como pendiente.
+  fichajeObligatorio: boolean;
   showWhatsapp: boolean;
   // Multi-sucursal (fundación) — null = "usar la sucursal activa" (ver
   // saveProfessional, solo importa para alta nueva; al editar un
@@ -364,6 +366,7 @@ const EMPTY_FORM: NewProForm = {
   canCancelTurno: false,
   canEditSchedule: false,
   mostrarPerfil: false,
+  fichajeObligatorio: true,
   showWhatsapp: false,
   branchId: null,
 };
@@ -544,8 +547,12 @@ function ApprovalModeCard({
   onToggleShowWhatsapp,
   siemprePor,
   conFichaje = false,
+  fichajeObligatorio = true,
+  onToggleFichaje,
 }: {
   conFichaje?: boolean;
+  fichajeObligatorio?: boolean;
+  onToggleFichaje?: (v: boolean) => void;
   enabled: boolean;
   mode: "auto" | "manual";
   onToggleEnabled: (v: boolean) => void;
@@ -594,14 +601,14 @@ function ApprovalModeCard({
       )}
       <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de clientes" on={showWhatsapp} onChange={onToggleShowWhatsapp} />
       {conFichaje ? (
-        // El profesional siempre ficha (desde Mi Panel o el kiosco): se informa, no se elige.
+        // Lo decide el negocio por profesional: apagado, cobra sin fichar y no figura como pendiente.
         <div className={fila}>
           <Clock className="h-5 w-5 shrink-0 text-amber-300" />
           <div className="min-w-0 flex-1">
             <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
-            <div className="text-sm text-white/55">Registra su entrada y salida desde Mi Panel.</div>
+            <div className="text-sm text-white/55">{fichajeObligatorio ? "Debe registrar su entrada y salida para poder cobrar." : "Puede cobrar sin fichar."}</div>
           </div>
-          <span className="shrink-0 rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/25">Activo</span>
+          <Toggle on={fichajeObligatorio} onChange={onToggleFichaje ?? (() => {})} />
         </div>
       ) : null}
       <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" on={enabled} onChange={onToggleEnabled} />
@@ -1262,6 +1269,7 @@ export function EquipoSection() {
   >({});
   const [employeeCanEditScheduleMap, setEmployeeCanEditScheduleMap] = useState<Record<string, boolean>>({});
   const [employeeMostrarPerfilMap, setEmployeeMostrarPerfilMap] = useState<Record<string, boolean>>({});
+  const [employeeSinFichajeMap, setEmployeeSinFichajeMap] = useState<Record<string, boolean>>({});
   const [employeeShowWhatsappMap, setEmployeeShowWhatsappMap] = useState<
     Record<string, boolean>
   >({});
@@ -1536,6 +1544,7 @@ export function EquipoSection() {
         setEmployeeCanCancelTurnoMap(loadedCanCancelTurno);
         setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean> | undefined) ?? {});
         setEmployeeMostrarPerfilMap((schedule._employeePerfilReserva as Record<string, boolean> | undefined) ?? {});
+        setEmployeeSinFichajeMap((schedule._employeeSinFichaje as Record<string, boolean> | undefined) ?? {});
         setEmployeeShowWhatsappMap(
           (schedule._employeeShowWhatsapp && typeof schedule._employeeShowWhatsapp === "object"
             ? schedule._employeeShowWhatsapp
@@ -2210,6 +2219,10 @@ export function EquipoSection() {
                   ...existingMostrarPerfil,
                   [editingEmp.id]: form.mostrarPerfil,
                 },
+                _employeeSinFichaje: {
+                  ...((existingSchedule._employeeSinFichaje ?? {}) as Record<string, boolean>),
+                  [editingEmp.id]: !form.fichajeObligatorio,
+                },
                 _employeeShowWhatsapp: {
                   ...existingShowWhatsapp,
                   [editingEmp.id]: form.showWhatsapp,
@@ -2286,6 +2299,7 @@ export function EquipoSection() {
         }));
         setEmployeeCanEditScheduleMap((current) => ({ ...current, [editingEmp.id]: form.canEditSchedule }));
         setEmployeeMostrarPerfilMap((current) => ({ ...current, [editingEmp.id]: form.mostrarPerfil }));
+        setEmployeeSinFichajeMap((current) => ({ ...current, [editingEmp.id]: !form.fichajeObligatorio }));
         setEmployeeShowWhatsappMap((current) => ({
           ...current,
           [editingEmp.id]: form.showWhatsapp,
@@ -2711,6 +2725,7 @@ export function EquipoSection() {
         canCancelTurno: employeeCanCancelTurnoMap[emp.id] === true,
         canEditSchedule: employeeCanEditScheduleMap[emp.id] === true,
         mostrarPerfil: employeeMostrarPerfilMap[emp.id] === true,
+        fichajeObligatorio: employeeSinFichajeMap[emp.id] !== true,
         showWhatsapp: employeeShowWhatsappMap[emp.id] === true,
         commissions: employeeCommissionsMap[emp.id] ?? {},
         serviceOverrides: employeeServiceOverridesMap[emp.id] ?? {},
@@ -4030,6 +4045,8 @@ export function EquipoSection() {
                       const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
                       return !acceso || acceso.role === "profesional";
                     })()}
+                    fichajeObligatorio={form.fichajeObligatorio}
+                    onToggleFichaje={(v) => setForm({ ...form, fichajeObligatorio: v })}
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
                     onToggleEnabled={(v) =>

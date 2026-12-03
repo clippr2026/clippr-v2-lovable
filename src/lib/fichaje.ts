@@ -1,4 +1,5 @@
 import { fichaConUsuario } from "@/lib/puestos";
+import { getSinFichaje } from "@/lib/fichaje-opcional";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DAY_KEYS,
@@ -295,12 +296,13 @@ export async function getTodayFichajeSummary(
     if (m.branch_id && m.branch_id !== branchId) continue;
     activos.push({ id: m.auth_user_id, full_name: m.full_name || "Equipo" });
   }
-  const [sinJornada, administradores] = await Promise.all([
+  const [sinJornada, administradores, sinFichaje] = await Promise.all([
     profesionalesSinJornadaHoy(
       businessId,
       ((employees ?? []) as { id: string }[]).map((e) => e.id),
     ),
     getFichasDeAdministradores(businessId),
+    getSinFichaje(businessId),
   ]);
   const fichadosDetalle: FichajeHoyPersona[] = [];
   const pendientesNames: string[] = [];
@@ -312,6 +314,8 @@ export async function getTodayFichajeSummary(
     const s = latestByEmployee.get(e.id);
     // Sin jornada hoy y sin fichar: no cuenta ni como pendiente.
     if (!s && sinJornada.has(e.id)) continue;
+    // No tiene fichaje obligatorio: si no fichó, no figura como pendiente ni como tardanza.
+    if (!s && sinFichaje.has(e.id)) continue;
     if (s) {
       fichadosDetalle.push({
         id: e.id,
