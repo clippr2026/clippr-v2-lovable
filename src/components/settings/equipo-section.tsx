@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
   UserCheck,
+  Clock,
   X,
   Check,
   Plus,
@@ -542,7 +543,9 @@ function ApprovalModeCard({
   showWhatsapp,
   onToggleShowWhatsapp,
   siemprePor,
+  conFichaje = false,
 }: {
+  conFichaje?: boolean;
   enabled: boolean;
   mode: "auto" | "manual";
   onToggleEnabled: (v: boolean) => void;
@@ -586,10 +589,21 @@ function ApprovalModeCard({
         <>
           <Fila icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" on={canAddTurno} onChange={onToggleCanAddTurno} />
           <Fila icon={Trash2} color="text-rose-300" titulo="Cancelar turnos" on={canCancelTurno} onChange={onToggleCanCancelTurno} />
-          <Fila icon={CalendarDays} color="text-sky-300" titulo="Cambiar su horario" on={canEditSchedule} onChange={onToggleCanEditSchedule} />
+          <Fila icon={CalendarDays} color="text-sky-300" titulo="Editar sus horarios" on={canEditSchedule} onChange={onToggleCanEditSchedule} />
         </>
       )}
-      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp" on={showWhatsapp} onChange={onToggleShowWhatsapp} />
+      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de clientes" on={showWhatsapp} onChange={onToggleShowWhatsapp} />
+      {conFichaje ? (
+        // El profesional siempre ficha (desde Mi Panel o el kiosco): se informa, no se elige.
+        <div className={fila}>
+          <Clock className="h-5 w-5 shrink-0 text-amber-300" />
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
+            <div className="text-sm text-white/55">Registra su entrada y salida desde Mi Panel.</div>
+          </div>
+          <span className="shrink-0 rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/25">Activo</span>
+        </div>
+      ) : null}
       <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" on={enabled} onChange={onToggleEnabled} />
       {enabled && (
         <div className="pb-1">
@@ -3723,22 +3737,9 @@ export function EquipoSection() {
             ) : null}
           </section>
 
-          {atiendeEditado || accessForm.role === "profesional" || fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) ? (
+          {atiendeEditado || fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) ? (
           <section>
             <div className={rotulo}>Configuración laboral</div>
-            {accessForm.role === "profesional" ? (
-              // El profesional siempre ficha desde Mi Panel (o el kiosco): no se apaga desde acá.
-              <div className={fila}>
-                <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
-                  <div className="text-sm text-white/55">Registra su entrada y salida desde Mi Panel.</div>
-                </div>
-                <div className="pointer-events-none opacity-60" aria-disabled>
-                  <Toggle on onChange={() => {}} />
-                </div>
-              </div>
-            ) : null}
             {atiendeEditado ? (
               <div className={fila}>
                 <UserCheck className="h-5 w-5 shrink-0 text-emerald-300" />
@@ -3989,7 +3990,11 @@ export function EquipoSection() {
         <Globe className="h-5 w-5 shrink-0 text-sky-300" />
         <div className="min-w-0 flex-1">
           <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
-          <div className="text-sm text-white/55">Permití que los clientes reserven turnos con vos.</div>
+          <div className="text-sm text-white/55">
+            {esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id
+              ? "Permití que los clientes reserven turnos con vos."
+              : "Permití que los clientes reserven con este profesional."}
+          </div>
         </div>
         <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
       </div>
@@ -4021,6 +4026,10 @@ export function EquipoSection() {
                   <div>
                   <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración laboral</div>
                   <ApprovalModeCard
+                    conFichaje={(() => {
+                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+                      return !acceso || acceso.role === "profesional";
+                    })()}
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
                     onToggleEnabled={(v) =>
@@ -4535,7 +4544,7 @@ export function EquipoSection() {
               <div className="flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {(
                   [
-                    ["perfil", esMiPerfilPropietario ? "Perfil" : "Configuración", esMiPerfilPropietario ? Pencil : Settings],
+                    ["perfil", esMiPerfilPropietario ? "Perfil" : "Ajustes", esMiPerfilPropietario ? Pencil : Settings],
                     ["horarios", "Horarios", CalendarPlus],
                     ["acceso", "Acceso", ShieldCheck],
                   ] as const
