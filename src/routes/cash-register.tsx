@@ -2516,6 +2516,7 @@ function InventarioTab({
     unitPrice?: number | null;
   };
 
+  // Historial que quedó guardado solo en este navegador (antes de que los movimientos fueran a la base).
   const readLocalMovements = React.useCallback((): InventoryMovement[] => {
     if (typeof window === "undefined") return [];
     try {
@@ -2528,35 +2529,111 @@ function InventarioTab({
     }
   }, []);
 
-  const [localMovements, setLocalMovements] = React.useState<
-    InventoryMovement[]
-  >(() => readLocalMovements());
-
-  React.useEffect(() => {
-    const handler = () => setLocalMovements(readLocalMovements());
-    window.addEventListener("clippr:inventory-movements-updated", handler);
-    return () =>
-      window.removeEventListener("clippr:inventory-movements-updated", handler);
-  }, [readLocalMovements]);
-
-  const saveLocalMovement = React.useCallback(
-    (movement: InventoryMovement) => {
-      if (typeof window === "undefined") return;
-      try {
-        const next = [movement, ...readLocalMovements()].slice(0, 120);
-        window.localStorage.setItem(
-          INVENTORY_MOVEMENTS_KEY,
-          JSON.stringify(next),
-        );
-        setLocalMovements(next);
-        window.dispatchEvent(
-          new CustomEvent("clippr:inventory-movements-updated"),
-        );
-      } catch {
-        // ignore
-      }
+  // Movimientos de stock en la base (stock_movements): los mismos en todas las computadoras.
+  const [dbMovements, setDbMovements] = React.useState<InventoryMovement[]>([]);
+  const [pendientesLocales, setPendientesLocales] = React.useState<InventoryMovement[]>(() => readLocalMovements());
+  const filaAMovimiento = (r: Record<string, any>): InventoryMovement => {
+    const d = (r.detalle ?? {}) as Record<string, any>;
+    const ingreso = ["ingreso", "in", "inicial"].includes(String(r.type));
+    const qty = Math.abs(Number(r.qty) || 0);
+    return {
+      id: String(r.id),
+      created_at: String(r.created_at),
+      product: String(r.product_name ?? "Producto"),
+      type: ingreso ? "Ingreso" : "Egreso",
+      qty: ingreso ? qty : -qty,
+      stockFrom: r.stock_before ?? null,
+      stockTo: r.stock_after ?? null,
+      note: r.note ?? null,
+      user: (d.user as string | undefined) ?? r.user_email ?? null,
+      withdrawnBy: d.withdrawnBy ?? null,
+      withdrawnKind: d.withdrawnKind ?? null,
+      withdrawnMethod: d.withdrawnMethod ?? null,
+      unitPrice: d.unitPrice ?? null,
+    };
+  };
+  const movimientoAFila = (m: InventoryMovement, productId: string | null, id?: string) => ({
+    ...(id ? { id } : {}),
+    business_id: data.businessId,
+    product_id: productId,
+    product_name: m.product || "Producto",
+    type: m.type === "Ingreso" ? "ingreso" : m.withdrawnKind === "ajuste" ? "ajuste" : "retiro",
+    qty: Math.abs(Math.round(Number(m.qty) || 0)),
+    stock_before: Math.round(Number(m.stockFrom ?? 0)),
+    stock_after: Math.round(Number(m.stockTo ?? 0)),
+    user_email: m.user ?? null,
+    note: m.note ?? null,
+    created_at: m.created_at,
+    detalle: {
+      user: m.user ?? null,
+      withdrawnBy: m.withdrawnBy ?? null,
+      withdrawnKind: m.withdrawnKind ?? null,
+      withdrawnMethod: m.withdrawnMethod ?? null,
+      unitPrice: m.unitPrice ?? null,
     },
-    [readLocalMovements],
+  });
+  const cargarMovimientos = React.useCallback(async () => {
+    if (!data.businessId) return;
+    const { data: filas, error } = await (supabase.from("stock_movements" as any) as any)
+      .select("id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at,detalle")
+      .eq("business_id", data.businessId)
+      .order("created_at", { ascending: false })
+      .limit(150);
+    if (!error && Array.isArray(filas)) setDbMovements(filas.map(filaAMovimiento));
+  }, [data.businessId]);
+  React.useEffect(() => {
+    void cargarMovimientos();
+  }, [cargarMovimientos, data.services]);
+
+  // Una sola vez por navegador: sube el historial viejo a la base (con un id fijo por movimiento, así
+  // un reintento no lo duplica) y recién entonces lo borra de acá.
+  const subiendoLocales = React.useRef(false);
+  React.useEffect(() => {
+    if (!data.businessId || subiendoLocales.current || catalogItems.length === 0) return;
+    const locales = readLocalMovements();
+    if (locales.length === 0) return;
+    subiendoLocales.current = true;
+    void (async () => {
+      try {
+        const porNombre = new Map(catalogItems.map((it: any) => [String(it.name ?? "").trim().toLowerCase(), String(it.id)]));
+        const filas = await Promise.all(
+          locales.map(async (m) => {
+            const hash = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${data.businessId}:${m.id}`)));
+            hash[6] = (hash[6] & 0x0f) | 0x50;
+            hash[8] = (hash[8] & 0x3f) | 0x80;
+            const hex = [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+            const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+            return movimientoAFila(m, porNombre.get(String(m.product ?? "").trim().toLowerCase()) ?? null, id);
+          }),
+        );
+        const { error } = await (supabase.from("stock_movements" as any) as any).upsert(filas, { onConflict: "id", ignoreDuplicates: true });
+        if (error) throw error;
+        window.localStorage.removeItem(INVENTORY_MOVEMENTS_KEY);
+        setPendientesLocales([]);
+        await cargarMovimientos();
+      } catch {
+        // Si falla, quedan en este navegador y se reintenta la próxima vez.
+        subiendoLocales.current = false;
+      }
+    })();
+  }, [data.businessId, catalogItems, readLocalMovements, cargarMovimientos]);
+
+  const localMovements = React.useMemo(() => {
+    const enBase = new Set(dbMovements.map((m) => m.id));
+    return [...dbMovements, ...pendientesLocales.filter((m) => !enBase.has(m.id))];
+  }, [dbMovements, pendientesLocales]);
+
+  // Guarda el movimiento en la base. Si falla, avisa (el stock ya quedó guardado).
+  const saveLocalMovement = React.useCallback(
+    (movement: InventoryMovement, productId?: string | null) => {
+      setDbMovements((prev) => [movement, ...prev]);
+      void (async () => {
+        const { error } = await (supabase.from("stock_movements" as any) as any).insert(movimientoAFila(movement, productId ?? null));
+        if (error) toast.warning("El stock se guardó, pero el movimiento no quedó en el historial: " + error.message);
+        await cargarMovimientos();
+      })();
+    },
+    [cargarMovimientos, data.businessId],
   );
 
   const filteredStock = catalogItems.filter((item: any) => {
@@ -2698,7 +2775,7 @@ function InventarioTab({
           stockTo: nextStock,
           note: adjustNote.trim() || null,
           user: userEmail ?? "Caja",
-        });
+        }, id);
         toast.success("Stock agregado");
         resetStockAdjustmentForm();
         await data.refresh();
@@ -2843,7 +2920,7 @@ function InventarioTab({
         withdrawnKind: kind,
         withdrawnMethod: withdrawMode === "pay" ? withdrawPayMethod || null : null,
         unitPrice,
-      });
+      }, id);
 
       toast.success("Stock retirado");
       resetStockAdjustmentForm();
