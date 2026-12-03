@@ -218,7 +218,7 @@ export const mensajeError = (e: unknown) => {
   return ERRORES[Object.keys(ERRORES).find((k) => m.includes(k)) ?? ""] ?? "No se pudo completar. Probá de nuevo.";
 };
 
-const rpc = supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const rpc = supabase.rpc.bind(supabase) as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 async function llamar<T>(f: string, a: Record<string, unknown>): Promise<T> {
   const { data, error } = await rpc(f, a);
   if (error) throw new Error(error.message);

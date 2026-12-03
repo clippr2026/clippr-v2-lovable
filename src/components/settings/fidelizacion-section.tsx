@@ -40,9 +40,13 @@ export function FidelizacionSection() {
   const [slug, setSlug] = React.useState<string | null>(null);
   const [negocio, setNegocio] = React.useState<Negocio | null>(null);
   const [pestana, setPestana] = React.useState<Pestana>("panel");
+  const [errorCarga, setErrorCarga] = React.useState(false);
+  const [intento, setIntento] = React.useState(0);
 
   React.useEffect(() => {
     if (!businessId) return;
+    setErrorCarga(false);
+    setCargando(true);
     void cargarPrograma(businessId)
       .then((r) => {
         setGuardado(r.programa);
@@ -52,14 +56,23 @@ export function FidelizacionSection() {
         setNegocio(r.negocio);
         if (!r.programa) setPestana("ajustes");
       })
-      .catch(() => toast.error("No se pudo cargar la fidelización"))
+      .catch(() => setErrorCarga(true))
       .finally(() => setCargando(false));
-  }, [businessId]);
+  }, [businessId, intento]);
 
   if (cargando)
     return (
       <div className="grid place-items-center py-16">
         <Loader2 className="cj-violeta h-6 w-6 animate-spin" />
+      </div>
+    );
+  if (errorCarga)
+    return (
+      <div className="cj-tarjeta space-y-3 p-6 text-center">
+        <p className="cj-texto text-sm font-semibold">No se pudo cargar la fidelización.</p>
+        <button type="button" onClick={() => setIntento((n) => n + 1)} className="cj-simulador-boton h-11 rounded-full px-5 text-sm font-semibold">
+          Reintentar
+        </button>
       </div>
     );
   if (!puede)

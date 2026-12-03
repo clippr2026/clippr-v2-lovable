@@ -7,7 +7,7 @@ import { textoProgreso, vistaTarjeta, type Diseno, type Negocio, type Recompensa
 
 // Páginas para clientes, sin cuenta: /fidelizacion/<negocio> (el QR) y /tarjeta/<enlace personal>.
 
-const rpc = supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const rpc = supabase.rpc.bind(supabase) as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const ES_ENLACE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const guardarToken = (slug: string, token: string) => {
   try {
