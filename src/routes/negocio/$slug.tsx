@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { InstagramIcon } from "@/components/icons/instagram-icon";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
 import { guardarTokenDeInicio, tokenGuardado } from "@/lib/push";
 import { PushAvisosButton } from "@/components/push-avisos-button";
@@ -1320,7 +1322,7 @@ function PublicProfilePage({ slug }: { slug: string }) {
           key: "whatsapp",
           href: `https://wa.me/${business.phone.replace(/\D/g, "")}`,
           label: "WhatsApp",
-          icon: Phone,
+          icon: (props: { className?: string }) => <WhatsAppIcon {...props} style={{ color: "#25D366" }} />,
           external: true,
         }
       : null,
@@ -1329,7 +1331,7 @@ function PublicProfilePage({ slug }: { slug: string }) {
           key: "instagram",
           href: `https://instagram.com/${instagram}`,
           label: "Instagram",
-          icon: Instagram,
+          icon: (props: { className?: string }) => <InstagramIcon {...props} />,
           external: true,
         }
       : null,

@@ -735,7 +735,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                 // Tocar abre el chat de WhatsApp con el cliente.
                 <a href={whatsappHref(client.phone)!} target="_blank" rel="noreferrer" className="cj-ganancia flex min-w-0 flex-col items-center rounded-2xl border px-2 py-2">
                   <span className="cj-verde flex items-center gap-1.5 text-sm font-bold">
-                    <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+                    <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} /> WhatsApp
                   </span>
                   <span className="cj-suave max-w-full truncate text-[12.5px]">{client.phone}</span>
                 </a>

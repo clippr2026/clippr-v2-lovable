@@ -70,6 +70,20 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
     if (open || inline) void load();
   }, [open, inline, load]);
 
+  // Solicitudes recibidas sin resolver (postulaciones y alquileres): contador en la pestaña Postulaciones.
+  const [pendientes, setPendientes] = React.useState(0);
+  React.useEffect(() => {
+    if (!businessId || !(open || inline)) return;
+    void (async () => {
+      const [a, b] = await Promise.all([
+        (supabase as any).rpc("business_join_requests", { p_business: businessId }),
+        (supabase as any).rpc("business_rental_requests", { p_business: businessId }),
+      ]);
+      const contar = (x: { data: unknown }) => ((x.data as { status: string }[] | null) ?? []).filter((r) => r.status === "pending").length;
+      setPendientes(contar(a) + contar(b));
+    })();
+  }, [businessId, open, inline]);
+
   function startEdit(p: Posting | null) {
     setEditing(p ? p.id : "new");
     setAskKind(!p);
@@ -316,7 +330,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                 </button>
               </div>
 
-              <BolsaTabs active="avisos" onSelect={onSelectTab} />
+              <BolsaTabs active="avisos" onSelect={onSelectTab} pending={pendientes} />
               <div className={inline ? "pt-2" : "min-h-0 flex-1 overflow-y-auto px-3.5 py-3"}>
                 {(
                   <div className="space-y-2">

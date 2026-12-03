@@ -1,4 +1,5 @@
 import { ComentariosProfesional, type ComentarioProfesional } from "@/components/resenas/comentarios-profesional";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { RefItem } from "@/components/auth/reference-item";
@@ -49,7 +50,7 @@ function WhatsAppButton({ number }: { number?: string | null }) {
       rel="noreferrer"
       className="inline-flex h-11 items-center gap-2 rounded-full bg-emerald-500/15 px-4 text-base font-semibold text-emerald-200 ring-1 ring-emerald-400/30"
     >
-      <MessageCircle className="h-4 w-4" />
+      <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} />
       WhatsApp
     </a>
   );

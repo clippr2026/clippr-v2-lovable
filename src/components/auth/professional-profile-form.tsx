@@ -1,4 +1,6 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
+import { InstagramIcon } from "@/components/icons/instagram-icon";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import * as React from "react";
@@ -733,7 +735,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>WhatsApp</Label>
         <span className="relative block">
-          <MessageCircle style={{ "--h": 150 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <WhatsAppIcon style={{ color: "#25D366" }} className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input
             inputMode="tel"
             value={whatsapp}
@@ -750,7 +752,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       <label className="block">
         <Label>Instagram</Label>
         <span className="relative block">
-          <Instagram style={{ "--h": 330 } as React.CSSProperties} className="icono-tono pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
+          <InstagramIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
           <input value={instagram} onChange={(e) => setInstagram(e.target.value.slice(0, 30))} maxLength={30} placeholder="tu_usuario" className={inputCls} />
         </span>
       </label>

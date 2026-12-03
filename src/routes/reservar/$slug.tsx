@@ -1,4 +1,5 @@
 import { buildServiceRestriction, EMPTY_SERVICE_SCHEDULE_CONFIG, normalizeServiceScheduleConfig, type ServiceScheduleConfig } from "@/lib/service-schedule";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { esAndroid } from "@/lib/es-android";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
@@ -2998,7 +2999,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                           ) : null}
                               {phoneDigits ? (
                                 <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" className={secondary}>
-                                  <MessageCircle className="h-4 w-4" style={{ color: accent }} /> WhatsApp
+                                  <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} /> WhatsApp
                                 </a>
                               ) : null}
                             </div>

@@ -1,4 +1,6 @@
 import { ComentariosProfesional } from "@/components/resenas/comentarios-profesional";
+import { InstagramIcon } from "@/components/icons/instagram-icon";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
@@ -118,7 +120,7 @@ function PendingCard({
   const years = yearsSince(r.experience_since);
   const bothAccepted = accepted ?? (r.status === "accepted" || r.initiated_by === "business");
   const alquiler = !!label;
-  const tipo = label ?? (bothAccepted ? (r.initiated_by === "business" ? "Aceptó tu invitación" : "Postulación aceptada") : "Postulación");
+  const tipo = label ?? (bothAccepted ? "Postulación aceptada" : "Postulación");
   const whatsapp = bothAccepted && r.whatsapp ? r.whatsapp.replace(/\D/g, "") : "";
   return (
     <div className="cj-tarjeta space-y-2 rounded-2xl px-3 py-2.5">
@@ -134,7 +136,6 @@ function PendingCard({
             {tipo}
           </span>
         </span>
-        <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
       </button>
       <div className="cj-suave flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
         {r.zone && (
@@ -157,7 +158,7 @@ function PendingCard({
         </button>
         {whatsapp ? (
           <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-500/15 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-            <MessageCircle className="h-4 w-4" /> WhatsApp
+            <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} /> WhatsApp
           </a>
         ) : null}
         {!hideActions && !bothAccepted ? (
@@ -208,7 +209,7 @@ function PendingCard({
               </div>
             ) : whatsapp ? (
               <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-emerald-500/20 text-base font-semibold text-emerald-200 ring-1 ring-emerald-400/40">
-                <MessageCircle className="h-5 w-5" /> Escribir por WhatsApp
+                <WhatsAppIcon className="h-5 w-5" style={{ color: "#25D366" }} /> Escribir por WhatsApp
               </a>
             ) : null
           }
@@ -345,7 +346,7 @@ function PerfilPostulante({
           {bothAccepted ? (
             r.instagram ? (
               <a href={`https://instagram.com/${r.instagram}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10">
-                <Instagram className="h-4 w-4" />@{r.instagram}
+                <InstagramIcon className="h-4 w-4" />@{r.instagram}
               </a>
             ) : null
           ) : (
@@ -394,7 +395,7 @@ function RentalCards({ rows, busy, onDecide }: { rows: RentalReq[]; busy: boolea
           }}
           busy={busy}
           businessId={businessId}
-          label={onDecide ? "Solicitud de alquiler" : "Alquiler aceptado"}
+          label={onDecide ? "Solicitud de alquiler" : "Solicitud aceptada · Alquiler"}
           accepted={!onDecide}
           canBlock={false}
           hideActions={!onDecide}
@@ -498,7 +499,7 @@ export function PostulacionesPanel({
                   </svg>
                 </button>
               </div>
-              <BolsaTabs active="postulaciones" onSelect={onSelectTab} pending={pending.length} />
+              <BolsaTabs active="postulaciones" onSelect={onSelectTab} pending={pending.length + rentalPending.length} />
               <div className={cn("flex shrink-0 gap-1.5 pb-3 pt-2", inline ? "" : "px-4")}>
                 {([["recibidas", "Recibidas", pending.length + rentalPending.length], ["enviadas", "Enviadas", invited.length], ["aceptadas", "Aceptadas", accepted.length + rentalAccepted.length]] as const).map(([id, label, n]) => (
                   <button

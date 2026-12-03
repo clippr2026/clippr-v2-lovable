@@ -1,4 +1,6 @@
 import * as React from "react";
+import { InstagramIcon } from "@/components/icons/instagram-icon";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { createPortal } from "react-dom";
 import { Lock, Trash2 } from "lucide-react";
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
@@ -234,12 +236,12 @@ export function ProfessionalActividad() {
                   <div className="flex flex-wrap justify-center gap-2">
                     {wa.length >= 8 && (
                       <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-emerald-500/20 px-4 text-base font-semibold text-white ring-1 ring-emerald-400/50">
-                        <FaWhatsapp className="h-5 w-5 text-[#25D366]" /> WhatsApp
+                        <WhatsAppIcon className="h-5 w-5" style={{ color: "#25D366" }} /> WhatsApp
                       </a>
                     )}
                     {ig && (
                       <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-rose-500/20 px-4 text-base font-semibold text-white ring-1 ring-rose-400/50">
-                        <FaInstagram className="h-5 w-5 text-[#F0447F]" /> Instagram
+                        <InstagramIcon className="h-5 w-5" /> Instagram
                       </a>
                     )}
                     {wa.length < 8 && !ig && <span className="text-sm text-white/60">Este local todavía no cargó sus datos de contacto.</span>}

@@ -25,7 +25,7 @@ export function BolsaTabs({ active, onSelect, pending }: { active: BolsaTab; onS
           >
             <Icon className="h-5 w-5 shrink-0" />
             {label}
-            {id === "postulaciones" && !!pending && pending > 0 && active !== id && (
+            {id === "postulaciones" && !!pending && pending > 0 && (
               <span className="absolute -right-0.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{pending}</span>
             )}
           </button>

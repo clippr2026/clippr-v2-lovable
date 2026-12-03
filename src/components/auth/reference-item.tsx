@@ -1,4 +1,5 @@
 import * as React from "react";
+import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { Instagram, MapPin } from "lucide-react";
 
 export type RefRow = { id: string; place_name: string; locality: string | null; from_date: string | null; to_date: string | null; instagram: string | null; whatsapp: string | null };
@@ -34,7 +35,7 @@ export function RefItem({ x }: { x: RefRow }) {
           <div className="flex flex-wrap gap-2">
             {x.instagram && (
               <a href={`https://instagram.com/${x.instagram}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-fuchsia-500/15 px-3 text-sm font-semibold text-fuchsia-200 ring-1 ring-fuchsia-400/30">
-                <Instagram className="h-4 w-4" /> @{x.instagram}
+                <InstagramIcon className="h-4 w-4" /> @{x.instagram}
               </a>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { esAndroid } from "@/lib/es-android";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { prepareProof } from "@/lib/comprobante";
 import * as React from "react";
 import { AppLocalInstalar } from "@/components/app-local-instalar";
@@ -337,7 +338,7 @@ export function ManageBooking({ token, action }: { token: string; action?: strin
               <strong style={{ color: c.text }}>Política del local.</strong> {policyText} Para hacer cambios, contactá directamente al local.
               {waUrl("hacer un cambio en") && (
                 <a href={waUrl("hacer un cambio en")!} target="_blank" rel="noreferrer" style={{ ...ghostBtn, marginTop: 10 }}>
-                  <MessageCircle size={17} /> Escribir por WhatsApp
+                  <WhatsAppIcon width={17} height={17} style={{ color: "#25D366" }} /> Escribir por WhatsApp
                 </a>
               )}
             </div>
@@ -352,7 +353,7 @@ export function ManageBooking({ token, action }: { token: string; action?: strin
           {!depositFlow && active && !past && (
             <div style={{ display: "grid", gap: 10, marginTop: 14, gridTemplateColumns: mapsUrl && wa ? "1fr 1fr" : "1fr" }}>
               {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" style={ghostBtn}><MapPin size={17} /> Cómo llegar</a>}
-              {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" style={ghostBtn}><MessageCircle size={17} /> WhatsApp</a>}
+              {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" style={ghostBtn}><WhatsAppIcon width={17} height={17} style={{ color: "#25D366" }} /> WhatsApp</a>}
               <button type="button" onClick={() => setCalOpen((v) => !v)} aria-expanded={calOpen} style={{ ...ghostBtn, gridColumn: "1 / -1", cursor: "pointer" }}>
                 <CalendarPlus size={17} /> Agregar al calendario
               </button>
@@ -532,7 +533,7 @@ function DepositCard({
         </p>
         {waHref && (
           <a href={waHref} target="_blank" rel="noreferrer" style={{ ...primaryBtn, textDecoration: "none" }}>
-            <MessageCircle size={18} /> Contactar por WhatsApp
+            <WhatsAppIcon width={18} height={18} /> Contactar por WhatsApp
           </a>
         )}
       </div>
