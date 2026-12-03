@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronRight, Eye, EyeOff, History, KeyRound, Loader2, Lock, Pencil, ShieldX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Eye, EyeOff, History, KeyRound, Loader2, Lock, Pencil, ShieldCheck, ShieldX, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,7 +23,22 @@ import {
 
 const campo = "cj-texto h-12 w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.04] pl-3.5 pr-12 text-base outline-none focus:border-violet-400/60";
 
-function Ventana({ titulo, onCerrar, onGuardar, guardando, children }: { titulo: string; onCerrar: () => void; onGuardar?: () => void; guardando?: boolean; children: ReactNode }) {
+function Ventana({
+  titulo,
+  onCerrar,
+  onGuardar,
+  guardando,
+  textoGuardar,
+  children,
+}: {
+  titulo: string;
+  onCerrar: () => void;
+  onGuardar?: () => void;
+  guardando?: boolean;
+  /** Con texto: un solo botón a todo el ancho (sin Cancelar; se cierra con la X). */
+  textoGuardar?: string;
+  children: ReactNode;
+}) {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -38,7 +53,19 @@ function Ventana({ titulo, onCerrar, onGuardar, guardando, children }: { titulo:
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
-        {onGuardar ? (
+        {onGuardar && textoGuardar ? (
+          <div className="shrink-0 border-t border-white/10 px-5 py-4">
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={onGuardar}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
+            >
+              {guardando ? <Loader2 className="size-4 animate-spin" /> : null}
+              {guardando ? "Guardando…" : textoGuardar}
+            </button>
+          </div>
+        ) : onGuardar ? (
           <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-5 py-4">
             <button type="button" disabled={guardando} onClick={onCerrar} className="h-12 flex-1 rounded-full bg-white/5 px-4 text-base text-white/70 ring-1 ring-white/10 disabled:opacity-50">
               Cancelar
@@ -60,13 +87,35 @@ function Ventana({ titulo, onCerrar, onGuardar, guardando, children }: { titulo:
   );
 }
 
-function CampoClave({ etiqueta, valor, onChange, autoComplete }: { etiqueta: string; valor: string; onChange: (v: string) => void; autoComplete: string }) {
+function CampoClave({
+  etiqueta,
+  valor,
+  onChange,
+  autoComplete,
+  placeholder,
+  icono: Icono,
+}: {
+  etiqueta?: string;
+  valor: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+  placeholder?: string;
+  icono?: typeof KeyRound;
+}) {
   const [ver, setVer] = useState(false);
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm text-white/60">{etiqueta}</span>
+      {etiqueta ? <span className={Icono ? "text-sm font-semibold" : "text-sm text-white/60"}>{etiqueta}</span> : null}
       <span className="relative block">
-        <input type={ver ? "text" : "password"} value={valor} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} className={campo} />
+        {Icono ? <Icono className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-violet-300" /> : null}
+        <input
+          type={ver ? "text" : "password"}
+          value={valor}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          className={cn(campo, Icono && "pl-10")}
+        />
         <button type="button" onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar" : "Mostrar"} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-white/55">
           {ver ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
@@ -143,9 +192,9 @@ function VentanaAcceso({ email, onCerrar }: { email: string | null; onCerrar: ()
 
 // ───────────── Autorizaciones de Caja ─────────────
 
-const CAJA: Record<CajaAuthorizationActionType, { titulo: string; detalle: string }> = {
-  correction: { titulo: "Corregir cobros", detalle: "Se pide al tocar «Corregir cobro» en el detalle de una venta." },
-  void: { titulo: "Anular ventas", detalle: "Se pide al tocar «Anular venta» en el detalle de una venta." },
+const CAJA: Record<CajaAuthorizationActionType, { titulo: string; ventana: string; detalle: string }> = {
+  correction: { titulo: "Corregir cobros", ventana: "Contraseña para corregir cobros", detalle: "Se pedirá cada vez que alguien intente corregir un cobro en Caja." },
+  void: { titulo: "Anular ventas", ventana: "Contraseña para anular ventas", detalle: "Se pedirá cada vez que alguien intente anular una venta en Caja." },
 };
 
 function VentanaCaja({ businessId, accion, configurada, email, onCerrar, onGuardada }: { businessId: string; accion: CajaAuthorizationActionType; configurada: boolean | null; email: string | null; onCerrar: () => void; onGuardada: () => void }) {
@@ -181,15 +230,23 @@ function VentanaCaja({ businessId, accion, configurada, email, onCerrar, onGuard
   }
 
   return (
-    <Ventana titulo={CAJA[accion].titulo} onCerrar={onCerrar} onGuardar={() => void guardar()} guardando={guardando}>
-      <p className="text-sm text-white/60">
-        {CAJA[accion].detalle} {configurada ? "Ya tiene contraseña: al guardar se reemplaza." : "Todavía no tiene contraseña."}
-      </p>
-      <CampoClave etiqueta="Nueva contraseña de autorización" valor={nueva} onChange={setNueva} autoComplete="new-password" />
-      <CampoClave etiqueta="Repetí la contraseña" valor={repetir} onChange={setRepetir} autoComplete="new-password" />
-      <CampoClave etiqueta="Tu contraseña de acceso (para confirmar)" valor={propia} onChange={setPropia} autoComplete="current-password" />
+    <Ventana titulo={CAJA[accion].ventana} onCerrar={onCerrar} onGuardar={() => void guardar()} guardando={guardando} textoGuardar="Guardar contraseña">
+      <p className="text-sm text-white/60">{CAJA[accion].detalle}</p>
+      {configurada ? (
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-300">
+          <CheckCircle2 className="size-4" /> Contraseña configurada
+        </p>
+      ) : null}
+      <CampoClave etiqueta="Nueva contraseña de Caja" placeholder="Ingresá la nueva contraseña" icono={Lock} valor={nueva} onChange={setNueva} autoComplete="new-password" />
+      <CampoClave etiqueta="Repetir contraseña de Caja" placeholder="Repetí la nueva contraseña" icono={Lock} valor={repetir} onChange={setRepetir} autoComplete="new-password" />
+      <div className="space-y-2 border-t border-white/10 pt-3">
+        <div>
+          <div className="text-base font-semibold">Confirmá tu identidad</div>
+          <p className="text-sm text-white/60">Por seguridad, ingresá la contraseña que usás para iniciar sesión en Clippr.</p>
+        </div>
+        <CampoClave placeholder="Contraseña de tu cuenta" icono={ShieldCheck} valor={propia} onChange={setPropia} autoComplete="current-password" />
+      </div>
       {error ? <p className="text-sm font-semibold text-rose-300">{error}</p> : null}
-      <p className="text-xs text-white/50">Es independiente de la otra autorización y de tu contraseña de acceso. Se guarda encriptada: nadie puede verla, solo cambiarla.</p>
     </Ventana>
   );
 }
