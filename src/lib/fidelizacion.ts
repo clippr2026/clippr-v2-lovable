@@ -18,6 +18,8 @@ export type Programa = {
   /** Descripción de la recompensa final (la calcula la base). */
   recompensa: string;
   servicios: string[];
+  /** «mismo»: la tarjeta solo suma con el profesional de su primera visita. */
+  profesional_tarjeta?: "cualquiera" | "mismo";
   modalidad: Modalidad;
   correo: ModoCorreo;
   diseno: Diseno;
@@ -32,6 +34,8 @@ export type Tarjeta = {
   activada_at: string;
   origen: "automatica" | "manual" | "qr";
   ciclo: number;
+  /** Con «mismo profesional»: quién atiende esta tarjeta. */
+  profesional?: string | null;
   usadas: number[];
   sellos: number;
   disponibles: Recompensa[];
@@ -59,6 +63,7 @@ export const PROGRAMA_INICIAL: Programa = {
   ],
   recompensa: "Servicio gratis",
   servicios: [],
+  profesional_tarjeta: "cualquiera",
   modalidad: "nuevos",
   correo: "cada_sello",
   diseno: { color: "#a78bfa", fondo: "oscuro", logo: true },

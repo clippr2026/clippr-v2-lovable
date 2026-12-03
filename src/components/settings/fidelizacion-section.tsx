@@ -28,6 +28,7 @@ import {
   Stamp,
   Trash2,
   Trophy,
+  UserCheck,
   Users,
   Wallet,
   X,
@@ -653,10 +654,11 @@ function PanelFidelizacion({ businessId, programa, onAjustes }: { businessId: st
 
 // ───────────────────────── Ajustes ─────────────────────────
 
-type VentanaAjuste = "recompensas" | "servicios" | "participan" | "correo" | "diseno";
+type VentanaAjuste = "recompensas" | "servicios" | "profesional" | "participan" | "correo" | "diseno";
 const TITULOS: Record<VentanaAjuste, string> = {
   recompensas: "Recompensas",
   servicios: "Servicios que suman sellos",
+  profesional: "Profesional de la tarjeta",
   participan: "Quiénes participan",
   correo: "Notificaciones por correo",
   diseno: "Diseño de la tarjeta",
@@ -700,6 +702,7 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
   const filas: Array<{ id: VentanaAjuste; icono: typeof Gift; resumen: string }> = [
     { id: "recompensas", icono: Gift, resumen: `${guardado.visitas} visitas · ${ordenadas.map((r) => `${r.visita}.ª ${descripcionRecompensa(r)}`).join(" · ")}` },
     { id: "servicios", icono: ListChecks, resumen: nServicios === 0 ? "Todos los servicios" : nServicios === 1 ? "1 servicio" : `${nServicios} servicios` },
+    { id: "profesional", icono: UserCheck, resumen: guardado.profesional_tarjeta === "mismo" ? "Siempre el mismo profesional" : "Cualquier profesional" },
     { id: "participan", icono: Users, resumen: MODALIDADES.find((m) => m.id === guardado.modalidad)?.label ?? "" },
     { id: "correo", icono: Mail, resumen: MODOS_CORREO.find((m) => m.id === guardado.correo)?.label ?? "" },
     { id: "diseno", icono: Palette, resumen: estilo ? estilo.nombre : "Color propio" },
@@ -768,6 +771,33 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
                     );
                   })
                 : null}
+            </>
+          ) : null}
+
+          {ventana === "profesional" ? (
+            <>
+              <p className="text-sm text-white/60">Elegí si la tarjeta suma sellos con cualquier profesional o solo con quien atendió la primera visita.</p>
+              {(
+                [
+                  ["cualquiera", "Cualquier profesional", "Cada visita suma, lo atienda quien lo atienda."],
+                  ["mismo", "Siempre el mismo profesional", "La tarjeta queda con el profesional de la primera visita: si el primer corte fue con Alan, solo suman los cortes con Alan."],
+                ] as const
+              ).map(([id, titulo, detalle]) => {
+                const elegido = (borrador.profesional_tarjeta ?? "cualquiera") === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={elegido}
+                    onClick={() => cambiar({ profesional_tarjeta: id })}
+                    className={cn("w-full rounded-2xl border px-3.5 py-3 text-left transition", elegido ? "border-violet-400/70 bg-violet-500/15" : "border-white/10")}
+                  >
+                    <div className="text-base font-semibold">{titulo}</div>
+                    <div className="text-sm leading-snug text-white/60">{detalle}</div>
+                  </button>
+                );
+              })}
+              <p className="text-xs text-white/50">Las tarjetas que ya tienen sellos no pierden nada: la regla se aplica desde las próximas visitas.</p>
             </>
           ) : null}
 

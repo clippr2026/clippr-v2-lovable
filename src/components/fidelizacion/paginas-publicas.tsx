@@ -205,6 +205,7 @@ type TarjetaPublicaDatos = {
   negocio: Negocio;
   programa: { activo: boolean; visitas: number; recompensa: string; recompensas: RecompensaConfig[]; diseno: Diseno };
   cliente: string;
+  profesional?: string | null;
   sellos: number;
   usadas: number[];
   disponibles: Recompensa[];
@@ -268,6 +269,7 @@ export function TarjetaPublica({ token, baja }: { token: string; baja: boolean }
         linea={textoProgreso(t.sellos, t.programa.visitas, recompensas, t.disponibles, "cliente")}
         diseno={t.programa.diseno}
       />
+      {t.profesional ? <p className="text-center text-sm text-white/60">Sumás sellos atendiéndote con {t.profesional}.</p> : null}
       {disponibles ? (
         <div className="flex items-start gap-3 rounded-3xl border border-emerald-400/35 bg-emerald-400/[0.08] p-4">
           <Gift className="mt-0.5 size-5 shrink-0 text-emerald-300" />

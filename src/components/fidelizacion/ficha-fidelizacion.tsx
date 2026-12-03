@@ -93,6 +93,7 @@ export function FichaFidelizacionCliente({ clientId }: { clientId: string }) {
         linea={textoProgreso(t.sellos, p.visitas, p.recompensas, t.disponibles)}
         diseno={p.diseno}
       />
+      {t.profesional ? <p className="cj-suave px-1 text-xs">Tarjeta con {t.profesional}: solo suman las visitas con este profesional.</p> : null}
       {!p.activo ? <p className="cj-suave px-1 text-xs">El programa está pausado: por ahora no suma sellos nuevos.</p> : null}
 
       {t.disponibles.map((r) => (
