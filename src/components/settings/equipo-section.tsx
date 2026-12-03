@@ -4065,6 +4065,12 @@ export function EquipoSection() {
 
   // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
   const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
+  // Profesional (o ficha sin cuenta): no tiene permisos que editar, así que no lleva pestaña Acceso.
+  const sinPestanaAcceso = (() => {
+    if (!editingEmp || esMiPerfilPropietario) return false;
+    const acceso = accessByEmployeeId.get(editingEmp.id);
+    return !acceso || acceso.role === "profesional";
+  })();
   const apiPersonal = useRef<ApiFormulario | null>(null);
   const apiProfesional = useRef<ApiFormulario | null>(null);
   // Foto del encabezado (la del propietario se cambia desde ahí) y su menú.
@@ -4550,7 +4556,8 @@ export function EquipoSection() {
                   ] as const
                 )
                   // El Admin. General tiene todos los permisos fijos: no tiene pestaña Acceso.
-                  .filter(([id]) => !(id === "acceso" && accessForm.role === "admin_general"))
+                  // El Admin. General tiene todos los permisos fijos; el Profesional no tiene permisos: su acceso va al final de Ajustes.
+                  .filter(([id]) => !(id === "acceso" && (accessForm.role === "admin_general" || sinPestanaAcceso)))
                   .map(([id, label, TabIcon]) => (
                   <button
                     key={id}
@@ -4755,7 +4762,7 @@ export function EquipoSection() {
                 </div>
               )}
 
-              {dlgTab === "acceso" && (
+              {(dlgTab === "acceso" || (dlgTab === "perfil" && sinPestanaAcceso)) && (
                 !editingEmp ? (
                   newPersonAccess ? (
                     <div className="space-y-3">
@@ -4794,6 +4801,9 @@ export function EquipoSection() {
                         </Field>
                       </>
                     )}
+                    {dlgTab === "perfil" ? (
+                      <div className="border-t border-white/10 px-1 pt-3 text-xs font-semibold uppercase tracking-wider text-white/55">Acceso</div>
+                    ) : null}
                     {!editingAccessUserId ? (
                       <div className="space-y-3 rounded-2xl bg-violet-400/10 p-4 text-sm text-violet-100 ring-1 ring-violet-300/20">
                         <p>Este profesional todavía no tiene cuenta. Invitalo para que use la suya: conserva su historial.</p>
