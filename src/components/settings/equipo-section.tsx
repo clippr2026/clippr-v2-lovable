@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  Scissors,
+  UserCheck,
   X,
   Check,
   Plus,
@@ -881,8 +881,8 @@ const DEFAULT_ROLE_PERMISSIONS: RolePermissions = {
     "caja_cobro",
     "clientes",
   ]),
-  // La recepcionista arranca sin «Clientes»: se le habilita cuando haga falta.
-  recepcionista: buildPermissions(["dashboard", "agenda", "caja_cobro"]),
+  // Recepcionista: Inicio, Agenda, Caja y Clientes (consulta y registra clientes). El propietario puede quitarlo.
+  recepcionista: buildPermissions(["dashboard", "agenda", "caja_cobro", "clientes"]),
   profesional: buildPermissions(["panel_profesionales"]),
 };
 
@@ -3718,7 +3718,7 @@ export function EquipoSection() {
             <div className={rotulo}>Configuración laboral</div>
             {atiendeEditado ? (
               <div className={fila}>
-                <Scissors className="h-5 w-5 shrink-0 text-emerald-300" />
+                <UserCheck className="h-5 w-5 shrink-0 text-emerald-300" />
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold leading-tight">Atiende clientes</div>
                   <div className="flex items-center gap-1 text-sm text-white/55">
@@ -3799,9 +3799,9 @@ export function EquipoSection() {
     return (
       <>
         {atiendeEditado ? (
-          <DlgSection title="Atiende clientes" icon={Scissors} tone="emerald">
+          <DlgSection title="Atiende clientes" icon={UserCheck} tone="emerald">
             <PermissionToggleRow
-              icon={Scissors}
+              icon={UserCheck}
               tone="emerald"
               title="Atiende clientes"
               description="Habilita su perfil profesional, agenda, servicios y reseñas."
@@ -4272,7 +4272,6 @@ export function EquipoSection() {
                     />
                     <div className="min-w-0">
                       <div className="truncate text-lg font-semibold">{nombreEditado || accessForm.name || ROLE_LABEL_BY_ID[accessForm.role]}</div>
-                      <div className="text-sm text-white/60">Cuenta vinculada</div>
                     </div>
                   </div>
                 ) : (
