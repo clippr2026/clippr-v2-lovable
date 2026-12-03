@@ -54,8 +54,10 @@ import { Route as ApiPwaManifestRouteImport } from './routes/api/pwa-manifest'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as FichajeKioscoBranchIdRouteImport } from './routes/fichaje-kiosco/$branchId'
 import { Route as FicharBranchIdRouteImport } from './routes/fichar/$branchId'
+import { Route as FidelizacionSlugRouteImport } from './routes/fidelizacion/$slug'
 import { Route as NegocioSlugRouteImport } from './routes/negocio/$slug'
 import { Route as ReservarSlugRouteImport } from './routes/reservar/$slug'
+import { Route as TarjetaTokenRouteImport } from './routes/tarjeta/$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -284,6 +286,11 @@ const FicharBranchIdRoute = FicharBranchIdRouteImport.update({
   path: '/fichar/$branchId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FidelizacionSlugRoute = FidelizacionSlugRouteImport.update({
+  id: '/fidelizacion/$slug',
+  path: '/fidelizacion/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NegocioSlugRoute = NegocioSlugRouteImport.update({
   id: '/negocio/$slug',
   path: '/negocio/$slug',
@@ -292,6 +299,11 @@ const NegocioSlugRoute = NegocioSlugRouteImport.update({
 const ReservarSlugRoute = ReservarSlugRouteImport.update({
   id: '/reservar/$slug',
   path: '/reservar/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TarjetaTokenRoute = TarjetaTokenRouteImport.update({
+  id: '/tarjeta/$token',
+  path: '/tarjeta/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -341,8 +353,10 @@ export interface FileRoutesByFullPath {
   '/api/version': typeof ApiVersionRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
+  '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
   '/reservar/$slug': typeof ReservarSlugRoute
+  '/tarjeta/$token': typeof TarjetaTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -390,8 +404,10 @@ export interface FileRoutesByTo {
   '/api/version': typeof ApiVersionRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
+  '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
   '/reservar/$slug': typeof ReservarSlugRoute
+  '/tarjeta/$token': typeof TarjetaTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -440,8 +456,10 @@ export interface FileRoutesById {
   '/api/version': typeof ApiVersionRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
+  '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
   '/reservar/$slug': typeof ReservarSlugRoute
+  '/tarjeta/$token': typeof TarjetaTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -491,8 +509,10 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
+    | '/fidelizacion/$slug'
     | '/negocio/$slug'
     | '/reservar/$slug'
+    | '/tarjeta/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -540,8 +560,10 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
+    | '/fidelizacion/$slug'
     | '/negocio/$slug'
     | '/reservar/$slug'
+    | '/tarjeta/$token'
   id:
     | '__root__'
     | '/'
@@ -589,8 +611,10 @@ export interface FileRouteTypes {
     | '/api/version'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
+    | '/fidelizacion/$slug'
     | '/negocio/$slug'
     | '/reservar/$slug'
+    | '/tarjeta/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -639,8 +663,10 @@ export interface RootRouteChildren {
   ApiVersionRoute: typeof ApiVersionRoute
   FichajeKioscoBranchIdRoute: typeof FichajeKioscoBranchIdRoute
   FicharBranchIdRoute: typeof FicharBranchIdRoute
+  FidelizacionSlugRoute: typeof FidelizacionSlugRoute
   NegocioSlugRoute: typeof NegocioSlugRoute
   ReservarSlugRoute: typeof ReservarSlugRoute
+  TarjetaTokenRoute: typeof TarjetaTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -960,6 +986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FicharBranchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/fidelizacion/$slug': {
+      id: '/fidelizacion/$slug'
+      path: '/fidelizacion/$slug'
+      fullPath: '/fidelizacion/$slug'
+      preLoaderRoute: typeof FidelizacionSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/negocio/$slug': {
       id: '/negocio/$slug'
       path: '/negocio/$slug'
@@ -972,6 +1005,13 @@ declare module '@tanstack/react-router' {
       path: '/reservar/$slug'
       fullPath: '/reservar/$slug'
       preLoaderRoute: typeof ReservarSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tarjeta/$token': {
+      id: '/tarjeta/$token'
+      path: '/tarjeta/$token'
+      fullPath: '/tarjeta/$token'
+      preLoaderRoute: typeof TarjetaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1024,8 +1064,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVersionRoute: ApiVersionRoute,
   FichajeKioscoBranchIdRoute: FichajeKioscoBranchIdRoute,
   FicharBranchIdRoute: FicharBranchIdRoute,
+  FidelizacionSlugRoute: FidelizacionSlugRoute,
   NegocioSlugRoute: NegocioSlugRoute,
   ReservarSlugRoute: ReservarSlugRoute,
+  TarjetaTokenRoute: TarjetaTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,4 +1,6 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
+import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
 import { precioDelTurno } from "@/lib/precio-turnos";
 import { DetalleCobro } from "@/components/cash-register/detalle-cobro";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
@@ -15602,6 +15604,8 @@ export function NuevaVentaTab({
   const [manualDiscountMode, setManualDiscountMode] = React.useState<"fixed" | "percent">("fixed");
   const [manualDiscountReason, setManualDiscountReason] = React.useState("Descuento manual");
   const [discountPanelOpen, setDiscountPanelOpen] = React.useState(false);
+  // Recompensa de fidelización aplicada en este cobro: se canjea (unida al cobro) recién cuando el cobro se confirma.
+  const [recompensaFid, setRecompensaFid] = React.useState<RecompensaFid | null>(null);
   // Propina — monto manual, plata del profesional (nunca se suma a
   // facturación/comisión, ver register-payment.ts).
   const [tipAmountInput, setTipAmountInput] = React.useState("");
@@ -16043,6 +16047,30 @@ export function NuevaVentaTab({
   const isCashMethod = method === "cash" && !nadaAbonado && !isSinCargo;
   const cartUnitPrice = (svc: (typeof cartItems)[number]["svc"]) =>
     isCashMethod && svc.cashPrice != null ? Number(svc.cashPrice) : Number(svc.price);
+  // Fidelización: el descuento de la recompensa se calcula sobre el servicio más caro del carrito y
+  // viaja como un descuento manual con su propio motivo (misma lógica de Caja y comisiones de siempre).
+  const precioServicioFid = cartItems.reduce((m, { svc }) => (svc.is_catalog ? m : Math.max(m, cartUnitPrice(svc))), 0);
+  React.useEffect(() => {
+    if (!recompensaFid) return;
+    const monto = descuentoEnCaja(recompensaFid, precioServicioFid);
+    if (monto == null) return;
+    setManualDiscountMode("fixed");
+    setManualDiscountAmount(String(monto));
+    setManualDiscountReason(motivoRecompensa(recompensaFid));
+  }, [recompensaFid, precioServicioFid]);
+  // Si se cambia el cliente, la recompensa aplicada al anterior se saca (y su descuento también).
+  const clienteFidRef = React.useRef(clientId);
+  React.useEffect(() => {
+    if (clienteFidRef.current === clientId) return;
+    clienteFidRef.current = clientId;
+    setRecompensaFid((r) => {
+      if (r) {
+        setManualDiscountAmount("");
+        setManualDiscountReason("Descuento manual");
+      }
+      return null;
+    });
+  }, [clientId]);
   // Precio de lista del carrito (ignora precio en efectivo) — solo para
   // mostrar el tachado "lista → efectivo" en el resumen del Paso 3, igual
   // que ya se muestra por ítem en el resumen del Paso 4. `total` sigue
@@ -16130,6 +16158,11 @@ export function NuevaVentaTab({
     ),
   );
   const discountAmount = isSinCargo ? total : selectedPromotion ? promoDiscountAmount : manualDiscountValue;
+  const recompensaFidId =
+    recompensaFid && !isSinCargo && !selectedPromotion &&
+    (recompensaFid.tipo === "producto" || recompensaFid.tipo === "otro" || (manualDiscountReason === motivoRecompensa(recompensaFid) && manualDiscountValue > 0))
+      ? recompensaFid.id
+      : null;
   // Descuento por ÍTEM final — fuente única para lo que se manda a
   // registerPayment (ver items en handleCobrar), así la comisión de cada
   // servicio se calcula sobre lo realmente cobrado de ESE servicio, no
@@ -16752,6 +16785,7 @@ export function NuevaVentaTab({
 
         const walkinRows = await registerPayment({
           idempotencyKey,
+          recompensaFidelizacion: recompensaFidId,
           businessId: data.businessId,
           branchId: data.activeBranchId,
           employeeId: employeeId || null,
@@ -16833,6 +16867,7 @@ export function NuevaVentaTab({
         // siempre, mostrado por el catch de más abajo.
         const pendingRows = await registerPayment({
           idempotencyKey,
+          recompensaFidelizacion: recompensaFidId,
           businessId: data.businessId,
           branchId: data.activeBranchId,
           employeeId: employeeId || null,
@@ -16929,6 +16964,7 @@ export function NuevaVentaTab({
         };
         const saleRows = await registerPayment({
           idempotencyKey,
+          recompensaFidelizacion: recompensaFidId,
           businessId: data.businessId,
           branchId: data.activeBranchId,
           employeeId: employeeId || null,
@@ -16990,6 +17026,7 @@ export function NuevaVentaTab({
         setPaymentMode("simple");
         methodDefaultAppliedRef.current = false;
         setPromotionId("");
+        setRecompensaFid(null);
         setManualDiscountAmount("");
         setManualDiscountMode("fixed");
         setManualDiscountReason("Descuento manual");
@@ -17474,6 +17511,29 @@ export function NuevaVentaTab({
 
       {step === 3 && (
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto pr-1 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]">
+          <RecompensaEnCaja
+            clientId={clientId && !clientId.startsWith("__pending_client__") ? clientId : null}
+            appointmentId={clientId?.startsWith("__pending_client__") ? (pendingCharge?.id ?? null) : null}
+            aplicada={recompensaFid?.id ?? null}
+            onAplicar={(r) => {
+              if (descuentoEnCaja(r, precioServicioFid) == null && r.tipo !== "producto" && r.tipo !== "otro") {
+                toast.error("Agregá primero el servicio al cobro");
+                return false;
+              }
+              setPromotionId("");
+              setSinCargoReason(null);
+              setRecompensaFid(r);
+              if (r.tipo === "producto" || r.tipo === "otro") toast.success("Queda canjeada al confirmar el cobro. Sumá el beneficio al cobro como siempre.");
+              return true;
+            }}
+            onQuitar={() => {
+              if (recompensaFid && manualDiscountReason === motivoRecompensa(recompensaFid)) {
+                setManualDiscountAmount("");
+                setManualDiscountReason("Descuento manual");
+              }
+              setRecompensaFid(null);
+            }}
+          />
           <Card className="rounded-2xl border-white/[0.075] bg-[linear-gradient(135deg,rgba(255,255,255,0.04),rgba(2,6,23,0.70))] px-4 py-3 flex items-center gap-3 shadow-[0_16px_44px_-34px_rgba(0,0,0,0.85)]">
             <Search className="size-4 text-muted-foreground" />
             <input

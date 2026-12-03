@@ -1,0 +1,282 @@
+import { supabase } from "@/integrations/supabase/client";
+
+// Fidelización: la base suma y anula los sellos sola a partir de los cobros (ver la migración
+// 20261203070000_fidelizacion). Acá solo se leen y se piden acciones puntuales (activar, canjear, enviar).
+// La tarjeta tiene N visitas y una o más recompensas; la de la visita k se habilita con k-1 sellos.
+
+export type Modalidad = "nuevos" | "todos" | "seleccionados";
+export type TipoRecompensa = "porcentaje" | "monto" | "servicio" | "producto" | "otro";
+export type ModoCorreo = "cada_sello" | "hitos";
+export type Diseno = { color?: string; fondo?: "oscuro" | "claro"; logo?: boolean; nombre?: string; lema?: string };
+/** Recompensa configurada en una visita de la tarjeta. La de la visita N (la última) es la final. */
+export type RecompensaConfig = { visita: number; tipo: TipoRecompensa; valor: number | null; descripcion: string };
+
+export type Programa = {
+  activo: boolean;
+  visitas: number;
+  recompensas: RecompensaConfig[];
+  /** Descripción de la recompensa final (la calcula la base). */
+  recompensa: string;
+  servicios: string[];
+  modalidad: Modalidad;
+  correo: ModoCorreo;
+  diseno: Diseno;
+  activado_at: string | null;
+};
+
+export type Recompensa = { id: string; descripcion: string; ganada_at: string; tipo: TipoRecompensa; valor: number | null; posicion: number; final: boolean };
+export type Movimiento = { tipo: "sello" | "sello_anulado" | "recompensa" | "canje" | "recompensa_revocada" | "activada"; fecha: string; dia?: string; detalle?: string };
+export type Tarjeta = {
+  id: string;
+  token: string;
+  activada_at: string;
+  origen: "automatica" | "manual" | "qr";
+  ciclo: number;
+  usadas: number[];
+  sellos: number;
+  disponibles: Recompensa[];
+  canjeadas: number;
+  total_sellos: number;
+  historial: Movimiento[] | null;
+};
+export type Negocio = { nombre: string; slug: string | null; logo: string | null; branding?: Record<string, unknown> };
+export type FichaFidelizacion = {
+  programa: Programa | null;
+  tarjeta: Tarjeta | null;
+  generico: boolean;
+  email: string | null;
+  acepta_correos: boolean;
+  slug: string | null;
+  negocio: Negocio | null;
+};
+
+export const PROGRAMA_INICIAL: Programa = {
+  activo: false,
+  visitas: 10,
+  recompensas: [
+    { visita: 5, tipo: "porcentaje", valor: 50, descripcion: "" },
+    { visita: 10, tipo: "servicio", valor: null, descripcion: "" },
+  ],
+  recompensa: "Servicio gratis",
+  servicios: [],
+  modalidad: "nuevos",
+  correo: "cada_sello",
+  diseno: { color: "#7c3aed", fondo: "oscuro", logo: true },
+  activado_at: null,
+};
+
+export const MODALIDADES: Array<{ id: Modalidad; label: string; detalle: string }> = [
+  { id: "nuevos", label: "Clientes nuevos", detalle: "La tarjeta se activa sola cuando un cliente nuevo completa su primera visita." },
+  { id: "todos", label: "Todos los clientes", detalle: "Cualquier cliente empieza a sumar sellos desde su próxima visita." },
+  { id: "seleccionados", label: "Clientes seleccionados", detalle: "Activás la tarjeta a mano desde la ficha de cada cliente." },
+];
+export const TIPOS_RECOMPENSA: Array<{ id: TipoRecompensa; label: string }> = [
+  { id: "porcentaje", label: "Descuento (%)" },
+  { id: "monto", label: "Descuento ($)" },
+  { id: "servicio", label: "Servicio gratis" },
+  { id: "producto", label: "Producto de regalo" },
+  { id: "otro", label: "Beneficio personalizado" },
+];
+export const MODOS_CORREO: Array<{ id: ModoCorreo; label: string }> = [
+  { id: "cada_sello", label: "Después de cada sello" },
+  { id: "hitos", label: "Solo al activarla y al habilitar recompensas" },
+];
+export const COLORES_TARJETA = ["#7c3aed", "#2563eb", "#0d9488", "#16a34a", "#d97706", "#dc2626", "#db2777", "#0f172a"];
+
+const ORIGEN = typeof window !== "undefined" ? window.location.origin : "https://myclippr.com";
+export const enlacePrograma = (slug: string) => `${ORIGEN}/fidelizacion/${encodeURIComponent(slug)}`;
+export const enlaceTarjeta = (token: string) => `${ORIGEN}/tarjeta/${encodeURIComponent(token)}`;
+
+const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+
+/** Texto de la recompensa (el que se escribió o uno armado según el tipo). */
+export function descripcionRecompensa(r: Pick<RecompensaConfig, "tipo" | "valor" | "descripcion">): string {
+  if (r.descripcion?.trim()) return r.descripcion.trim();
+  if (r.tipo === "porcentaje") return `${r.valor ?? 0}% de descuento`;
+  if (r.tipo === "monto") return `${pesos(r.valor ?? 0)} de descuento`;
+  if (r.tipo === "servicio") return "Servicio gratis";
+  if (r.tipo === "producto") return "Producto de regalo";
+  return "Beneficio especial";
+}
+
+/** Etiqueta corta para la casilla de la tarjeta. */
+export function etiquetaCorta(r: Pick<RecompensaConfig, "tipo" | "valor">): string {
+  if (r.tipo === "porcentaje") return `${r.valor ?? 0}%`;
+  if (r.tipo === "monto") return (r.valor ?? 0) >= 1000 ? `$${Math.round((r.valor ?? 0) / 1000)}K` : pesos(r.valor ?? 0);
+  if (r.tipo === "servicio") return "GRATIS";
+  return "PREMIO";
+}
+
+export const ordinal = (n: number) => `${n}.ª visita`;
+
+/** Revisa la configuración antes de guardar; devuelve el problema o null. */
+export function problemaRecompensas(visitas: number, lista: RecompensaConfig[]): string | null {
+  if (!lista.some((r) => r.visita === visitas)) return "Falta la recompensa final.";
+  const vistas = new Set<number>();
+  for (const r of lista) {
+    if (r.visita < 2 || r.visita > visitas) return `La visita ${r.visita} está fuera de la tarjeta.`;
+    if (vistas.has(r.visita)) return `Hay dos recompensas en la visita ${r.visita}.`;
+    vistas.add(r.visita);
+    if (r.tipo === "porcentaje" && !((r.valor ?? 0) > 0 && (r.valor ?? 0) <= 100)) return "El porcentaje tiene que estar entre 1 y 100.";
+    if (r.tipo === "monto" && !((r.valor ?? 0) > 0)) return "Escribí el monto del descuento.";
+    if (r.tipo === "otro" && !r.descripcion.trim()) return "Describí el beneficio personalizado.";
+  }
+  return null;
+}
+
+/** ¿Cuánto cuesta una tarjeta completa? Precio de referencia por visita (productos y beneficios personalizados no se valoran). */
+export function costoTarjeta(visitas: number, lista: RecompensaConfig[], precio: number) {
+  let facturado = 0;
+  for (let k = 1; k <= visitas; k++) {
+    const r = lista.find((x) => x.visita === k);
+    if (!r) facturado += precio;
+    else if (r.tipo === "porcentaje") facturado += precio * (1 - (r.valor ?? 0) / 100);
+    else if (r.tipo === "monto") facturado += Math.max(0, precio - (r.valor ?? 0));
+    else if (r.tipo !== "servicio") facturado += precio;
+  }
+  const deLista = precio * visitas;
+  return {
+    facturado: Math.round(facturado),
+    descuento: deLista > 0 ? Math.round((100 * (deLista - facturado)) / deLista) : 0,
+    promedio: visitas > 0 ? Math.round(facturado / visitas) : 0,
+  };
+}
+
+/** Próxima recompensa a habilitar y cuántas visitas faltan (la de la visita k se habilita con k-1 sellos). */
+export function proximaRecompensa(sellos: number, visitas: number, lista: RecompensaConfig[]) {
+  const r = [...lista].sort((a, b) => a.visita - b.visita).find((x) => x.visita - 1 > sellos);
+  if (!r) return null;
+  return { recompensa: r, faltan: r.visita - 1 - sellos, final: r.visita === visitas };
+}
+
+/**
+ * Cómo se dibuja la tarjeta: con la recompensa final recién habilitada la tarjeta nueva está vacía,
+ * así que se muestra la anterior completa (N-1 sellos y la final lista para usar).
+ */
+export function vistaTarjeta(sellos: number, visitas: number, disponibles: Array<Pick<Recompensa, "posicion" | "final">>, usadas: number[]) {
+  const finalLista = disponibles.some((d) => d.final);
+  if (finalLista && sellos === 0) return { marcados: visitas - 1, listas: [visitas], usadas: [] as number[] };
+  return { marcados: Math.max(0, Math.min(visitas, sellos)), listas: disponibles.filter((d) => !d.final).map((d) => d.posicion), usadas };
+}
+
+/** Línea de estado de la tarjeta, para el equipo o para el cliente. */
+export function textoProgreso(sellos: number, visitas: number, lista: RecompensaConfig[], disponibles: Array<Pick<Recompensa, "descripcion">>, persona: "cliente" | "equipo" = "equipo"): string {
+  if (disponibles.length) {
+    const d = disponibles[0];
+    return persona === "cliente" ? `¡Ya podés usar: ${d.descripcion}!` : `Recompensa disponible: ${d.descripcion}`;
+  }
+  const p = proximaRecompensa(sellos, visitas, lista);
+  if (!p) return "";
+  const n = p.faltan === 1 ? "1 visita" : `${p.faltan} visitas`;
+  return persona === "cliente"
+    ? `Te ${p.faltan === 1 ? "falta" : "faltan"} ${n} para: ${descripcionRecompensa(p.recompensa)}.`
+    : `${p.faltan === 1 ? "Falta" : "Faltan"} ${n} para: ${descripcionRecompensa(p.recompensa)}.`;
+}
+
+export function textoMovimiento(m: Movimiento): string {
+  switch (m.tipo) {
+    case "sello":
+      return "Sumó un sello";
+    case "sello_anulado":
+      return "Sello anulado";
+    case "recompensa":
+      return "Habilitó una recompensa";
+    case "canje":
+      return "Canjeó una recompensa";
+    case "recompensa_revocada":
+      return "Recompensa revocada (se anuló una visita)";
+    case "activada":
+      return m.detalle === "manual" ? "Tarjeta activada desde la ficha" : m.detalle === "qr" ? "Se inscribió con el QR" : "Tarjeta activada con su primera visita";
+  }
+}
+
+/**
+ * Descuento en $ que corresponde aplicar en Caja por una recompensa, sobre el servicio más caro del carrito.
+ * Producto de regalo y beneficio personalizado no tienen descuento automático (se aplican a mano).
+ */
+export function descuentoEnCaja(r: Pick<Recompensa, "tipo" | "valor">, precioServicio: number): number | null {
+  if (!(precioServicio > 0)) return null;
+  if (r.tipo === "porcentaje") return Math.round((precioServicio * (r.valor ?? 0)) / 100);
+  if (r.tipo === "monto") return Math.min(precioServicio, Math.round(r.valor ?? 0));
+  if (r.tipo === "servicio") return Math.round(precioServicio);
+  return null;
+}
+export const motivoRecompensa = (r: Pick<Recompensa, "descripcion">) => `Fidelización · ${r.descripcion}`;
+
+const ERRORES: Record<string, string> = {
+  sin_acceso: "No tenés permiso para esto.",
+  programa_inactivo: "El programa de fidelización está pausado.",
+  ficha_generica: "Esta ficha no es de un cliente puntual.",
+  recompensa_no_disponible: "Esa recompensa ya no está disponible.",
+  sin_tarjeta: "El cliente todavía no tiene tarjeta.",
+  sin_correo: "El cliente no tiene correo registrado.",
+  falta_recompensa_final: "Falta la recompensa final.",
+  recompensas_invalidas: "Revisá las recompensas configuradas.",
+};
+export const mensajeError = (e: unknown) => {
+  const m = (e as { message?: string })?.message ?? String(e);
+  return ERRORES[Object.keys(ERRORES).find((k) => m.includes(k)) ?? ""] ?? "No se pudo completar. Probá de nuevo.";
+};
+
+const rpc = supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+async function llamar<T>(f: string, a: Record<string, unknown>): Promise<T> {
+  const { data, error } = await rpc(f, a);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export const cargarPrograma = (business: string) =>
+  llamar<{ programa: Programa | null; puede_configurar: boolean; slug: string | null; negocio: Negocio | null }>("fidelizacion_programa", { p_business: business });
+export const guardarPrograma = (business: string, p: Programa) => llamar<Programa>("fidelizacion_programa_guardar", { p_business: business, p_datos: p });
+export const cargarFicha = (cliente: string) => llamar<FichaFidelizacion>("fidelizacion_cliente", { p_client: cliente });
+export const activarTarjeta = (cliente: string) => llamar<FichaFidelizacion>("fidelizacion_activar", { p_client: cliente });
+export const canjearRecompensa = (recompensa: string, pago?: string | null) =>
+  llamar<FichaFidelizacion>("fidelizacion_canjear", { p_recompensa: recompensa, p_payment: pago ?? null });
+export const cambiarCorreos = (cliente: string, acepta: boolean) => llamar<null>("fidelizacion_correos_cliente", { p_client: cliente, p_acepta: acepta });
+
+export type Panel = {
+  participantes: number;
+  sellos: number;
+  disponibles: number;
+  canjeadas: number;
+  visitas: number | null;
+  clientes: Array<{ client_id: string; nombre: string; telefono: string | null; sellos: number; disponibles: number; activada_at: string }>;
+};
+export const cargarPanel = (business: string, buscar?: string) => llamar<Panel>("fidelizacion_panel", { p_business: business, p_buscar: buscar ?? null });
+
+/** Manda la tarjeta por correo (pedido del negocio) y despacha la cola enseguida. */
+export async function enviarTarjeta(cliente: string): Promise<boolean> {
+  const encolado = await llamar<boolean>("fidelizacion_enviar", { p_client: cliente });
+  despacharCorreos();
+  return encolado;
+}
+
+/** Los correos pendientes salen enseguida (si falla, salen en la próxima corrida automática). */
+export function despacharCorreos() {
+  void supabase.functions.invoke("fidelizacion", { body: { accion: "enviar" } }).catch(() => undefined);
+}
+
+export type UltimoSello = {
+  nombre: string;
+  visitas: number;
+  recompensa: string;
+  recompensas: RecompensaConfig[];
+  usadas: number[];
+  diseno: Diseno;
+  negocio: Negocio | null;
+  correo: ModoCorreo;
+  sellos: number;
+  disponibles: Recompensa[];
+  completo: boolean;
+  email: string | null;
+  acepta_correos: boolean;
+};
+export const ultimoSello = (cliente: string) => llamar<UltimoSello | null>("fidelizacion_ultimo_sello", { p_client: cliente });
+
+// ── Aviso después del cobro ──
+// Caja avisa que terminó un cobro; el aviso (montado una sola vez en la app) consulta si sumó un sello.
+export const EVENTO_COBRO = "clippr:cobro-terminado";
+export function avisarCobroTerminado(clientId: string | null | undefined) {
+  if (!clientId || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(EVENTO_COBRO, { detail: { clientId } }));
+}

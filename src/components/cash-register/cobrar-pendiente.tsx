@@ -1,4 +1,5 @@
 import * as React from "react";
+import { avisarCobroTerminado } from "@/lib/fidelizacion";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { toast } from "sonner";
 import { Search, X, Loader2, Check, Clock, ChevronRight, ArrowLeft } from "lucide-react";
@@ -214,6 +215,15 @@ export async function collectPendingPayment(input: {
   if (error) throw new Error(error.message || "No se pudo registrar el cobro");
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error("Respuesta vacía del servidor al cobrar el pendiente");
+  // Fidelización: si con esto quedó cobrado del todo, el aviso del sello se fija si sumó uno.
+  if ((row as { new_status?: string }).new_status === "cobrado") {
+    void supabase
+      .from("payments")
+      .select("client_id")
+      .eq("id", input.paymentId)
+      .maybeSingle()
+      .then(({ data: pago }) => avisarCobroTerminado((pago as { client_id?: string | null } | null)?.client_id));
+  }
   return row as {
     payment_collection_id: string;
     payment_id: string;

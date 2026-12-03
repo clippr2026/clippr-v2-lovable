@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { avisarCobroTerminado, canjearRecompensa } from "@/lib/fidelizacion";
 import {
   normalizeClientKeys,
   computeCommissionAmount,
@@ -181,6 +183,8 @@ export type RegisterPaymentInput = {
   // payments.status (pendiente/parcial/cobrado) a partir de este monto —
   // nunca hace falta mandar `status` para esto.
   collectedAmount?: number | null;
+  // Fidelización: recompensa aplicada en este cobro. Se canjea unida al cobro ya confirmado.
+  recompensaFidelizacion?: string | null;
 };
 
 function formatItemName(item: RegisterPaymentItem) {
@@ -519,6 +523,17 @@ export async function registerPayment(input: RegisterPaymentInput) {
     const clientKeys = normalizeClientKeys(input.clientPhone ?? "", input.clientEmail ?? "");
     await incrementPromotionUsage(input.businessId, input.promotionId, clientKeys, input.branchId ?? null);
   }
+
+  // Fidelización: canje de la recompensa aplicada (unido a este cobro) y aviso de que el cobro terminó.
+  // El cobro ya quedó guardado: si el canje falla, se avisa para hacerlo desde la ficha.
+  if (input.recompensaFidelizacion) {
+    try {
+      await canjearRecompensa(input.recompensaFidelizacion, result.payment_id);
+    } catch {
+      toast.error("El cobro quedó registrado, pero no se pudo marcar la recompensa como canjeada. Canjeala desde la ficha del cliente.");
+    }
+  }
+  avisarCobroTerminado(clientId);
 
   // Forma de retorno compatible con el insert directo de antes (los
   // call-sites de Caja solo leen `[0].id`, ver cash-register.tsx).

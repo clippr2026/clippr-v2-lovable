@@ -11,6 +11,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enviarPedidosDeResena } from "../_shared/review-request.ts";
+import { enviarCorreosTarjeta } from "../_shared/fidelizacion.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -90,5 +91,15 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ ok: true, due: queue.length, sent, skipped, failed, expiredDeposits: expired?.length ?? 0, reviews });
+  // Correos de la tarjeta de fidelización que quedaron pendientes. Nunca frenan lo anterior.
+  let fidelizacion: Record<string, number> | null = null;
+  if (resendKey) {
+    try {
+      fidelizacion = await enviarCorreosTarjeta({ rpc: (fn, args) => supabase.rpc(fn, args), resendKey });
+    } catch (e) {
+      console.error("fidelización", (e as Error).message);
+    }
+  }
+
+  return json({ ok: true, due: queue.length, sent, skipped, failed, expiredDeposits: expired?.length ?? 0, reviews, fidelizacion });
 });

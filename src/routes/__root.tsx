@@ -1,6 +1,7 @@
 import { slugDeRutaCorta } from "@/lib/enlaces-publicos";
 import * as React from "react";
 import { DialogosClippr } from "@/components/ui/dialogos-clippr";
+import { AvisoSelloFidelizacion } from "@/components/fidelizacion/aviso-sello";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -247,6 +248,7 @@ function RootComponent() {
         <RegistroAceptacion />
         <Outlet />
         <DialogosClippr />
+        <AvisoSelloFidelizacion />
         <Toaster position="top-right" visibleToasts={1} />
       </AuthProvider>
     </QueryClientProvider>

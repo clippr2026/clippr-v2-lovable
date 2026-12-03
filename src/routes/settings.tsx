@@ -44,6 +44,7 @@ import {
   CheckCircle2,
   XCircle,
   Star,
+  Gift,
   ShieldCheck,
   Moon,
   Sun,
@@ -63,6 +64,7 @@ import type {
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import { BrandingSection } from "@/components/settings/branding-section";
 import { ResenasSection } from "@/components/settings/resenas-section";
+import { FidelizacionSection } from "@/components/settings/fidelizacion-section";
 import { EquipoSection } from "@/components/settings/equipo-section";
 import { BolsaSection } from "@/components/settings/bolsa-section";
 import { SucursalesSection } from "@/components/settings/sucursales-section";
@@ -91,6 +93,7 @@ import {
 type SectionId =
   | "branding"
   | "resenas"
+  | "fidelizacion"
   | "landing"
   | "horarios"
   | "equipo"
@@ -134,6 +137,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "branding", label: "Página de reservas", icon: Globe, hue: 295 },
       { id: "resenas", label: "Reseñas y reputación", icon: Star, hue: 88 },
+      { id: "fidelizacion", label: "Fidelización", icon: Gift, hue: 320 },
     ],
   },
   {
@@ -470,6 +474,7 @@ function SettingsPage() {
                 <React.Fragment key={sectionEpoch}>
                 {active === "branding" && <BrandingSection />}
                 {active === "resenas" && <ResenasSection />}
+                {active === "fidelizacion" && <FidelizacionSection />}
 
                 {active === "equipo" && <EquipoSection />}
                 {active === "bolsa" && (

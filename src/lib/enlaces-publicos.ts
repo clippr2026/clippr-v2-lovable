@@ -7,7 +7,7 @@ export const RUTAS_APP = [
 ];
 /** Primer tramo de las pantallas para clientes y de ingreso. «auro-stylo» no está: es el enlace corto de ese local. */
 export const RUTAS_PUBLICAS = [
-  "bienvenida", "bolsa-de-trabajo", "crear-cuenta", "empezar", "gestion", "landing-demo", "login", "negocio", "opinar", "reservar", "reset-password", "set-password", "sin-acceso",
+  "bienvenida", "bolsa-de-trabajo", "crear-cuenta", "empezar", "gestion", "landing-demo", "fidelizacion", "login", "negocio", "opinar", "reservar", "reset-password", "set-password", "sin-acceso", "tarjeta",
 ];
 // Carpetas y archivos que se sirven desde la raíz.
 const ARCHIVOS = ["assets", "bolsa", "email-icons", "pwa"];

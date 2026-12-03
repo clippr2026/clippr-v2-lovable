@@ -43,6 +43,14 @@ jobs:
             --project-ref "$PROJECT_ID" \
             --no-verify-jwt
 
+      - name: Deploy fidelizacion
+        # --no-verify-jwt: la usa la página pública del QR (cliente anónimo) para pedir el código,
+        # y Caja para despachar los correos pendientes (idempotente, reclamados en la base).
+        run: |
+          supabase functions deploy fidelizacion \
+            --project-ref "$PROJECT_ID" \
+            --no-verify-jwt
+
       - name: Deploy invite-team-member
         # Verificación de JWT normal (SIN --no-verify-jwt): la función es
         # administrativa, valida el Authorization por su cuenta (JWT +

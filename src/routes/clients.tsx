@@ -62,6 +62,7 @@ import { PAY_METHOD_LABEL, type PayMethod } from "@/components/cash-register/reg
 import { cancelAppointment, checkOverlap, getMaxAdvanceDays, saveAppointment } from "@/components/agenda/use-agenda-data";
 import { WEEKDAYS, type RepeatWeekday } from "@/lib/recurring-schedule";
 import { DeudaClienteTarjeta } from "@/components/clients/deuda-clientes-banner";
+import { FichaFidelizacionCliente } from "@/components/fidelizacion/ficha-fidelizacion";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { emailValido, whatsappHref } from "@/lib/contacto-valido";
 
@@ -783,6 +784,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
         <div>
           <div className={cn("space-y-2.5", tab !== "resumen" && "hidden")}>
             <DeudaClienteTarjeta clientId={client.id} clientName={client.name} />
+            <FichaFidelizacionCliente clientId={client.id} />
 
             <div className="grid grid-cols-2 gap-2.5">
               {(
