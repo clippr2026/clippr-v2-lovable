@@ -2,7 +2,7 @@ import { ComentariosProfesional } from "@/components/resenas/comentarios-profesi
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
-import { Briefcase, Cake, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck } from "lucide-react";
+import { Armchair, Briefcase, Cake, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -118,35 +118,37 @@ function PendingCard({
   const age = yearsSince(r.birth_date);
   const bothAccepted = accepted ?? r.initiated_by === "business";
   return (
-    <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={cardStyle}>
-      <div className="inline-flex rounded-full bg-emerald-400/15 px-3 py-1 text-sm font-semibold text-emerald-200 ring-1 ring-emerald-300/30">
-        {label ?? (bothAccepted ? "Aceptó tu invitación" : "Postulación")}
-      </div>
+    <div className="cj-tarjeta space-y-2 rounded-2xl px-3 py-2.5">
       <div className="flex items-center gap-3">
-        <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-xl font-semibold ring-2 ring-violet-400/40">
+        <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-base font-semibold ring-1 ring-violet-400/40">
           {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xl font-semibold">{r.full_name}</div>
+          <div className="cj-texto truncate text-base font-semibold leading-tight">{r.full_name}</div>
+          {/* Tipo de pedido: ícono lineal con color suave, sin etiqueta grande. */}
+          <div className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", label ? "cj-verde" : "cj-violeta")}>
+            {label ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
+            {label ?? (bothAccepted ? "Aceptó tu invitación" : "Postulación")}
+          </div>
         </div>
       </div>
       <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} />
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-base text-white/70">
+      <div className="cj-suave flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
         {r.zone && (
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4 text-violet-300" />
+            <MapPin className="h-3.5 w-3.5 text-violet-300" />
             {r.zone}
           </span>
         )}
         {age !== null && (
           <span className="inline-flex items-center gap-1.5">
-            <Cake className="h-4 w-4 text-violet-300" />
+            <Cake className="h-3.5 w-3.5 text-violet-300" />
             {age} años
           </span>
         )}
         {years !== null && (
           <span className="inline-flex items-center gap-1.5">
-            <Briefcase className="h-4 w-4 text-violet-300" />
+            <Briefcase className="h-3.5 w-3.5 text-violet-300" />
             {years} años en el rubro
           </span>
         )}
@@ -159,7 +161,7 @@ function PendingCard({
       </div>
 
       {!more && (
-        <button type="button" onClick={() => setMore(true)} className="text-base font-semibold text-violet-200">
+        <button type="button" onClick={() => setMore(true)} className="cj-violeta text-sm font-semibold">
           Ver más
         </button>
       )}
@@ -181,7 +183,7 @@ function PendingCard({
           {r.bio && (
             <div className="space-y-2">
               <SectionTitle kind="sobre" />
-              <p className="text-base text-white/75">{r.bio}</p>
+              <p className="cj-texto text-sm">{r.bio}</p>
             </div>
           )}
           {r.photos && r.photos.length > 0 && (
@@ -220,15 +222,15 @@ function PendingCard({
 
           {!hideActions && (
             <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={onAccept} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={onAccept} className="h-10 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-sm font-bold text-white disabled:opacity-50">
                 Aceptar
               </button>
-              <button type="button" disabled={busy} onClick={() => setAskCancel(true)} className="h-12 flex-1 rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => setAskCancel(true)} className="pr-opcion h-10 flex-1 rounded-full text-sm font-semibold disabled:opacity-50">
                 Cancelar
               </button>
             </div>
           )}
-          <button type="button" onClick={() => setMore(false)} className="text-base font-semibold text-violet-200">
+          <button type="button" onClick={() => setMore(false)} className="cj-violeta text-sm font-semibold">
             Ver menos
           </button>
         </>
