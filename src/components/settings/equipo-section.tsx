@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   UserCheck,
   UserRound,
+  Contact,
   Clock,
   X,
   Check,
@@ -1000,18 +1001,17 @@ function AccessChips({ access }: { access: PersonAccessInfo }) {
 // Ícono del rol junto a su nombre. El del propietario resalta (corona dorada); cada rol tiene su color.
 function RolConIcono({ rol, className }: { rol: string; className?: string }) {
   const dueno = rol === "Propietario";
-  // Un ícono por rol, con trazo parejo y un color propio (el mismo en claro y oscuro). Profesional usa uno universal.
-  const [Icono, color, fondo] =
-    rol === "Propietario" ? [Crown, "text-amber-300", "bg-amber-400/15"]
-    : rol === "Socio" ? [Handshake, "text-violet-300", "bg-violet-400/15"]
-    : rol === "Encargado" ? [ShieldCheck, "text-sky-300", "bg-sky-400/15"]
-    : rol === "Recepcionista" ? [Headset, "text-pink-300", "bg-pink-400/15"]
-    : [Briefcase, "text-teal-300", "bg-teal-400/15"];
+  // Íconos lineales, mismo tamaño y trazo, sin fondo y con colores suaves (más oscuros en modo claro). Solo el
+  // texto «Propietario» va en dorado.
+  const [Icono, tono] =
+    rol === "Propietario" ? [Crown, 45]
+    : rol === "Socio" ? [Handshake, 290]
+    : rol === "Encargado" ? [ShieldCheck, 230]
+    : rol === "Recepcionista" ? [Contact, 350]
+    : [UserRound, 175];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 truncate", dueno ? "font-semibold text-amber-300" : "", className)}>
-      <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg", fondo)}>
-        <Icono className={cn("h-4 w-4", color)} strokeWidth={2.25} aria-hidden />
-      </span>
+    <span className={cn("inline-flex items-center gap-1.5 truncate", dueno ? "cj-amarillo font-semibold" : "", className)}>
+      <Icono style={{ "--h": tono } as React.CSSProperties} className={cn("h-4 w-4 shrink-0", dueno ? "cj-amarillo" : "icono-tono")} strokeWidth={1.75} aria-hidden />
       <span className="truncate">{rol}</span>
     </span>
   );
@@ -1123,7 +1123,8 @@ const ProfessionalCard = React.memo(function ProfessionalCard({
       nombre={emp.full_name || emp.name || "—"}
       rol={access?.rolNombre ?? "Profesional"}
       foto={emp.avatar_url}
-      atenuada={!online || deleting}
+      // Reservas apagadas se ven en el interruptor (gris); la tarjeta no se atenúa para no confundirla con quien no atiende.
+      atenuada={deleting}
       deshabilitada={deleting}
       enLinea={{ on: online, onToggle: () => onToggleOnline(emp) }}
       onEdit={() => onEdit(emp)}
