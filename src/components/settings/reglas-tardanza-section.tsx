@@ -2,7 +2,7 @@ import * as React from "react";
 import { Eye } from "lucide-react";
 import { ocultarTarjetaFichaje, useTarjetaFichajeOculta } from "@/lib/fichaje-tarjeta";
 import { puntualidadMessage } from "@/lib/puntualidad-text";
-import { Building2, ChevronRight, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
+import { ChevronRight, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
@@ -64,7 +64,7 @@ function VentanaClippr({ titulo, onClose, children, pie }: { titulo: string; onC
 }
 
 export function ReglasTardanzaSection() {
-  const { businessId, activeBranchId, branches } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const tarjetaOculta = useTarjetaFichajeOculta(businessId);
   const [rules, setRules] = React.useState<LatenessRule[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -136,7 +136,6 @@ export function ReglasTardanzaSection() {
     await load();
   }
 
-  const activeBranchName = branches.find((b) => b.id === activeBranchId)?.name ?? "";
   const botonNueva = activeBranchId ? (
     <button type="button" onClick={() => abrir(null)} className="pr-guardar inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold">
       <Plus className="h-4 w-4" /> Nueva regla
@@ -173,11 +172,6 @@ export function ReglasTardanzaSection() {
         </div>
       )}
 
-      {activeBranchName ? (
-        <div className="flex items-center gap-2 px-1 text-base font-semibold">
-          <Building2 className="h-5 w-5 text-violet-300" /> {activeBranchName}
-        </div>
-      ) : null}
 
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Reglas configuradas</div>
