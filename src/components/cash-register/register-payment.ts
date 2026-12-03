@@ -434,6 +434,13 @@ export async function registerPayment(input: RegisterPaymentInput) {
   const tipAmount = Math.max(0, Number(input.tipAmount ?? 0));
   const nowIso = new Date().toISOString();
 
+  // Cobro de un turno sin cliente elegido: se usa la ficha del turno, así el cobro queda en el historial del cliente.
+  let clientId = input.clientId ?? null;
+  if (!clientId && input.appointmentId) {
+    const { data: turno } = await supabase.from("appointments").select("client_id").eq("id", input.appointmentId).maybeSingle();
+    clientId = (turno as { client_id?: string | null } | null)?.client_id ?? null;
+  }
+
   // Turno con seña recibida: la seña se registra como un medio de pago más (ver applyDepositToSplits).
   // Solo en cobros completos: en un pago pendiente/parcial la acredita la base (register_sale).
   let effectiveSplits = input.splits;
@@ -460,7 +467,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
     p_business_id: input.businessId,
     p_branch_id: resolvedBranchId,
     p_employee_id: input.employeeId ?? null,
-    p_client_id: input.clientId ?? null,
+    p_client_id: clientId,
     p_client_name: input.clientName === null ? null : input.clientName || "Cliente del mostrador",
     p_service_name: saleSummary,
     p_amount: total,
