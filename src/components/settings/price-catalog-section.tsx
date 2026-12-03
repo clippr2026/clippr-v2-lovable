@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from "react";
+import { aplicarCambioDePrecio, cargarOverrides, turnosFuturosDelServicio, type ServicioPrecio, type TurnoAfectado } from "@/lib/precio-turnos";
 import { createPortal } from "react-dom";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { SelectClippr } from "@/components/ui/select-clippr";
@@ -39,6 +40,7 @@ import {
   Users,
   Boxes,
   CalendarDays,
+  CalendarClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { applyCatalogOrder as applyItemOrder } from "@/lib/catalog-order";
@@ -2437,7 +2439,80 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     setModalOpen(true);
   }
 
-  function saveItem(nuevoId?: string): Promise<boolean> {
+  // Cambio de precio de un servicio con turnos futuros: se pregunta a qué turnos aplicarlo antes de guardar.
+  const [cambioPrecio, setCambioPrecio] = useState<{
+    turnos: TurnoAfectado[];
+    anterior: ServicioPrecio;
+    nuevo: ServicioPrecio;
+    continuar: (ok: boolean) => void;
+  } | null>(null);
+  const [modoPrecio, setModoPrecio] = useState<"nuevos" | "todos">("nuevos");
+  const [aplicandoPrecio, setAplicandoPrecio] = useState(false);
+
+  async function saveItem(nuevoId?: string): Promise<boolean> {
+    if (!(editing && isService && businessId)) return saveItemDirecto(nuevoId);
+    const anterior: ServicioPrecio = {
+      id: editing.id,
+      name: editing.name,
+      price: Number(editing.price) || 0,
+      cash_discount: (editing as { cash_discount?: number | null }).cash_discount ?? null,
+    };
+    const nuevo: ServicioPrecio = {
+      id: editing.id,
+      name: form.name.trim() || editing.name,
+      price: Number(form.price) || 0,
+      cash_discount: resolveCashDiscountPercent(form.price, form.cashPriceInput),
+    };
+    const cambio = anterior.price !== nuevo.price || Number(anterior.cash_discount ?? 0) !== Number(nuevo.cash_discount ?? 0);
+    if (!cambio) return saveItemDirecto(nuevoId);
+    let turnos: TurnoAfectado[] = [];
+    try {
+      turnos = await turnosFuturosDelServicio(businessId, { id: editing.id, name: editing.name });
+    } catch {
+      turnos = [];
+    }
+    // Sin turnos futuros afectados se guarda directo, sin preguntar.
+    if (turnos.length === 0) return saveItemDirecto(nuevoId);
+    const ok = await new Promise<boolean>((continuar) => {
+      setModoPrecio("nuevos");
+      setCambioPrecio({ turnos, anterior, nuevo, continuar });
+    });
+    if (!ok) return false;
+    return saveItemDirecto(nuevoId);
+  }
+
+  async function confirmarCambioPrecio() {
+    if (!cambioPrecio || !businessId) return;
+    setAplicandoPrecio(true);
+    try {
+      const overrides = await cargarOverrides(businessId);
+      const { data: sesion } = await supabase.auth.getSession();
+      const res = await aplicarCambioDePrecio({
+        modo: modoPrecio,
+        turnos: cambioPrecio.turnos,
+        anterior: cambioPrecio.anterior,
+        nuevo: cambioPrecio.nuevo,
+        overrides,
+        usuario: sesion.session?.user?.email ?? "",
+      });
+      if (modoPrecio === "todos") {
+        toast.success(
+          `Se actualizaron ${res.actualizados} ${res.actualizados === 1 ? "turno" : "turnos"}` +
+            (res.sinCambio ? `. ${res.sinCambio} con promoción o precio acordado quedaron igual.` : "."),
+        );
+      }
+      cambioPrecio.continuar(true);
+      setCambioPrecio(null);
+    } catch {
+      toast.error("No se pudieron actualizar los turnos. No se guardó el cambio de precio.");
+      cambioPrecio.continuar(false);
+      setCambioPrecio(null);
+    } finally {
+      setAplicandoPrecio(false);
+    }
+  }
+
+  function saveItemDirecto(nuevoId?: string): Promise<boolean> {
     const seccion = isService ? "servicios" : "catalogo";
     if (!businessId) {
       toast.error("No se encontró el negocio");
@@ -3124,6 +3199,80 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
 
   return (
     <>
+      {cambioPrecio &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
+            onClick={() => {
+              if (aplicandoPrecio) return;
+              cambioPrecio.continuar(false);
+              setCambioPrecio(null);
+            }}
+          >
+            <div className="w-full max-w-md space-y-4 rounded-[28px] border border-white/10 bg-[#141418] p-5 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2.5">
+                <CalendarClock className="h-6 w-6 text-violet-300" />
+                <h3 className="font-display text-xl font-semibold">Actualizar precios</h3>
+              </div>
+              <p className="text-base text-white/80">
+                Este servicio tiene {cambioPrecio.turnos.length} {cambioPrecio.turnos.length === 1 ? "turno agendado" : "turnos agendados"}.
+              </p>
+              <div className="flex items-center justify-around gap-3 rounded-2xl bg-white/[0.05] px-4 py-3">
+                <div>
+                  <div className="text-sm text-white/60">Precio anterior</div>
+                  <div className="font-display text-2xl font-bold">${Math.round(cambioPrecio.anterior.price).toLocaleString("es-AR")}</div>
+                </div>
+                <span className="text-white/45">→</span>
+                <div>
+                  <div className="text-sm text-white/60">Nuevo precio</div>
+                  <div className="font-display text-2xl font-bold text-emerald-300">${Math.round(cambioPrecio.nuevo.price).toLocaleString("es-AR")}</div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-base font-semibold">¿A qué turnos querés aplicar el nuevo precio?</div>
+                {([
+                  ["nuevos", "Solo a los nuevos turnos", "Los turnos ya agendados conservan su precio anterior."],
+                  ["todos", "A todos los turnos", "Se actualizan los turnos futuros ya agendados y las nuevas reservas."],
+                ] as const).map(([id, titulo, hint]) => (
+                  <label key={id} className="flex cursor-pointer items-start gap-3 py-1">
+                    <input
+                      type="radio"
+                      name="modo-precio"
+                      checked={modoPrecio === id}
+                      onChange={() => setModoPrecio(id)}
+                      className="mt-1 h-5 w-5 shrink-0 accent-violet-500"
+                    />
+                    <span>
+                      <span className="block text-base font-semibold">{titulo}</span>
+                      <span className="block text-sm text-white/60">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={aplicandoPrecio}
+                onClick={() => void confirmarCambioPrecio()}
+                className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+              >
+                {aplicandoPrecio ? "Aplicando…" : "Confirmar cambio de precio"}
+              </button>
+              <button
+                type="button"
+                disabled={aplicandoPrecio}
+                onClick={() => {
+                  cambioPrecio.continuar(false);
+                  setCambioPrecio(null);
+                }}
+                className="h-10 w-full text-base font-semibold text-white/60"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
       {/* Oculto en mobile: el drill-down de Configuración ya muestra "←
           Servicios"/"← Catálogo" arriba — repetirlo acá era redundante.
           Desktop no tiene ese header, sigue siendo la única referencia. */}

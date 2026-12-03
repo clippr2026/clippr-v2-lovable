@@ -1,4 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { precioDelTurno } from "@/lib/precio-turnos";
 import { DetalleCobro } from "@/components/cash-register/detalle-cobro";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
@@ -15808,7 +15809,25 @@ export function NuevaVentaTab({
     [data.services],
   );
 
+  // Precio guardado en el turno que se cobra: se respeta aunque el catálogo haya cambiado después
+  // («Solo a los nuevos turnos» al actualizar un precio).
+  const [preciosTurno, setPreciosTurno] = React.useState<{ id: string; service_price: number | null; service_cash_price: number | null } | null>(null);
+  React.useEffect(() => {
+    const id = pendingCharge?.id;
+    if (!id) return setPreciosTurno(null);
+    let vigente = true;
+    void (async () => {
+      const conEfectivo = await (supabase.from("appointments") as any).select("id,service_price,service_cash_price").eq("id", id).maybeSingle();
+      const res = conEfectivo.error ? await (supabase.from("appointments") as any).select("id,service_price").eq("id", id).maybeSingle() : conEfectivo;
+      if (vigente) setPreciosTurno(res.data ? { service_cash_price: null, ...res.data } : null);
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [pendingCharge?.id]);
+
   const servicesForEmployee = React.useMemo(() => {
+    const nombreTurno = (pendingCharge?.service_name ?? "").trim().toLowerCase();
     return data.services.map((s) => {
       if (s.is_catalog) return s;
       const resolved = resolveServicePricing(
@@ -15816,6 +15835,23 @@ export function NuevaVentaTab({
         employeeId || null,
         data.employeeServiceOverrides,
       );
+      const listaActual = Number(resolved.priceOverridden ? resolved.price : s.price) || 0;
+      const delTurno =
+        preciosTurno && preciosTurno.id === pendingCharge?.id && nombreTurno && s.name.trim().toLowerCase() === nombreTurno
+          ? precioDelTurno(preciosTurno, { price: listaActual, cashPrice: resolved.effectivePrice })
+          : null;
+      if (delTurno && (delTurno.price !== listaActual || delTurno.cashPrice !== (resolved.effectivePrice ?? null))) {
+        return {
+          ...s,
+          price: delTurno.price,
+          cashPrice: delTurno.cashPrice,
+          // Tope de comisión del turno: su precio en efectivo, o el tope actual en la misma proporción.
+          commissionCap:
+            resolved.commissionCapPrice == null
+              ? null
+              : delTurno.cashPrice ?? (listaActual > 0 ? Math.round((resolved.commissionCapPrice * delTurno.price) / listaActual) : resolved.commissionCapPrice),
+        };
+      }
       return {
         ...s,
         price: resolved.priceOverridden ? resolved.price : s.price,
@@ -15827,7 +15863,7 @@ export function NuevaVentaTab({
         commissionCap: resolved.commissionCapPrice,
       };
     });
-  }, [data.services, data.employeeServiceOverrides, employeeId]);
+  }, [data.services, data.employeeServiceOverrides, employeeId, preciosTurno, pendingCharge?.id, pendingCharge?.service_name]);
 
   const servicesWithSynthetic = React.useMemo(() => {
     if (!pendingCharge || !syntheticServiceId || pendingLineItems.length === 0) return servicesForEmployee;
