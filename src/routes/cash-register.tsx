@@ -834,9 +834,9 @@ function CashRegisterPageGuarded() {
 }
 
 function CashRegisterPage() {
-  const { session, profile, loading: authLoading, permissions, jobTitle } = useAuth();
+  const { session, profile, loading: authLoading, permissions } = useAuth();
   // Recepción: cobra, registra gastos y cierra la caja, pero no liquida ni ve comisiones.
-  const sinFinanzas = profile?.role === "recepcionista" || (profile?.role === "admin_local" && jobTitle === "recepcionista");
+  // Liquidaciones la ven todos los que entran a Caja (recepción, encargado, socio, administración y dueño).
   const navigate = useNavigate();
   const search = useSearch({ from: "/cash-register" });
   const cajaData = useCajaData();
@@ -947,7 +947,7 @@ function CashRegisterPage() {
       ? "nueva"
       : search.pendingDate || search.tab === "cierres"
         ? "cierres"
-        : (search.tab === "profesionales" && !sinFinanzas) || search.tab === "inventario"
+        : search.tab === "profesionales" || search.tab === "inventario"
           ? search.tab
           : "resumen",
   );
@@ -1187,7 +1187,6 @@ function CashRegisterPage() {
             }}
             data={data}
             cajaCerrada={cajaCerrada}
-            sinFinanzas={sinFinanzas}
             userEmail={session.user.email ?? null}
             onCajaCerrada={(closedDate) => {
               // Cerrar un día pasado (jornada pendiente) no debe bloquear la caja de hoy.
@@ -1323,7 +1322,7 @@ function CashRegisterPage() {
               <GastosTab businessId={data.businessId} />
             </div>
           )}
-          {tab === "profesionales" && !sinFinanzas && (
+          {tab === "profesionales" && (
             <ProfesionalesTab
               businessId={data.businessId}
               chargedByName={profile?.full_name || chargedByUsername(session.user.email)}
@@ -1454,17 +1453,15 @@ function Tabs({
   cajaCerrada,
   userEmail: _userEmail,
   onCajaCerrada: _onCajaCerrada,
-  sinFinanzas = false,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   data: ReturnType<typeof useCajaData>;
   cajaCerrada: boolean;
-  sinFinanzas?: boolean;
   userEmail: string | null;
   onCajaCerrada: (closedDate?: string) => void;
 }) {
-  const tabs = sinFinanzas ? TABS.filter((t) => t.id !== "profesionales") : TABS;
+  const tabs = TABS;
   return (
     <div className="mt-2 flex flex-wrap items-end justify-between gap-5 border-b border-white/[0.055] pb-1.5 sm:mt-3 sm:pb-2">
       {/* Celular: una sola fila con las cinco, ícono arriba y nombre abajo; las de nombre largo con más ancho. */}
