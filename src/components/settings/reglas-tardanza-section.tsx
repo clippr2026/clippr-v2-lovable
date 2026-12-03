@@ -72,7 +72,6 @@ export function ReglasTardanzaSection() {
   const [saving, setSaving] = React.useState(false);
   // Ventana de regla: "new" o el id de la que se edita.
   const [editando, setEditando] = React.useState<string | "new" | null>(null);
-  const [verHistorial, setVerHistorial] = React.useState(false);
   const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
   React.useEffect(() => setHuecoAccion(document.getElementById("ajuste-accion")), []);
 
@@ -225,11 +224,6 @@ export function ReglasTardanzaSection() {
         </section>
       ) : null}
 
-      <button type="button" onClick={() => setVerHistorial(true)} className="cj-tarjeta flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left">
-        <History className="h-5 w-5 shrink-0 text-violet-300" />
-        <span className="min-w-0 flex-1 text-base font-semibold">Historial de tardanzas</span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-white/45" />
-      </button>
 
       {editando ? (
         <VentanaClippr
@@ -300,7 +294,6 @@ export function ReglasTardanzaSection() {
         </VentanaClippr>
       ) : null}
 
-      {verHistorial ? <PresentismoAjustesHistorial rules={ordenadas} onClose={() => setVerHistorial(false)} /> : null}
     </div>
   );
 }
