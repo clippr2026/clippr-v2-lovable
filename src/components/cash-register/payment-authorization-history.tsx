@@ -149,7 +149,7 @@ export function AuthorizationLogRow({
           onClick={() => setShowReason((v) => !v)}
           className="ml-auto shrink-0 text-[11px] font-semibold text-blue-300 hover:text-blue-200"
         >
-          {showReason ? "Ocultar motivo" : "Ver motivo"}
+          {showReason ? "Ocultar detalle" : "Ver detalle"}
         </button>
       </div>
 
