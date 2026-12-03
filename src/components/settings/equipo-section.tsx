@@ -564,71 +564,48 @@ function ApprovalModeCard({
   useEffect(() => {
     if (modeOpen) modeListRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [modeOpen]);
+  const fila = "flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0";
+  const Fila = ({ icon: Icono, color, titulo, on, onChange }: { icon: React.ComponentType<{ className?: string }>; color: string; titulo: string; on: boolean; onChange: (v: boolean) => void }) => (
+    <div className={fila}>
+      <Icono className={cn("h-5 w-5 shrink-0", color)} />
+      <span className="min-w-0 flex-1 text-base font-semibold leading-tight">{titulo}</span>
+      <Toggle on={on} onChange={onChange} />
+    </div>
+  );
   return (
-    <div className="space-y-2">
+    <div>
       {siemprePor ? (
-        <div className="rounded-2xl bg-black/30 px-3.5 py-3 ring-1 ring-white/10">
-          <div className="text-base font-semibold leading-tight">Turnos y horario: siempre permitido</div>
-          <div className="mt-1 text-sm leading-snug text-muted-foreground">
-            Por su acceso de {siemprePor} puede agregar y cancelar turnos y cambiar su horario.
+        <div className={fila}>
+          <CalendarDays className="h-5 w-5 shrink-0 text-sky-300" />
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-semibold leading-tight">Turnos y horario</div>
+            <div className="text-sm text-white/55">Siempre permitido por su acceso de {siemprePor}.</div>
           </div>
         </div>
       ) : (
         <>
-          <PermissionToggleRow
-            icon={CalendarPlus}
-            tone="sky"
-            title="Agregar turnos"
-            on={canAddTurno}
-            onChange={onToggleCanAddTurno}
-          />
-          <PermissionToggleRow
-            icon={Trash2}
-            tone="rose"
-            title="Cancelar turnos"
-            on={canCancelTurno}
-            onChange={onToggleCanCancelTurno}
-          />
-          <PermissionToggleRow
-            icon={CalendarDays}
-            tone="sky"
-            title="Cambiar su horario"
-            on={canEditSchedule}
-            onChange={onToggleCanEditSchedule}
-          />
+          <Fila icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" on={canAddTurno} onChange={onToggleCanAddTurno} />
+          <Fila icon={Trash2} color="text-rose-300" titulo="Cancelar turnos" on={canCancelTurno} onChange={onToggleCanCancelTurno} />
+          <Fila icon={CalendarDays} color="text-sky-300" titulo="Cambiar su horario" on={canEditSchedule} onChange={onToggleCanEditSchedule} />
         </>
       )}
-      <PermissionToggleRow
-        icon={MessageCircle}
-        tone="emerald"
-        title="Ver WhatsApp"
-        on={showWhatsapp}
-        onChange={onToggleShowWhatsapp}
-      />
-
-      <PermissionToggleRow
-        icon={DollarSign}
-        tone="emerald"
-        title="Cobrar"
-        on={enabled}
-        onChange={onToggleEnabled}
-      />
-
+      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp" on={showWhatsapp} onChange={onToggleShowWhatsapp} />
+      <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" on={enabled} onChange={onToggleEnabled} />
       {enabled && (
-        <div>
+        <div className="pb-1">
           <button
             type="button"
             onClick={() => setModeOpen((v) => !v)}
             aria-expanded={modeOpen}
-            className="flex h-14 w-full items-center justify-between gap-3 rounded-2xl border border-violet-400/40 bg-black/30 px-4 text-left text-base font-semibold text-white shadow-[0_0_18px_-8px_rgba(139,92,246,0.8)]"
+            className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3.5 text-left text-base font-semibold text-white"
           >
             {mode === "manual" ? "Un admin aprueba cada cobro" : "Cobra directo en caja"}
-            <svg viewBox="0 0 24 24" className={cn("h-5 w-5 shrink-0 text-violet-300 transition-transform", modeOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className={cn("h-5 w-5 shrink-0 text-white/70 transition-transform", modeOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
           {modeOpen && (
-            <div ref={modeListRef} className="mt-2 space-y-1.5 rounded-2xl border border-white/10 bg-[#08070f] p-1.5">
+            <div ref={modeListRef} className="mt-1.5 space-y-1.5 rounded-xl border border-white/10 bg-[#08070f] p-1.5">
               {([
                 ["auto", "Cobra directo en caja"],
                 ["manual", "Un admin aprueba cada cobro"],
@@ -640,7 +617,7 @@ function ApprovalModeCard({
                     onChangeMode(id);
                     setModeOpen(false);
                   }}
-                  className="flex h-12 w-full items-center rounded-xl bg-white/[0.06] px-3 text-left text-base font-semibold text-white"
+                  className="flex h-11 w-full items-center rounded-lg bg-white/[0.06] px-3 text-left text-base font-semibold text-white"
                 >
                   {label}
                 </button>
@@ -3637,23 +3614,6 @@ export function EquipoSection() {
   // Profesional puestos alrededor) como Profesionales → Editar profesional →
   // Acceso (con rol y profesional ya resueltos, sin esos selectores): un
   // solo formulario, dos lugares que lo muestran.
-  // "Quitar acceso" de un acceso existente: corta el usuario pero conserva el perfil de barbero.
-  function renderQuitarAccesoBtn() {
-    if (!editingAccessUserId || editingAccessUserId === principalAdminId) return null;
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          const target = accessUsers.find((u) => u.id === editingAccessUserId);
-          if (target) setPendingDeleteUser(target);
-        }}
-        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-300 ring-1 ring-red-500/30 hover:bg-red-500/20"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-        Quitar acceso
-      </button>
-    );
-  }
 
   const PERMISSION_ICONS: Partial<Record<PermissionKey, React.ComponentType<{ className?: string }>>> = {
     dashboard: LayoutDashboard,
@@ -3763,8 +3723,22 @@ export function EquipoSection() {
             ) : null}
           </section>
 
+          {atiendeEditado || accessForm.role === "profesional" || fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) ? (
           <section>
             <div className={rotulo}>Configuración laboral</div>
+            {accessForm.role === "profesional" ? (
+              // El profesional siempre ficha desde Mi Panel (o el kiosco): no se apaga desde acá.
+              <div className={fila}>
+                <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
+                  <div className="text-sm text-white/55">Registra su entrada y salida desde Mi Panel.</div>
+                </div>
+                <div className="pointer-events-none opacity-60" aria-disabled>
+                  <Toggle on onChange={() => {}} />
+                </div>
+              </div>
+            ) : null}
             {atiendeEditado ? (
               <div className={fila}>
                 <UserCheck className="h-5 w-5 shrink-0 text-emerald-300" />
@@ -3817,6 +3791,7 @@ export function EquipoSection() {
               </div>
             ) : null}
           </section>
+          ) : null}
 
           {accessForm.role !== "admin_general" && (
             <section>
@@ -3831,6 +3806,9 @@ export function EquipoSection() {
                   <RotateCcw className="h-3.5 w-3.5" /> Restablecer
                 </button>
               </div>
+              <p className="mb-1 px-1 text-sm text-white/50">
+                Accesos a las secciones del negocio.{accessForm.role === "profesional" ? " Mi Panel y sus funciones profesionales siguen disponibles aunque estén apagados." : ""}
+              </p>
               {[...getRecommendedPermissionKeys(accessForm.role), ...getAdditionalPermissionKeys(accessForm.role)].map((key) => {
                 const item = getPermissionItem(key);
                 if (!item) return null;
@@ -4040,6 +4018,7 @@ export function EquipoSection() {
                   <section className="space-y-3">
                   {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
                   <div>
+                  <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración laboral</div>
                   <ApprovalModeCard
                     enabled={form.approvalEnabled}
                     mode={form.approvalMode}
@@ -4555,9 +4534,9 @@ export function EquipoSection() {
               <div className="flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {(
                   [
-                    ["perfil", "Perfil", Pencil],
+                    ["perfil", esMiPerfilPropietario ? "Perfil" : "Configuración", esMiPerfilPropietario ? Pencil : Settings],
                     ["horarios", "Horarios", CalendarPlus],
-                    ["acceso", "Acceso", ShieldCheck],
+                    ["acceso", "Permisos", ShieldCheck],
                   ] as const
                 )
                   // El Admin. General tiene todos los permisos fijos: no tiene pestaña Acceso.
@@ -4570,12 +4549,12 @@ export function EquipoSection() {
                     aria-label={label}
                     className={cn(
                       // Las tres pestañas miden lo mismo y muestran siempre ícono y texto, esté o no elegida.
-                      "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-3 text-base font-semibold transition",
+                      "inline-flex h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 text-sm font-semibold transition",
                       dlgTab === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "bg-white/[0.06] text-white/65",
                     )}
                   >
                     <TabIcon className="h-5 w-5 shrink-0" />
-                    {label}
+                    <span className="max-w-full truncate">{label}</span>
                   </button>
                 ))}
               </div>
@@ -4813,7 +4792,7 @@ export function EquipoSection() {
                         </button>
                       </div>
                     ) : (
-                      renderAccessFormCore({ emailAction: renderQuitarAccesoBtn() })
+                      renderAccessFormCore()
                     )}
                     {editingAccessUserId &&
                       accessUsers.find((u) => u.id === editingAccessUserId)?.status === "invited" && (
@@ -4832,15 +4811,8 @@ export function EquipoSection() {
                           </button>
                         </div>
                       )}
-                  </div>
-                )
-              )}
-            </div>
-
-            <div
-              className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pt-3"
-              style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
-            >
+                    {/* Al final de Permisos: desvincular (con confirmación) o eliminar una ficha sin cuenta. */}
+                    <div className="flex justify-center border-t border-white/10 pt-3">
               {(() => {
                 // El propietario no se desvincula; los demás integrantes con cuenta, sí (pierden el acceso al negocio al instante).
                 const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
@@ -4850,7 +4822,7 @@ export function EquipoSection() {
                     type="button"
                     onClick={() => setPendingDeleteUser(acceso)}
                     disabled={saving}
-                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-2xl px-3 text-base font-semibold text-red-300 transition active:scale-95 disabled:opacity-50"
+                    className="inline-flex h-11 items-center justify-center rounded-2xl px-3 text-base font-semibold text-red-300 transition active:scale-95 disabled:opacity-50"
                   >
                     Desvincular del equipo
                   </button>
@@ -4867,6 +4839,16 @@ export function EquipoSection() {
                   Eliminar
                 </button>
               ) : null}
+                    </div>
+                  </div>
+                )
+              )}
+            </div>
+
+            <div
+              className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pt-3"
+              style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            >
               {/* Guardar usa flex-1 (llena el espacio que sobra) en vez del
                   spacer + min-w-[160px] de antes: ese ancho mínimo fijo, sumado
                   a Eliminar + Cancelar, no entraba en pantallas de celular
@@ -4877,7 +4859,7 @@ export function EquipoSection() {
               <button
                 onClick={saveProfessional}
                 disabled={saving}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
+                className="inline-flex h-12 w-full flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
               >
                 {saving ? "Guardando…" : editingEmp ? "Guardar cambios" : "Guardar"}
               </button>
