@@ -46,7 +46,7 @@ function VentanaClippr({ titulo, onClose, children, pie }: { titulo: string; onC
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#141418] text-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
@@ -108,9 +108,9 @@ export function ReglasTardanzaSection() {
     if (!businessId || !activeBranchId || !editando) return;
     const min = Number(form.minMinutes);
     const value = Number(form.discountValue);
-    if (!Number.isFinite(min) || min < 1) return toast.error("La tardanza empieza en 1 minuto: llegar a horario no descuenta.");
+    if (!Number.isFinite(min) || min < 1) return toast.error("Los minutos de tardanza tienen que ser mayores a cero.");
     if (!Number.isFinite(value) || value <= 0) return toast.error("Ingresá un valor de descuento válido");
-    if (form.discountType === "percent" && value >= 100) return toast.error("Los puntos de comisión tienen que ser menos de 100.");
+    if (form.discountType === "percent" && value > 100) return toast.error("El descuento no puede dejar la comisión en negativo (máximo 100 puntos).");
     // Un solo tramo por minuto de inicio: así las reglas no se superponen ni se acumulan.
     const choca = rules.some((r) => r.id !== editando && inicio(r) === min);
     if (choca) return toast.error(`Ya hay una regla que empieza en ${min} ${min === 1 ? "minuto" : "minutos"}. Editala en lugar de crear otra.`);
@@ -240,55 +240,67 @@ export function ReglasTardanzaSection() {
             </button>
           }
         >
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-white/80">Desde qué minuto de tardanza</span>
-            <input
-              type="number"
-              min={1}
-              inputMode="numeric"
-              value={form.minMinutes}
-              onChange={(e) => setForm((f) => ({ ...f, minMinutes: e.target.value }))}
-              placeholder="Ej. 1"
-              className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
-            />
-            <span className="mt-1 block text-xs text-white/50">Empieza en 1: llegar a horario no es tardanza.</span>
-          </label>
           <div>
-            <div className="mb-1 text-sm font-semibold text-white/80">Tipo de descuento</div>
-            <div className="flex gap-1.5">
-              {([["percent", "Puntos de comisión"], ["fixed", "Monto fijo"]] as const).map(([id, l]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setForm((f) => ({ ...f, discountType: id }))}
-                  className={cn("h-10 flex-1 rounded-xl text-sm font-semibold ring-1 transition", form.discountType === id ? "bg-violet-500/30 text-white ring-violet-400/50" : "bg-white/[0.04] text-white/70 ring-white/10")}
-                >
-                  {l}
-                </button>
-              ))}
+            <div className="mb-1.5 text-sm font-semibold text-white/85">Minutos de tardanza</div>
+            <div className="flex items-center gap-3">
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={form.minMinutes}
+                onChange={(e) => setForm((f) => ({ ...f, minMinutes: e.target.value }))}
+                placeholder="Ej. 15"
+                aria-label="Minutos de tardanza"
+                className="h-11 w-full min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+              />
+              <span className="shrink-0 text-base text-white/55">minutos o más</span>
             </div>
-            <p className="mt-1.5 text-xs text-white/55">
-              {form.discountType === "percent"
-                ? "Se restan puntos a la tasa de comisión: con 45% y 5 puntos queda 40%. No es un 5% menos sobre la comisión."
-                : "Se descuenta un monto fijo de la comisión de ese día."}
-            </p>
           </div>
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-white/80">{form.discountType === "percent" ? "Puntos a restar" : "Monto ($)"}</span>
+          <div>
+            <div className="mb-1 text-sm font-semibold text-white/85">Tipo de descuento</div>
+            {([["percent", "Reducir la comisión"], ["fixed", "Descontar un monto fijo"]] as const).map(([id, l]) => (
+              <label key={id} className="flex cursor-pointer items-center gap-3 py-1.5 text-base">
+                <input
+                  type="radio"
+                  name="tipo-descuento"
+                  checked={form.discountType === id}
+                  onChange={() => setForm((f) => ({ ...f, discountType: id }))}
+                  className="h-5 w-5 shrink-0 accent-violet-500"
+                />
+                {l}
+              </label>
+            ))}
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-semibold text-white/85">{form.discountType === "percent" ? "Puntos a descontar de la comisión" : "Monto a descontar ($)"}</div>
             <input
               type="number"
               min={0}
               inputMode="numeric"
               value={form.discountValue}
               onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
-              placeholder={form.discountType === "percent" ? "Ej. 5" : "Ej. 3000"}
-              className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+              placeholder={form.discountType === "percent" ? "Ej. 10" : "Ej. 3000"}
+              aria-label={form.discountType === "percent" ? "Puntos a descontar de la comisión" : "Monto a descontar"}
+              className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] px-4 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
             />
-          </label>
+          </div>
           {previa ? (
-            <div className="rounded-xl bg-white/[0.04] px-3 py-2 text-sm text-white/75 ring-1 ring-white/10">
-              Con una comisión del {COMISION_EJEMPLO}%, desde {inicio(previa)} {inicio(previa) === 1 ? "minuto" : "minutos"} queda en{" "}
-              <b className="text-rose-300">{valorEjemplo(previa)}</b>.
+            // Ejemplo que cambia con los valores.
+            <div className="rounded-2xl bg-white/[0.05] px-4 py-3 text-center">
+              <div className="text-sm text-white/60">Ejemplo con una comisión del {COMISION_EJEMPLO}%</div>
+              {previa.discount_type === "percent" ? (
+                <div className="my-1 flex items-center justify-center gap-3 font-display text-3xl font-bold">
+                  <span className="text-emerald-300">{COMISION_EJEMPLO}%</span>
+                  <span className="text-lg text-white/50">→</span>
+                  <span className="text-rose-300">{Math.max(0, COMISION_EJEMPLO - Number(previa.discount_value))}%</span>
+                </div>
+              ) : (
+                <div className="my-1 font-display text-2xl font-bold text-rose-300">−${Number(previa.discount_value).toLocaleString("es-AR")}</div>
+              )}
+              <div className="text-sm text-white/70">
+                {previa.discount_type === "percent" ? "" : "De la comisión del día, "}
+                {previa.discount_type === "percent" ? "Si" : "si"} llega {inicio(previa)} {inicio(previa) === 1 ? "minuto" : "minutos"} tarde o más.
+              </div>
             </div>
           ) : null}
         </VentanaClippr>
