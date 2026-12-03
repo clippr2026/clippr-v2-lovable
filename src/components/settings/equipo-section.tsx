@@ -605,7 +605,7 @@ function ApprovalModeCard({
         <div className={fila}>
           <Clock className="h-5 w-5 shrink-0 text-amber-300" />
           <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
+            <div className="text-base font-semibold leading-tight">Fichar entrada y salida</div>
             <div className="text-sm text-white/55">{fichajeObligatorio ? "Debe registrar su entrada y salida para poder cobrar." : "Puede cobrar sin fichar."}</div>
           </div>
           <Toggle on={fichajeObligatorio} onChange={onToggleFichaje ?? (() => {})} />
@@ -3794,7 +3794,7 @@ export function EquipoSection() {
               <div className={fila}>
                 <CalendarPlus className="h-5 w-5 shrink-0 text-sky-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold leading-tight">Fichaje obligatorio</div>
+                  <div className="text-base font-semibold leading-tight">Fichar entrada y salida</div>
                   <div className="text-sm text-white/55">Debe registrar su entrada y salida.</div>
                 </div>
                 <Toggle on={jornadaRecepcion} onChange={setJornadaRecepcionForm} />
