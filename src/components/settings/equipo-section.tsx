@@ -1197,6 +1197,10 @@ export function EquipoSection() {
   // El interruptor "Atiendo clientes" se mueve en el acto; el guardado y la recarga tardan.
   const [atiendeOverride, setAtiendeOverride] = useState<Record<string, boolean>>({});
   const linkAfterCreateRef = useRef<string | null>(null);
+  // Cambio a Profesional de alguien con perfil pero sin ficha: se termina al guardar su alta.
+  const rolProfesionalPendienteRef = useRef<{ memberId: string; permissions: Record<string, boolean> } | null>(null);
+  // Se eligió Profesional para alguien sin perfil profesional.
+  const [avisoSinPerfil, setAvisoSinPerfil] = useState(false);
   // Solicitud de unirse que se está aceptando: al guardar el barbero nuevo se ata a la cuenta de la persona.
   const joinAfterCreateRef = useRef<string | null>(null);
   const [joinRefresh, setJoinRefresh] = useState(0);
@@ -2545,7 +2549,16 @@ export function EquipoSection() {
       linkAfterCreateRef.current = null;
       if (linkMemberId) {
         const member = accessUsers.find((u) => u.id === linkMemberId);
-        if (member) await linkAccessToBarber(member, newId);
+        const pendiente = rolProfesionalPendienteRef.current?.memberId === linkMemberId ? rolProfesionalPendienteRef.current : null;
+        rolProfesionalPendienteRef.current = null;
+        if (member) {
+          const ok = await linkAccessToBarber(
+            member,
+            newId,
+            pendiente ? { role: "profesional", job_title: "profesional", permissions: pendiente.permissions } : undefined,
+          );
+          if (ok && pendiente) toast.success("Ahora es Profesional y atiende clientes.");
+        }
       }
       if (yaEsta) {
         if (await linkAccessToBarber(yaEsta, newId)) toast.success("Ya estaba en el equipo: se activó su perfil profesional.");
@@ -2950,7 +2963,29 @@ export function EquipoSection() {
     const name = fallbackName.trim();
     const email = accessForm.email.trim();
 
-    if (accessForm.role === "profesional" && !selectedEmployee) {
+    // Pasar a Profesional a un integrante existente: necesita su perfil profesional; «Atiende clientes» se activa solo.
+    const integrante = editingAccessUserId ? accessUsers.find((u) => u.id === editingAccessUserId) : undefined;
+    let fichaProfesional = selectedEmployee;
+    if (accessForm.role === "profesional" && !fichaProfesional && integrante && integrante.role !== "profesional") {
+      if (!integrante.auth_user_id || !conPerfil.has(integrante.auth_user_id)) {
+        toast.error("Este integrante debe crear su perfil profesional para continuar.");
+        return false;
+      }
+      const anterior = perfilAnterior(integrante, rows, accessUsers);
+      const de = nombreAcceso(integrante.role, integrante.job_title ?? null) ?? ROLE_LABEL_BY_ID[integrante.role];
+      if (!window.confirm(`¿Cambiar el rol de ${integrante.name || "esta persona"} de ${de} a Profesional?\n\nSe activa «Atiende clientes»${anterior ? "" : " (vas a completar su ficha)"} y se le avisa. Su historial no cambia.`)) return false;
+      if (!anterior) {
+        rolProfesionalPendienteRef.current = { memberId: integrante.id, permissions: { ...accessPermissionsForm } };
+        closeAccessModal();
+        setOpen(false);
+        void abrirAltaDesde(integrante);
+        toast.info("Completá su ficha y guardala para terminar el cambio a Profesional.");
+        return false;
+      }
+      fichaProfesional = anterior;
+      if (anterior.is_active === false) await toggleOnline(anterior);
+    }
+    if (accessForm.role === "profesional" && !fichaProfesional) {
       toast.error("Debés seleccionar un profesional para este acceso.");
       return false;
     }
@@ -2958,8 +2993,8 @@ export function EquipoSection() {
     // con acceso, pero si quedó otra pestaña/ventana abierta con datos
     // viejos, esto evita crear un segundo acceso para el mismo profesional.
     const existingAccessForEmployee =
-      accessForm.role === "profesional" && selectedEmployee
-        ? accessByEmployeeId.get(selectedEmployee.id)
+      accessForm.role === "profesional" && fichaProfesional
+        ? accessByEmployeeId.get(fichaProfesional.id)
         : undefined;
     if (
       existingAccessForEmployee &&
@@ -2983,7 +3018,7 @@ export function EquipoSection() {
     }
     // Cambio de rol: se confirma antes de aplicarlo (la persona recibe un aviso).
     const antes = editingAccessUserId ? accessUsers.find((u) => u.id === editingAccessUserId) : undefined;
-    if (antes && (antes.role !== accessForm.role || (antes.job_title ?? null) !== (accessForm.job_title ?? null))) {
+    if (antes && !(accessForm.role === "profesional" && antes.role !== "profesional" && fichaProfesional && !selectedEmployee) && (antes.role !== accessForm.role || (antes.job_title ?? null) !== (accessForm.job_title ?? null))) {
       const de = nombreAcceso(antes.role, antes.job_title ?? null) ?? ROLE_LABEL_BY_ID[antes.role];
       const a = nombreAcceso(accessForm.role, accessForm.job_title) ?? ROLE_LABEL_BY_ID[accessForm.role];
       if (
@@ -3024,7 +3059,7 @@ export function EquipoSection() {
             : "active",
       professional_id:
         accessForm.role === "profesional"
-          ? (selectedEmployee?.id ?? null)
+          ? (fichaProfesional?.id ?? null)
           : (accessForm.employee_id ?? null),
       branch_id: accessForm.branch_id ?? null,
       permissions: accessPermissionsForm,
@@ -3111,6 +3146,7 @@ export function EquipoSection() {
   // handleEditPro y saveProfessionalAccessForm (pestaña del profesional),
   // así los tres quedan viendo y editando el mismo registro de la misma forma.
   function loadAccessRecordIntoForm(user: AccessUser) {
+    setAvisoSinPerfil(false);
     setEditingAccessUserId(user.id);
     setJornadaRecepcionForm(jornadaMap[jornadaEmailKey(user.email)] === true);
     setJornadaHorarioForm(jornadaHorarios[jornadaEmailKey(user.email)] ?? JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)));
@@ -3266,7 +3302,11 @@ export function EquipoSection() {
   // Vincula (o con employeeId = null, desvincula) el acceso de un administrador/recepcionista
   // con un barbero. Usa la misma Edge Function de siempre: solo cambia professional_id y
   // reenvía el resto del acceso tal cual está.
-  async function linkAccessToBarber(user: AccessUser, employeeId: string | null): Promise<boolean> {
+  async function linkAccessToBarber(
+    user: AccessUser,
+    employeeId: string | null,
+    rolNuevo?: { role: AccessUser["role"]; job_title: string | null; permissions: Record<string, boolean> },
+  ): Promise<boolean> {
     if (!businessId) return false;
     setLinkSaving(true);
     setAtiendeOverride((m) => ({ ...m, [user.id]: employeeId !== null }));
@@ -3281,11 +3321,12 @@ export function EquipoSection() {
       business_id: businessId,
       email: user.email,
       full_name: user.name,
-      role: user.role,
+      role: rolNuevo?.role ?? user.role,
+      ...(rolNuevo ? { job_title: rolNuevo.job_title } : {}),
       status: user.status === "invited" ? "invited" : user.status === "suspended" ? "suspended" : "active",
       professional_id: employeeId,
       branch_id: user.branch_id ?? null,
-      permissions: userPermissions[user.id] ?? DEFAULT_ROLE_PERMISSIONS[user.role],
+      permissions: rolNuevo?.permissions ?? userPermissions[user.id] ?? DEFAULT_ROLE_PERMISSIONS[user.role],
     });
     setLinkSaving(false);
     if (!result.ok) {
@@ -3635,13 +3676,13 @@ export function EquipoSection() {
       // Roles que puede asignar quien edita: el Propietario nunca; Socio solo el propietario; nadie se cambia a sí mismo.
       const esSocioActual = perfilAuth?.role === "socio";
       const esUnoMismo = !!personaEditada?.auth_user_id && personaEditada.auth_user_id === authUser?.id;
-      // Profesional: solo si ya tiene perfil profesional y ficha en el negocio (no se crea al cambiar el rol).
-      const puedeSerProfesional = !!accessForm.employee_id && !!personaEditada?.auth_user_id && conPerfil.has(personaEditada.auth_user_id);
+      // Profesional: necesita su perfil profesional (lo crea cada persona desde Mi perfil).
+      const tienePerfilProfesional = !!personaEditada?.auth_user_id && conPerfil.has(personaEditada.auth_user_id);
       const opcionesRol = [
         ...(esPropietarioActual ? [{ id: "socio", nombre: "Socio", rol: "socio", puesto: null }] : []),
         { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado" },
         { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista" },
-        ...(puedeSerProfesional || accessForm.role === "profesional" ? [{ id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional" }] : []),
+        { id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional" },
       ] as const;
       const rolActualId =
         accessForm.role === "socio"
@@ -3682,6 +3723,11 @@ export function EquipoSection() {
                 value={rolActualId}
                 onChange={(e) => {
                   const o = opcionesRol.find((x) => x.id === e.target.value)!;
+                  if (o.id === "profesional" && !tienePerfilProfesional && accessForm.role !== "profesional") {
+                    setAvisoSinPerfil(true);
+                    return;
+                  }
+                  setAvisoSinPerfil(false);
                   const clave: RolePermissionId = o.id === "recepcionista" ? "recepcionista" : (o.rol as RolePermissionId);
                   setAccessForm((f) => ({ ...f, role: o.rol as typeof f.role, job_title: o.puesto as typeof f.job_title }));
                   // Cada rol arranca con sus permisos habituales; no se guarda hasta tocar «Guardar cambios».
@@ -3709,8 +3755,11 @@ export function EquipoSection() {
               <p className="mt-1.5 flex items-center gap-1 px-1 text-sm text-amber-200/90">
                 <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> Se cargaron los permisos de este rol: revisalos antes de guardar.
               </p>
-            ) : !puedeSerProfesional && accessForm.role !== "profesional" ? (
-              <p className="mt-1.5 px-1 text-xs text-white/45">Para pasarlo a Profesional necesita un perfil profesional y «Atiende clientes» activo.</p>
+            ) : null}
+            {avisoSinPerfil ? (
+              <p className="mt-1.5 flex items-center gap-1 px-1 text-sm text-amber-200/90">
+                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> Este integrante debe crear su perfil profesional para continuar.
+              </p>
             ) : null}
           </section>
 
@@ -3723,10 +3772,15 @@ export function EquipoSection() {
                   <div className="text-base font-semibold leading-tight">Atiende clientes</div>
                   <div className="flex items-center gap-1 text-sm text-white/55">
                     {sinPerfilPropio ? (
-                      <>
+                      <button
+                        type="button"
+                        onClick={() => toast.info("Cada integrante puede crear su perfil profesional desde Mi perfil.")}
+                        title="Cada integrante puede crear su perfil profesional desde Mi perfil."
+                        className="inline-flex items-center gap-1 text-left"
+                      >
                         <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         Requiere un perfil profesional
-                      </>
+                      </button>
                     ) : (
                       "Autorizar su atención en el negocio."
                     )}
