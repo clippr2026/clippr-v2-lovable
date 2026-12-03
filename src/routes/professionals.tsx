@@ -588,8 +588,8 @@ function ProfessionalsPage() {
           abajo — a diferencia de un margin-top ahí, este padding no puede
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
-      {/* Pestañas: si no entran, se desplazan de costado (nunca se cortan los nombres). */}
-      <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:gap-3 [&::-webkit-scrollbar]:hidden">
+      {/* Pestañas en grilla, sin desplazamiento: 4 → 2 y 2; 5 → 3 y 2; 6 → 3 y 3 (en pantallas anchas, todas en una fila). */}
+      <div className="grid grid-cols-3 gap-1.5 pb-1 sm:grid-cols-5 sm:gap-3">
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
@@ -601,20 +601,17 @@ function ProfessionalsPage() {
           return (
             <button
               key={key}
-              onClick={(e) => {
-                setTab(key);
-                e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-              }}
+              onClick={() => setTab(key)}
               data-activo={isActive || undefined}
               className={cn(
-                "panel-tab glass rounded-2xl min-w-[6.25rem] flex-1 shrink-0 snap-start px-2 py-3.5 flex flex-col items-center gap-1.5 transition-all",
+                "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all",
                 isActive
                   ? "ring-1 ring-primary/40 shadow-[0_0_30px_-10px_var(--neon-blue)] bg-white/[0.04]"
                   : "hover:bg-white/[0.04]"
               )}
             >
               <Icon className={cn("h-5 w-5", isActive ? tint : "text-muted-foreground")} />
-              <span className={cn("whitespace-nowrap text-xs font-medium sm:text-sm", isActive ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("max-w-full text-center text-xs font-medium leading-tight sm:text-sm", isActive ? "text-foreground" : "text-muted-foreground")}>
                 {label}
               </span>
             </button>

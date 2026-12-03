@@ -61,11 +61,19 @@ function Barra({ valor, color, alto = "h-1.5" }: { valor: number | null; color: 
   );
 }
 
-function Dato({ titulo, valor, tono }: { titulo: string; valor: React.ReactNode; tono?: string }) {
+/** Cuadros de números: 4 → 2 y 2; 3, 5 o 6 → filas de a 3. Nunca se desplazan de costado. */
+function Mosaicos({ items }: { items: Array<{ icono?: typeof Users; valor: React.ReactNode; texto: string; tono: string }> }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1">
-      <span className="cj-suave text-sm">{titulo}</span>
-      <span className={cn("text-sm font-semibold tabular-nums", tono ?? "cj-texto")}>{valor}</span>
+    <div className={cn("grid gap-1.5", items.length === 4 || items.length === 2 ? "grid-cols-2" : items.length === 1 ? "grid-cols-1" : "grid-cols-3")}>
+      {items.map(({ icono: Icono, valor, texto, tono }) => (
+        <div key={texto} className="min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-current/10">
+          <div className="flex items-center gap-1.5">
+            {Icono ? <Icono className={cn("size-4 shrink-0", tono)} /> : null}
+            <span className={cn("text-xl font-bold leading-none tabular-nums", tono)}>{valor}</span>
+          </div>
+          <div className="cj-suave mt-1 truncate text-xs">{texto}</div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -80,19 +88,18 @@ function Comparacion({ titulo, propio, equipo }: { titulo: string; propio: numbe
     );
   }
   return (
-    <div className="space-y-1 py-1.5">
-      <div className="cj-texto text-sm font-medium">{titulo}</div>
-      {(
-        [
-          [propio, VIOLETA, "cj-violeta", "Vos"],
-          [equipo, GRIS, "cj-suave", "Promedio del equipo"],
-        ] as const
-      ).map(([v, color, tono, etiqueta]) => (
-        <div key={etiqueta} className="flex items-center gap-2.5" aria-label={etiqueta}>
-          <Barra valor={v} color={color} alto="h-1" />
-          <span className={cn("w-10 shrink-0 text-right text-sm font-semibold tabular-nums", tono)}>{v === null ? "—" : `${v}%`}</span>
-        </div>
-      ))}
+    <div className="space-y-1 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="cj-texto min-w-0 truncate text-sm font-medium">{titulo}</span>
+        <span className="shrink-0 text-sm font-semibold tabular-nums">
+          <span className="cj-violeta">{propio === null ? "—" : `${propio}%`}</span>
+          <span className="cj-suave"> · {equipo === null ? "—" : `${equipo}%`}</span>
+        </span>
+      </div>
+      <div className="space-y-0.5">
+        <Barra valor={propio} color={VIOLETA} alto="h-1" />
+        <Barra valor={equipo} color={GRIS} alto="h-1" />
+      </div>
     </div>
   );
 }
@@ -181,7 +188,6 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
   const jornadasTrabajadas = a?.jornadas_trabajadas ?? null;
   const ficha = a ? a.fichaje ?? a.jornadas !== undefined : false;
   const jornadasFichadas = a?.jornadas_fichadas ?? a?.jornadas ?? 0;
-  const enCurso = rango.hasta >= rangoDePeriodo("este_mes", hoy).desde;
 
   return (
     <div className="space-y-3 pb-24">
@@ -200,7 +206,6 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
           </div>
         ) : null}
         {periodo === "personalizado" && hastaP < desdeP ? <p className="cj-rojo px-1 text-sm">La fecha «hasta» tiene que ser posterior a «desde».</p> : null}
-        {enCurso && periodo !== "personalizado" ? <p className="cj-suave px-1 text-xs">Período en curso: los números se completan a medida que pasan los días.</p> : null}
       </div>
 
       {error ? <p className="cj-tarjeta cj-rojo rounded-2xl! px-4 py-3 text-sm">{error}</p> : null}
@@ -216,24 +221,16 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
             titulo="Resumen de actividad"
             info="Atendidos: servicios cobrados (un turno con seña o varios pagos cuenta una vez). Clientes: personas distintas que atendiste. Nuevos: su primera visita al negocio fue con vos en el período. Recurrentes: clientes del período que ya se atendieron con vos 2 veces o más. Cancelados y no asistieron salen de tu agenda."
           >
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
+            <Mosaicos
+              items={[
                 { icono: CalendarCheck, valor: p.turnos, texto: "Atendidos", tono: "cj-verde" },
                 { icono: Users, valor: p.clientes, texto: "Clientes", tono: "cj-violeta" },
                 { icono: UserPlus, valor: p.nuevos, texto: "Nuevos", tono: "cj-azul" },
                 { icono: Repeat, valor: ind.recurrentesCantidad, texto: "Recurrentes", tono: "cj-violeta" },
                 { icono: CalendarX, valor: p.cancelados, texto: "Cancelados", tono: "cj-amarillo" },
                 { icono: UserX, valor: p.no_asistieron, texto: "No asistieron", tono: "cj-rojo" },
-              ].map(({ icono: Icono, valor, texto, tono }) => (
-                <div key={texto} className="min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-current/10">
-                  <div className="flex items-center gap-1.5">
-                    <Icono className={cn("size-4 shrink-0", tono)} />
-                    <span className={cn("text-xl font-bold leading-none tabular-nums", tono)}>{valor}</span>
-                  </div>
-                  <div className="cj-suave mt-1 truncate text-xs">{texto}</div>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
           </Tarjeta>
 
           <Tarjeta
@@ -290,12 +287,18 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                 ))}
               </div>
             )}
-            <div className="cj-linea border-t pt-1.5">
-              <Dato titulo="Nuevos (todavía en plazo)" valor={`${p.nuevos} (${p.recientes})`} />
-              <Dato titulo="Con una visita" valor={p.una} />
-              <Dato titulo="Con dos visitas" valor={p.dos} />
-              <Dato titulo="Con tres o más" valor={p.tres_mas} />
-            </div>
+            <Mosaicos
+              items={[
+                { valor: p.una, texto: "1 visita", tono: "cj-texto" },
+                { valor: p.dos, texto: "2 visitas", tono: "cj-texto" },
+                { valor: p.tres_mas, texto: "3 o más", tono: "cj-violeta" },
+              ]}
+            />
+            {p.recientes > 0 ? (
+              <p className="cj-suave text-xs">
+                {p.recientes} de tus {p.nuevos} clientes nuevos todavía están en plazo para volver.
+              </p>
+            ) : null}
           </Tarjeta>
 
           <Tarjeta titulo="Evolución mensual" info="Tus últimos meses con actividad hasta el mes del período elegido. El mes actual figura «En curso».">
@@ -337,20 +340,22 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                   : "Jornadas trabajadas: días con servicios atendidos. No tenés fichaje obligatorio, por eso no se muestra la puntualidad."
               }
             >
-              <div className="grid grid-cols-2 gap-x-4">
-                <Dato titulo="Jornadas trabajadas" valor={jornadasTrabajadas ?? "—"} />
-                {ficha ? (
-                  <>
-                    <Dato titulo="Con fichaje" valor={jornadasFichadas} />
-                    {jornadasFichadas > 0 ? (
-                      <>
-                        <Dato titulo="A horario" valor={a.a_horario ?? 0} tono="cj-verde" />
-                        <Dato titulo="Tardanzas" valor={`${a.tardanzas ?? 0}${(a.minutos_tarde ?? 0) > 0 ? ` · ${a.minutos_tarde} min` : ""}`} tono={(a.tardanzas ?? 0) > 0 ? "cj-rojo" : undefined} />
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
+              <Mosaicos
+                items={[
+                  { valor: jornadasTrabajadas ?? "—", texto: "Jornadas", tono: "cj-texto" },
+                  ...(ficha
+                    ? [
+                        { valor: jornadasFichadas, texto: "Con fichaje", tono: "cj-texto" },
+                        ...(jornadasFichadas > 0
+                          ? [
+                              { valor: a.a_horario ?? 0, texto: "A horario", tono: "cj-verde" },
+                              { valor: a.tardanzas ?? 0, texto: (a.minutos_tarde ?? 0) > 0 ? `Tardanzas · ${a.minutos_tarde} min` : "Tardanzas", tono: (a.tardanzas ?? 0) > 0 ? "cj-rojo" : "cj-texto" },
+                            ]
+                          : []),
+                      ]
+                    : []),
+                ]}
+              />
               {ficha && jornadasFichadas === 0 ? <p className="cj-suave text-xs">Sin fichajes registrados en el período.</p> : null}
             </Tarjeta>
           ) : null}
