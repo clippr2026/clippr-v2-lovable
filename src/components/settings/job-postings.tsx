@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Clock, ExternalLink, Info, Pencil, Plus, Trash2 } from "lucide-react";
+import { Armchair, Clock, ExternalLink, Info, Pencil, Plus, Trash2, Users, Wallet } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -18,8 +19,6 @@ type Posting = {
   price: string | null;
 };
 
-const inputCls =
-  "h-14 w-full min-w-0 rounded-2xl border border-white/10 bg-black/30 px-4 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
 const cardStyle: React.CSSProperties = {
   backgroundImage:
     "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
@@ -126,8 +125,154 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
     setRows((cur) => cur.filter((r) => r.id !== p.id));
   }
 
+  useBodyScrollLock(editing !== null);
+  const esAlquiler = form.kind === "alquiler";
+  const campo =
+    "h-11 w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
+  const rotulo = "mb-1 flex items-center justify-between px-0.5 text-sm font-semibold text-white/80";
+  const contador = "text-xs font-medium text-white/45";
+  const precioVisible = form.price ? `$${Number(form.price).toLocaleString("es-AR")}` : "";
+  const ventanaEdicion =
+    editing !== null && typeof document !== "undefined"
+      ? createPortal(
+          // Ventana propia, por encima de todo (también de la barra inferior); se desplaza adentro, no el fondo.
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
+            onClick={() => !saving && setEditing(null)}
+          >
+            <div
+              className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
+                <h3 className="font-display text-lg font-semibold text-white">{editing === "new" ? "Nuevo aviso" : "Editar aviso"}</h3>
+                <button type="button" onClick={() => setEditing(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/80">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                {askKind ? (
+                  <div className="space-y-2">
+                    <div className="pb-1 text-base font-semibold text-white">¿Qué querés publicar?</div>
+                    {([["empleo", "Busco personal", "Para sumar a alguien a tu equipo", Users, "text-violet-300"], ["alquiler", "Alquilo un puesto", "Un lugar de trabajo en tu local", Armchair, "text-emerald-300"]] as const).map(([id, label, hint, Icono, color]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, kind: id });
+                          setAskKind(false);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-left transition active:scale-[0.99]"
+                      >
+                        <Icono className={cn("h-5 w-5 shrink-0", color)} />
+                        <span className="min-w-0">
+                          <span className="block text-base font-semibold text-white">{label}</span>
+                          <span className="block text-sm text-white/55">{hint}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-base font-semibold text-white">
+                      {esAlquiler ? <Armchair className="h-5 w-5 text-emerald-300" /> : <Users className="h-5 w-5 text-violet-300" />}
+                      {esAlquiler ? "Alquilo un puesto" : "Busco personal"}
+                    </div>
+                    <label className="block">
+                      <span className={rotulo}>
+                        Título<span className={contador}>{form.title.length}/36</span>
+                      </span>
+                      <input
+                        value={form.title}
+                        maxLength={36}
+                        onChange={(e) => setForm({ ...form, title: e.target.value })}
+                        placeholder={esAlquiler ? "Ej: Puesto de trabajo disponible" : "Ej: Busco profesional turno tarde"}
+                        className={campo}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={rotulo}>Horario</span>
+                      <span className="relative block">
+                        <Clock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-sky-300" />
+                        <input
+                          value={form.schedule}
+                          maxLength={80}
+                          onChange={(e) => setForm({ ...form, schedule: e.target.value })}
+                          placeholder="Ej: Lunes a sábado de 10 a 19 h"
+                          className={cn(campo, "pl-10")}
+                        />
+                      </span>
+                    </label>
+                    {esAlquiler && (
+                      <div className="space-y-2">
+                        <label className="block">
+                          <span className={rotulo}>Precio del alquiler</span>
+                          <span className="relative block">
+                            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-300" />
+                            <input
+                              inputMode="numeric"
+                              value={precioVisible}
+                              onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                              placeholder="Ej: $150.000"
+                              className={cn(campo, "pl-10")}
+                            />
+                          </span>
+                        </label>
+                        <div className="flex gap-1.5">
+                          {([["mes", "Mensual"], ["semana", "Semanal"]] as const).map(([id, label]) => (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => setForm({ ...form, period: id })}
+                              className={cn(
+                                "h-10 flex-1 rounded-xl text-sm font-semibold ring-1 transition",
+                                form.period === id ? "bg-violet-500/30 text-white ring-violet-400/50" : "bg-white/[0.04] text-white/70 ring-white/10",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <label className="block">
+                      <span className={rotulo}>
+                        Descripción<span className={contador}>Opcional · {form.description.length}/300</span>
+                      </span>
+                      <textarea
+                        value={form.description}
+                        onChange={(e) => setForm({ ...form, description: e.target.value.slice(0, 300) })}
+                        rows={3}
+                        placeholder={esAlquiler ? "Contá qué incluye el alquiler." : "Ej: comisión, beneficios y qué perfil buscás."}
+                        className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+              {askKind ? null : (
+                <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    disabled={saving}
+                    className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
+                  >
+                    {saving ? "Guardando…" : editing === "new" ? "Publicar aviso" : "Guardar cambios"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <>
+      {ventanaEdicion}
 
       {(open || inline) &&
         typeof document !== "undefined" &&
@@ -140,11 +285,11 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
               className={inline ? "flex w-full flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] ring-1 ring-white/10" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className={cn("shrink-0 items-center justify-between border-b border-white/5 px-5 py-4", inline && !editing ? "hidden" : "flex")}>
-                <h3 className="font-display text-lg font-semibold">{editing ? (editing === "new" ? "Nuevo aviso" : "Editar aviso") : "Bolsa de trabajo"}</h3>
+              <div className={cn("shrink-0 items-center justify-between border-b border-white/5 px-5 py-4", inline ? "hidden" : "flex")}>
+                <h3 className="font-display text-lg font-semibold">Bolsa de trabajo</h3>
                 <button
                   type="button"
-                  onClick={() => (editing ? setEditing(null) : setOpen(false))}
+                  onClick={() => setOpen(false)}
                   aria-label="Cerrar"
                   className="-mr-2 grid h-12 w-12 place-items-center rounded-full text-white/80"
                 >
@@ -154,79 +299,9 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                 </button>
               </div>
 
-              {!editing && <BolsaTabs active="avisos" onSelect={onSelectTab} />}
+              <BolsaTabs active="avisos" onSelect={onSelectTab} />
               <div className={inline ? "px-3.5 py-3" : "min-h-0 flex-1 overflow-y-auto px-3.5 py-3"}>
-                {editing ? (
-                  <div className="space-y-4 rounded-2xl border border-white/20 bg-white/[0.08] p-4" style={cardStyle}>
-                    {askKind && (
-                      <div className="space-y-3">
-                        <div className="text-lg font-semibold">¿Qué querés publicar?</div>
-                        {([["empleo", "Busco personal", "Para sumar a alguien a tu equipo"], ["alquiler", "Alquilo un puesto", "Un lugar de trabajo en tu local"]] as const).map(([id, label, hint]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => {
-                              setForm({ ...form, kind: id });
-                              setAskKind(false);
-                            }}
-                            className="block w-full rounded-2xl border border-white/15 bg-black/25 px-4 py-4 text-left transition active:scale-[0.99]"
-                          >
-                            <span className="block text-xl font-semibold">{label}</span>
-                            <span className="block text-base text-white/60">{hint}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {!askKind && (
-                    <>
-                    <div className="inline-flex rounded-full bg-violet-500/20 px-4 py-1.5 text-base font-semibold text-violet-100 ring-1 ring-violet-400/30">
-                      {form.kind === "alquiler" ? "Alquilo un puesto" : "Busco personal"}
-                    </div>
-                    <label className="block">
-                      <span className="mb-1.5 flex items-center justify-between text-base font-semibold text-white/85">Título<span className="text-sm font-medium text-white/50">{form.title.length}/36</span></span>
-                      <input value={form.title} maxLength={36} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={form.kind === "alquiler" ? "Ej: Puesto disponible" : "Ej: Busco personal para el turno tarde"} className={inputCls} />
-                    </label>
-                    <label className="block">
-                      <span className="mb-1.5 flex items-center gap-2 text-base font-semibold text-white/85">
-                        <Clock className="h-5 w-5 text-violet-300" /> Horario
-                      </span>
-                      <input value={form.schedule} maxLength={80} onChange={(e) => setForm({ ...form, schedule: e.target.value })} placeholder="Ej: Lunes a sábado de 10 a 19" className={inputCls} />
-                    </label>
-                    {form.kind === "alquiler" && (
-                      <div className="space-y-2">
-                        <label className="block">
-                          <span className="mb-1.5 block text-base font-semibold text-white/85">Precio del alquiler</span>
-                          <input inputMode="numeric" value={form.price} maxLength={12} onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 150000" className={inputCls} />
-                        </label>
-                        <div className="flex gap-1.5">
-                          {([["mes", "Mensual"], ["semana", "Semanal"]] as const).map(([id, label]) => (
-                            <button
-                              key={id}
-                              type="button"
-                              onClick={() => setForm({ ...form, period: id })}
-                              className={cn("h-11 flex-1 rounded-full text-base font-semibold ring-1 transition", form.period === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white ring-violet-300/40" : "bg-white/[0.04] text-white/70 ring-white/10")}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <label className="block">
-                      <span className="mb-1.5 block text-base font-semibold text-white/85">Detalles (opcional)</span>
-                      <textarea
-                        value={form.description}
-                        onChange={(e) => setForm({ ...form, description: e.target.value.slice(0, 300) })}
-                        rows={3}
-                        placeholder="Pago, beneficios, lo que buscás"
-                        className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-lg font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
-                      />
-                      <div className="mt-1 text-right text-sm text-white/50">{form.description.length}/300</div>
-                    </label>
-                    </>
-                    )}
-                  </div>
-                ) : (
+                {(
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <button
@@ -289,26 +364,6 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                 )}
               </div>
 
-              <div className={cn("shrink-0 items-center gap-2 border-t border-white/10 px-4 pb-1.5 pt-3", !editing || askKind ? "hidden" : "flex")}>
-                {editing ? (
-                  <button
-                    type="button"
-                    onClick={() => void save()}
-                    disabled={saving}
-                    className="h-12 flex-1 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
-                  >
-                    {saving ? "Guardando…" : "Guardar"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => startEdit(null)}
-                    className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95"
-                  >
-                    <Plus className="h-5 w-5" /> Nuevo aviso
-                  </button>
-                )}
-              </div>
             </div>
           </div>,
         )}
