@@ -1,4 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { DetalleCobro } from "@/components/cash-register/detalle-cobro";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { SenasCajaCard } from "@/components/senas/senas-caja-card";
@@ -11233,16 +11234,6 @@ function DetailModal({
               arriba es la venta COMPLETA, no lo que entró en caja hasta
               ahora — este desglose aclara cuánto se cobró de verdad y
               cuánto falta. */}
-          {isPendingOrParcial && (
-            <div className="py-2 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap text-xs">
-              <span className="text-muted-foreground">
-                Cobrado hasta ahora <span className="font-semibold text-emerald-300">${Math.round(collectedAmount).toLocaleString("es-AR")}</span>
-              </span>
-              <span className="text-muted-foreground">
-                Saldo pendiente <span className="font-semibold text-amber-300">${saldoPendiente.toLocaleString("es-AR")}</span>
-              </span>
-            </div>
-          )}
 
           {/* Bloque: Quién */}
           <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5 space-y-0">
@@ -11260,7 +11251,7 @@ function DetailModal({
             {/* Desglose Servicio/Descuento/Propina/Total cobrado — las
                 filas de Descuento y Propina solo aparecen si hubo alguno de
                 los dos, para no ensuciar el detalle de un cobro simple. */}
-            {(discountAmount > 0 || tipAmount > 0 || (depositApplied ?? 0) > 0) && (
+            {(discountAmount > 0 || tipAmount > 0) && (
               <Row
                 label="Servicio"
                 value={`$${servicioAmount.toLocaleString("es-AR")}`}
@@ -11296,16 +11287,6 @@ function DetailModal({
                 }
               />
             )}
-            {depositApplied && depositApplied > 0 && (
-              <Row
-                label="Seña aplicada"
-                value={
-                  <span className="text-primary">
-                    −${depositApplied.toLocaleString("es-AR")}
-                  </span>
-                }
-              />
-            )}
             {commissionRecord && (
               <Row
                 label={isPendingOrParcial ? "Comisión potencial (venta completa)" : "Comisión profesional"}
@@ -11319,56 +11300,35 @@ function DetailModal({
             )}
           </div>
 
+          {/* Detalle del cobro: seña, pagos (uno o varios medios), cobros parciales, total abonado y saldo.
+              Cada pago con su medio, fecha y comprobante. */}
+          <DetalleCobro
+            payment={payment as Record<string, unknown> & { id: string }}
+            renderComprobante={(f) =>
+              f.comprobante ? (
+                <SplitReceiptButton method={f.metodo ?? ""} receiptPath={f.comprobante} />
+              ) : f.key === "p0" && nonCashSplits.length === 0 && method !== "cash" && !isPendingOrParcial ? (
+                <ReceiptButton
+                  payment={payment}
+                  businessId={((payment as Record<string, unknown>).business_id as string) ?? null}
+                />
+              ) : f.tipo === "pago" && f.metodo && f.metodo !== "cash" && !isPendingOrParcial ? (
+                <span className="text-[11px] text-white/35">Sin comprobante</span>
+              ) : null
+            }
+          />
+
           {/* Bloque: Cómo se cobró */}
           <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5 space-y-0">
             <p className="text-xs font-semibold text-white/80 mb-1">
               Cobro
             </p>
             <Row
-              label="Método de pago"
-              value={PAY_METHOD_LABEL[method] ?? method}
-            />
-            <Row
               label="Origen"
               value={<ChargeTypePill type={chargeType} />}
             />
             {comprobante && (
               <Row label="Referencia / Comprobante" value={comprobante} />
-            )}
-            {/* Pago múltiple: un comprobante por componente no efectivo
-                (ver payments.splits[].receipt_path) — nunca el botón de
-                abajo, que es para un cobro de un solo medio. Sin splits
-                no efectivo (el caso de siempre, o un múltiple 100% en
-                efectivo), sigue siendo el botón único. */}
-            {nonCashSplits.length > 0 ? (
-              <Row
-                label="Comprobantes"
-                value={
-                  <div className="flex flex-col items-end gap-1">
-                    {nonCashSplits.map((sp) =>
-                      sp.receipt_path ? (
-                        <SplitReceiptButton key={sp.method} method={sp.method as string} receiptPath={sp.receipt_path} />
-                      ) : (
-                        <span key={sp.method} className="text-[11px] text-white/35">
-                          Sin comprobante · {PAY_METHOD_LABEL[sp.method as PayMethod] ?? sp.method}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                }
-              />
-            ) : (
-              method !== "cash" && (
-                <Row
-                  label="Comprobante"
-                  value={
-                    <ReceiptButton
-                      payment={payment}
-                      businessId={((payment as Record<string, unknown>).business_id as string) ?? null}
-                    />
-                  }
-                />
-              )
             )}
             <Row
               label="Nº de venta"
@@ -11389,14 +11349,6 @@ function DetailModal({
             })()}
           </div>
 
-          {isPendingOrParcial && (
-            <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5">
-              <p className="text-xs font-semibold text-white/80 mb-1">
-                Historial de cobros
-              </p>
-              <VentaPendienteHistoryPanel paymentId={payment.id} />
-            </div>
-          )}
 
           {realNote(obs) && (
             <div className="mt-2 rounded-xl bg-white/[0.03] ring-1 ring-white/5 px-4 py-2.5">

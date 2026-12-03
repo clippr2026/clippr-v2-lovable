@@ -79,7 +79,9 @@ describe("Monto recibido obligatorio — un campo vacío nunca genera un cobro",
 describe("Comprobantes — disponibles para cualquier medio no efectivo, nunca para Efectivo", () => {
   it("la captura en Pago simple se muestra para cualquier medio no efectivo (method !== \"cash\"), no solo transferencia", () => {
     expect(cashRegisterSrc).not.toMatch(/method === "transfer" && \(/);
-    expect(cashRegisterSrc.match(/method !== "cash" && \(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(cashRegisterSrc.match(/method !== "cash" && \(/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    // Detalle de venta → Detalle del cobro: el botón para ver/adjuntar aparece para cualquier medio no efectivo.
+    expect(cashRegisterSrc).toMatch(/nonCashSplits\.length === 0 && method !== "cash" && !isPendingOrParcial \? \(\s*<ReceiptButton/);
   });
 
   it("attachReceiptIfNeeded ya no se salta todo lo que no sea transferencia", () => {
@@ -156,15 +158,14 @@ describe("Comprobantes en Pago múltiple — visualización posterior en el deta
   });
 
   it("cash-register.tsx: nonCashSplits distingue 'con comprobante' (SplitReceiptButton) de 'sin comprobante' (aviso), nunca los mezcla", () => {
-    expect(cashRegisterSrc).toMatch(/<SplitReceiptButton key=\{sp\.method\} method=\{sp\.method as string\} receiptPath=\{sp\.receipt_path\} \/>/);
-    expect(cashRegisterSrc).toMatch(/Sin comprobante · \{PAY_METHOD_LABEL\[sp\.method as PayMethod\] \?\? sp\.method\}/);
+    // Detalle del cobro: cada pago con comprobante abre el suyo; uno no efectivo sin comprobante lo avisa.
+    expect(cashRegisterSrc).toMatch(/f\.comprobante \? \(\s*<SplitReceiptButton method=\{f\.metodo \?\? ""\} receiptPath=\{f\.comprobante\} \/>/);
+    expect(cashRegisterSrc).toMatch(/f\.metodo !== "cash" && !isPendingOrParcial \? \(\s*<span className="text-\[11px\] text-white\/35">Sin comprobante<\/span>/);
   });
 
   it("cash-register.tsx: con splits no efectivo, se muestra la lista por split — nunca el botón único de un solo medio (ReceiptButton) a la vez", () => {
-    const fnMatch = cashRegisterSrc.match(/nonCashSplits\.length > 0 \? \(([\s\S]*?)\) : \(/);
-    expect(fnMatch).not.toBeNull();
-    expect(fnMatch![1]).toMatch(/SplitReceiptButton/);
-    expect(fnMatch![1]).not.toMatch(/<ReceiptButton/);
+    // El botón único (ReceiptButton) solo aparece en un cobro de un solo medio: sin splits no efectivo.
+    expect(cashRegisterSrc).toMatch(/f\.key === "p0" && nonCashSplits\.length === 0 && method !== "cash"/);
   });
 
   it("SplitReceiptButton solo visualiza (nunca permite adjuntar) — el comprobante de un split se carga al cobrar, no después", () => {
