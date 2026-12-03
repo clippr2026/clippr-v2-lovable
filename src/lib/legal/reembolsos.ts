@@ -24,7 +24,7 @@ export const REEMBOLSOS: DocumentoLegal = {
     {
       titulo: "Cancelación de la suscripción",
       parrafos: [
-        "El propietario del negocio puede cancelar la renovación de su suscripción desde Mi plan, en cualquier momento y sin hablar antes con soporte.",
+        "El propietario del negocio puede cancelar la renovación de su suscripción desde Mi suscripción, en cualquier momento y sin hablar antes con soporte.",
         "Cancelar detiene las próximas renovaciones y permite seguir usando el servicio hasta el final del período ya pagado. No elimina la cuenta ni sus datos automáticamente. Te enviamos una confirmación de la cancelación.",
       ],
     },
@@ -48,7 +48,7 @@ export const REEMBOLSOS: DocumentoLegal = {
     {
       titulo: "Solicitud de devolución",
       parrafos: [
-        "Podés pedir un reembolso desde Mi plan (también te ayuda Clippi, que puede pasarte con una persona de soporte). Cada solicitud recibe una referencia para identificarla y consultar su estado en Mi plan.",
+        "Podés pedir un reembolso desde Mi suscripción (también te ayuda Clippi, que puede pasarte con una persona de soporte). Cada solicitud recibe una referencia para identificarla y consultar su estado en Mi suscripción.",
         "Nunca te vamos a pedir el número completo de tu tarjeta, contraseñas ni códigos de seguridad.",
       ],
     },

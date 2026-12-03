@@ -30,7 +30,6 @@ import {
   GripVertical,
   Zap,
   CreditCard,
-  Rocket,
   Sparkles,
   ChevronRight,
   ChevronLeft,
@@ -71,9 +70,8 @@ import { ReglasTardanzaSection } from "@/components/settings/reglas-tardanza-sec
 import { ServiciosSection, CatalogoSection } from "@/components/settings/price-catalog-section";
 import { PromotionsSection } from "@/components/settings/promotions-section";
 import { SenasSection } from "@/components/settings/senas-section";
-import { CuentaSection } from "@/components/settings/cuenta-section";
 import { SeguridadSection } from "@/components/settings/seguridad-section";
-import { PlanSection } from "@/components/settings/plan-section";
+import { MiSuscripcionSection } from "@/components/settings/mi-suscripcion-section";
 import {
   SectionCard,
   reportSaveStatus,
@@ -103,7 +101,6 @@ type SectionId =
   | "senas"
   | "sucursales"
   | "tardanza"
-  | "cuenta"
   | "plan"
   | "seguridad"
   | "clippi"
@@ -154,8 +151,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Sistema",
     items: [
       { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
-      { id: "cuenta", label: "Cuenta", icon: CreditCard, hue: 180 },
-      { id: "plan", label: "Mi plan", icon: Rocket, hue: 300, permiso: "plan" },
+      { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
     ],
   },
@@ -243,7 +239,7 @@ function SettingsPage() {
 
   const { profile } = useAuth();
   const navigate = useNavigate();
-  // Mi plan es de la suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
+  // Mi suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
   const gruposVisibles = useMemo(
@@ -253,7 +249,9 @@ function SettingsPage() {
         .filter((g) => g.items.length > 0),
     [profile?.role, esPropietario],
   );
-  const { section: sectionParam } = Route.useSearch();
+  const { section: seccionPedida } = Route.useSearch();
+  // «Cuenta» se unificó en «Mi suscripción»: los enlaces viejos abren la sección nueva.
+  const sectionParam = seccionPedida === "cuenta" ? "plan" : seccionPedida;
   useEffect(() => {
     if (!sectionParam || !groups.some((g) => g.items.some((i) => i.id === sectionParam))) return;
     setActive(sectionParam as SectionId);
@@ -493,8 +491,7 @@ function SettingsPage() {
                 {active === "senas" && <SenasSection />}
                 {active === "sucursales" && <SucursalesSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
-                {active === "cuenta" && <CuentaSection />}
-                {active === "plan" && esPropietario && <PlanSection />}
+                {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "seguridad" && <SeguridadSection />}
                 {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>

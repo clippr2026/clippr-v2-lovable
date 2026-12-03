@@ -182,7 +182,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("clave", "Olvidé mi contraseña", ["no puedo entrar", "recuperar contraseña", "cambiar mi clave de acceso", "no me acuerdo la contraseña"],
     "En la pantalla de ingreso tocá «¿Olvidaste tu contraseña?» y seguí las instrucciones del correo. Nunca compartas tu contraseña por este chat."),
   t("plan", "Mi suscripción", ["cuanto pago por clippr", "cuanto sale clippr", "cambiar mi plan", "metodo de pago de la suscripcion", "factura"],
-    "En Configuración → Cuenta ves tu suscripción, el próximo pago y el historial.", config("cuenta", "Ir a Cuenta")),
+    "En Configuración → Mi suscripción ves el estado, el importe mensual, los pagos y podés personalizarla.", config("plan", "Ir a Mi suscripción")),
   t("avisos", "Activar los avisos", ["no me llegan notificaciones", "quiero avisos en el celular", "activar notificaciones"],
     "Tocá tu foto arriba a la derecha → «Activar avisos». En iPhone primero instalá la app: Compartir → Agregar a pantalla de inicio, y activalos desde ahí."),
   t("instalar", "Instalar la app", ["poner clippr en la pantalla de inicio", "descargar la aplicacion", "tener el icono en el celular"],
