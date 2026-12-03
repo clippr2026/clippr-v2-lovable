@@ -2,7 +2,8 @@ import { ComentariosProfesional } from "@/components/resenas/comentarios-profesi
 import * as React from "react";
 import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
-import { Armchair, Briefcase, Cake, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck } from "lucide-react";
+import { Armchair, Briefcase, Cake, ChevronRight, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck, X } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -112,148 +113,126 @@ function PendingCard({
   canBlock?: boolean;
   hideActions?: boolean;
 }) {
-  const [more, setMore] = React.useState(false);
+  const [perfil, setPerfil] = React.useState(false);
   const [askCancel, setAskCancel] = React.useState(false);
   const years = yearsSince(r.experience_since);
-  const age = yearsSince(r.birth_date);
-  const bothAccepted = accepted ?? r.initiated_by === "business";
+  const bothAccepted = accepted ?? (r.status === "accepted" || r.initiated_by === "business");
+  const alquiler = !!label;
+  const tipo = label ?? (bothAccepted ? (r.initiated_by === "business" ? "Aceptó tu invitación" : "Postulación aceptada") : "Postulación");
+  const whatsapp = bothAccepted && r.whatsapp ? r.whatsapp.replace(/\D/g, "") : "";
   return (
     <div className="cj-tarjeta space-y-2 rounded-2xl px-3 py-2.5">
-      <div className="flex items-center gap-3">
+      <button type="button" onClick={() => setPerfil(true)} className="flex w-full items-center gap-3 text-left">
         <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-base font-semibold ring-1 ring-violet-400/40">
           {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="cj-texto truncate text-base font-semibold leading-tight">{r.full_name}</div>
-          {/* Tipo de pedido: ícono lineal con color suave, sin etiqueta grande. */}
-          <div className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", label ? "cj-verde" : "cj-violeta")}>
-            {label ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
-            {label ?? (bothAccepted ? "Aceptó tu invitación" : "Postulación")}
-          </div>
-        </div>
-      </div>
-      <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} />
-      <div className="cj-suave flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
+        <span className="min-w-0 flex-1">
+          <span className="cj-texto block truncate text-base font-semibold leading-tight">{r.full_name}</span>
+          {/* Tipo y estado: ícono lineal con color suave, sin etiqueta grande. */}
+          <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
+            {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
+            {tipo}
+          </span>
+        </span>
+        <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
+      </button>
+      <div className="cj-suave flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
         {r.zone && (
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 text-violet-300" />
             {r.zone}
           </span>
         )}
-        {age !== null && (
-          <span className="inline-flex items-center gap-1.5">
-            <Cake className="h-3.5 w-3.5 text-violet-300" />
-            {age} años
-          </span>
-        )}
         {years !== null && (
           <span className="inline-flex items-center gap-1.5">
             <Briefcase className="h-3.5 w-3.5 text-violet-300" />
-            {years} años en el rubro
-          </span>
-        )}
-        {r.nationality && (
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden>{countryFlag(r.nationality)}</span>
-            {r.nationality}
+            {years} {years === 1 ? "año" : "años"} de experiencia
           </span>
         )}
       </div>
-
-      {!more && (
-        <button type="button" onClick={() => setMore(true)} className="cj-violeta text-sm font-semibold">
-          Ver más
+      <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} />
+      <div className="flex gap-2 pt-0.5">
+        <button type="button" onClick={() => setPerfil(true)} className="pr-opcion h-10 flex-1 rounded-full text-sm font-semibold">
+          Ver perfil
         </button>
-      )}
+        {whatsapp ? (
+          <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-500/15 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
+            <MessageCircle className="h-4 w-4" /> WhatsApp
+          </a>
+        ) : null}
+        {!hideActions && !bothAccepted ? (
+          <>
+            <button type="button" disabled={busy} onClick={onAccept} className="h-10 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-sm font-bold text-white disabled:opacity-50">
+              Aceptar
+            </button>
+            <button type="button" disabled={busy} onClick={() => setAskCancel(true)} aria-label="Cancelar solicitud" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-red-400 ring-1 ring-red-400/30 disabled:opacity-50">
+              <X className="h-4 w-4" />
+            </button>
+          </>
+        ) : null}
+      </div>
 
-      {more && (
-        <>
-          {r.specialties && r.specialties.length > 0 && (
-            <div className="space-y-2">
-              <SectionTitle kind="especialidades" />
-              <div className="flex flex-wrap gap-1.5">
-                {r.specialties.map((sp) => (
-                  <span key={sp} className="rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/30">
-                    {sp}
-                  </span>
-                ))}
+      {perfil && (
+        <PerfilPostulante
+          r={r}
+          tipo={tipo}
+          alquiler={alquiler}
+          bothAccepted={bothAccepted}
+          businessId={businessId}
+          onClose={() => setPerfil(false)}
+          acciones={
+            !hideActions && !bothAccepted ? (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setPerfil(false);
+                    onAccept?.();
+                  }}
+                  className="h-11 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+                >
+                  Aceptar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setPerfil(false);
+                    setAskCancel(true);
+                  }}
+                  className="h-11 flex-1 rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
               </div>
-            </div>
-          )}
-          {r.bio && (
-            <div className="space-y-2">
-              <SectionTitle kind="sobre" />
-              <p className="cj-texto text-sm">{r.bio}</p>
-            </div>
-          )}
-          {r.photos && r.photos.length > 0 && (
-            <div className="grid grid-cols-3 gap-2">
-              {r.photos.map((u) => (
-                <img key={u} src={u} alt="Trabajo" className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15" />
-              ))}
-            </div>
-          )}
-
-          {bothAccepted ? (
-            <>
-              <div className="flex flex-wrap gap-2">
-                {r.whatsapp && (
-                  <a href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-emerald-500/15 px-4 text-sm font-semibold text-emerald-200 ring-1 ring-emerald-400/30">
-                    <MessageCircle className="h-4 w-4" />
-                    WhatsApp
-                  </a>
-                )}
-                {r.instagram && (
-                  <a href={`https://instagram.com/${r.instagram}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10">
-                    <Instagram className="h-4 w-4" />@{r.instagram}
-                  </a>
-                )}
-              </div>
-              {businessId && <AcceptedReferences businessId={businessId} userId={r.user_id} />}
-            </>
-          ) : (
-            <>
-              <RefsPreview userId={r.user_id} />
-              <div className="flex items-center gap-2 rounded-xl bg-black/25 p-3 text-sm text-white/65 ring-1 ring-white/10">
-                <Lock className="h-4 w-4 shrink-0" /> Si aceptás, se podrán contactar.
-              </div>
-            </>
-          )}
-
-          {!hideActions && (
-            <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={onAccept} className="h-10 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-sm font-bold text-white disabled:opacity-50">
-                Aceptar
-              </button>
-              <button type="button" disabled={busy} onClick={() => setAskCancel(true)} className="pr-opcion h-10 flex-1 rounded-full text-sm font-semibold disabled:opacity-50">
-                Cancelar
-              </button>
-            </div>
-          )}
-          <button type="button" onClick={() => setMore(false)} className="cj-violeta text-sm font-semibold">
-            Ver menos
-          </button>
-        </>
+            ) : whatsapp ? (
+              <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-emerald-500/20 text-base font-semibold text-emerald-200 ring-1 ring-emerald-400/40">
+                <MessageCircle className="h-5 w-5" /> Escribir por WhatsApp
+              </a>
+            ) : null
+          }
+        />
       )}
 
       {askCancel &&
         createPortal(
-          <div className="fixed inset-0 z-[90] grid place-items-center bg-black/70 p-5" onClick={() => setAskCancel(false)}>
+          <div className="fixed inset-0 z-[10010] grid place-items-center bg-black/70 p-5" onClick={() => setAskCancel(false)}>
             <div className="w-full max-w-sm space-y-3 rounded-2xl border border-violet-400/30 p-5 shadow-2xl" style={{ ...cardStyle, backgroundColor: "#0b0818" }} onClick={(e) => e.stopPropagation()}>
-              <div className="text-xl font-semibold">{r.full_name}</div>
+              <div className="text-lg font-semibold text-white">{r.full_name}</div>
               <p className="text-base text-white/70">¿Qué querés hacer con esta solicitud?</p>
-              <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("reject"); }} className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
+              <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("reject"); }} className="h-11 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
                 Eliminar solicitud
               </button>
               {canBlock && (
                 <>
-                  <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("block"); }} className="h-12 w-full rounded-full bg-rose-500/15 text-base font-semibold text-rose-200 ring-1 ring-rose-400/40 disabled:opacity-60">
+                  <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("block"); }} className="h-11 w-full rounded-full bg-rose-500/15 text-base font-semibold text-rose-200 ring-1 ring-rose-400/40 disabled:opacity-60">
                     Eliminar y bloquear
                   </button>
                   <p className="text-xs text-white/45">Si bloqueás, no va a poder volver a pedir unirse.</p>
                 </>
               )}
-              <button type="button" onClick={() => setAskCancel(false)} className="h-12 w-full rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10">
+              <button type="button" onClick={() => setAskCancel(false)} className="h-11 w-full rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10">
                 Salir
               </button>
             </div>
@@ -261,6 +240,132 @@ function PendingCard({
           document.body,
         )}
     </div>
+  );
+}
+
+// Perfil completo del postulante en su propia ventana: encabezado fijo con la X, se desplaza adentro y queda
+// por encima de la barra inferior. El contacto y las referencias completas, solo cuando ambas partes aceptaron.
+function PerfilPostulante({
+  r,
+  tipo,
+  alquiler,
+  bothAccepted,
+  businessId,
+  onClose,
+  acciones,
+}: {
+  r: JoinRequest;
+  tipo: string;
+  alquiler: boolean;
+  bothAccepted: boolean;
+  businessId: string | null;
+  onClose: () => void;
+  acciones: React.ReactNode;
+}) {
+  useBodyScrollLock(true);
+  const [foto, setFoto] = React.useState<string | null>(null);
+  const years = yearsSince(r.experience_since);
+  const age = yearsSince(r.birth_date);
+  const datos = [
+    r.zone ? { icono: <MapPin className="h-4 w-4 text-violet-300" />, texto: r.zone } : null,
+    age !== null ? { icono: <Cake className="h-4 w-4 text-violet-300" />, texto: `${age} años` } : null,
+    years !== null ? { icono: <Briefcase className="h-4 w-4 text-violet-300" />, texto: `${years} ${years === 1 ? "año" : "años"} en el rubro` } : null,
+    r.nationality ? { icono: <span aria-hidden>{countryFlag(r.nationality)}</span>, texto: r.nationality } : null,
+  ].filter(Boolean) as { icono: React.ReactNode; texto: string }[];
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
+      onClick={onClose}
+    >
+      <div
+        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center gap-3 border-b border-white/10 py-2 pl-4 pr-2">
+          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-base font-semibold ring-1 ring-violet-400/40">
+            {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-base font-semibold leading-tight">{r.full_name}</div>
+            <div className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "text-emerald-300" : "text-violet-300")}>
+              {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
+              {tipo}
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
+          {datos.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">
+              {datos.map((d) => (
+                <span key={d.texto} className="inline-flex items-center gap-1.5">
+                  {d.icono}
+                  {d.texto}
+                </span>
+              ))}
+            </div>
+          )}
+          {r.bio && (
+            <div className="space-y-1.5">
+              <SectionTitle kind="sobre" />
+              <p className="text-sm text-white/80">{r.bio}</p>
+            </div>
+          )}
+          {r.specialties && r.specialties.length > 0 && (
+            <div className="space-y-1.5">
+              <SectionTitle kind="especialidades" />
+              <div className="flex flex-wrap gap-1.5">
+                {r.specialties.map((sp) => (
+                  <span key={sp} className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/30">
+                    {sp}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {r.photos && r.photos.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-sm font-semibold text-white/80">Portafolio</div>
+              <div className="grid grid-cols-3 gap-2">
+                {r.photos.map((u) => (
+                  <button key={u} type="button" onClick={() => setFoto(u)} aria-label="Ampliar foto">
+                    <img src={u} alt="Trabajo" className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {bothAccepted && businessId ? <AcceptedReferences businessId={businessId} userId={r.user_id} /> : <RefsPreview userId={r.user_id} />}
+          <div className="space-y-1.5">
+            <div className="text-sm font-semibold text-white/80">Reseñas</div>
+            <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} />
+          </div>
+          {bothAccepted ? (
+            r.instagram ? (
+              <a href={`https://instagram.com/${r.instagram}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10">
+                <Instagram className="h-4 w-4" />@{r.instagram}
+              </a>
+            ) : null
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl bg-white/[0.04] p-3 text-sm text-white/65 ring-1 ring-white/10">
+              <Lock className="h-4 w-4 shrink-0" /> Si aceptás, se podrán contactar.
+            </div>
+          )}
+        </div>
+        {acciones ? <div className="shrink-0 border-t border-white/10 px-4 py-3">{acciones}</div> : null}
+      </div>
+      {foto && (
+        <div className="fixed inset-0 z-[10020] grid place-items-center bg-black/90 p-4" onClick={(e) => { e.stopPropagation(); setFoto(null); }}>
+          <img src={foto} alt="Trabajo" className="max-h-full max-w-full rounded-2xl object-contain" />
+          <button type="button" aria-label="Cerrar foto" className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top,0px))] grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      )}
+    </div>,
+    document.body,
   );
 }
 
@@ -346,6 +451,16 @@ export function PostulacionesPanel({
     void load();
   }
 
+  // Aceptar habilita el contacto; no suma a la persona al equipo (eso se hace con la invitación por QR o código).
+  async function acceptJob(id: string) {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("decide_join_request", { p_id: id, p_action: "accept" });
+    setBusy(false);
+    if (error) return toast.error("No se pudo aceptar la postulación");
+    toast.success("Postulación aceptada. Para sumarla al equipo, invitala desde Equipo con QR o código.");
+    void load();
+  }
+
   async function decide(id: string, action: "reject" | "block" | "unblock") {
     setBusy(true);
     const { error } = await (supabase as any).rpc("decide_join_request", { p_id: id, p_action: action });
@@ -385,7 +500,7 @@ export function PostulacionesPanel({
               </div>
               <BolsaTabs active="postulaciones" onSelect={onSelectTab} pending={pending.length} />
               <div className={cn("flex shrink-0 gap-1.5 pb-3 pt-2", inline ? "" : "px-4")}>
-                {([["recibidas", "Pendientes", pending.length + rentalPending.length], ["enviadas", "Enviadas", invited.length], ["aceptadas", "Aceptadas", accepted.length + rentalAccepted.length]] as const).map(([id, label, n]) => (
+                {([["recibidas", "Recibidas", pending.length + rentalPending.length], ["enviadas", "Enviadas", invited.length], ["aceptadas", "Aceptadas", accepted.length + rentalAccepted.length]] as const).map(([id, label, n]) => (
                   <button
                     key={id}
                     type="button"
@@ -401,7 +516,7 @@ export function PostulacionesPanel({
                 {filter === "enviadas" && invited.length === 0 && <div className="py-10 text-center text-lg text-white/60">No tenés solicitudes enviadas esperando respuesta.</div>}
                 {filter === "aceptadas" && accepted.length === 0 && rentalAccepted.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no aceptaste a nadie.</div>}
                 {filter === "recibidas" && pending.map((r) => (
-                  <PendingCard key={r.id} r={r} busy={busy} businessId={businessId} onAccept={() => onAccept(r)} onDecide={(action) => void decide(r.id, action)} />
+                  <PendingCard key={r.id} r={r} busy={busy} businessId={businessId} onAccept={() => void acceptJob(r.id)} onDecide={(action) => void decide(r.id, action)} />
                 ))}
 
                 {filter === "enviadas" && invited.length > 0 && (
@@ -420,28 +535,7 @@ export function PostulacionesPanel({
                 {filter === "aceptadas" && <RentalCards rows={rentalAccepted} busy={busy} />}
 
                 {filter === "aceptadas" && accepted.map((r) => (
-                  <div key={r.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-lg font-semibold ring-2 ring-violet-400/40">
-                      {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-lg font-semibold">{r.full_name}</div>
-                    </div>
-                    {r.whatsapp && (
-                      <a href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/30">
-                        <MessageCircle className="h-5 w-5" />
-                      </a>
-                    )}
-                    {r.instagram && (
-                      <a href={`https://instagram.com/${r.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-fuchsia-500/15 text-fuchsia-200 ring-1 ring-fuchsia-400/30">
-                        <Instagram className="h-5 w-5" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="mt-2"><ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} userId={r.user_id} /></div>
-                  {businessId && <AcceptedReferences businessId={businessId} userId={r.user_id} />}
-                  </div>
+                  <PendingCard key={r.id} r={r} busy={busy} businessId={businessId} accepted hideActions />
                 ))}
 
                 {filter === "recibidas" && blocked.length > 0 && (
