@@ -1,4 +1,5 @@
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
+import { EditarCliente } from "@/components/clientes/editar-cliente";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogramar-serie";
 import { cargarValoresDeServicios } from "@/components/agenda/use-agenda-data";
@@ -29,6 +30,7 @@ import {
   Phone,
   Search,
   Star,
+  Pencil,
   Trash2,
   UserRound,
   StickyNote,
@@ -262,6 +264,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
   // una sola a la vez, se resetea al cambiar de cliente igual que el resto
   // del estado local del panel.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editandoDatos, setEditandoDatos] = useState(false);
   const [noteDraft, setNoteDraft] = useState(client.notes ?? "");
   // El cuadro de escritura solo se muestra al crear la primera nota o
   // mientras se edita una existente — una vez guardada, se ve solo el texto.
@@ -692,12 +695,24 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
           </button>
           {menuOpen && (
             <div className="cj-tarjeta absolute right-0 top-12 z-20 w-44 rounded-xl! p-1.5 shadow-2xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setEditandoDatos(true);
+                }}
+                className="cj-texto inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-semibold"
+              >
+                <Pencil className="h-4 w-4" />
+                Editar datos
+              </button>
               <button type="button" onClick={() => onDelete(client)} className="cj-rojo inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-semibold">
                 <Trash2 className="h-4 w-4" />
                 Eliminar
               </button>
             </div>
           )}
+          {editandoDatos && <EditarCliente businessId={businessId} cliente={client} onCerrar={() => setEditandoDatos(false)} />}
         </div>
         <div className="cj-suave mt-3 space-y-1 text-sm">
           <div className="flex items-center gap-2">

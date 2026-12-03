@@ -56,3 +56,24 @@ export function claveTelefono(telefono: string | null | undefined): string {
   else if (d.startsWith("9") && d.length === 11) d = d.slice(1);
   return d.replace(/^0+/, "");
 }
+
+const DOMINIOS_COMUNES = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "yahoo.com.ar", "hotmail.com.ar", "live.com", "icloud.com"];
+const CORRECCIONES: Record<string, string> = {
+  "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmal.com": "gmail.com", "gamil.com": "gmail.com", "gnail.com": "gmail.com",
+  "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "hotmal.com": "hotmail.com", "homail.com": "hotmail.com", "hotamil.com": "hotmail.com",
+  "outlok.com": "outlook.com", "yaho.com": "yahoo.com",
+};
+
+/** Si el correo tiene un error de tipeo común en el dominio («hotmail.con»), devuelve el correo corregido. */
+export function sugerenciaCorreo(valor: string): string | null {
+  const v = valor.trim().toLowerCase();
+  const at = v.lastIndexOf("@");
+  if (at < 1) return null;
+  const usuario = v.slice(0, at);
+  let dominio = v.slice(at + 1);
+  if (DOMINIOS_COMUNES.includes(dominio)) return null;
+  dominio = dominio.replace(/\.(con|cmo|ocm|vom|xom|co)$/, ".com").replace(/\.com\.(ra|rg)$/, ".com.ar");
+  dominio = CORRECCIONES[dominio] ?? dominio;
+  const final = `${usuario}@${dominio}`;
+  return final !== v && DOMINIOS_COMUNES.includes(dominio) ? final : null;
+}

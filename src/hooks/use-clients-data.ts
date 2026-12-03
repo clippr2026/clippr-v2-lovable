@@ -6,7 +6,7 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { textoHace, ventaVigente } from "@/lib/clientes-vista";
-import { claveTelefono, telefonoValido } from "@/lib/contacto-valido";
+import { claveTelefono, emailValido, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 
@@ -824,6 +824,56 @@ async function updateClientNotes(
     .eq("business_id", businessId)
     .eq("id", clientId);
   if (error) throw new Error("Error al guardar nota: " + error.message);
+}
+
+export type ClientDataInput = { clientId: string; name: string; phone: string; email: string };
+
+// Corrige nombre, teléfono y correo de una ficha. El historial queda unido por la ficha (no por el
+// nombre escrito). No deja usar un teléfono que ya tiene otra ficha del negocio, para no duplicar clientes.
+async function updateClientData(businessId: string, input: ClientDataInput): Promise<void> {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const phone = input.phone.trim();
+  const email = input.email.trim().toLowerCase();
+  if (name.length < 2) throw new Error("Escribí el nombre del cliente.");
+  if (phone && !telefonoValido(phone)) throw new Error("El teléfono debe tener entre 8 y 15 números.");
+  if (email && !emailValido(email)) throw new Error("Revisá el correo: tiene que ser como nombre@dominio.com.");
+
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length >= 6) {
+    const { data: candidates, error: lookupError } = await supabase
+      .from("clients")
+      .select("id, phone, full_name")
+      .eq("business_id", businessId)
+      .neq("id", input.clientId)
+      .ilike("phone", `%${digits.slice(-4)}%`);
+    if (lookupError) throw new Error("No se pudo revisar el teléfono. Probá de nuevo.");
+    const clave = claveTelefono(phone);
+    const otro = (candidates ?? []).find((c) => claveTelefono(c.phone) === clave);
+    if (otro) throw new Error(`Ese teléfono ya es de otra ficha${otro.full_name ? ` (${otro.full_name})` : ""}.`);
+  }
+
+  const { error } = await supabase
+    .from("clients")
+    .update({ full_name: name, phone: phone || null, email: email || null })
+    .eq("business_id", businessId)
+    .eq("id", input.clientId);
+  if (error) throw new Error("No se pudieron guardar los datos. Probá de nuevo.");
+}
+
+export function useUpdateClientData(businessId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ClientDataInput) => {
+      if (!businessId) throw new Error("Sin negocio asignado");
+      return updateClientData(businessId, input);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clients", businessId] });
+      qc.invalidateQueries({ queryKey: ["clients-page", businessId] });
+      qc.invalidateQueries({ queryKey: ["clients-summary", businessId] });
+      qc.invalidateQueries({ queryKey: ["client-detail", businessId] });
+    },
+  });
 }
 
 export function useUpdateClientNotes(businessId: string | null) {
