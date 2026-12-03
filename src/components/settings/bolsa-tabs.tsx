@@ -1,4 +1,4 @@
-import { ClipboardList, UserCheck } from "lucide-react";
+import { ClipboardList, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type BolsaTab = "avisos" | "postulaciones";
@@ -8,11 +8,11 @@ export type BolsaTab = "avisos" | "postulaciones";
 export function BolsaTabs({ active, onSelect, pending }: { active: BolsaTab; onSelect: (t: BolsaTab) => void; pending?: number }) {
   const tabs = [
     ["avisos", "Mis avisos", ClipboardList],
-    ["postulaciones", "Recibidas", UserCheck],
+    ["postulaciones", "Postulaciones", Users],
   ] as const;
   return (
-    <div className="shrink-0 px-4 pb-3">
-      <div className="flex gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+    <div className="shrink-0 pb-1">
+      <div className="flex gap-1.5">
         {tabs.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -20,7 +20,7 @@ export function BolsaTabs({ active, onSelect, pending }: { active: BolsaTab; onS
             onClick={() => onSelect(id)}
             className={cn(
               "relative inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-3 text-base font-semibold transition",
-              active === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white shadow-[0_6px_20px_-6px_rgba(124,92,255,0.9)]" : "text-white/65",
+              active === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "pr-opcion",
             )}
           >
             <Icon className="h-5 w-5 shrink-0" />

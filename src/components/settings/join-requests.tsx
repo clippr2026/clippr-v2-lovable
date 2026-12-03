@@ -370,7 +370,7 @@ export function PostulacionesPanel({
             onClick={() => setOpen(false)}
           >
             <div
-              className={inline ? "flex w-full flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] ring-1 ring-white/10" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
+              className={inline ? "flex w-full flex-col" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
               onClick={(e) => e.stopPropagation()}
             >
               <div className={inline ? "hidden" : "flex shrink-0 items-center justify-between border-b border-white/5 px-5 py-4"}>
@@ -382,7 +382,7 @@ export function PostulacionesPanel({
                 </button>
               </div>
               <BolsaTabs active="postulaciones" onSelect={onSelectTab} pending={pending.length} />
-              <div className="flex shrink-0 gap-1.5 px-4 pb-3">
+              <div className={cn("flex shrink-0 gap-1.5 pb-3 pt-2", inline ? "" : "px-4")}>
                 {([["recibidas", "Pendientes", pending.length + rentalPending.length], ["enviadas", "Enviadas", invited.length], ["aceptadas", "Aceptadas", accepted.length + rentalAccepted.length]] as const).map(([id, label, n]) => (
                   <button
                     key={id}
@@ -394,7 +394,7 @@ export function PostulacionesPanel({
                   </button>
                 ))}
               </div>
-              <div className={inline ? "space-y-3 px-3.5 py-3" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-3"}>
+              <div className={inline ? "space-y-3 py-1" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-3"}>
                 {filter === "recibidas" && pending.length === 0 && rentalPending.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía nadie te envió una solicitud.</div>}
                 {filter === "enviadas" && invited.length === 0 && <div className="py-10 text-center text-lg text-white/60">No tenés solicitudes enviadas esperando respuesta.</div>}
                 {filter === "aceptadas" && accepted.length === 0 && rentalAccepted.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no aceptaste a nadie.</div>}

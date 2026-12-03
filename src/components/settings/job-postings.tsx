@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Armchair, Clock, ExternalLink, Info, Pencil, Plus, Trash2, Users, Wallet } from "lucide-react";
+import { Armchair, Briefcase, Clock, ExternalLink, Pencil, Plus, Trash2, Users, Wallet } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,10 +19,6 @@ type Posting = {
   price: string | null;
 };
 
-const cardStyle: React.CSSProperties = {
-  backgroundImage:
-    "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
-};
 
 type Period = "mes" | "semana";
 const EMPTY = { kind: "empleo" as "empleo" | "alquiler", price: "", period: "mes" as Period, title: "", schedule: "", description: "" };
@@ -54,7 +50,9 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
   const [form, setForm] = React.useState(EMPTY);
   const [saving, setSaving] = React.useState(false);
   const [askKind, setAskKind] = React.useState(false);
-  const [infoId, setInfoId] = React.useState<string | null>(null);
+  // Hueco del encabezado de Configuración (celular): ahí va «+ Nuevo», igual que «Invitar» en Equipo.
+  const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
+  React.useEffect(() => setHuecoAccion(inline ? document.getElementById("ajuste-accion") : null), [inline]);
 
   const load = React.useCallback(async () => {
     if (!businessId) return;
@@ -270,9 +268,28 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
         )
       : null;
 
+  const botonNuevo = (
+    <button
+      type="button"
+      onClick={() => startEdit(null)}
+      className="pr-guardar inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold"
+    >
+      <Plus className="h-4 w-4" /> Nuevo
+    </button>
+  );
+
   return (
     <>
       {ventanaEdicion}
+      {inline ? (
+        <>
+          {huecoAccion ? createPortal(<div className="lg:hidden">{botonNuevo}</div>, huecoAccion) : null}
+          <div className="hidden items-center justify-between gap-3 pb-2 lg:flex">
+            <h2 className="font-display text-xl font-semibold">Bolsa de trabajo</h2>
+            {botonNuevo}
+          </div>
+        </>
+      ) : null}
 
       {(open || inline) &&
         typeof document !== "undefined" &&
@@ -282,7 +299,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
             onClick={() => !saving && setOpen(false)}
           >
             <div
-              className={inline ? "flex w-full flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] ring-1 ring-white/10" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
+              className={inline ? "flex w-full flex-col" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
               onClick={(e) => e.stopPropagation()}
             >
               <div className={cn("shrink-0 items-center justify-between border-b border-white/5 px-5 py-4", inline ? "hidden" : "flex")}>
@@ -300,66 +317,56 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
               </div>
 
               <BolsaTabs active="avisos" onSelect={onSelectTab} />
-              <div className={inline ? "px-3.5 py-3" : "min-h-0 flex-1 overflow-y-auto px-3.5 py-3"}>
+              <div className={inline ? "pt-2" : "min-h-0 flex-1 overflow-y-auto px-3.5 py-3"}>
                 {(
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(null)}
-                        className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-6px_rgba(124,92,255,0.9)] transition active:scale-95"
-                      >
-                        <Plus className="h-5 w-5" /> Nuevo aviso
-                      </button>
-                      <a href="/bolsa-de-trabajo" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-base font-semibold text-violet-200">
-                        Ver página pública <ExternalLink className="h-4 w-4" />
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-end gap-3">
+                      {inline ? null : botonNuevo}
+                      <a href="/bolsa-de-trabajo" target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-violet-300">
+                        Ver bolsa de trabajo <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </div>
-                    {loading && <div className="py-8 text-center text-white/60">Cargando…</div>}
-                    {!loading && rows.length === 0 && <div className="py-8 text-center text-lg text-white/60">Todavía no publicaste avisos.</div>}
-                    {rows.map((p) => (
-                      <div key={p.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3" style={cardStyle}>
-                        <div className="flex items-center justify-between gap-3">
-                          <span
-                            className={cn(
-                              "inline-flex rounded-full px-3 py-0.5 text-sm font-semibold ring-1",
-                              p.kind === "alquiler" ? "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30" : "bg-violet-500/20 text-violet-100 ring-violet-400/40",
-                            )}
-                          >
-                            {p.kind === "alquiler" ? "Alquiler" : "Empleo"}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <Toggle on={p.is_active} onChange={(v) => void toggleActive(p, v)} />
-                            <span className={cn("text-base font-semibold", p.is_active ? "text-white" : "text-white/55")}>{p.is_active ? "Publicado" : "Pausado"}</span>
-                            {p.is_active && (
-                              <button
-                                type="button"
-                                aria-label="Más información sobre el estado"
-                                aria-expanded={infoId === p.id}
-                                onClick={() => setInfoId(infoId === p.id ? null : p.id)}
-                                className="grid h-7 w-7 place-items-center rounded-full text-violet-200"
-                              >
-                                <Info className="h-5 w-5" />
-                              </button>
-                            )}
+                    {loading && <div className="cj-suave py-8 text-center">Cargando…</div>}
+                    {!loading && rows.length === 0 && <div className="cj-suave py-8 text-center text-base">Todavía no publicaste avisos.</div>}
+                    {rows.map((p) => {
+                      const alquiler = p.kind === "alquiler";
+                      const detalle = alquiler ? (p.price ?? "").replace(/\s+por\s+/i, " / ") : p.schedule ?? "";
+                      return (
+                        <div key={p.id} className="cj-tarjeta rounded-2xl px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
+                              {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
+                              {alquiler ? "Alquiler" : "Empleo"}
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={p.is_active}
+                              aria-label="Publicado"
+                              onClick={() => void toggleActive(p, !p.is_active)}
+                              className="inline-flex shrink-0 items-center gap-1.5"
+                            >
+                              <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", p.is_active ? "bg-emerald-500/80" : "bg-white/20")}>
+                                <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", p.is_active ? "left-[18px]" : "left-0.5")} />
+                              </span>
+                              <span className={cn("text-sm font-semibold", p.is_active ? "cj-verde" : "cj-suave")}>{p.is_active ? "Publicado" : "No publicado"}</span>
+                            </button>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className={cn("truncate text-base font-semibold leading-tight", p.is_active ? "cj-texto" : "cj-suave")}>{p.title}</div>
+                              {detalle ? <div className="cj-suave truncate text-sm">{detalle}</div> : null}
+                            </div>
+                            <button type="button" onClick={() => startEdit(p)} aria-label={`Editar ${p.title}`} className="pr-opcion grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button type="button" onClick={() => void remove(p)} aria-label="Borrar aviso" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-red-400 ring-1 ring-red-400/30">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
                           </div>
                         </div>
-                        {p.is_active && infoId === p.id && (
-                          <div className="mt-2 rounded-xl bg-black/30 px-3 py-2 text-sm text-white/75 ring-1 ring-white/10">
-                            Este aviso está publicado y visible en la página pública.
-                          </div>
-                        )}
-                        <div className={cn("mt-2 text-lg font-semibold leading-tight", !p.is_active && "text-white/60")}>{p.title}</div>
-                        <div className="mt-2.5 flex gap-2">
-                          <button type="button" onClick={() => startEdit(p)} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/15 text-base font-semibold text-violet-100">
-                            <Pencil className="h-4 w-4" /> Editar
-                          </button>
-                          <button type="button" onClick={() => void remove(p)} aria-label="Borrar aviso" className="grid h-10 w-11 place-items-center rounded-full border border-red-400/30 bg-red-500/10 text-red-300">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
