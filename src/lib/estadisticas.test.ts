@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { evolucionConDatos, indicadores, porcentaje, rangoDePeriodo, type MetricasPropias } from "./estadisticas";
+
+const base: MetricasPropias = {
+  turnos: 0, clientes: 0, nuevos: 0, recientes: 0, evaluables: 0, volvieron_negocio: 0, volvieron_propio: 0,
+  una: 0, dos: 0, tres_mas: 0, cancelados: 0, no_asistieron: 0, min_disponible: 0, min_agendado: 0, min_atendido: 0,
+};
+
+describe("estadísticas del profesional", () => {
+  it("períodos", () => {
+    const hoy = new Date(2026, 11, 3);
+    expect(rangoDePeriodo("este_mes", hoy)).toEqual({ desde: "2026-12-01", hasta: "2026-12-31" });
+    expect(rangoDePeriodo("mes_anterior", hoy)).toEqual({ desde: "2026-11-01", hasta: "2026-11-30" });
+    expect(rangoDePeriodo("ultimos_3", hoy)).toEqual({ desde: "2026-10-01", hasta: "2026-12-31" });
+    expect(rangoDePeriodo("ultimos_6", new Date(2026, 1, 10))).toEqual({ desde: "2025-09-01", hasta: "2026-02-28" });
+  });
+
+  it("sin casos suficientes no hay porcentaje (nunca un 0% engañoso)", () => {
+    expect(porcentaje(0, 0)).toBeNull();
+    expect(porcentaje(1, 4)).toBeNull();
+    expect(porcentaje(2, 5)).toBe(40);
+  });
+
+  it("indicadores", () => {
+    const i = indicadores({ ...base, turnos: 95, no_asistieron: 5, evaluables: 10, volvieron_negocio: 6, volvieron_propio: 4, una: 6, dos: 2, tres_mas: 2, min_disponible: 600, min_agendado: 300, min_atendido: 720 });
+    expect(i).toEqual({ ocupacionAgendada: 50, ocupacionAtendida: 100, retencionNegocio: 60, retencionPropia: 40, recurrentes: 40, inasistencias: 5 });
+    expect(indicadores(base)).toEqual({ ocupacionAgendada: null, ocupacionAtendida: null, retencionNegocio: null, retencionPropia: null, recurrentes: null, inasistencias: null });
+  });
+
+  it("la evolución arranca en el primer mes con actividad", () => {
+    expect(evolucionConDatos([{ turnos: 0 }, { turnos: 3 }, { turnos: 0 }])).toEqual([{ turnos: 3 }, { turnos: 0 }]);
+    expect(evolucionConDatos([{ turnos: 0 }])).toEqual([]);
+  });
+});

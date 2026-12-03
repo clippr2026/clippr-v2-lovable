@@ -21,6 +21,7 @@ import {
   Trash2,
   UserRound,
   Coffee,
+  ChartColumnIncreasing,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -82,6 +83,7 @@ import {
 import { money, displayResponsable, liquidacionesCerradas } from "@/components/liquidaciones/movimiento-format";
 import { advanceMethodLabel, advanceOriginLabel } from "@/lib/advance-origin";
 import { HistorialTabs } from "@/components/professionals/historial-tabs";
+import { MisEstadisticas } from "@/components/professionals/mis-estadisticas";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { SlotScaleSelect, readStoredSlotMinutes, SLOT_STORAGE_KEY, type SlotMinutes } from "@/components/agenda/slot-scale-select";
 import { HorarioEspecialPanel } from "@/components/professionals/horario-especial-panel";
@@ -115,7 +117,7 @@ export const Route = createFileRoute("/professionals")({
   component: ProfessionalsPage,
 });
 
-type TabKey = "turnos" | "historial-pagos" | "historial" | "resenas";
+type TabKey = "turnos" | "historial-pagos" | "historial" | "resenas" | "estadisticas";
 type RangeKey = "hoy" | "semana" | "mes" | "custom";
 
 function toLocalISODate(date: Date) {
@@ -241,6 +243,7 @@ function ProfessionalsPage() {
   const pestanaPedida = useRouterState({ select: (s) => (s.location.search as { tab?: string; resena?: string }) });
   useEffect(() => {
     if (pestanaPedida.tab === "resenas") setTab("resenas");
+    if (pestanaPedida.tab === "estadisticas") setTab("estadisticas");
   }, [pestanaPedida.tab, pestanaPedida.resena]);
   // Always start on "hoy" — never remember last session's range
   const initialToday = useMemo(() => getPresetRange("hoy"), []);
@@ -585,12 +588,13 @@ function ProfessionalsPage() {
           abajo — a diferencia de un margin-top ahí, este padding no puede
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-3 pb-1">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-3 pb-1">
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
           { key: "historial-pagos",    label: "Movimientos",           Icon: HandCoins,     tint: "text-amber-300" },
           { key: "resenas",            label: "Mis reseñas",           Icon: Star,          tint: "text-violet-300" },
+          { key: "estadisticas",       label: "Estadísticas",          Icon: ChartColumnIncreasing, tint: "text-emerald-300" },
         ] as const).map(({ key, label, Icon, tint }) => {
           const isActive = tab === key;
           return (
@@ -633,7 +637,7 @@ function ProfessionalsPage() {
         </div>
       )}
 
-      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && tab !== "resenas" && (
+      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && tab !== "resenas" && tab !== "estadisticas" && (
         <div className="flex justify-end -mt-3">
           <DateRangePicker
             from={fromDate}
@@ -798,6 +802,7 @@ function ProfessionalsPage() {
         />
       )}
       {tab === "resenas" && <MisResenas />}
+      {tab === "estadisticas" && <MisEstadisticas key={empId ?? "sin"} empId={empId} />}
       {tab === "historial" && (
         <HistorialTabs businessId={businessId} empId={empId} />
       )}
