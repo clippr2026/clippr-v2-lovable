@@ -1215,6 +1215,12 @@ export function useCajaData() {
         { event: "*", schema: "public", table: "branch_settings", filter: `business_id=eq.${businessId}` },
         (payload) => void requestReload(`realtime branch_settings ${payload.eventType}`),
       )
+      // Stock cambiado desde Catálogo u otra computadora: Inventario de Caja se pone al día sin recargar.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "price_catalog", filter: `business_id=eq.${businessId}` },
+        (payload) => void requestReload(`realtime price_catalog ${payload.eventType}`),
+      )
       .subscribe((status) => {
         // eslint-disable-next-line no-console
         console.log(`[Caja refresh] canal realtime status: ${status}`);

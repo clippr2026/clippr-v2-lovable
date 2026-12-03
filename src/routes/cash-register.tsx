@@ -2315,6 +2315,15 @@ function InventarioTab({
     }
   }, []);
   const [stockById, setStockById] = React.useState<Record<string, number>>(() => readLocalStock());
+  // Copias viejas del stock guardadas en este navegador: se descartan, la base manda.
+  React.useEffect(() => {
+    try {
+      window.localStorage.removeItem(INVENTORY_STOCK_KEY);
+    } catch {
+      // ignore
+    }
+    setStockById({});
+  }, []);
   const [stockAdjustment, setStockAdjustment] = React.useState<{
     item: any;
     direction: "in" | "out";
@@ -2385,11 +2394,14 @@ function InventarioTab({
         item.name ??
         crypto.randomUUID(),
     );
+  // El stock sale siempre de la base (el mismo que muestra Configuración → Catálogo). Antes una copia
+  // guardada en cada navegador tenía prioridad, y una computadora podía quedar mostrando números viejos.
   const stockNumber = (item: any) => {
     const id = itemId(item);
-    if (Object.prototype.hasOwnProperty.call(stockById, id))
-      return stockById[id];
-    return Number(item.stock ?? item.quantity ?? item.qty ?? 0);
+    const enBase = item.stock ?? item.quantity ?? item.qty;
+    if (enBase != null) return Number(enBase);
+    if (Object.prototype.hasOwnProperty.call(stockById, id)) return stockById[id];
+    return 0;
   };
 
   // Placeholder mientras `data.loading` es true — mismo tamaño/fondo de fila
@@ -2637,16 +2649,7 @@ function InventarioTab({
       .update({ stock: nextStock } as any)
       .eq("id", id);
     if (error) throw error;
-    setStockById((prev) => {
-      const next = { ...prev, [id]: nextStock };
-      try {
-        window.localStorage.setItem(INVENTORY_STOCK_KEY, JSON.stringify(next));
-        window.dispatchEvent(new CustomEvent("clippr:inventory-stock-updated"));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    window.dispatchEvent(new CustomEvent("clippr:catalog-stock-saved", { detail: { productId: id, stock: nextStock } }));
   }
 
   function resetStockAdjustmentForm() {
@@ -2700,33 +2703,9 @@ function InventarioTab({
         resetStockAdjustmentForm();
         await data.refresh();
       } catch (error: any) {
-        // Fallback local: si por lo que sea el update a Supabase falla,
-        // igual dejamos persistido el ajuste en este dispositivo — sin
-        // plata ni adelantos de por medio, un ingreso de stock no tiene
-        // el mismo riesgo que un retiro pagado/adelanto (ver abajo).
-        setStockById((prev) => {
-          const next = { ...prev, [id]: nextStock };
-          try {
-            window.localStorage.setItem(INVENTORY_STOCK_KEY, JSON.stringify(next));
-            window.dispatchEvent(new CustomEvent("clippr:inventory-stock-updated"));
-          } catch {
-            // ignore
-          }
-          return next;
-        });
-        saveLocalMovement({
-          id: `${Date.now()}-${id}`,
-          created_at: new Date().toISOString(),
-          product: item.name ?? "Producto",
-          type: "Ingreso",
-          qty,
-          stockFrom: currentStock,
-          stockTo: nextStock,
-          note: adjustNote.trim() || null,
-          user: userEmail ?? "Caja",
-        });
-        toast.success("Stock agregado");
-        resetStockAdjustmentForm();
+        // Sin copia local: si no se pudo guardar en la base, se avisa y no se finge el ajuste
+        // (antes quedaba guardado solo en este navegador y las pantallas mostraban stocks distintos).
+        toast.error(error?.message || "No se pudo agregar el stock. Probá de nuevo.")
       } finally {
         setAdjustingId(null);
       }
