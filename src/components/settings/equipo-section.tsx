@@ -1020,7 +1020,7 @@ function RolConIcono({ rol, className }: { rol: string; className?: string }) {
 // Foto que se muestra cuando la persona no cargó una.
 const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 
-// Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «En línea» solo lo
+// Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «Reservas» solo lo
 // tienen quienes prestan servicios (los que tienen perfil profesional).
 function TarjetaEquipo({
   nombre,
@@ -1069,15 +1069,23 @@ function TarjetaEquipo({
             type="button"
             role="switch"
             aria-checked={enLinea.on}
-            aria-label="En línea"
-            onClick={enLinea.onToggle}
+            aria-label="Reservas en línea"
+            title="Activá o desactivá las reservas en línea de este profesional."
+            onClick={() => {
+              enLinea.onToggle();
+              toast.info(
+                enLinea.on
+                  ? `Reservas en línea desactivadas: ${nombre} no aparece en la página de reservas.`
+                  : `Reservas en línea activadas: los clientes pueden reservar con ${nombre}.`,
+              );
+            }}
             disabled={deshabilitada}
             className="inline-flex shrink-0 items-center gap-1.5 disabled:opacity-50"
           >
             <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", enLinea.on ? "bg-emerald-500/80" : "bg-white/20")}>
               <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", enLinea.on ? "left-[18px]" : "left-0.5")} />
             </span>
-            <span className={cn("text-sm font-semibold", enLinea.on ? "cj-verde" : "cj-suave")}>En línea</span>
+            <span className={cn("text-sm font-semibold", enLinea.on ? "cj-verde" : "cj-suave")}>Reservas</span>
           </button>
         ) : null}
         {onEdit ? (
@@ -4139,7 +4147,7 @@ export function EquipoSection() {
           <input
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar integrante"
+            placeholder="Buscar por nombre o rol"
             aria-label="Buscar integrante por nombre o rol"
             className="pr-campo cj-texto h-11 w-full rounded-full pl-10 pr-4 text-base placeholder:cj-suave focus:outline-none"
           />

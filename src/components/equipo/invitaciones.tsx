@@ -275,7 +275,7 @@ export function ListaInvitaciones({
     <div className="cj-tarjeta px-3.5">
       <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className="flex h-12 w-full items-center gap-3 text-left">
         <Mail className="h-5 w-5 shrink-0 cj-violeta" />
-        <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">Invitaciones pendientes ({enCurso.length})</span>
+        <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">{enCurso.length > 0 ? `Invitaciones pendientes (${enCurso.length})` : "Invitaciones"}</span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 cj-suave transition-transform", abierta && "rotate-180")} />
       </button>
       {abierta ? (
