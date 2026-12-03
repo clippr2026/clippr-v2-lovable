@@ -2,7 +2,7 @@ import * as React from "react";
 import { Eye } from "lucide-react";
 import { ocultarTarjetaFichaje, useTarjetaFichajeOculta } from "@/lib/fichaje-tarjeta";
 import { puntualidadMessage } from "@/lib/puntualidad-text";
-import { ChevronRight, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
+import { Calculator, ChevronRight, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
@@ -70,6 +70,8 @@ export function ReglasTardanzaSection() {
   const [loading, setLoading] = React.useState(true);
   const [form, setForm] = React.useState<RuleForm>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
+  // Simulador: solo informativo, no cambia comisiones ni reglas guardadas.
+  const [comisionSim, setComisionSim] = React.useState(COMISION_EJEMPLO);
   // Ventana de regla: "new" o el id de la que se edita.
   const [editando, setEditando] = React.useState<string | "new" | null>(null);
   const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
@@ -142,8 +144,8 @@ export function ReglasTardanzaSection() {
   ) : null;
   const valorEjemplo = (r: LatenessRule) =>
     r.discount_type === "percent"
-      ? `${Math.max(0, COMISION_EJEMPLO - Number(r.discount_value))}%`
-      : `${COMISION_EJEMPLO}% − $${Number(r.discount_value).toLocaleString("es-AR")}`;
+      ? `${Math.max(0, comisionSim - Number(r.discount_value))}%`
+      : `${comisionSim}% − $${Number(r.discount_value).toLocaleString("es-AR")}`;
   const previa: LatenessRule | null =
     editando && Number(form.minMinutes) >= 1 && Number(form.discountValue) > 0
       ? ({ id: "previa", min_minutes: Number(form.minMinutes), discount_type: form.discountType, discount_value: Number(form.discountValue) } as LatenessRule)
@@ -202,25 +204,44 @@ export function ReglasTardanzaSection() {
           )}
         </div>
         {ordenadas.length > 0 ? (
-          <p className="mt-1.5 px-1 text-xs text-white/50">Se aplica solo la regla del tramo alcanzado; los descuentos no se suman.</p>
+          <p className="mt-1.5 px-1 text-xs text-white/50">Los descuentos no son acumulativos.</p>
         ) : null}
       </section>
 
       {ordenadas.length > 0 ? (
-        <section>
-          <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Ejemplo con una comisión del {COMISION_EJEMPLO}%</div>
-          <div className="cj-tarjeta space-y-1.5 rounded-2xl px-3.5 py-3">
+        <section className="cj-tarjeta space-y-2.5 rounded-2xl px-3.5 py-3">
+          <div className="flex items-center gap-2 text-base font-semibold">
+            <Calculator className="h-5 w-5 text-violet-300" /> Simular comisión
+          </div>
+          <label className="block">
+            <span className="flex items-center justify-between text-base">
+              <span>Comisión habitual</span>
+              <span className="font-display text-xl font-bold tabular-nums">{comisionSim}%</span>
+            </span>
+            <input
+              type="range"
+              min={5}
+              max={90}
+              step={1}
+              value={comisionSim}
+              onChange={(e) => setComisionSim(Number(e.target.value))}
+              aria-label="Comisión habitual para simular"
+              className="mt-2 w-full accent-violet-500"
+            />
+          </label>
+          <div className="space-y-1.5 border-t border-white/10 pt-2.5">
             <div className="flex items-center justify-between gap-3 text-base">
               <span>Sin tardanza</span>
-              <span className="font-bold text-emerald-300">{COMISION_EJEMPLO}%</span>
+              <span className="font-bold tabular-nums text-emerald-300">{comisionSim}%</span>
             </div>
             {ordenadas.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-3 text-base">
                 <span>{rango(r, ordenadas)}</span>
-                <span className="font-bold text-rose-300">{valorEjemplo(r)}</span>
+                <span className="font-bold tabular-nums text-rose-300">{valorEjemplo(r)}</span>
               </div>
             ))}
           </div>
+          <p className="text-xs text-white/50">Esta simulación no modifica las comisiones configuradas.</p>
         </section>
       ) : null}
 
@@ -287,12 +308,12 @@ export function ReglasTardanzaSection() {
           {previa ? (
             // Ejemplo que cambia con los valores.
             <div className="rounded-2xl bg-white/[0.05] px-4 py-3 text-center">
-              <div className="text-sm text-white/60">Ejemplo con una comisión del {COMISION_EJEMPLO}%</div>
+              <div className="text-sm text-white/60">Ejemplo con una comisión del {comisionSim}%</div>
               {previa.discount_type === "percent" ? (
                 <div className="my-1 flex items-center justify-center gap-3 font-display text-3xl font-bold">
-                  <span className="text-emerald-300">{COMISION_EJEMPLO}%</span>
+                  <span className="text-emerald-300">{comisionSim}%</span>
                   <span className="text-lg text-white/50">→</span>
-                  <span className="text-rose-300">{Math.max(0, COMISION_EJEMPLO - Number(previa.discount_value))}%</span>
+                  <span className="text-rose-300">{Math.max(0, comisionSim - Number(previa.discount_value))}%</span>
                 </div>
               ) : (
                 <div className="my-1 font-display text-2xl font-bold text-rose-300">−${Number(previa.discount_value).toLocaleString("es-AR")}</div>
