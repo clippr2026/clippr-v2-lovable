@@ -3888,50 +3888,49 @@ export function EquipoSection() {
   })();
   const fotoEditado = perfilEditado?.avatar_url ?? null;
   const nombreEditado = perfilEditado?.full_name?.trim() ?? "";
-  // Único interruptor al final del perfil: el profesional sigue en el equipo y en la agenda interna aunque esté apagado.
-  const filaReservasEnLinea = (
-    <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
-      <Globe className="h-5 w-5 shrink-0 text-sky-300" />
-      <div className="min-w-0 flex-1">
-        <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
-        <div className="text-sm text-white/55">Permití que los clientes reserven turnos con vos.</div>
-      </div>
-      <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
-    </div>
-  );
   // El negocio elige qué datos del perfil se ven en la página de reservas (también los del propietario).
   const OPCIONES_VISIBLES: { k: keyof Visibilidad; t: string }[] = [
     { k: "bio", t: "Sobre mí" },
     { k: "especialidades", t: "Especialidades" },
-    { k: "portafolio", t: "Fotos del portafolio" },
+    { k: "portafolio", t: "Portafolio" },
     { k: "resenas", t: "Reseñas" },
-    { k: "experiencia", t: "Años de experiencia" },
+    { k: "experiencia", t: "Experiencia" },
     { k: "nacionalidad", t: "Nacionalidad" },
     { k: "edad", t: "Edad" },
   ];
-  const seccionVisibles = (
-    <div className="rounded-2xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-white/10">
-      <div className="flex items-center gap-2">
-        <Eye className="h-5 w-5 shrink-0 text-violet-300" />
+  // Configuración de reservas: aceptar reservas (independiente) y qué datos se ven. Separadores sutiles, sin cajas.
+  const seccionReservas = (
+    <section>
+      <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración de reservas</div>
+      <div className="flex items-center gap-3 px-1 py-2.5">
+        <Globe className="h-5 w-5 shrink-0 text-sky-300" />
         <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
+          <div className="text-sm text-white/55">Permití que los clientes reserven turnos con vos.</div>
+        </div>
+        <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
+      </div>
+      <div className="border-t border-white/10 px-1 pt-2.5">
+        <div className="flex items-center gap-2">
+          <Eye className="h-5 w-5 shrink-0 text-violet-300" />
           <div className="text-base font-semibold leading-tight">Visible en la página de reservas</div>
-          <div className="text-sm text-white/55">Solo se muestra lo que esté cargado y marcado.</div>
+        </div>
+        <div className="mt-0.5 text-sm text-white/55">Solo se muestra la información cargada y seleccionada.</div>
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3">
+          {OPCIONES_VISIBLES.map(({ k, t }) => (
+            <label key={k} className="flex cursor-pointer items-center gap-2 py-1.5 text-sm font-medium text-white/85">
+              <input
+                type="checkbox"
+                checked={form.visible[k]}
+                onChange={(e) => setForm({ ...form, visible: { ...form.visible, [k]: e.target.checked } })}
+                className="h-4 w-4 shrink-0 accent-violet-500"
+              />
+              {t}
+            </label>
+          ))}
         </div>
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-        {OPCIONES_VISIBLES.map(({ k, t }) => (
-          <label key={k} className="flex cursor-pointer items-center gap-2.5 py-1.5 text-sm font-medium text-white/85">
-            <input
-              type="checkbox"
-              checked={form.visible[k]}
-              onChange={(e) => setForm({ ...form, visible: { ...form.visible, [k]: e.target.checked } })}
-              className="h-5 w-5 shrink-0 accent-violet-500"
-            />
-            {t}
-          </label>
-        ))}
-      </div>
-    </div>
+    </section>
   );
   const renderConfigProfesional = () => (
                   <section className="space-y-3">
@@ -3967,8 +3966,7 @@ export function EquipoSection() {
                   />
                   </div>
                   )}
-                  {seccionVisibles}
-                  {filaReservasEnLinea}
+                  {seccionReservas}
                   </section>
   );
 
@@ -4498,10 +4496,7 @@ export function EquipoSection() {
                     simplificado
                     alCambiarFoto={setFotoEncabezado}
                     filaProfesional={
-                      <>
-                        {seccionVisibles}
-                        {filaReservasEnLinea}
-                      </>
+                      seccionReservas
                     }
                     registrarPersonal={(api) => {
                       apiPersonal.current = api;
