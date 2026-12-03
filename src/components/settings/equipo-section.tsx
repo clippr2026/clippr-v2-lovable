@@ -53,6 +53,7 @@ import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/li
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { TarjetaSeccion } from "@/components/ui/tarjeta-seccion";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 import type { ApiFormulario } from "@/components/auth/professional-profile-form";
 import { HorariosSemanales, tieneDiasValidos, type HorarioSemanal } from "@/components/settings/horarios-semanales";
@@ -533,32 +534,6 @@ function DlgSection({
  * dentro de su diálogo de edición. Sin lógica de cobro propia: solo define
  * `approvalEnabled`/`approvalMode`, que Mi Agenda ya sabe interpretar.
  */
-// Tarjeta de sección: encabezado con ícono, título y descripción; contenido debajo.
-function TarjetaSeccion({
-  icon: Icono,
-  titulo,
-  descripcion,
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  titulo: string;
-  descripcion?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
-      <div className="flex items-center gap-3 bg-white/[0.06] px-3.5 py-2.5">
-        <Icono className="h-5 w-5 shrink-0 text-violet-300" />
-        <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-wider text-white/80">{titulo}</div>
-          {descripcion ? <div className="text-xs text-white/55">{descripcion}</div> : null}
-        </div>
-      </div>
-      <div className="px-3.5 py-1">{children}</div>
-    </section>
-  );
-}
-
 function ApprovalModeCard({
   enabled,
   mode,
@@ -4023,7 +3998,7 @@ export function EquipoSection() {
   // Configuración de reservas: aceptar reservas (independiente) y qué datos se ven. Separadores sutiles, sin cajas.
   const seccionReservas = (
     <>
-      <TarjetaSeccion icon={CalendarDays} titulo="Reservas online">
+      <TarjetaSeccion icon={CalendarDays} titulo="Reservas en línea">
         <div className="flex items-center gap-3 py-2.5">
           <Globe className="h-5 w-5 shrink-0 text-sky-300" />
           <div className="min-w-0 flex-1">
@@ -4628,6 +4603,7 @@ export function EquipoSection() {
                     defaultName={form.fullName}
                     sinBotones
                     simplificado
+                    enTarjetas
                     alCambiarFoto={setFotoEncabezado}
                     filaProfesional={
                       seccionReservas
