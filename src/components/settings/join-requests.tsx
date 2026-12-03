@@ -289,7 +289,7 @@ function RentalCards({ rows, busy, onDecide }: { rows: RentalReq[]; busy: boolea
           }}
           busy={busy}
           businessId={businessId}
-          label="Solicitud de alquiler"
+          label={onDecide ? "Solicitud de alquiler" : "Alquiler aceptado"}
           accepted={!onDecide}
           canBlock={false}
           hideActions={!onDecide}
