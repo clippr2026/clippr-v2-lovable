@@ -119,7 +119,7 @@ export function FidelizacionSection() {
 
   if (vista === "inicio")
     return (
-      <div className="pr-editor mx-auto max-w-lg space-y-5 pb-10">
+      <div className="pr-editor mx-auto max-w-lg space-y-5 pb-36 lg:pb-10">
         <h2 className="cj-texto text-[1.65rem] font-extrabold leading-tight">Premiá a tus clientes por volver.</h2>
         <TarjetaSellos nombre={nombre} logo={negocio?.logo} visitas={PROGRAMA_INICIAL.visitas} marcados={3} recompensas={PROGRAMA_INICIAL.recompensas} diseno={PROGRAMA_INICIAL.diseno} />
         <p className="cj-suave flex items-center justify-center gap-2 text-center text-sm">
@@ -146,7 +146,7 @@ export function FidelizacionSection() {
 
   if (vista === "listo" && guardado)
     return (
-      <div className="pr-editor mx-auto max-w-lg space-y-4 pb-10 text-center">
+      <div className="pr-editor mx-auto max-w-lg space-y-4 pb-36 lg:pb-10 text-center">
         <div className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-500/15">
           <Check className="size-7 text-emerald-400" strokeWidth={3} />
         </div>
@@ -171,7 +171,7 @@ export function FidelizacionSection() {
   if (!guardado) return null;
 
   return (
-    <div className="pr-editor mx-auto max-w-lg space-y-4 pb-10">
+    <div className="pr-editor mx-auto max-w-lg space-y-4 pb-36 lg:pb-10">
       <div className="flex items-center justify-between gap-3">
         <h2 className="cj-texto text-xl font-extrabold">Fidelización</h2>
         <span className={cn("flex items-center gap-1.5 text-sm font-semibold", guardado.activo ? "text-emerald-400" : "cj-suave")}>
@@ -234,7 +234,8 @@ function useServicios(businessId: string) {
 }
 
 function CrearPrograma({ businessId, negocio, onVolver, onActivado }: { businessId: string; negocio: Negocio | null; onVolver: () => void; onActivado: (p: Programa) => void }) {
-  const [p, setP] = React.useState<Programa>(() => completo({}));
+  // Arranca solo con la recompensa final: la intermedia se agrega con su botón.
+  const [p, setP] = React.useState<Programa>(() => completo({ recompensas: PROGRAMA_INICIAL.recompensas.filter((r) => r.visita === PROGRAMA_INICIAL.visitas) }));
   const [guardando, setGuardando] = React.useState(false);
   const servicios = useServicios(businessId);
   const cambiar = (c: Partial<Programa>) => setP((x) => ({ ...x, ...c }));
@@ -255,7 +256,7 @@ function CrearPrograma({ businessId, negocio, onVolver, onActivado }: { business
   }
 
   return (
-    <div className="pr-editor mx-auto max-w-lg space-y-5 pb-10">
+    <div className="pr-editor mx-auto max-w-lg space-y-5 pb-36 lg:pb-10">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onVolver} aria-label="Volver" className="cj-texto -ml-2 grid size-11 place-items-center rounded-full">
           <ArrowLeft className="size-5" />
