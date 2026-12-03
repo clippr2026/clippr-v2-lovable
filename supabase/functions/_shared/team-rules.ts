@@ -51,8 +51,14 @@ export function motivoRechazo({ nivel, objetivo, rolNuevo, permisosNuevos, permi
   return null;
 }
 
-/** La suscripción es exclusiva del propietario. */
+/**
+ * La suscripción es exclusiva del propietario. El rol Profesional no tiene permisos administrativos:
+ * solo Mi Panel (las tareas administrativas son de Socio, Encargado o Recepcionista).
+ */
 export function permisosSegunRol(rol: string, permisos: Record<string, unknown>): Record<string, unknown> {
+  if (rol === "profesional") {
+    return { ...Object.fromEntries(Object.keys(permisos).map((k) => [k, false])), panel_profesionales: true };
+  }
   return rol === "admin_general" ? permisos : { ...permisos, plan_facturacion: false };
 }
 

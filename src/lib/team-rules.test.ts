@@ -64,6 +64,10 @@ describe("suscripción y contraseñas", () => {
     expect(permisosSegunRol("socio", { plan_facturacion: true }).plan_facturacion).toBe(false);
     expect(permisosSegunRol("admin_general", { plan_facturacion: true }).plan_facturacion).toBe(true);
   });
+  it("el rol Profesional queda solo con Mi Panel, aunque se le pidan otros permisos", () => {
+    const p = permisosSegunRol("profesional", { agenda: true, caja_cobro: true, configuracion: true, panel_profesionales: false });
+    expect(p).toEqual({ agenda: false, caja_cobro: false, configuracion: false, panel_profesionales: true });
+  });
   it("no deja cambiar la clave de cuentas ajenas", () => {
     expect(puedeCambiarClave({ negocioDeAlta: "n", otrosAccesos: 0, negociosPropios: 0 }, "n")).toBe(true);
     expect(puedeCambiarClave({ negocioDeAlta: "otro", otrosAccesos: 0, negociosPropios: 0 }, "n")).toBe(false);

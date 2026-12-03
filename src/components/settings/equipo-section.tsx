@@ -3039,7 +3039,7 @@ export function EquipoSection() {
           ? (fichaProfesional?.id ?? null)
           : (accessForm.employee_id ?? null),
       branch_id: accessForm.branch_id ?? null,
-      permissions: accessPermissionsForm,
+      permissions: accessForm.role === "profesional" ? { ...DEFAULT_ROLE_PERMISSIONS.profesional } : accessPermissionsForm,
     });
     setSaving(false);
 
@@ -3793,7 +3793,8 @@ export function EquipoSection() {
           </section>
           ) : null}
 
-          {accessForm.role !== "admin_general" && (
+          {/* El rol Profesional no tiene permisos administrativos: usa Mi Panel y su perfil. */}
+          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && (
             <section>
               <div className="mb-1 flex items-center justify-between px-1">
                 <div className="text-xs font-semibold uppercase tracking-wider text-white/55">Permisos</div>
@@ -3807,7 +3808,7 @@ export function EquipoSection() {
                 </button>
               </div>
               <p className="mb-1 px-1 text-sm text-white/50">
-                Accesos a las secciones del negocio.{accessForm.role === "profesional" ? " Mi Panel y sus funciones profesionales siguen disponibles aunque estén apagados." : ""}
+                Accesos a las secciones del negocio.
               </p>
               {[...getRecommendedPermissionKeys(accessForm.role), ...getAdditionalPermissionKeys(accessForm.role)].map((key) => {
                 const item = getPermissionItem(key);
@@ -3941,7 +3942,7 @@ export function EquipoSection() {
           )}
         </DlgSection>
 
-        {accessForm.role !== "admin_general" && (
+        {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && (
           <DlgSection title="Permisos" icon={ShieldCheck} tone="emerald">
             <div className="space-y-2">
               {[...getRecommendedPermissionKeys(accessForm.role), ...getAdditionalPermissionKeys(accessForm.role)].map((key) => {
@@ -4536,7 +4537,7 @@ export function EquipoSection() {
                   [
                     ["perfil", esMiPerfilPropietario ? "Perfil" : "Configuración", esMiPerfilPropietario ? Pencil : Settings],
                     ["horarios", "Horarios", CalendarPlus],
-                    ["acceso", "Permisos", ShieldCheck],
+                    ["acceso", "Acceso", ShieldCheck],
                   ] as const
                 )
                   // El Admin. General tiene todos los permisos fijos: no tiene pestaña Acceso.
