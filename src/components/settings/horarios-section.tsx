@@ -3,6 +3,7 @@ import { SelectClippr } from "@/components/ui/select-clippr";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { sucursalSecundaria } from "@/lib/config-sucursal";
 import { CalendarDays, CalendarClock, ChevronDown, Copy, AlarmClock, CalendarSync, Clock3 } from "lucide-react";
 import { copiarHorario } from "@/lib/copiar-horario";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,10 @@ export function HorariosSection({
   registrarGuardado?: (guardar: () => Promise<boolean>) => void;
   onDirtyChange?: (dirty: boolean) => void;
 } = {}) {
-  const { businessId, activeBranchId, profile } = useAuth();
+  const { businessId, activeBranchId, profile, branches } = useAuth();
+  // Una sucursal secundaria arranca de cero: los días que todavía no configuró se ven cerrados.
+  const esSecundaria = !!sucursalSecundaria(branches, activeBranchId);
+  const diasBase = esSecundaria ? DEFAULT_DAYS.map((d) => ({ ...d, enabled: false })) : DEFAULT_DAYS;
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [reservationSettings, setReservationSettings] =
     useState<ReservationSettings>(DEFAULT_RESERVATION_SETTINGS);
@@ -163,7 +167,7 @@ export function HorariosSection({
           Record<string, any> | null | undefined;
         if (schedule && typeof schedule === "object") {
           setDays(
-            DEFAULT_DAYS.map((day, i) => {
+            diasBase.map((day, i) => {
               const saved = schedule[dayKeys[i]];
               if (!saved || typeof saved !== "object") return day;
               const open =
@@ -203,7 +207,7 @@ export function HorariosSection({
           // Esta sucursal todavía no tiene horario propio configurado —
           // nunca mostrar el de la sucursal anterior, arranca en blanco
           // (default), igual que un negocio nuevo.
-          setDays([...DEFAULT_DAYS]);
+          setDays([...diasBase]);
           setReservationSettings({ ...DEFAULT_RESERVATION_SETTINGS });
         }
         setLoading(false);
@@ -213,7 +217,7 @@ export function HorariosSection({
     return () => {
       cancelled = true;
     };
-  }, [businessId, activeBranchId]);
+  }, [businessId, activeBranchId, esSecundaria]);
 
   const saveRef = useRef<() => Promise<boolean>>(async () => true);
   useEffect(() => {

@@ -188,11 +188,12 @@ function makeBenefitId(): string {
   return `benefit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function buildDefaultBenefits(): Benefit[] {
+// `activos`: cuántos vienen prendidos (una sucursal secundaria nueva arranca con todos apagados).
+function buildDefaultBenefits(activos = 8): Benefit[] {
   return DEFAULT_BENEFITS.map((label, index) => ({
     id: makeBenefitId(),
     label,
-    active: index < 8,
+    active: index < activos,
   }));
 }
 
@@ -600,7 +601,7 @@ export function BrandingSection() {
                   label: label.slice(0, 35),
                   active: true,
                 }))
-            : buildDefaultBenefits(),
+            : buildDefaultBenefits(ramaId ? 0 : 8),
         );
       }
       direccionGuardada.current = direccionSucursal || ((cfg.address as string) ?? (biz?.address as string) ?? "");
