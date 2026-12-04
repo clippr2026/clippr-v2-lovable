@@ -998,6 +998,22 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         }
         // Sucursal secundaria: su página es propia y separada (ficha, diseño, catálogo y estado propios).
         const secundaria = allBranches.find((b) => b.id === effectiveBranchId && !b.is_principal) ?? null;
+        // El selector no ofrece sucursales en mantenimiento (salvo la que se está mirando): nada de callejones sin salida.
+        const otrasSecundarias = branchList.filter((b) => !b.is_principal && b.id !== effectiveBranchId).map((b) => b.id);
+        let enMantenimiento = new Set<string>();
+        if (otrasSecundarias.length > 0) {
+          const { data: estados } = await supabase
+            .from("public_booking_branch_settings" as any)
+            .select("branch_id,schedule")
+            .eq("business_id", businessId)
+            .in("branch_id", otrasSecundarias);
+          enMantenimiento = new Set(
+            ((estados ?? []) as Array<{ branch_id: string; schedule?: Record<string, any> | null }>)
+              .filter((e) => e.schedule?._publicSiteStatus?.maintenance === true)
+              .map((e) => e.branch_id),
+          );
+        }
+        const sucursalesVisibles = branchList.filter((b) => !enMantenimiento.has(b.id));
 
         // El tema real (_branding.theme) se resuelve primero que cualquier otro dato.
         // Así el loader conoce el fondo correcto antes de que termine de cargar el resto
@@ -1181,7 +1197,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
 
         if (!cancelled) {
           setBusiness(mergedBusiness as Business);
-          setBranches(branchList);
+          setBranches(sucursalesVisibles);
           setSelectedBranchId(effectiveBranchId);
           setSecundariaId(secundaria?.id ?? null);
           setHeaderStats(statsResult);
