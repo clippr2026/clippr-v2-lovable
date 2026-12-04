@@ -18,6 +18,7 @@ import { useAuth, type Branch } from "@/hooks/use-auth";
 import { SectionCard, Field, inputCls, reportSaveStatus, ConfirmDialog, Toggle } from "@/components/settings/shared";
 import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-branches";
 import { toast } from "sonner";
+import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
 import { cn } from "@/lib/utils";
 import { avisarIdentidad, cambiarConfig, leerConfig } from "@/lib/config-sucursal";
 import { processImage } from "@/components/settings/shared";
@@ -189,12 +190,19 @@ export function SucursalesSection() {
       .from("branches" as any)
       .update({
         name: trimmed,
+        address: editAddress.trim() || null,
+        ...(pendingLoc ? { latitude: pendingLoc.lat, longitude: pendingLoc.lng } : {}),
       } as any)
       .eq("id", id);
     if (error) {
       setSavingEdit(false);
       toast.error("No se pudo guardar los cambios");
       return;
+    }
+    // En la principal, la dirección del negocio (la que usan correos y avisos) queda igual a la de la sucursal.
+    const editada = branches.find((x) => x.id === id);
+    if (editada?.is_principal && businessId) {
+      await supabase.from("businesses").update({ address: editAddress.trim() || null } as never).eq("id", businessId);
     }
     // Identidad comercial: solo en la configuración propia de esta sucursal (no toca las demás).
     if (identidad && businessId) {
@@ -322,8 +330,26 @@ export function SucursalesSection() {
                 autoFocus
               />
             </div>
-            {/* La dirección y la ubicación se cargan en Página pública → Información (con la sucursal elegida). */}
-            {b.address ? <div className="text-xs text-muted-foreground">{b.address}</div> : null}
+            {/* Misma dirección que Página pública → Información (una sola por sucursal): se edita de los dos lados. */}
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-muted-foreground">Dirección</div>
+              <input
+                className={inputCls}
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                placeholder="Ej.: Av. Santa Fe 1234"
+                aria-label="Dirección"
+              />
+            </div>
+            {b.is_active && (
+              <SucursalUbicacion
+                branchId={b.id}
+                branchName={b.name}
+                address={editAddress}
+                savedAddress={b.address}
+                onPendingChange={setPendingLoc}
+              />
+            )}
 
             {/* La principal usa la identidad del negocio (Página pública): acá no se muestra nada de eso. */}
             {b.is_principal ? null : identidad && businessId ? (
