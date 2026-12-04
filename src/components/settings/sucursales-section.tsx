@@ -153,6 +153,8 @@ export function SucursalesSection() {
           .eq("id", (nueva as unknown as { id: string }).id);
       }
     }
+    // Arranca oculta en la página pública: se muestra cuando se la activa (Configuración → Página pública).
+    await setBranchPublicVisible(businessId, (nueva as unknown as { id: string }).id, false).catch(() => {});
     // Arranca con una copia del nombre comercial y el logo del negocio principal (después se editan aparte).
     if (principal) {
       await cambiarConfig(businessId, (nueva as unknown as { id: string }).id, (sch) => ({

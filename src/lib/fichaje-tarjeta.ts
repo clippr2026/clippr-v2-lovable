@@ -43,22 +43,27 @@ export function useTarjetaFichajeOculta(businessId: string | null): boolean {
 }
 
 /** null mientras se averigua. Ante un error se toma como configurado (se ve la tarjeta de siempre). */
-export function useFichajeConfigurado(businessId: string | null): boolean | null {
+/** ¿El fichaje está en uso? Con `branchId`, solo en esa sucursal (una sucursal nueva arranca sin fichaje). */
+export function useFichajeConfigurado(businessId: string | null, branchId: string | null = null): boolean | null {
   const [configurado, setConfigurado] = React.useState<boolean | null>(null);
   React.useEffect(() => {
     if (!businessId) return;
     let vigente = true;
     const hay = async (tabla: string) => {
-      const { data, error } = await supabase.from(tabla as any).select("business_id").eq("business_id", businessId).limit(1);
+      let q = supabase.from(tabla as any).select("business_id").eq("business_id", businessId);
+      if (branchId) q = q.eq("branch_id", branchId);
+      const { data, error } = await q.limit(1);
       if (error) throw error;
       return (data ?? []).length > 0;
     };
-    void Promise.all([hay("work_sessions"), hay("lateness_rules"), hay("branch_checkin_codes")])
+    // En una sucursal: fichajes, reglas o profesionales propios (los códigos QR se crean solos al mirarlos).
+    const tablas = branchId ? ["work_sessions", "lateness_rules", "employees"] : ["work_sessions", "lateness_rules", "branch_checkin_codes"];
+    void Promise.all(tablas.map(hay))
       .then((r) => vigente && setConfigurado(r.some(Boolean)))
       .catch(() => vigente && setConfigurado(true));
     return () => {
       vigente = false;
     };
-  }, [businessId]);
+  }, [businessId, branchId]);
   return configurado;
 }

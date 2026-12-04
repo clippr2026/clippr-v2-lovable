@@ -40,8 +40,10 @@ export function FichajeHoyCard({
   activeBranches: BranchOption[];
   branchesLoading: boolean;
 }) {
-  const { setActiveBranchId, businessId } = useAuth();
-  const configurado = useFichajeConfigurado(businessId);
+  const { setActiveBranchId, businessId, branches } = useAuth();
+  // Por sucursal: una sucursal sin fichaje (por ejemplo, recién creada) no muestra la tarjeta.
+  const configurado = useFichajeConfigurado(businessId, branchId);
+  const esSecundaria = branches.some((b) => b.id === branchId && !b.is_principal);
   const oculta = useTarjetaFichajeOculta(businessId);
   const [qrOpen, setQrOpen] = React.useState(false);
   const [listOpen, setListOpen] = React.useState(false);
@@ -74,7 +76,7 @@ export function FichajeHoyCard({
 
   // Sin configurar: invita a configurarlo (se puede ocultar). Configurado: la tarjeta de siempre.
   if (configurado === false) {
-    if (oculta || !businessId) return null;
+    if (oculta || !businessId || esSecundaria) return null;
     return (
       <div className="glass rounded-2xl p-4 ring-1 ring-white/5 sm:p-5">
         <div className="flex items-center justify-between gap-2">
