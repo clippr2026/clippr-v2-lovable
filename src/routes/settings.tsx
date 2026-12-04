@@ -36,6 +36,7 @@ import {
   CreditCard,
   Sparkles,
   ChevronRight,
+  LogOut,
   ChevronLeft,
   User as UserIcon,
   Store,
@@ -276,7 +277,7 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   // Mi suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
@@ -498,6 +499,19 @@ function SettingsPage() {
                   </div>
                   );
                 })}
+                {/* Cerrar sesión al final de Configuración, en rojo. */}
+                <div className="ajuste-grupo ajuste-lista">
+                  <button
+                    type="button"
+                    onClick={() => guardLeave(() => void signOut())}
+                    className="ajuste-item cj-rojo relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold"
+                  >
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-red-500/12">
+                      <LogOut className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 text-left">Cerrar sesión</span>
+                  </button>
+                </div>
                 <div className="px-3 pt-1 text-[11px] text-muted-foreground/60">
                   Clippr v1.0.0 · {String(__APP_BUILD_ID__).slice(0, 7)}
                 </div>

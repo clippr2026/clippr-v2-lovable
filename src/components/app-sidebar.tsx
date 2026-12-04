@@ -230,16 +230,6 @@ function UserMenu() {
             <DropdownMenuSeparator className="my-2" />
           </>
         ) : null}
-        {/* «Mi perfil» lo tiene toda cuenta, con cualquier rol: foto, nombre, datos personales y contraseña. El perfil
-            profesional es opcional y se crea desde ahí. */}
-        {/* Mi perfil y el tema están en Configuración; quien no entra a Configuración los sigue teniendo acá. */}
-        {!permissions.configuracion ? (
-          <DropdownMenuItem asChild className="h-11 cursor-pointer">
-            <Link to="/mi-perfil">
-              <UserRound className="h-4 w-4 mr-2" /> Mi perfil
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
         <DropdownMenuSeparator className="my-2" />
         {negocio?.puede_irse ? (
@@ -247,7 +237,7 @@ function UserMenu() {
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onClick={() => signOut()} className="h-11 cursor-pointer">
+        <DropdownMenuItem onClick={() => signOut()} className="cj-rojo h-11 cursor-pointer">
           <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>
