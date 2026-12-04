@@ -499,19 +499,15 @@ function SettingsPage() {
                   </div>
                   );
                 })}
-                {/* Cerrar sesión al final de Configuración, en rojo. */}
-                <div className="ajuste-grupo ajuste-lista">
-                  <button
-                    type="button"
-                    onClick={() => guardLeave(() => void signOut())}
-                    className="ajuste-item cj-rojo relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold"
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-red-500/12">
-                      <LogOut className="h-4 w-4" />
-                    </span>
-                    <span className="flex-1 text-left">Cerrar sesión</span>
-                  </button>
-                </div>
+                {/* Cerrar sesión al final de Configuración: texto rojo centrado, sin aspecto de botón. */}
+                <button
+                  type="button"
+                  onClick={() => guardLeave(() => void signOut())}
+                  className="cj-rojo mx-auto flex items-center justify-center gap-2 py-2 text-[15px] font-semibold transition active:opacity-70"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Cerrar sesión
+                </button>
                 <div className="px-3 pt-1 text-[11px] text-muted-foreground/60">
                   Clippr v1.0.0 · {String(__APP_BUILD_ID__).slice(0, 7)}
                 </div>
