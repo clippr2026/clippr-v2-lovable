@@ -58,6 +58,35 @@ export function PerfilCabecera() {
   const [nombre, setNombre] = React.useState<string>("");
   const [subiendo, setSubiendo] = React.useState(false);
   const archivo = React.useRef<HTMLInputElement>(null);
+  // Estado de la página pública (mismo dato que el menú del sitio en Inicio). null = todavía cargando.
+  const [mantenimiento, setMantenimiento] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    if (!businessId) return;
+    let cancelado = false;
+    const cargar = () =>
+      void supabase
+        .from("business_settings")
+        .select("schedule")
+        .eq("business_id", businessId)
+        .maybeSingle()
+        .then(({ data }) => {
+          const schedule = ((data as { schedule?: unknown } | null)?.schedule ?? {}) as Record<string, unknown>;
+          const estado = (schedule._publicSiteStatus ?? {}) as Record<string, unknown>;
+          if (!cancelado) setMantenimiento(estado.maintenance === true);
+        });
+    cargar();
+    const alCambiar = (e: Event) => {
+      const m = (e as CustomEvent).detail?.maintenance;
+      if (typeof m === "boolean") setMantenimiento(m);
+      else cargar();
+    };
+    window.addEventListener("clippr:public-site-status-updated", alCambiar);
+    return () => {
+      cancelado = true;
+      window.removeEventListener("clippr:public-site-status-updated", alCambiar);
+    };
+  }, [businessId]);
 
   React.useEffect(() => {
     const meta = (user?.user_metadata ?? {}) as { full_name?: string };
@@ -225,6 +254,20 @@ export function PerfilCabecera() {
         </span>
       </div>
       {negocio?.nombre ? <div className="perfil-cabecera-suave mt-0.5 truncate text-sm">{negocio.nombre}</div> : null}
+
+      {businessId && mantenimiento !== null ? (
+        <div className="mt-2.5 flex justify-center">
+          <span
+            className={
+              "perfil-estado inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " +
+              (mantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online")
+            }
+          >
+            <span className="h-2 w-2 rounded-full bg-current shadow-[0_0_8px_currentColor]" />
+            {mantenimiento ? "Página en mantenimiento · no recibe reservas" : "Página online · recibiendo reservas"}
+          </span>
+        </div>
+      ) : null}
 
       {businessId ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
