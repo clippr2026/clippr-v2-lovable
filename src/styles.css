@@ -2083,3 +2083,6 @@ html.modo-claro .perfil-estado.perfil-estado-mantenimiento { background: #fefce8
 html.modo-claro .modo-switch { background: #d9d6e6; }
 html.modo-claro .perfil-cabecera .perfil-rol { filter: brightness(0.62) saturate(1.4); }
 html.modo-claro .perfil-cabecera a.text-violet-300 { color: #7c3aed; }
+/* Ventana «Sitio Web Público» en modo claro: Online verde y Mantenimiento amarillo legibles. */
+html.modo-claro .menu-tema .text-emerald-300 { color: #047857; }
+html.modo-claro .menu-tema .text-yellow-300 { color: #a16207; }

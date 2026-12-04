@@ -402,7 +402,7 @@ function PublicSiteMenu() {
   }
 
   const actionCls =
-    "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.09] px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45";
 
   return (
     <DropdownMenu>
@@ -413,14 +413,14 @@ function PublicSiteMenu() {
           title={maintenance ? "Página pública en mantenimiento" : "Página pública activa"}
         >
           <Globe className="h-4 w-4" />
-          {maintenance ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-black" aria-hidden /> : null}
+          {maintenance ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="end"
         collisionPadding={16}
-        className="menu-tema w-[calc(100vw-2rem)] sm:w-[430px] rounded-3xl border-white/10 bg-[oklch(0.10_0.025_265/0.98)] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl"
+        className="menu-tema w-[calc(100vw-2rem)] sm:w-[430px] rounded-3xl border-violet-300/20 bg-[oklch(0.2_0.045_280/0.98)] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl"
       >
         {/* Fila 1: ícono + título (se trunca si hace falta) a la izquierda,
             badge de estado siempre a la derecha, sin superponerse — mismo
@@ -429,7 +429,7 @@ function PublicSiteMenu() {
             resuelto con flex para que nunca puedan invadirse. */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Globe className="h-6 w-6 shrink-0 text-white/65" />
+            <Globe className="h-6 w-6 shrink-0 text-white/80" />
             <div className="min-w-0 truncate text-lg font-semibold leading-tight text-white">
               Sitio Web Público
             </div>
@@ -442,8 +442,8 @@ function PublicSiteMenu() {
             className={[
               "inline-flex shrink-0 items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",
               maintenance
-                ? "bg-amber-500/12 text-amber-200 ring-amber-500/35"
-                : "bg-violet-500/12 text-violet-200 ring-violet-500/35",
+                ? "bg-yellow-400/12 text-yellow-300 ring-yellow-400/40"
+                : "bg-emerald-500/15 text-emerald-300 ring-emerald-400/40",
             ].join(" ")}
             title={maintenance ? "Pasar sitio a online" : "Poner sitio en mantenimiento"}
           >
@@ -451,16 +451,16 @@ function PublicSiteMenu() {
               className={[
                 "relative h-7 w-12 shrink-0 rounded-full ring-1 transition",
                 maintenance
-                  ? "bg-amber-500/25 ring-amber-400/35"
-                  : "bg-violet-500/25 ring-violet-400/35",
+                  ? "bg-yellow-400/25 ring-yellow-300/40"
+                  : "bg-emerald-500/30 ring-emerald-400/40",
               ].join(" ")}
             >
               <span
                 className={[
                   "absolute top-1 h-5 w-5 rounded-full shadow-lg transition-all",
                   maintenance
-                    ? "left-1 bg-amber-300 shadow-amber-500/35"
-                    : "left-6 bg-violet-500 shadow-violet-500/35",
+                    ? "left-1 bg-yellow-300 shadow-yellow-400/35"
+                    : "left-6 bg-emerald-400 shadow-emerald-500/40",
                 ].join(" ")}
               />
             </span>
@@ -469,15 +469,15 @@ function PublicSiteMenu() {
             </span>
           </button>
         </div>
-        <div className="mt-0.5 pl-8 text-xs text-white/45">
+        <div className="mt-0.5 pl-8 text-xs text-white/65">
           Reservas online
         </div>
 
-        <div className="mt-3 break-all text-base text-white/55">
+        <div className="mt-3 break-all text-base font-medium text-white/85">
           {publicUrlShort}
         </div>
 
-        <div className="mt-4 rounded-2xl bg-white/[0.035] p-3 text-xs leading-relaxed text-white/50 ring-1 ring-white/10">
+        <div className="mt-4 rounded-2xl bg-white/[0.07] p-3 text-[13px] leading-relaxed text-white/80 ring-1 ring-white/15">
           {maintenance
             ? "La página pública está en mantenimiento y no recibe reservas."
             : "La página pública está activa y permite recibir reservas."}
