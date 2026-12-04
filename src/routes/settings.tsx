@@ -51,7 +51,7 @@ import {
   Sun,
   Loader2,
   Percent,
-  Banknote,
+  CalendarCheck,
   Briefcase,
   Undo2,
 } from "lucide-react";
@@ -136,7 +136,8 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "General",
     items: [
-      { id: "branding", label: "Página de reservas", icon: Globe, hue: 295 },
+      { id: "branding", label: "Página pública", icon: Globe, hue: 295 },
+      { id: "senas", label: "Reglas de reservas", icon: CalendarCheck, hue: 128 },
       { id: "resenas", label: "Reseñas y reputación", icon: Star, hue: 88 },
       { id: "fidelizacion", label: "Fidelización", icon: Gift, hue: 320 },
     ],
@@ -148,14 +149,13 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "catalogo", label: "Catálogo", icon: Store, hue: 60 },
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
       { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
-      { id: "senas", label: "Reservas", icon: Banknote, hue: 128 },
       { id: "tardanza", label: "Tardanzas", icon: AlarmClock, hue: 32 },
+      { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
     ],
   },
   {
     label: "Sistema",
     items: [
-      { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
       { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
     ],
@@ -390,10 +390,10 @@ function SettingsPage() {
                               type="button"
                               style={{ "--h": it.hue } as React.CSSProperties}
                               onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
-                              className="ajuste-tarjeta flex min-h-[88px] flex-col items-start justify-between gap-2 rounded-2xl p-3.5 text-left transition active:scale-[0.98]"
+                              className="ajuste-tarjeta flex h-[86px] flex-col items-start justify-start gap-2 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]"
                             >
-                              <Icon className={cn("ajuste-tarjeta-icono h-6 w-6", TINTE)} strokeWidth={1.9} />
-                              <span className="text-[15px] font-semibold leading-tight">{it.label}</span>
+                              <Icon className={cn("ajuste-tarjeta-icono h-[22px] w-[22px] shrink-0", TINTE)} strokeWidth={1.9} />
+                              <span className="line-clamp-2 text-[15px] font-semibold leading-[1.2]">{it.label}</span>
                             </button>
                           );
                         })}
