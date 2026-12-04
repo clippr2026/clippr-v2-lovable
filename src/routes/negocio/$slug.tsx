@@ -1145,14 +1145,15 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
               avatar_url: identidadSucursal(businessData as Business, fichaSucursal, true).logo,
               cover_url: texto("cover_url"),
               logo_url: null,
-              address: texto("address") || secundaria.address,
+              address: secundaria.address || texto("address"),
               phone: texto("phone"),
               email: texto("email"),
               instagram: texto("instagram"),
             }
           : {
           ...(businessData as Business),
-          address: branding.address || (businessData as Business).address,
+          // La dirección es la de la sucursal (una sola, en Configuración → Página pública → Información).
+          address: allBranches.find((b) => b.id === effectiveBranchId)?.address || branding.address || (businessData as Business).address,
           phone: branding.phone || (businessData as Business).phone,
           email: branding.email || (businessData as Business).email,
           instagram: branding.instagram || (businessData as Business).instagram,

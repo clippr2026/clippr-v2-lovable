@@ -16,7 +16,6 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type Branch } from "@/hooks/use-auth";
 import { SectionCard, Field, inputCls, reportSaveStatus, ConfirmDialog, Toggle } from "@/components/settings/shared";
-import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
 import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-branches";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -136,7 +135,6 @@ export function SucursalesSection() {
       .insert({
         business_id: businessId,
         name: trimmed,
-        address: address.trim() || null,
       } as any)
       .select("id")
       .single();
@@ -191,8 +189,6 @@ export function SucursalesSection() {
       .from("branches" as any)
       .update({
         name: trimmed,
-        address: editAddress.trim() || null,
-        ...(pendingLoc ? { latitude: pendingLoc.lat, longitude: pendingLoc.lng } : {}),
       } as any)
       .eq("id", id);
     if (error) {
@@ -326,12 +322,8 @@ export function SucursalesSection() {
                 autoFocus
               />
             </div>
-            <input
-              className={inputCls}
-              value={editAddress}
-              onChange={(e) => setEditAddress(e.target.value)}
-              placeholder="Dirección (opcional)"
-            />
+            {/* La dirección y la ubicación se cargan en Página pública → Información (con la sucursal elegida). */}
+            {b.address ? <div className="text-xs text-muted-foreground">{b.address}</div> : null}
 
             {b.is_principal ? (
               <div className="border-t border-white/[0.07] pt-3">
@@ -366,17 +358,6 @@ export function SucursalesSection() {
               </div>
             )}
 
-            {b.is_active && (
-              <div className="border-t border-white/[0.07] pt-3">
-                <SucursalUbicacion
-                  branchId={b.id}
-                  branchName={b.name}
-                  address={editAddress}
-                  savedAddress={b.address}
-                  onPendingChange={setPendingLoc}
-                />
-              </div>
-            )}
 
             <div className="space-y-2 border-t border-white/[0.07] pt-3">
               <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
@@ -534,14 +515,6 @@ export function SucursalesSection() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ej. Sucursal Palermo"
                 autoFocus
-              />
-            </Field>
-            <Field label="Dirección (opcional)">
-              <input
-                className={inputCls}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Ej. Av. Santa Fe 1234"
               />
             </Field>
             <div className="flex items-center gap-2">

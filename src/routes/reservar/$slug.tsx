@@ -1175,7 +1175,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
               avatar_url: identidadSucursal(businessData as never, fb, true).logo,
               cover_url: t("cover_url"),
               logo_url: null,
-              address: t("address") || rama?.address || null,
+              address: rama?.address || t("address") || null,
               phone: t("phone"),
               email: t("email"),
               instagram: t("instagram"),

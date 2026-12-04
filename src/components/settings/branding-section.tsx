@@ -1,5 +1,6 @@
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { guardarConfig, guardarFicha, leerConfig, leerFicha, sucursalSecundaria } from "@/lib/config-sucursal";
+import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
@@ -432,6 +433,10 @@ export function BrandingSection() {
   // Sucursal secundaria elegida: su página pública es propia y separada (null = la principal / el negocio).
   const ramaId = sucursalSecundaria(branches, activeBranchId);
   const ramaSlug = React.useRef<string | null>(null);
+  // Dirección de la sucursal elegida: una sola, en branches.address (la usan toda la app y la página pública).
+  // El mapa toma el punto de la dirección; se guarda junto con el resto.
+  const [ubicacionPendiente, setUbicacionPendiente] = React.useState<{ lat: number; lng: number } | null>(null);
+  const direccionGuardada = React.useRef<string | null>(null);
   const [data, setData] = useState<BrandingData>(EMPTY_BRANDING);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -508,7 +513,11 @@ export function BrandingSection() {
       ramaId
         ? supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle()
         : Promise.resolve({ data: null }),
-    ]).then(([bizRes, settRes, negRes]) => {
+      activeBranchId
+        ? (supabase.from("branches" as any) as any).select("address").eq("id", activeBranchId).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]).then(([bizRes, settRes, negRes, sucRes]) => {
+      const direccionSucursal = ((sucRes as { data: { address?: string | null } | null }).data?.address ?? "").trim();
       ramaSlug.current = ramaId ? (((negRes as { data: { slug?: string } | null }).data?.slug as string) ?? null) : null;
       const biz = bizRes.data as Record<string, unknown> | null;
       const schedule = (settRes.data?.schedule ?? {}) as Record<
@@ -522,7 +531,7 @@ export function BrandingSection() {
       setData({
         name: (biz?.name as string) ?? "",
         slug: (biz?.slug as string) ?? "",
-        address: (cfg.address as string) ?? (biz?.address as string) ?? "",
+        address: direccionSucursal || ((cfg.address as string) ?? (biz?.address as string) ?? ""),
         phone: denormalizeStoredPhoneForInput(
           ((cfg.phone as string) ?? (biz?.phone as string) ?? "") as string,
         ),
@@ -591,10 +600,12 @@ export function BrandingSection() {
             : buildDefaultBenefits(),
         );
       }
+      direccionGuardada.current = direccionSucursal || ((cfg.address as string) ?? (biz?.address as string) ?? "");
+      setUbicacionPendiente(null);
       realDataLoadedRef.current = true;
       setLoading(false);
     });
-  }, [businessId, ramaId]);
+  }, [businessId, ramaId, activeBranchId]);
 
   // El preview sale de la URL real ya persistida (nada de object URLs locales,
   // que se pierden en re-renders / scroll / cambios de sección).
@@ -1022,6 +1033,19 @@ export function BrandingSection() {
       business_start_date: data.business_start_date || null,
     });
     const nameResult = { error: fichaGuardada.error, data: fichaGuardada.ok ? { id: businessId } : null };
+    // La dirección (y su punto en el mapa) es de la sucursal elegida.
+    if (activeBranchId && !fichaGuardada.error) {
+      const { error: errSuc } = await (supabase.from("branches" as any) as any)
+        .update({
+          address: data.address.trim() || null,
+          ...(ubicacionPendiente ? { latitude: ubicacionPendiente.lat, longitude: ubicacionPendiente.lng } : {}),
+        })
+        .eq("id", activeBranchId);
+      if (!errSuc) {
+        direccionGuardada.current = data.address;
+        setUbicacionPendiente(null);
+      }
+    }
 
     // Save branding fields inside schedule._branding (schedule column exists).
     // Importante: siempre hacemos merge y preservamos imágenes/clientes destacados
@@ -1167,7 +1191,7 @@ export function BrandingSection() {
     // guard es siempre el que ya tiene los datos reales.
     if (!realDataLoadedRef.current) return;
 
-    const foto = JSON.stringify([data, logoFile ? [logoFile.name, logoFile.size, logoFile.lastModified] : null, colors, theme, fontKey, entryEffect, bgStyle, decor, neonKey, benefits]);
+    const foto = JSON.stringify([data, logoFile ? [logoFile.name, logoFile.size, logoFile.lastModified] : null, colors, theme, fontKey, entryEffect, bgStyle, decor, neonKey, benefits, ubicacionPendiente]);
     fotoRef.current = foto;
     if (!brandingHydratedRef.current) {
       brandingHydratedRef.current = true;
@@ -1182,7 +1206,7 @@ export function BrandingSection() {
     }
     // Hay cambios solo si lo de la pantalla difiere de lo último cargado o guardado.
     setDirty(foto !== baselineRef.current);
-  }, [data, logoFile, colors, theme, fontKey, entryEffect, bgStyle, decor, neonKey, benefits, loading, businessId]);
+  }, [data, logoFile, colors, theme, fontKey, entryEffect, bgStyle, decor, neonKey, benefits, ubicacionPendiente, loading, businessId]);
 
 
   // Deshacer / rehacer: cada cambio (textos, beneficios, imágenes, colores, efectos) deja un punto al que se puede
@@ -1483,7 +1507,8 @@ export function BrandingSection() {
               {infoRows.map((f) => {
                 const seccion = ({ name: "hero", address: "mapa", phone: "contacto", email: "contacto", instagram: "contacto" } as Record<string, string>)[String(f.key)];
                 return (
-                  <label key={f.key} className="block">
+                  <React.Fragment key={f.key}>
+                  <label className="block">
                     <Rotulo icon={f.icon}>{f.label}</Rotulo>
                     <input
                       type={f.type ?? "text"}
@@ -1494,6 +1519,16 @@ export function BrandingSection() {
                       className={CAMPO}
                     />
                   </label>
+                  {f.key === "address" && activeBranchId ? (
+                    <SucursalUbicacion
+                      branchId={activeBranchId}
+                      branchName={data.name || "la sucursal"}
+                      address={data.address}
+                      savedAddress={direccionGuardada.current}
+                      onPendingChange={setUbicacionPendiente}
+                    />
+                  ) : null}
+                  </React.Fragment>
                 );
               })}
               <div>

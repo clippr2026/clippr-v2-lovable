@@ -160,7 +160,7 @@ export function SucursalUbicacion({
   return (
     <div className="space-y-2">
       <div className="text-xs text-muted-foreground">
-        La ubicación sale de la dirección: escribila arriba y el mapa se actualiza solo.
+        La ubicación sale de la dirección: al cambiarla, el mapa se actualiza solo.
       </div>
       {searching && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -184,13 +184,13 @@ export function SucursalUbicacion({
             title={`Mapa de ${branchName}`}
             src={osmEmbedUrl(point)}
             loading="lazy"
-            className="h-48 w-full rounded-lg border-0"
+            className="h-[150px] w-full rounded-lg border-0"
           />
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
             <a href={mapsUrl(point)} target="_blank" rel="noreferrer" className="text-sky-300 underline">
               Abrir en Google Maps
             </a>
-            {candidate && <span className="text-muted-foreground">Se guarda al tocar Guardar.</span>}
+            {candidate && <span className="text-muted-foreground">Se guarda junto con los cambios.</span>}
           </div>
         </div>
       )}
