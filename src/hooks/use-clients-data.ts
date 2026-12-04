@@ -8,6 +8,7 @@ import {
 import { textoHace, ventaVigente } from "@/lib/clientes-vista";
 import { claveTelefono, emailValido, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
+import { sucursalActiva, useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 
 /**
@@ -147,6 +148,7 @@ async function fetchStatusRows(
 ): Promise<Map<string, RpcClientRow>> {
   const { data, error } = await supabase.rpc("clippr_clients_list", {
     p_business_id: businessId,
+    p_branch_id: sucursalActiva(),
     p_search: opts.search?.trim().replace(/[%\\]/g, "") ?? "",
     p_sort: "nombre",
     p_status: null,
@@ -184,7 +186,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
     fetchAllRows<any>((from, to) =>
       supabase
         .from("payments")
-        .select("id,client_id,client_name,service_name,total,amount,created_at")
+        .select("id,client_id,client_name,service_name,total,amount,created_at,branch_id")
         .eq("business_id", businessId)
         .not("status", "in", "(anulado,reembolsado)")
         .order("created_at", { ascending: false })
@@ -203,7 +205,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
       .order("starts_at", { ascending: true }),
     fetchStatusRows(businessId, { limit: Math.max(rawClients.length, 1) }),
     // Grupo de cada cliente (la misma base de las tarjetas de Clientes). Si falla, el resto de la ficha sigue igual.
-    Promise.resolve(supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId })).then(
+    Promise.resolve(supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: sucursalActiva() })).then(
       ({ data }) => new Map(((data ?? []) as Array<{ client_id: string; grupo: string }>).map((g) => [g.client_id, g.grupo])),
       () => new Map<string, string>(),
     ),
@@ -211,6 +213,12 @@ async function loadClients(businessId: string): Promise<Client[]> {
 
   if (paymentsError)
     throw new Error("Error cargando historial de clientes: " + paymentsError.message);
+  // Con una sucursal elegida: solo sus clientes y sus cobros (la lista de grupos ya viene filtrada por la base).
+  const sucursal = sucursalActiva();
+  if (sucursal) {
+    for (let i = rawClients.length - 1; i >= 0; i--) if (!grupoRows.has(rawClients[i].id)) rawClients.splice(i, 1);
+    if (payments) for (let i = payments.length - 1; i >= 0; i--) if (payments[i].branch_id !== sucursal) payments.splice(i, 1);
+  }
   if (appointmentsError)
     throw new Error("Error cargando próximos turnos de clientes: " + appointmentsError.message);
 
@@ -339,8 +347,9 @@ async function loadClients(businessId: string): Promise<Client[]> {
 // staleTime: por defecto 0 (Clientes siempre pide datos frescos). El Asesor IA lo usa en varios lugares a la vez y
 // trae TODO el historial de cobros, así que pasa un staleTime corto para no repetir la carga completa en cada montaje.
 export function useClientsData(businessId: string | null, opts?: { staleTime?: number }) {
+  const { activeBranchId } = useAuth();
   return useQuery({
-    queryKey: ["clients", businessId],
+    queryKey: ["clients", businessId, activeBranchId],
     queryFn: () => loadClients(businessId!),
     enabled: !!businessId,
     staleTime: opts?.staleTime ?? 0,
@@ -409,6 +418,7 @@ async function loadClientsPage(
 ): Promise<ClientsPage> {
   const { data, error } = await supabase.rpc("clippr_clients_list", {
     p_business_id: businessId,
+    p_branch_id: sucursalActiva(),
     p_search: opts.search.trim().replace(/[%\\]/g, ""),
     p_sort: opts.sort,
     p_status: opts.status ?? null,
@@ -426,8 +436,9 @@ export function useClientsPage(
   search: string,
   sort: ClientSort,
 ) {
+  const { activeBranchId } = useAuth();
   return useInfiniteQuery({
-    queryKey: ["clients-page", businessId, search, sort],
+    queryKey: ["clients-page", businessId, search, sort, activeBranchId],
     enabled: !!businessId,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => loadClientsPage(businessId!, { search, pageParam: pageParam as number, sort }),
@@ -454,6 +465,7 @@ export async function fetchClientsByStatus(
 ): Promise<ClientListRow[]> {
   const { data, error } = await supabase.rpc("clippr_clients_list", {
     p_business_id: businessId,
+    p_branch_id: sucursalActiva(),
     p_search: "",
     p_sort: "gasto",
     p_status: status,
@@ -468,6 +480,7 @@ export async function fetchClientsByStatus(
 export async function fetchAllClientRows(businessId: string, limit = 5000): Promise<ClientListRow[]> {
   const { data, error } = await supabase.rpc("clippr_clients_list", {
     p_business_id: businessId,
+    p_branch_id: sucursalActiva(),
     p_search: "",
     p_sort: "gasto",
     p_status: null,
@@ -488,6 +501,7 @@ export type SegmentSummary = { counts: Record<ClientStatus, number> };
 async function loadSegmentSummary(businessId: string): Promise<SegmentSummary> {
   const { data, error } = await supabase.rpc("clippr_clients_segment_counts", {
     p_business_id: businessId,
+    p_branch_id: sucursalActiva(),
   });
   if (error) throw new Error("Error cargando resumen de clientes: " + error.message);
   const counts: Record<ClientStatus, number> = { vip: 0, nuevo: 0, activo: 0, inactivo: 0, perdido: 0 };
@@ -498,8 +512,9 @@ async function loadSegmentSummary(businessId: string): Promise<SegmentSummary> {
 }
 
 export function useClientSegmentSummary(businessId: string | null) {
+  const { activeBranchId } = useAuth();
   return useQuery({
-    queryKey: ["clients-summary", businessId],
+    queryKey: ["clients-summary", businessId, activeBranchId],
     queryFn: () => loadSegmentSummary(businessId!),
     enabled: !!businessId,
     staleTime: 30_000,
@@ -722,8 +737,9 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
 }
 
 export function useClientDetail(businessId: string | null, clientId: string | null) {
+  const { activeBranchId } = useAuth();
   return useQuery({
-    queryKey: ["client-detail", businessId, clientId],
+    queryKey: ["client-detail", businessId, clientId, activeBranchId],
     queryFn: () => loadClientDetail(businessId!, clientId!),
     enabled: !!businessId && !!clientId,
     staleTime: 15_000,

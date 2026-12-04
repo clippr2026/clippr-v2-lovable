@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 // Clasificación de clientes por frecuencia de visita. Las reglas viven en la base de datos (clippr_clientes_grupos_v1);
@@ -67,12 +68,13 @@ export const grupoInfo = (g: ClientGrupo | null | undefined) => GRUPOS_CLIENTE.f
 type GrupoRow = { client_id: string; grupo: ClientGrupo; cada_dias: number | string | null; ultima_visita: string | null; dias_visitas: number; gasto: number | string | null };
 
 export function useClientGroups(businessId: string | null) {
+  const { activeBranchId } = useAuth();
   return useQuery({
-    queryKey: ["clients-grupos", businessId],
+    queryKey: ["clients-grupos", businessId, activeBranchId],
     enabled: !!businessId,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId });
+      const { data, error } = await supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: activeBranchId });
       if (error) throw new Error("Error cargando grupos de clientes: " + error.message);
       const rows = (data ?? []) as GrupoRow[];
       // Fichas genéricas ("Sin agendar"): no se muestran en Clientes. Si la columna todavía no existe, no hay ninguna.
