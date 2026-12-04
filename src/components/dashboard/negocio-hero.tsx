@@ -2,6 +2,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, Megaphone, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { EVENTO_IDENTIDAD, guardarConfig, identidadSucursal, leerConfig, sucursalSecundaria } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { PublicHero, AnnouncementBubble } from "@/components/public-hero";
 import { normalizePublicDecor, type PublicDecorKey } from "@/components/public-decor";
@@ -48,8 +49,10 @@ function yearsSince(raw: string | null | undefined): string {
 // nombre, estrellas, años, dibujos y colores del negocio). Además es el único lugar donde se
 // escribe el anuncio público: aparece en la página pública arriba del logo y dura 24 horas.
 export function NegocioHero({ businessId, children }: { businessId: string | null; children?: React.ReactNode }) {
-  const { profile } = useAuth();
+  const { profile, activeBranchId, branches } = useAuth();
   const canEdit = profile?.role !== "profesional";
+  // Sucursal secundaria: su identidad comercial y su propio diseño y anuncio.
+  const secundaria = sucursalSecundaria(branches, activeBranchId);
   const [data, setData] = React.useState<HeroData | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
   const [editing, setEditing] = React.useState(false);
@@ -60,7 +63,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
     if (!businessId) return;
     const [bizRes, settingsRes] = await Promise.all([
       supabase.from("businesses").select("name,logo_url,avatar_url,cover_url,business_start_date").eq("id", businessId).maybeSingle(),
-      supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+      leerConfig(businessId, secundaria).then((c) => ({ data: { schedule: c.schedule } })),
     ]);
     if (!bizRes.data) return;
     const biz = bizRes.data as {
@@ -75,10 +78,11 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
       schedule && typeof schedule === "object" && typeof schedule._branding === "object" && schedule._branding ? schedule._branding : {};
     const colors = (branding.colors && typeof branding.colors === "object" ? branding.colors : {}) as Record<string, string>;
     const primary = colors.primary || colors.secondary || "#7c3aed";
+    const identidad = identidadSucursal(biz, secundaria ? branding : null, !!secundaria);
     setData({
-      name: biz.name ?? "Mi negocio",
-      avatarUrl: biz.avatar_url || biz.logo_url || null,
-      coverUrl: biz.cover_url || null,
+      name: identidad.nombre,
+      avatarUrl: identidad.logo,
+      coverUrl: identidad.portada,
       avatarPosition: typeof branding.avatar_position === "string" ? branding.avatar_position : "50% 50%",
       coverPosition: typeof branding.cover_position === "string" ? branding.cover_position : "50% 50%",
       primary,
@@ -89,13 +93,15 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
       neon: normalizePublicNeon(branding.neon),
       bg: normalizePublicBg(branding.bg_style),
       fontKey: typeof branding.font === "string" ? branding.font : null,
-      years: yearsSince(biz.business_start_date),
+      years: yearsSince(secundaria ? (typeof branding.business_start_date === "string" ? branding.business_start_date : null) : biz.business_start_date),
       branding,
     });
-  }, [businessId]);
+  }, [businessId, secundaria]);
 
   React.useEffect(() => {
     void load();
+    window.addEventListener(EVENTO_IDENTIDAD, load);
+    return () => window.removeEventListener(EVENTO_IDENTIDAD, load);
   }, [load]);
 
   // Reloj para el tiempo restante y para que el anuncio desaparezca solo a las 24 hs.
@@ -111,13 +117,12 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
     if (!businessId) return false;
     setSaving(true);
     // Se relee antes de guardar para no pisar lo que se haya cambiado en Configuración.
-    const { data: row } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
-    const schedule = ((row?.schedule ?? {}) as Record<string, any>) || {};
+    // El anuncio es de la sucursal elegida (en la principal, el del negocio); se guarda donde se leyó.
+    const { schedule: leida } = await leerConfig(businessId, secundaria);
+    const schedule = (leida ?? {}) as Record<string, any>;
     const branding = (schedule._branding && typeof schedule._branding === "object" ? schedule._branding : {}) as Record<string, unknown>;
     const next = { ...schedule, _branding: { ...branding, ...patch } };
-    const { error } = await supabase
-      .from("business_settings")
-      .upsert({ business_id: businessId, schedule: next }, { onConflict: "business_id" });
+    const { error } = await guardarConfig(businessId, secundaria, next);
     setSaving(false);
     if (error) {
       toast.error("No se pudo guardar el anuncio");

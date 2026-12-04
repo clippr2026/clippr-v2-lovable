@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
-import { fusionarConfigSucursal } from "@/lib/config-sucursal";
+import { fusionarConfigSucursal, identidadSucursal } from "@/lib/config-sucursal";
 import { guardarTokenDeInicio, tokenGuardado } from "@/lib/push";
 import { PushAvisosButton } from "@/components/push-avisos-button";
 import { publicButtonStyle } from "@/lib/public-button";
@@ -1140,11 +1140,11 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         const mergedBusiness = secundaria
           ? {
               ...(businessData as Business),
-              // Solo lo de la sucursal: lo que no configuró queda vacío.
-              name: texto("name") || secundaria.name,
-              avatar_url: texto("avatar_url"),
+              // Identidad comercial: nombre y logo del principal o propios (según sus switches); portada propia.
+              name: identidadSucursal(businessData as Business, fichaSucursal, true).nombre,
+              avatar_url: identidadSucursal(businessData as Business, fichaSucursal, true).logo,
               cover_url: texto("cover_url"),
-              logo_url: texto("logo_url"),
+              logo_url: null,
               address: texto("address") || secundaria.address,
               phone: texto("phone"),
               email: texto("email"),

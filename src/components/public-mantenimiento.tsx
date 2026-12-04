@@ -1,5 +1,6 @@
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { identidadSucursal } from "@/lib/config-sucursal";
 
 // Página pública en mantenimiento: el dueño lo activa desde el botón WWW (business_settings.schedule._publicSiteStatus).
 // Mientras está activo, /negocio y /reservar muestran esta pantalla en lugar de la página y no se puede reservar.
@@ -35,7 +36,8 @@ export function usePublicMantenimiento(slug: string, sucursal: string | null = n
               .maybeSingle();
             const sch = ((st as { schedule?: Record<string, any> } | null)?.schedule ?? {}) as Record<string, any>;
             mantenimiento = sch._publicSiteStatus?.maintenance === true;
-            propia = { nombre: (sch._branding?.name as string) || (br.name as string) || "", logo: (sch._branding?.avatar_url as string) || (sch._branding?.logo_url as string) || null };
+            const id = identidadSucursal(negocio, (sch._branding ?? null) as Record<string, unknown> | null, true);
+            propia = { nombre: id.nombre, logo: id.logo };
           }
         }
         if (propia) {

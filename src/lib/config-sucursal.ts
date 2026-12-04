@@ -120,3 +120,29 @@ export function fusionarConfigSucursal(negocio: unknown, sucursal: unknown): Rec
   if (vn.employees || vs.employees) out._publicVisibility = { ...vs, employees: { ...(vn.employees ?? {}), ...(vs.employees ?? {}) } };
   return out;
 }
+
+// ── Identidad comercial de cada sucursal ──────────────────────────────────────────────────────────────
+// Una sucursal secundaria usa por defecto el nombre comercial y el logo del negocio principal; con los
+// switches apagados usa los suyos (_branding.name / _branding.avatar_url). La portada es siempre propia.
+export type Identidad = { nombre: string; logo: string | null; portada: string | null; usaNombre: boolean; usaLogo: boolean };
+type FichaPrincipal = { name?: string | null; avatar_url?: string | null; logo_url?: string | null; cover_url?: string | null };
+
+export function identidadSucursal(principal: FichaPrincipal | null, brandingSucursal: Record<string, unknown> | null, esSecundaria: boolean): Identidad {
+  const nombreP = (principal?.name ?? "").trim() || "Mi negocio";
+  const logoP = principal?.avatar_url || principal?.logo_url || null;
+  if (!esSecundaria) return { nombre: nombreP, logo: logoP, portada: principal?.cover_url || null, usaNombre: true, usaLogo: true };
+  const b = brandingSucursal ?? {};
+  const txt = (k: string) => (typeof b[k] === "string" && (b[k] as string).trim()) || null;
+  const usaNombre = b.usa_nombre_principal !== false;
+  const usaLogo = b.usa_logo_principal !== false;
+  return {
+    nombre: usaNombre ? nombreP : txt("name") || nombreP,
+    logo: usaLogo ? logoP : txt("avatar_url") || txt("logo_url"),
+    portada: txt("cover_url"),
+    usaNombre,
+    usaLogo,
+  };
+}
+
+export const EVENTO_IDENTIDAD = "clippr:identidad-actualizada";
+export const avisarIdentidad = () => window.dispatchEvent(new Event(EVENTO_IDENTIDAD));

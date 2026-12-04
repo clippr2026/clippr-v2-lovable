@@ -3,7 +3,7 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { esAndroid } from "@/lib/es-android";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
-import { fusionarConfigSucursal } from "@/lib/config-sucursal";
+import { fusionarConfigSucursal, identidadSucursal } from "@/lib/config-sucursal";
 import { hiddenPublicBranchIds } from "@/lib/public-branches";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { EntrySplash, normalizeEntryEffect, type EntryEffectKey } from "@/components/entry-effects";
@@ -1171,10 +1171,10 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             const rama = allBranches.find((b) => b.id === effectiveBranchId);
             setBusiness({
               ...(businessData as Business),
-              name: t("name") || rama?.name || (businessData as Business).name,
-              avatar_url: t("avatar_url"),
+              name: identidadSucursal(businessData as never, fb, true).nombre,
+              avatar_url: identidadSucursal(businessData as never, fb, true).logo,
               cover_url: t("cover_url"),
-              logo_url: t("logo_url"),
+              logo_url: null,
               address: t("address") || rama?.address || null,
               phone: t("phone"),
               email: t("email"),

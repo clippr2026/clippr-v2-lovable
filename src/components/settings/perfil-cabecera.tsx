@@ -8,6 +8,7 @@ import { nombreAcceso } from "@/lib/puestos";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 import { guardarMantenimiento } from "@/lib/estado-pagina-publica";
 import { leerConfigActual } from "@/lib/config-sucursal";
+import { useIdentidadComercial } from "@/hooks/use-identidad";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
 // estado de acceso, rol, negocio y accesos a la página pública de reservas. Solo datos reales de la cuenta.
@@ -84,6 +85,8 @@ export function useEstadoPaginaPublica(businessId: string | null): boolean | nul
 export function PerfilCabecera() {
   const { user, profile, businessId, jobTitle, permissions } = useAuth();
   const mantenimiento = useEstadoPaginaPublica(businessId);
+  // Nombre comercial de la sucursal elegida (el del principal o el propio).
+  const identidad = useIdentidadComercial();
   const [guardandoEstado, setGuardandoEstado] = React.useState(false);
   const userId = user?.id ?? null;
   const employeeId = profile?.employee_id ?? null;
@@ -248,7 +251,7 @@ export function PerfilCabecera() {
             <IconoRol className="h-3.5 w-3.5" />
             {rol}
           </div>
-          {negocio?.nombre ? <div className="perfil-cabecera-suave truncate text-[13px]">{negocio.nombre}</div> : null}
+          {identidad?.nombre || negocio?.nombre ? <div className="perfil-cabecera-suave truncate text-[13px]">{identidad?.nombre || negocio?.nombre}</div> : null}
         </div>
       </div>
     </div>
