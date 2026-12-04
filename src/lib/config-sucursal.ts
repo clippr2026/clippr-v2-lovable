@@ -8,6 +8,12 @@ import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 
 type Fila = Record<string, unknown>;
 
+// Cada lectura marca de dónde salió (negocio o sucursal) y el guardado escribe SIEMPRE en ese mismo lugar:
+// si se cambia de sucursal mientras una pantalla guarda, nunca se escribe la configuración de una sucursal
+// encima de la de otra. La marca nunca llega a la base.
+const ORIGEN = "__origen_config";
+const marca = (sucursal: string | null) => sucursal ?? "negocio";
+
 /** La sucursal secundaria elegida (null = la principal o el negocio sin sucursales). */
 export function sucursalSecundaria(
   branches: Array<{ id: string; is_principal: boolean }>,
@@ -22,10 +28,17 @@ export async function leerConfig(businessId: string, sucursal: string | null): P
   const r = sucursal
     ? await (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId).eq("branch_id", sucursal).maybeSingle()
     : await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
-  return { schedule: ((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila, error: r.error ? { message: r.error.message } : null };
+  const schedule = { ...(((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila), [ORIGEN]: marca(sucursal) };
+  return { schedule, error: r.error ? { message: r.error.message } : null };
 }
 
-export async function guardarConfig(businessId: string, sucursal: string | null, schedule: Fila): Promise<{ error: { message: string } | null }> {
+export async function guardarConfig(businessId: string, sucursalPedida: string | null, scheduleMarcado: Fila): Promise<{ error: { message: string } | null }> {
+  const { [ORIGEN]: origen, ...schedule } = scheduleMarcado;
+  // Se guarda donde se leyó. Si alguien pide guardar en otro lugar, no se escribe nada.
+  if (typeof origen === "string" && origen !== marca(sucursalPedida)) {
+    return { error: { message: "Cambiaste de sucursal mientras se guardaba. Volvé a intentarlo." } };
+  }
+  const sucursal = sucursalPedida;
   const r = sucursal
     ? await (supabase.from("branch_settings" as any) as any).upsert({ business_id: businessId, branch_id: sucursal, schedule }, { onConflict: "business_id,branch_id" })
     : await supabase.from("business_settings").upsert({ business_id: businessId, schedule } as never, { onConflict: "business_id" });
@@ -83,7 +96,12 @@ export async function leerConfigActual(businessId: string): Promise<{ data: { sc
   const r = await leerConfig(businessId, sucursalSecundariaActiva());
   return { data: { schedule: r.schedule }, error: r.error };
 }
-export const guardarConfigActual = (businessId: string, schedule: Fila) => guardarConfig(businessId, sucursalSecundariaActiva(), schedule);
+/** Guarda en el mismo lugar del que se leyó (la marca de la lectura manda sobre la sucursal elegida ahora). */
+export const guardarConfigActual = (businessId: string, schedule: Fila) => {
+  const origen = schedule[ORIGEN];
+  const destino = typeof origen === "string" ? (origen === "negocio" ? null : origen) : sucursalSecundariaActiva();
+  return guardarConfig(businessId, destino, schedule);
+};
 
 /**
  * Configuración pública de una sucursal secundaria: la suya propia, más lo que Equipo guarda por profesional en la

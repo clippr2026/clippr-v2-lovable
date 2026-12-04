@@ -278,7 +278,7 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, activeBranchId } = useAuth();
   const navigate = useNavigate();
   // Mi suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
@@ -565,7 +565,9 @@ function SettingsPage() {
                   <div id="ajuste-accion" className="ml-auto flex" />
                 </div>
 
-                <React.Fragment key={sectionEpoch}>
+                {/* Al cambiar de sucursal la sección se vuelve a montar desde cero: nunca queda en pantalla (ni se
+                    autoguarda) lo de una sucursal con la otra elegida. */}
+                <React.Fragment key={`${sectionEpoch}-${activeBranchId ?? ""}`}>
                 {active === "branding" && <BrandingSection />}
                 {active === "resenas" && <ResenasSection />}
                 {active === "fidelizacion" && <FidelizacionSection />}

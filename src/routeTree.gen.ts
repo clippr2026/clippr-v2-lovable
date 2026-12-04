@@ -15,7 +15,6 @@ import { Route as AdvisorRouteImport } from './routes/advisor'
 import { Route as AdvisorlRouteImport } from './routes/advisorl'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AppointmentsRouteImport } from './routes/appointments'
-import { Route as AuroStyloRouteImport } from './routes/auro-stylo'
 import { Route as BienvenidaRouteImport } from './routes/bienvenida'
 import { Route as BolsaDeTrabajoRouteImport } from './routes/bolsa-de-trabajo'
 import { Route as CashRegisterRouteImport } from './routes/cash-register'
@@ -87,11 +86,6 @@ const AgendaRoute = AgendaRouteImport.update({
 const AppointmentsRoute = AppointmentsRouteImport.update({
   id: '/appointments',
   path: '/appointments',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuroStyloRoute = AuroStyloRouteImport.update({
-  id: '/auro-stylo',
-  path: '/auro-stylo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BienvenidaRoute = BienvenidaRouteImport.update({
@@ -314,7 +308,6 @@ export interface FileRoutesByFullPath {
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
   '/appointments': typeof AppointmentsRoute
-  '/auro-stylo': typeof AuroStyloRoute
   '/bienvenida': typeof BienvenidaRoute
   '/bolsa-de-trabajo': typeof BolsaDeTrabajoRoute
   '/cash-register': typeof CashRegisterRoute
@@ -365,7 +358,6 @@ export interface FileRoutesByTo {
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
   '/appointments': typeof AppointmentsRoute
-  '/auro-stylo': typeof AuroStyloRoute
   '/bienvenida': typeof BienvenidaRoute
   '/bolsa-de-trabajo': typeof BolsaDeTrabajoRoute
   '/cash-register': typeof CashRegisterRoute
@@ -417,7 +409,6 @@ export interface FileRoutesById {
   '/advisorl': typeof AdvisorlRoute
   '/agenda': typeof AgendaRoute
   '/appointments': typeof AppointmentsRoute
-  '/auro-stylo': typeof AuroStyloRoute
   '/bienvenida': typeof BienvenidaRoute
   '/bolsa-de-trabajo': typeof BolsaDeTrabajoRoute
   '/cash-register': typeof CashRegisterRoute
@@ -470,7 +461,6 @@ export interface FileRouteTypes {
     | '/advisorl'
     | '/agenda'
     | '/appointments'
-    | '/auro-stylo'
     | '/bienvenida'
     | '/bolsa-de-trabajo'
     | '/cash-register'
@@ -521,7 +511,6 @@ export interface FileRouteTypes {
     | '/advisorl'
     | '/agenda'
     | '/appointments'
-    | '/auro-stylo'
     | '/bienvenida'
     | '/bolsa-de-trabajo'
     | '/cash-register'
@@ -572,7 +561,6 @@ export interface FileRouteTypes {
     | '/advisorl'
     | '/agenda'
     | '/appointments'
-    | '/auro-stylo'
     | '/bienvenida'
     | '/bolsa-de-trabajo'
     | '/cash-register'
@@ -624,7 +612,6 @@ export interface RootRouteChildren {
   AdvisorlRoute: typeof AdvisorlRoute
   AgendaRoute: typeof AgendaRoute
   AppointmentsRoute: typeof AppointmentsRoute
-  AuroStyloRoute: typeof AuroStyloRoute
   BienvenidaRoute: typeof BienvenidaRoute
   BolsaDeTrabajoRoute: typeof BolsaDeTrabajoRoute
   CashRegisterRoute: typeof CashRegisterRoute
@@ -711,13 +698,6 @@ declare module '@tanstack/react-router' {
       path: '/appointments'
       fullPath: '/appointments'
       preLoaderRoute: typeof AppointmentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auro-stylo': {
-      id: '/auro-stylo'
-      path: '/auro-stylo'
-      fullPath: '/auro-stylo'
-      preLoaderRoute: typeof AuroStyloRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bienvenida': {
@@ -1024,7 +1004,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdvisorlRoute: AdvisorlRoute,
   AgendaRoute: AgendaRoute,
   AppointmentsRoute: AppointmentsRoute,
-  AuroStyloRoute: AuroStyloRoute,
   BienvenidaRoute: BienvenidaRoute,
   BolsaDeTrabajoRoute: BolsaDeTrabajoRoute,
   CashRegisterRoute: CashRegisterRoute,

@@ -20,3 +20,11 @@ describe("configuración por sucursal", () => {
     expect(f._publicVisibility).toEqual({ employees: { e1: false } });
   });
 });
+
+describe("guardar donde se leyó", () => {
+  it("rechaza escribir en una sucursal lo leído de otra", async () => {
+    const { guardarConfig } = await import("./config-sucursal");
+    const r = await guardarConfig("negocio-1", null, { __origen_config: "sucursal-b", _x: 1 });
+    expect(r.error?.message).toMatch(/Cambiaste de sucursal/);
+  });
+});

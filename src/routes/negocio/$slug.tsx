@@ -46,6 +46,7 @@ import {
   Sparkles,
   Star,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -117,7 +118,7 @@ type DayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 type DaySchedule = { enabled: boolean; start: string; end: string };
 type ScheduleMap = Record<DayKey, DaySchedule>;
 
-type PublicBranch = { id: string; name: string; address: string | null; slug?: string | null; is_principal?: boolean | null };
+type PublicBranch = { id: string; name: string; address: string | null; slug?: string | null; is_principal?: boolean | null; enMantenimiento?: boolean };
 
 const PUBLIC_BRANCH_STORAGE_PREFIX = "clippr_public_branch_";
 
@@ -998,7 +999,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         }
         // Sucursal secundaria: su página es propia y separada (ficha, diseño, catálogo y estado propios).
         const secundaria = allBranches.find((b) => b.id === effectiveBranchId && !b.is_principal) ?? null;
-        // El selector no ofrece sucursales en mantenimiento (salvo la que se está mirando): nada de callejones sin salida.
+        // El selector marca las sucursales que están en mantenimiento.
         const otrasSecundarias = branchList.filter((b) => !b.is_principal && b.id !== effectiveBranchId).map((b) => b.id);
         let enMantenimiento = new Set<string>();
         if (otrasSecundarias.length > 0) {
@@ -1013,7 +1014,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
               .map((e) => e.branch_id),
           );
         }
-        const sucursalesVisibles = branchList.filter((b) => !enMantenimiento.has(b.id));
+        const sucursalesVisibles = branchList.map((b) => ({ ...b, enMantenimiento: enMantenimiento.has(b.id) }));
 
         // El tema real (_branding.theme) se resuelve primero que cualquier otro dato.
         // Así el loader conoce el fondo correcto antes de que termine de cargar el resto
@@ -1459,35 +1460,23 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         .public-landing[data-theme="light"] [class*="bg-white/"] { background-color: rgba(255,255,255,0.72) !important; }
       `}</style>
       {branches.length > 1 && business.slug ? (
-        // Arriba de la portada: cada sucursal es su propia página, con su enlace (myclippr.com/<negocio>/<sucursal>).
-        <nav aria-label="Sucursales" className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 pt-4">
-          <MapPin className={cn("h-4 w-4", isLight ? "text-zinc-500" : "text-white/55")} />
-          {branches.map((b) => {
-            const activa = b.id === selectedBranchId;
-            const href = b.is_principal || !b.slug ? `/${business.slug}` : `/${business.slug}/${b.slug}`;
-            return (
-              <a
-                key={b.id}
-                href={href}
-                aria-current={activa ? "page" : undefined}
-                onClick={() => {
-                  try {
-                    window.localStorage.setItem(`${PUBLIC_BRANCH_STORAGE_PREFIX}${slug}`, b.id);
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
-                  activa ? "text-white" : isLight ? "bg-black/5 text-zinc-600 hover:bg-black/10" : "bg-white/[0.07] text-white/70 hover:bg-white/10",
-                )}
-                style={activa ? { background: cAccent } : undefined}
-              >
-                {b.name.replace(/^\s*sucursal\s+/i, "")}
-              </a>
-            );
-          })}
-        </nav>
+        // Arriba de la portada: desplegable de sucursales; cada una es su propia página (myclippr.com/<negocio>/<sucursal>).
+        <div className="relative z-30 mx-auto flex max-w-6xl justify-center px-4 pt-4">
+          <SelectorSucursales
+            sucursales={branches}
+            actual={selectedBranchId}
+            negocioSlug={business.slug}
+            light={isLight}
+            acento={cAccent}
+            onElegir={(id) => {
+              try {
+                window.localStorage.setItem(`${PUBLIC_BRANCH_STORAGE_PREFIX}${slug}`, id);
+              } catch {
+                /* ignore */
+              }
+            }}
+          />
+        </div>
       ) : null}
       <PublicHero
         name={business.name}
@@ -2034,3 +2023,77 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
 
 
 /* clippr public glow tuning */
+
+/** Desplegable de sucursales arriba de la portada. Elegir una abre su página (cambia el enlace). */
+function SelectorSucursales({
+  sucursales,
+  actual,
+  negocioSlug,
+  light,
+  acento,
+  onElegir,
+}: {
+  sucursales: PublicBranch[];
+  actual: string | null;
+  negocioSlug: string;
+  light: boolean;
+  acento: string;
+  onElegir: (id: string) => void;
+}) {
+  const [abierto, setAbierto] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false);
+    };
+    document.addEventListener("mousedown", fuera);
+    return () => document.removeEventListener("mousedown", fuera);
+  }, [abierto]);
+  const nombre = (b: PublicBranch) => b.name.replace(/^\s*sucursal\s+/i, "");
+  const elegida = sucursales.find((b) => b.id === actual) ?? sucursales[0];
+  const enlace = (b: PublicBranch) => (b.is_principal || !b.slug ? `/${negocioSlug}` : `/${negocioSlug}/${b.slug}`);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+        className={cn(
+          "flex h-10 min-w-[200px] items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold shadow-sm backdrop-blur",
+          light ? "border-black/10 bg-white/80 text-zinc-800" : "border-white/15 bg-black/40 text-white",
+        )}
+      >
+        <MapPin className="h-4 w-4 shrink-0" style={{ color: acento }} />
+        <span className="flex-1 truncate text-left">{elegida ? nombre(elegida) : "Sucursal"}</span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition", abierto && "rotate-180")} />
+      </button>
+      {abierto ? (
+        <ul
+          role="listbox"
+          className={cn(
+            "absolute left-1/2 top-12 w-[min(280px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border p-1 shadow-xl",
+            light ? "border-black/10 bg-white text-zinc-800" : "border-white/15 bg-[#121019] text-white",
+          )}
+        >
+          {sucursales.map((b) => (
+            <li key={b.id} role="option" aria-selected={b.id === elegida?.id}>
+              <a
+                href={enlace(b)}
+                onClick={() => onElegir(b.id)}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold",
+                  b.id === elegida?.id ? (light ? "bg-black/5" : "bg-white/10") : light ? "hover:bg-black/5" : "hover:bg-white/5",
+                )}
+              >
+                <span className="flex-1 truncate">{nombre(b)}</span>
+                {b.enMantenimiento ? <span className="shrink-0 text-xs font-medium opacity-60">En mantenimiento</span> : null}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
