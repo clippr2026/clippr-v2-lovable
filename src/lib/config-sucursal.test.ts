@@ -33,13 +33,13 @@ describe("identidad comercial", async () => {
   const { identidadSucursal } = await import("./config-sucursal");
   const principal = { name: "Auro Stylo", avatar_url: "logo.png", cover_url: "portada.png" };
   it("la principal usa la del negocio", () => {
-    expect(identidadSucursal(principal, null, false)).toMatchObject({ nombre: "Auro Stylo", logo: "logo.png", portada: "portada.png" });
+    expect(identidadSucursal(principal, null, false)).toEqual({ nombre: "Auro Stylo", logo: "logo.png", portada: "portada.png" });
   });
-  it("una sucursal nueva usa nombre y logo del principal, con portada propia (vacía)", () => {
-    expect(identidadSucursal(principal, {}, true)).toMatchObject({ nombre: "Auro Stylo", logo: "logo.png", portada: null, usaNombre: true, usaLogo: true });
+  it("sin datos propios, una sucursal muestra nombre y logo del principal y portada vacía", () => {
+    expect(identidadSucursal(principal, {}, true)).toEqual({ nombre: "Auro Stylo", logo: "logo.png", portada: null });
   });
-  it("con los switches apagados usa los suyos", () => {
-    const b = { usa_nombre_principal: false, usa_logo_principal: false, name: "Barbería Norte", avatar_url: "norte.png", cover_url: "c.png" };
-    expect(identidadSucursal(principal, b, true)).toMatchObject({ nombre: "Barbería Norte", logo: "norte.png", portada: "c.png" });
+  it("con los suyos, usa los propios", () => {
+    const b = { name: "Barbería Norte", avatar_url: "norte.png", cover_url: "c.png" };
+    expect(identidadSucursal(principal, b, true)).toEqual({ nombre: "Barbería Norte", logo: "norte.png", portada: "c.png" });
   });
 });

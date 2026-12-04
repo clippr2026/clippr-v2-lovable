@@ -131,18 +131,28 @@ export function SucursalesSection() {
     const trimmed = name.trim();
     if (!trimmed || !businessId) return;
     setCreating(true);
-    const { error } = await supabase
+    const { data: nueva, error } = await supabase
       .from("branches" as any)
       .insert({
         business_id: businessId,
         name: trimmed,
         address: address.trim() || null,
-      } as any);
-    setCreating(false);
-    if (error) {
+      } as any)
+      .select("id")
+      .single();
+    if (error || !nueva) {
+      setCreating(false);
       toast.error("No se pudo crear la sucursal");
       return;
     }
+    // Arranca con una copia del nombre comercial y el logo del negocio principal (después se editan aparte).
+    if (principal) {
+      await cambiarConfig(businessId, (nueva as unknown as { id: string }).id, (sch) => ({
+        ...sch,
+        _branding: { ...((sch._branding ?? {}) as Record<string, unknown>), name: principal.name, avatar_url: principal.logo ?? "" },
+      }));
+    }
+    setCreating(false);
     setName("");
     setAddress("");
     setAddOpen(false);
@@ -160,11 +170,10 @@ export function SucursalesSection() {
       void leerConfig(businessId, b.id).then(({ schedule }) => {
         const br = (schedule._branding ?? {}) as Record<string, unknown>;
         const t = (k: string) => (typeof br[k] === "string" ? (br[k] as string) : "");
+        // Sin datos propios todavía: se completa con el nombre comercial y el logo del principal.
         setIdentidad({
-          usaNombre: br.usa_nombre_principal !== false,
-          nombre: t("name"),
-          usaLogo: br.usa_logo_principal !== false,
-          logo: t("avatar_url") || t("logo_url") || null,
+          nombre: t("name") || principal?.name || "",
+          logo: t("avatar_url") || t("logo_url") || principal?.logo || null,
           portada: t("cover_url") || null,
         });
       });
@@ -193,17 +202,15 @@ export function SucursalesSection() {
     }
     // Identidad comercial: solo en la configuración propia de esta sucursal (no toca las demás).
     if (identidad && businessId) {
-      if (!identidad.usaNombre && !identidad.nombre.trim()) {
+      if (!identidad.nombre.trim()) {
         setSavingEdit(false);
-        toast.error("Escribí el nombre comercial o usá el del negocio principal");
+        toast.error("Escribí el nombre comercial");
         return;
       }
       const r = await cambiarConfig(businessId, id, (sch) => ({
         ...sch,
         _branding: {
           ...((sch._branding ?? {}) as Record<string, unknown>),
-          usa_nombre_principal: identidad.usaNombre,
-          usa_logo_principal: identidad.usaLogo,
           name: identidad.nombre.trim(),
           avatar_url: identidad.logo ?? "",
           cover_url: identidad.portada ?? "",
@@ -308,14 +315,17 @@ export function SucursalesSection() {
       <div key={b.id} className="rounded-xl bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/5">
         {editingId === b.id ? (
           <div className="space-y-3">
-            <input
-              className={inputCls}
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              placeholder="Nombre de la sucursal"
-              aria-label="Nombre de la sucursal"
-              autoFocus
-            />
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-muted-foreground">Nombre de la sucursal</div>
+              <input
+                className={inputCls}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Ej.: Sucursal Recoleta"
+                aria-label="Nombre de la sucursal"
+                autoFocus
+              />
+            </div>
             <input
               className={inputCls}
               value={editAddress}
@@ -577,7 +587,7 @@ export function SucursalesSection() {
   );
 }
 
-type BorradorIdentidad = { usaNombre: boolean; nombre: string; usaLogo: boolean; logo: string | null; portada: string | null };
+type BorradorIdentidad = { nombre: string; logo: string | null; portada: string | null };
 
 /**
  * Editar sucursal → Identidad comercial: nombre comercial y logo (del negocio principal o propios) y portada
@@ -614,53 +624,40 @@ function IdentidadComercial({
       setSubiendo(null);
     }
   }
-  const logoVisible = valor.usaLogo ? principal?.logo ?? null : valor.logo;
   const boton = "inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/10";
+  const rotulo = "text-xs font-semibold text-muted-foreground";
   return (
     <div className="space-y-3 border-t border-white/[0.07] pt-3">
       <div className="text-sm font-semibold">Identidad comercial</div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm">Usar nombre del negocio principal</div>
-            <div className="text-xs text-muted-foreground">{principal?.name ?? ""}</div>
-          </div>
-          <Toggle on={valor.usaNombre} onChange={(v) => onChange({ ...valor, usaNombre: v })} />
-        </div>
-        {!valor.usaNombre && (
-          <input
-            className={inputCls}
-            value={valor.nombre}
-            onChange={(e) => onChange({ ...valor, nombre: e.target.value })}
-            placeholder="Nombre comercial"
-            aria-label="Nombre comercial"
-            maxLength={60}
-          />
-        )}
+      <div className="space-y-1.5">
+        <div className={rotulo}>Nombre comercial</div>
+        <input
+          className={inputCls}
+          value={valor.nombre}
+          onChange={(e) => onChange({ ...valor, nombre: e.target.value })}
+          placeholder="Ej.: Auro Stylo"
+          aria-label="Nombre comercial"
+          maxLength={60}
+        />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="text-sm">Usar logo del negocio principal</div>
-          <Toggle on={valor.usaLogo} onChange={(v) => onChange({ ...valor, usaLogo: v })} />
-        </div>
+      <div className="space-y-1.5">
+        <div className={rotulo}>Logo</div>
         <div className="flex items-center gap-3">
           <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/5 ring-1 ring-white/10">
-            {logoVisible ? <img src={logoVisible} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Logo</span>}
+            {valor.logo ? <img src={valor.logo} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Logo</span>}
           </div>
-          {!valor.usaLogo && (
-            <label className={cn(boton, "cursor-pointer")}>
-              {subiendo === "logo" ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              {valor.logo ? "Cambiar logo" : "Subir logo"}
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => void subir(e.target.files?.[0] ?? null, "logo")} />
-            </label>
-          )}
+          <label className={cn(boton, "cursor-pointer")}>
+            {subiendo === "logo" ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            Cambiar logo
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => void subir(e.target.files?.[0] ?? null, "logo")} />
+          </label>
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="text-sm">Foto de portada</div>
+      <div className="space-y-1.5">
+        <div className={rotulo}>Foto de portada</div>
         <div className="flex items-center gap-3">
           <div className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
             {valor.portada ? <img src={valor.portada} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Sin portada</span>}
