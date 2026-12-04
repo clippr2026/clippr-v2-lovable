@@ -49,6 +49,8 @@ export function useFichajeConfigurado(businessId: string | null, branchId: strin
   React.useEffect(() => {
     if (!businessId) return;
     let vigente = true;
+    // Al cambiar de sucursal se vuelve a averiguar desde cero (no se arrastra el resultado de la anterior).
+    setConfigurado(null);
     const hay = async (tabla: string) => {
       let q = supabase.from(tabla as any).select("business_id").eq("business_id", businessId);
       if (branchId) q = q.eq("branch_id", branchId);

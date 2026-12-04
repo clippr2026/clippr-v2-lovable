@@ -75,6 +75,9 @@ export function FichajeHoyCard({
   }, [puedeVer, navigate]);
 
   // Sin configurar: invita a configurarlo (se puede ocultar). Configurado: la tarjeta de siempre.
+  // Mientras se averigua, en una sucursal secundaria (o con la tarjeta oculta) no se muestra nada: así no aparece
+  // un instante «Fichaje de hoy» para después desaparecer.
+  if (configurado === null && (esSecundaria || oculta)) return null;
   if (configurado === false) {
     if (oculta || !businessId || esSecundaria) return null;
     return (
