@@ -7,7 +7,7 @@ import { SERVICE_COMMISSION_KEY } from "@/lib/service-pricing";
 import { ServiceProfessionalsTab, ServiceScheduleTab, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
+import { guardarConfigActual, leerConfigActual, sucursalSecundaria } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
@@ -1361,7 +1361,10 @@ function PriceEditorModal({
 
 function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const isService = kind === "servicios";
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, branches } = useAuth();
+  // Una sucursal secundaria arranca sin categorías de catálogo (no hereda Productos / Bebidas / Indumentaria).
+  const esSecundaria = !!sucursalSecundaria(branches, activeBranchId);
+  const catalogoBase = React.useMemo(() => (esSecundaria ? [] : defaultCatalogCategories), [esSecundaria]);
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [serviceReservableMap, setServiceReservableMap] = useState<
     Record<string, boolean>
@@ -1552,7 +1555,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           nextServiceCats = cats.service as string[];
       }
 
-      let nextCatalogCats = customCatalogCategories;
+      // Lo guardado en esta sucursal; si no hay nada, lo de base (nunca lo de la sucursal anterior).
+      let nextCatalogCats = catalogoBase;
       if (!isService && Array.isArray(cats.catalog))
         nextCatalogCats = cats.catalog as string[];
 
@@ -1649,7 +1653,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     return () => {
       cancelled = true;
     };
-  }, [businessId, isService, activeBranchId]);
+  }, [businessId, isService, activeBranchId, esSecundaria]);
 
   // Save categories to Supabase (called by global save)
   const persistCategories = useCallback(async () => {
@@ -1717,7 +1721,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           ? clean
           : type === "service"
             ? []
-            : defaultCatalogCategories;
+            : catalogoBase;
 
       if (type === "service") {
         setCustomServiceCategories(normalized);
@@ -1728,7 +1732,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       // Persistencia silenciosa e inmediata del orden de pestañas.
       void persistCategoryList(normalized, type);
     },
-    [persistCategoryList],
+    [persistCategoryList, catalogoBase],
   );
 
   // Refresh silencioso de items (realtime, eventos de guardado, etc.).
