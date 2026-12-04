@@ -248,7 +248,8 @@ function AdvisorRoute() {
             </div>
           )}
         </div>
-        <BarraSucursal className="mt-3" />
+        {/* Adentro del Asesor (no en la pantalla de inicio). */}
+        {introDone && <BarraSucursal className="mt-3" />}
 
         <AdvisorContent
           advisorTab={advisorTab}
