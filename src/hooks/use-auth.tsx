@@ -426,8 +426,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // ninguna está marcada principal todavía, la primera de la lista — así
   // un negocio con al menos una sucursal nunca queda con activeBranchId
   // en null.
+  // Al volver a la app o renovarse la sesión se vuelven a leer en silencio: «cargando» solo la primera vez,
+  // para que las pantallas que dependen de las sucursales (Configuración → Sucursales) no se recarguen solas.
+  const sucursalesCargadasRef = React.useRef(false);
   const loadBranches = React.useCallback(async (bizId: string | null) => {
-    setBranchesLoading(true);
+    if (!sucursalesCargadasRef.current) setBranchesLoading(true);
     if (!bizId) {
       setBranches([]);
       setActiveBranchIdState(null);
@@ -454,6 +457,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const stillValid = saved && rows.some((b) => b.id === saved);
     const principal = rows.find((b) => b.is_principal);
     setActiveBranchIdState(stillValid ? saved : (principal?.id ?? rows[0]?.id ?? null));
+    sucursalesCargadasRef.current = true;
     setBranchesLoading(false);
   }, []);
 
@@ -542,6 +546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRolePermissions(null);
       setTeamPermissions(null);
       setBranches([]);
+      sucursalesCargadasRef.current = false;
       setActiveBranchIdState(null);
       setBranchesLoading(false);
     }
@@ -599,6 +604,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setBusinessId(null);
         setTeamPermissions(null);
         setBranches([]);
+        sucursalesCargadasRef.current = false;
         setActiveBranchIdState(null);
         setBranchesLoading(false);
         setLoading(false);

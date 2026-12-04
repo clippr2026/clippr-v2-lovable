@@ -473,7 +473,7 @@ export function SucursalesSection() {
   return (
     <div className="space-y-4">
       <SectionCard label="Sucursales">
-        {branchesLoading ? (
+        {branchesLoading && branches.length === 0 ? (
           <div className="text-sm text-muted-foreground">Cargando…</div>
         ) : branches.length === 0 ? (
           <div className="text-sm text-muted-foreground">
