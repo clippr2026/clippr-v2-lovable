@@ -300,6 +300,10 @@ export function SucursalesSection() {
   async function confirmDelete() {
     if (!deleteTarget) return;
     setActionId(deleteTarget.id);
+    // Sin historial (ya revisado), lo único que queda es su configuración y sus códigos QR de fichaje:
+    // se borran con la sucursal (si no, la base no deja eliminarla).
+    await (supabase.from("branch_checkin_codes" as any) as any).delete().eq("branch_id", deleteTarget.id);
+    await (supabase.from("branch_settings" as any) as any).delete().eq("branch_id", deleteTarget.id);
     const { error } = await supabase.from("branches" as any).delete().eq("id", deleteTarget.id);
     setActionId(null);
     setDeleteTarget(null);
