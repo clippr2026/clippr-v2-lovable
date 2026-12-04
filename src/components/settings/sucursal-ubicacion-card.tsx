@@ -36,7 +36,7 @@ function parseCoords(input: string): { lat: number; lng: number } | null {
   return null;
 }
 
-async function geocodeAddress(address: string): Promise<Candidate | null> {
+export async function geocodeAddress(address: string): Promise<Candidate | null> {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ar&q=${encodeURIComponent(address)}`;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error("No se pudo buscar la dirección.");

@@ -18,7 +18,7 @@ import { useAuth, type Branch } from "@/hooks/use-auth";
 import { SectionCard, Field, inputCls, reportSaveStatus, ConfirmDialog, Toggle } from "@/components/settings/shared";
 import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-branches";
 import { toast } from "sonner";
-import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
+import { SucursalUbicacion, geocodeAddress } from "@/components/settings/sucursal-ubicacion-card";
 import { cn } from "@/lib/utils";
 import { cambiarConfig } from "@/lib/config-sucursal";
 
@@ -133,6 +133,7 @@ export function SucursalesSection() {
       .insert({
         business_id: businessId,
         name: trimmed,
+        address: address.trim() || null,
       } as any)
       .select("id")
       .single();
@@ -140,6 +141,16 @@ export function SucursalesSection() {
       setCreating(false);
       toast.error("No se pudo crear la sucursal");
       return;
+    }
+    // Ubicación desde la dirección (para el mapa y el fichaje); si no se encuentra, se corrige en Editar.
+    if (address.trim().length >= 5) {
+      const punto = await geocodeAddress(address.trim()).catch(() => null);
+      if (punto) {
+        await supabase
+          .from("branches" as any)
+          .update({ latitude: punto.lat, longitude: punto.lng } as any)
+          .eq("id", (nueva as unknown as { id: string }).id);
+      }
     }
     // Arranca con una copia del nombre comercial y el logo del negocio principal (después se editan aparte).
     if (principal) {
@@ -464,13 +475,21 @@ export function SucursalesSection() {
       {addOpen ? (
         <SectionCard label="Agregar sucursal">
           <div className="space-y-3">
-            <Field label="Nombre">
+            <Field label="Nombre de la sucursal">
               <input
                 className={inputCls}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ej. Sucursal Palermo"
                 autoFocus
+              />
+            </Field>
+            <Field label="Dirección">
+              <input
+                className={inputCls}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Ej.: Av. Santa Fe 1234"
               />
             </Field>
             <div className="flex items-center gap-2">
