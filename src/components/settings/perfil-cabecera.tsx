@@ -230,7 +230,7 @@ export function PerfilCabecera() {
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={abrirPagina} className="perfil-cabecera-boton flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold">
             <Globe className="h-4 w-4 text-sky-300" />
-            Página pública
+            Ver página
           </button>
           <button type="button" onClick={() => void compartir()} className="perfil-cabecera-boton flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold">
             <Share2 className="h-4 w-4 text-violet-300" />

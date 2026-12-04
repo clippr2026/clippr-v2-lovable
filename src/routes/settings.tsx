@@ -137,8 +137,8 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "General",
     items: [
       { id: "branding", label: "Página pública", icon: Globe, hue: 295 },
-      { id: "senas", label: "Reglas de reservas", icon: CalendarCheck, hue: 128 },
-      { id: "resenas", label: "Reseñas y reputación", icon: Star, hue: 88 },
+      { id: "senas", label: "Reservas", icon: CalendarCheck, hue: 128 },
+      { id: "resenas", label: "Reseñas", icon: Star, hue: 88 },
       { id: "fidelizacion", label: "Fidelización", icon: Gift, hue: 320 },
     ],
   },
@@ -370,7 +370,7 @@ function SettingsPage() {
                   sección (no queda atrás con scroll). En desktop siempre
                   visible, lado a lado con la sección — mobileDrilledIn no
                   se usa ahí. */}
-              <aside className={cn("space-y-5 max-lg:space-y-4", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
+              <aside className={cn("space-y-5 max-lg:space-y-4 max-lg:pb-[calc(7rem+env(safe-area-inset-bottom,0px))]", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
                 <PerfilCabecera />
                 {gruposVisibles.map((g) => {
                   // En el celular las funciones principales van en tarjetas de dos columnas; Soporte y Legal, en lista.
@@ -381,7 +381,7 @@ function SettingsPage() {
                       {g.label}
                     </div>
                     {enGrilla ? (
-                      <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+                      <div className="grid auto-rows-fr grid-cols-2 gap-2.5 lg:hidden">
                         {g.items.map((it) => {
                           const Icon = it.icon;
                           return (
@@ -390,10 +390,10 @@ function SettingsPage() {
                               type="button"
                               style={{ "--h": it.hue } as React.CSSProperties}
                               onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
-                              className="ajuste-tarjeta flex h-[86px] flex-col items-start justify-start gap-2 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]"
+                              className="ajuste-tarjeta flex min-h-[74px] flex-col items-start justify-start gap-1.5 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]"
                             >
                               <Icon className={cn("ajuste-tarjeta-icono h-[22px] w-[22px] shrink-0", TINTE)} strokeWidth={1.9} />
-                              <span className="line-clamp-2 text-[15px] font-semibold leading-[1.2]">{it.label}</span>
+                              <span className="min-w-0 break-words text-[15px] font-semibold leading-[1.2]">{it.label}</span>
                             </button>
                           );
                         })}

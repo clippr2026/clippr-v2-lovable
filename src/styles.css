@@ -2062,3 +2062,5 @@ html.modo-claro .ajuste-tarjeta-icono { color: oklch(0.5 0.14 var(--h)); }
   .ajuste-lista > .ajuste-item + .ajuste-item { margin-top: 0 !important; }
   html.modo-claro .ajuste-lista { background: #ffffff; border-color: #e7e5f0; }
 }
+html.modo-claro .perfil-cabecera-boton .text-sky-300 { color: #0284c7; }
+html.modo-claro .perfil-cabecera-boton .text-violet-300 { color: #7c3aed; }
