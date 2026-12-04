@@ -595,11 +595,18 @@ export async function fetchMonthlyRawData(
         .order("id", { ascending: true })
         .range(from, to) as any,
     ).catch(() => [] as MonthlyConsumoRow[]),
-    supabase.from("employees").select("id,full_name").eq("business_id", businessId),
+    supabase.from("employees").select("id,full_name,branch_id").eq("business_id", businessId),
     fetchBusinessStartDateCached(businessId),
   ]);
   const employees = employeesRes.data;
   const { collectionsMes, commissionEvents, senas } = await delMes;
+
+  // Con una sucursal elegida, la puntualidad y los retiros de stock son solo de sus profesionales
+  // (esas tablas no guardan la sucursal): una sucursal nueva arranca en 0.
+  const deLaSucursal = branchId
+    ? new Set(((employees ?? []) as any[]).filter((e) => e.branch_id === branchId).map((e) => e.id as string))
+    : null;
+  const enSucursal = (id: string | null | undefined) => !deLaSucursal || (!!id && deLaSucursal.has(id));
 
   return {
     payments,
@@ -609,8 +616,8 @@ export async function fetchMonthlyRawData(
     senas,
     expenses,
     commissions,
-    attendance,
-    consumos,
+    attendance: deLaSucursal ? attendance.filter((a: any) => enSucursal(a.employee_id)) : attendance,
+    consumos: deLaSucursal ? consumos.filter((c: any) => enSucursal(c.professional_id)) : consumos,
     startDate,
     employees: (employees ?? []) as any[],
   };

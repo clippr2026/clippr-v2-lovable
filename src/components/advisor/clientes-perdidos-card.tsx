@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { CalendarDays, Clock, DoorOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
@@ -34,6 +35,8 @@ export function ClientesPerdidosCard({
   monthKey: string;
   ticket: number | null;
 }) {
+  // Solo los de la sucursal elegida (una sucursal nueva arranca en 0).
+  const { activeBranchId } = useAuth();
   const [filas, setFilas] = React.useState<FilaNoAtendido[] | "error" | null>(null);
   const [nombres, setNombres] = React.useState<Map<string, string>>(new Map());
 
@@ -42,12 +45,14 @@ export function ClientesPerdidosCard({
     let cancelled = false;
     setFilas(null);
     const { desde, hasta } = rangoMes(monthKey);
+    let consulta = (supabase.from("clientes_no_atendidos" as any) as any)
+      .select("occurred_at,preferencia,requested_employee_id")
+      .eq("business_id", businessId)
+      .gte("occurred_at", desde)
+      .lt("occurred_at", hasta);
+    if (activeBranchId) consulta = consulta.or(`branch_id.eq.${activeBranchId},branch_id.is.null`);
     void Promise.all([
-      (supabase.from("clientes_no_atendidos" as any) as any)
-        .select("occurred_at,preferencia,requested_employee_id")
-        .eq("business_id", businessId)
-        .gte("occurred_at", desde)
-        .lt("occurred_at", hasta),
+      consulta,
       supabase.from("employees").select("id,full_name").eq("business_id", businessId),
     ]).then(([reg, emp]: any[]) => {
       if (cancelled) return;
@@ -57,7 +62,7 @@ export function ClientesPerdidosCard({
     return () => {
       cancelled = true;
     };
-  }, [businessId, monthKey]);
+  }, [businessId, monthKey, activeBranchId]);
 
   if (filas === null) return null;
   const r = filas === "error" ? null : resumirNoAtendidos(filas, ticket);
