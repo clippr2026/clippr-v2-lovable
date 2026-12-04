@@ -24,6 +24,7 @@ import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/compone
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { ESTILO_ROL } from "@/components/settings/perfil-cabecera";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
@@ -218,9 +219,20 @@ function UserMenu() {
               {profile?.full_name || "Usuario"}
             </div>
             <div className="truncate text-xs text-white/50">{profile?.email || "—"}</div>
-            <div className="mt-1 inline-flex items-center rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white/70 ring-1 ring-white/10">
-              {roleLabel}
-            </div>
+            {(() => {
+              // Mismo color e ícono del rol que en Configuración (Propietario en amarillo con corona).
+              const estilo = ESTILO_ROL[roleLabel] ?? null;
+              const Icono = estilo?.icono;
+              return (
+                <div
+                  className="menu-rol mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
+                  style={estilo ? { color: estilo.color, backgroundColor: `${estilo.color}1f`, ["--tw-ring-color" as string]: `${estilo.color}55` } : undefined}
+                >
+                  {Icono ? <Icono className="h-3 w-3" /> : null}
+                  {roleLabel}
+                </div>
+              );
+            })()}
           </div>
         </div>
         <DropdownMenuSeparator className="my-2" />
@@ -231,7 +243,6 @@ function UserMenu() {
           </>
         ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
-        <DropdownMenuSeparator className="my-2" />
         {negocio?.puede_irse ? (
           <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio

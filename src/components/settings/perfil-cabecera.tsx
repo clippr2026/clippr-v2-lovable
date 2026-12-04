@@ -14,7 +14,7 @@ import { guardarMantenimiento } from "@/lib/estado-pagina-publica";
 /** Evento para que el avatar del encabezado se actualice al cambiar la foto. */
 export const EVENTO_FOTO_PERFIL = "clippr:foto-perfil";
 
-const ESTILO_ROL: Record<string, { icono: typeof Crown; color: string }> = {
+export const ESTILO_ROL: Record<string, { icono: typeof Crown; color: string }> = {
   Propietario: { icono: Crown, color: "#f5c451" },
   Socio: { icono: Handshake, color: "#c4a5ff" },
   Administrador: { icono: ShieldCheck, color: "#7cc8ff" },
