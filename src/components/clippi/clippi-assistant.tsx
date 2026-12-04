@@ -7,11 +7,11 @@ import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { lugarLibre, tapaAlgo } from "@/lib/clippi-libre";
 import { TAMANO_BURBUJA, alCambiarBurbuja, alPedirClippi, dentroDePantalla, guardarBurbuja, pegarAlBorde, leerBurbuja, seArrastro, sobreBasurero, type Punto } from "@/lib/clippi-burbuja";
 import { nombreDePila, saludar } from "@/lib/clippi-saludo";
-import { DERIVADO, chatVigente, consultaVisible, type ChatGuardado } from "@/lib/clippi-vigencia";
+import { DERIVADO, chatDerivado, chatVigente, consultaVisible, type ChatGuardado } from "@/lib/clippi-vigencia";
 // Solo los tipos: las preguntas y respuestas se descargan recién al abrir el chat.
 import type { ClippiRespuesta, ClippiTema } from "@/lib/clippi";
 import {
-  PIDE_ASESOR, PIDE_TRAS_PROBAR, describirEquipo, escribirAsesor, marcarLeida, miConsulta, pedirAsesor, type MiConsulta,
+  PIDE_ASESOR, PIDE_TRAS_PROBAR, describirEquipo, escribirAsesor, marcarLeida, cerrarMiConsulta, miConsulta, pedirAsesor, type MiConsulta,
 } from "@/lib/soporte";
 
 const FOTO = "/clippi-v4.webp";
@@ -71,9 +71,33 @@ function escribirGuardado(cuenta: string, chat: ChatGuardado<Mensaje>) {
   }
 }
 
+// Si el chat está abierto en este momento: lo que llega con el chat cerrado queda «sin leer».
+let chatAbierto = false;
+
 /** Guarda un mensaje nuevo: el tiempo vuelve a contar desde ahora. */
 function guardarChat(cuenta: string, mensajes: Mensaje[], esperando = leerGuardado(cuenta)?.esperando ?? false) {
-  escribirGuardado(cuenta, { fecha: Date.now(), mensajes, esperando });
+  const antes = leerGuardado(cuenta);
+  const ahora = Date.now();
+  escribirGuardado(cuenta, {
+    fecha: ahora,
+    mensajes,
+    esperando,
+    resuelta: antes?.resuelta && !esperando ? antes.resuelta : undefined,
+    leida: chatAbierto ? ahora : antes?.leida,
+    sinLeer: chatAbierto ? false : mensajes.length > 0,
+  });
+}
+
+/** El chat se está mirando: todo quedó leído y el tiempo cuenta desde ahora. */
+function marcarLeidoChat(cuenta: string) {
+  const chat = leerGuardado(cuenta);
+  if (chat) escribirGuardado(cuenta, { ...chat, leida: Date.now(), sinLeer: false });
+}
+
+/** La consulta con soporte se resolvió: desde ahí la conversación dura 24 horas desde la última lectura. */
+function marcarResuelta(cuenta: string) {
+  const chat = leerGuardado(cuenta);
+  if (chat && chatDerivado(chat) && !chat.resuelta) escribirGuardado(cuenta, { ...chat, resuelta: true, esperando: false });
 }
 
 /** Anota si se está esperando al asesor, sin reiniciar el tiempo. */
@@ -122,7 +146,13 @@ export function ClippiAssistant() {
   React.useEffect(() => {
     if (!revisar) return;
     let vigente = true;
-    const mirar = () => miConsulta().then((c) => vigente && setSinLeer(c?.sin_leer ?? 0)).catch(() => {});
+    const mirar = () =>
+      miConsulta()
+        .then((c) => {
+          if (c?.estado === "cerrada" && cuenta) marcarResuelta(cuenta);
+          if (vigente) setSinLeer(c?.sin_leer ?? 0);
+        })
+        .catch(() => {});
     void mirar();
     const reloj = window.setInterval(() => document.visibilityState === "visible" && void mirar(), REVISAR_BURBUJA_MS);
     return () => {
@@ -332,6 +362,15 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
   const { branches, activeBranchId, profile } = useAuth();
   const nombre = nombreDePila(profile?.full_name, profile?.email);
   const [mensajes, setMensajes] = React.useState<Mensaje[]>(() => leerChat(cuenta));
+  // Abierto = se está leyendo. Al cerrar, el tiempo de vida cuenta desde ese momento.
+  React.useEffect(() => {
+    chatAbierto = true;
+    marcarLeidoChat(cuenta);
+    return () => {
+      chatAbierto = false;
+      marcarLeidoChat(cuenta);
+    };
+  }, [cuenta]);
   const [texto, setTexto] = React.useState("");
   const finRef = React.useRef<HTMLDivElement>(null);
   const [temas, setTemas] = React.useState<ClippiTema[]>([]);
@@ -380,6 +419,7 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
     const c = await miConsulta();
     setConsulta(c);
     if (!c) return;
+    if (c.estado === "cerrada") marcarResuelta(cuenta);
     const actuales = leerChat(cuenta);
     // Solo las nuevas. Con el chat recién borrado, únicamente las que todavía no se leyeron.
     const ultima = Math.max(0, ...actuales.map((m) => m.respuestaId ?? 0));
@@ -440,10 +480,24 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
     agregar({ de: "clippi", texto: "¡Genial! Acá estoy si necesitás otra cosa." });
   }
 
-  // Borrar la conversación (con confirmación) solo limpia los mensajes de este chat: las solicitudes de soporte
-  // pendientes se conservan y el asesor sigue respondiendo por acá.
+  // Eliminar la conversación (con confirmación) la da por finalizada: si hay una solicitud de soporte sin
+  // cerrar, se cierra (queda el registro interno para soporte, sin más avisos) y Clippi arranca de cero.
   const [confirmarBorrado, setConfirmarBorrado] = React.useState(false);
-  function borrarChat() {
+  async function borrarChat() {
+    if (consultando) return;
+    if (consulta && consulta.estado !== "cerrada") {
+      setConsultando(true);
+      try {
+        await cerrarMiConsulta();
+        setConsulta({ ...consulta, estado: "cerrada", sin_leer: 0 });
+      } catch {
+        setConfirmarBorrado(false);
+        agregar({ de: "clippi", texto: "No pude cerrar la consulta. Revisá tu conexión y probá de nuevo." });
+        return;
+      } finally {
+        setConsultando(false);
+      }
+    }
     guardarChat(cuenta, [], false);
     setMensajes([]);
     setConfirmarBorrado(false);
@@ -501,7 +555,7 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
             <div className="text-lg font-bold leading-tight">Clippi</div>
             <div className="text-sm text-white/60">Asistente virtual</div>
           </div>
-          {mensajes.length > 0 && !consultando && (
+          {(mensajes.length > 0 || conAsesor) && !consultando && (
             <button type="button" onClick={() => setConfirmarBorrado(true)} aria-label="Borrar conversación" title="Borrar conversación" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">
               <Trash2 className="h-5 w-5 text-white/70" />
             </button>
@@ -513,12 +567,12 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
 
         {confirmarBorrado ? (
           <div className="flex items-center gap-2 border-b border-white/10 bg-white/[0.04] px-4 py-2.5">
-            <span className="min-w-0 flex-1 text-sm text-white/85">¿Borrar la conversación? Las solicitudes de soporte se conservan.</span>
+            <span className="min-w-0 flex-1 text-sm text-white/85">¿Querés eliminar esta conversación?</span>
             <button type="button" onClick={() => setConfirmarBorrado(false)} className="h-9 shrink-0 rounded-full px-3 text-sm font-semibold text-white/70 ring-1 ring-white/15">
               Cancelar
             </button>
-            <button type="button" onClick={borrarChat} className="h-9 shrink-0 rounded-full bg-rose-500/90 px-3 text-sm font-semibold text-white">
-              Borrar
+            <button type="button" onClick={() => void borrarChat()} disabled={consultando} className="h-9 shrink-0 rounded-full bg-rose-500/90 px-3 text-sm font-semibold text-white disabled:opacity-60">
+              Eliminar
             </button>
           </div>
         ) : null}

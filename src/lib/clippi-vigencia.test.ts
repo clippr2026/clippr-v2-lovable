@@ -6,21 +6,27 @@ const clippi = [{ de: "yo" }, { de: "clippi" }];
 const conAsesor = [...clippi, { de: "asesor" }];
 
 describe("cuánto dura el chat de Clippi", () => {
-  it("solo con Clippi dura 10 minutos", () => {
-    const M10 = 10 * 60 * 1000;
-    expect(chatVigente({ fecha: 0, mensajes: clippi }, M10 - 1)).toBe(true);
-    expect(chatVigente({ fecha: 0, mensajes: clippi }, M10)).toBe(false);
+  const M = 60 * 1000;
+  it("solo con Clippi dura 30 minutos desde que se leyó", () => {
+    expect(chatVigente({ fecha: 0, mensajes: clippi }, 30 * M - 1)).toBe(true);
+    expect(chatVigente({ fecha: 0, mensajes: clippi }, 30 * M)).toBe(false);
+    // Leída más tarde: cuenta desde la lectura.
+    expect(chatVigente({ fecha: 0, leida: 20 * M, mensajes: clippi }, 45 * M)).toBe(true);
   });
 
-  it("esperando al asesor no se borra", () => {
+  it("con mensajes sin leer no se borra", () => {
+    expect(chatVigente({ fecha: 0, mensajes: clippi, sinLeer: true }, 500 * H)).toBe(true);
+  });
+
+  it("derivada a soporte se conserva hasta resolverse", () => {
     expect(chatVigente({ fecha: 0, mensajes: clippi, esperando: true }, 500 * H)).toBe(true);
-    // También si volvió a escribir después de una respuesta.
-    expect(chatVigente({ fecha: 0, mensajes: conAsesor, esperando: true }, 500 * H)).toBe(true);
+    expect(chatVigente({ fecha: 0, mensajes: conAsesor }, 500 * H)).toBe(true);
+    expect(chatVigente({ fecha: 0, mensajes: [{ de: "clippi", texto: DERIVADO }] }, 500 * H)).toBe(true);
   });
 
-  it("la respuesta del asesor queda 12 horas", () => {
-    expect(chatVigente({ fecha: 0, mensajes: conAsesor }, 12 * H - 1)).toBe(true);
-    expect(chatVigente({ fecha: 0, mensajes: conAsesor }, 12 * H)).toBe(false);
+  it("resuelta, dura 24 horas desde que se leyó la última respuesta", () => {
+    expect(chatVigente({ fecha: 0, leida: H, mensajes: conAsesor, resuelta: true }, 25 * H - 1)).toBe(true);
+    expect(chatVigente({ fecha: 0, leida: H, mensajes: conAsesor, resuelta: true }, 25 * H)).toBe(false);
   });
 
   it("la consulta contestada y vencida deja de mostrarse", () => {

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { miConsulta } from "@/lib/soporte";
 import { findAllPendingCierres } from "@/lib/caja-cierre";
 import { agruparDeudas } from "@/lib/deudas-clientes";
 import { getFichasDeAdministradores, getTodayFichajeSummary } from "@/lib/fichaje";
@@ -34,7 +35,8 @@ export type TipoAviso =
   | "desvinculacion"
   | "rol"
   | "resena"
-  | "deuda";
+  | "deuda"
+  | "soporte";
 
 export type Aviso = {
   id: string;
@@ -91,6 +93,29 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
 
   // Un profesional tiene una sola lista con todo lo suyo, de lo más nuevo a lo más viejo.
   if (soloDe != null) tareas.push(cargarActividad(ctx));
+
+  // Soporte respondió una consulta hecha desde Clippi: lo ve quien la hizo (dueño). Al tocarlo se abre el chat.
+  if (soloDe == null && esDueno) {
+    tareas.push(
+      seguro(async () => {
+        const c = await miConsulta();
+        if (!c || c.sin_leer <= 0) return [];
+        const ultima = c.respuestas[c.respuestas.length - 1];
+        return [
+          {
+            id: `soporte-${c.id}-${ultima?.id ?? c.sin_leer}`,
+            tipo: "soporte" as const,
+            titulo: "Soporte respondió tu consulta",
+            detalle: ultima?.texto ? (ultima.texto.length > 120 ? `${ultima.texto.slice(0, 117)}…` : ultima.texto) : "Tocá para ver la respuesta en el chat de Clippi.",
+            fecha: new Date().toISOString(),
+            to: "/settings",
+            search: { section: "clippi" },
+            importante: true,
+          },
+        ];
+      }),
+    );
+  }
 
   // El negocio le cambió el rol: lo ve la propia persona.
   tareas.push(

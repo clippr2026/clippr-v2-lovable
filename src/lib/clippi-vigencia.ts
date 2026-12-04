@@ -1,18 +1,37 @@
-// Cuánto dura la conversación guardada en el dispositivo, contado desde el último mensaje:
-// · hablando solo con Clippi: 10 minutos;
-// · esperando que conteste un asesor: no se borra;
-// · cuando el asesor contestó y nadie volvió a escribir: 12 horas, y se da por cerrada.
+// Cuánto dura la conversación guardada en el dispositivo:
+// · hablando solo con Clippi: 30 minutos sin actividad, contados desde que se leyó la última respuesta
+//   (si se sigue conversando, vuelve a contar);
+// · con mensajes sin leer: no se borra;
+// · derivada a soporte: se conserva hasta que la consulta se resuelva; ya resuelta, 24 horas después
+//   de leer la última respuesta.
 
 const HORA = 60 * 60 * 1000;
-export const DURA_CLIPPI_MS = 10 * 60 * 1000;
-export const DURA_ASESOR_MS = 12 * HORA;
+export const DURA_CLIPPI_MS = 30 * 60 * 1000;
+export const DURA_RESUELTA_MS = 24 * HORA;
 
-export type ChatGuardado<M> = { fecha: number; mensajes: M[]; esperando?: boolean };
+export type ChatGuardado<M> = {
+  /** Último mensaje. */
+  fecha: number;
+  mensajes: M[];
+  /** Esperando que conteste soporte. */
+  esperando?: boolean;
+  /** Cuándo se vio la conversación completa por última vez (chat abierto). */
+  leida?: number;
+  /** Llegó una respuesta con el chat cerrado. */
+  sinLeer?: boolean;
+  /** La consulta con soporte ya se resolvió (cerrada). */
+  resuelta?: boolean;
+};
 
-export function chatVigente(chat: ChatGuardado<{ de: string }>, ahora: number): boolean {
-  if (chat.esperando) return true;
-  const dura = chat.mensajes.some((m) => m.de === "asesor") ? DURA_ASESOR_MS : DURA_CLIPPI_MS;
-  return ahora - chat.fecha < dura;
+/** Si la conversación pasó a soporte humano. */
+export const chatDerivado = (chat: ChatGuardado<{ de: string; texto?: string }>) =>
+  Boolean(chat.esperando) || chat.mensajes.some((m) => m.de === "asesor" || (m.de === "clippi" && m.texto === DERIVADO));
+
+export function chatVigente(chat: ChatGuardado<{ de: string; texto?: string }>, ahora: number): boolean {
+  if (chat.sinLeer) return true;
+  const desde = Math.max(chat.fecha, chat.leida ?? 0);
+  if (chatDerivado(chat)) return !chat.resuelta || ahora - desde < DURA_RESUELTA_MS;
+  return ahora - desde < DURA_CLIPPI_MS;
 }
 
 /** Lo que dice Clippi al derivar la consulta. */

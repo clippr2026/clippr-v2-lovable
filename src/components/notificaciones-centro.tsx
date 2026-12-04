@@ -23,6 +23,7 @@ import {
   UserMinus,
   type LucideIcon,
   ShieldCheck,
+  Headphones,
 } from "lucide-react";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import {
@@ -58,6 +59,7 @@ const ICONO: Record<TipoAviso, LucideIcon> = {
   rol: ShieldCheck,
   resena: Star,
   deuda: Clock,
+  soporte: Headphones,
 };
 
 const REVISAR_MS = 120_000;
