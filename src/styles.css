@@ -2097,37 +2097,35 @@ html.modo-claro .menu-rol { filter: brightness(0.62) saturate(1.4); }
 .pie-version { color: rgba(255, 255, 255, 0.38); }
 html.modo-claro .pie-version { color: #9a98ab; }
 
-/* Configuración → tarjeta de perfil con acabado de acero: plateado, gris acero y grafito, reflejos en diagonal,
-   borde plateado fino y brillo exterior suave. Igual en claro y oscuro (texto claro sobre el metal). */
-html .perfil-cabecera,
-html.modo-claro .perfil-cabecera {
-  --perfil-fondo: #3b3f46;
+/* Configuración → tarjeta de perfil con acabado de acero, integrada al fondo: en oscuro, grafito con reflejos
+   suaves; en claro, plata clara. Se distingue del resto sin resaltar de más. */
+.perfil-cabecera {
+  --perfil-fondo: #1f2126;
   background:
-    linear-gradient(115deg, transparent 18%, rgba(255, 255, 255, 0.16) 30%, transparent 40%, transparent 58%, rgba(255, 255, 255, 0.22) 70%, transparent 82%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.14), transparent 45%),
-    linear-gradient(135deg, #23262c 0%, #4a4f58 32%, #6b717b 52%, #3c4048 74%, #1d1f24 100%);
-  border: 1px solid rgba(226, 232, 240, 0.55);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 0 18px -6px rgba(226, 232, 240, 0.35),
-    0 14px 30px -18px rgba(0, 0, 0, 0.7);
+    linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.07) 34%, transparent 44%, transparent 60%, rgba(255, 255, 255, 0.09) 71%, transparent 82%),
+    linear-gradient(135deg, #17181c 0%, #24262c 38%, #2e3138 55%, #202227 78%, #141518 100%);
+  border: 1px solid rgba(203, 213, 225, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 26px -18px rgba(0, 0, 0, 0.8);
 }
-html .perfil-cabecera .perfil-cabecera-nombre,
-html.modo-claro .perfil-cabecera .perfil-cabecera-nombre { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
-html .perfil-cabecera .perfil-cabecera-suave,
-html.modo-claro .perfil-cabecera .perfil-cabecera-suave { color: #e2e5ea; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-html .perfil-cabecera .perfil-rol,
-html.modo-claro .perfil-cabecera .perfil-rol { filter: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-html .perfil-cabecera a.text-violet-300,
-html.modo-claro .perfil-cabecera a.text-violet-300 { color: #f1f5f9; }
-html .perfil-cabecera .perfil-cabecera-foto,
-html.modo-claro .perfil-cabecera .perfil-cabecera-foto {
-  background: #2b2e34;
-  color: #f1f5f9;
-  box-shadow: 0 0 0 2.5px #d4d8de, 0 0 0 3.5px rgba(0, 0, 0, 0.25), 0 4px 12px -4px rgba(0, 0, 0, 0.6);
+.perfil-cabecera .perfil-cabecera-nombre { color: #ffffff; }
+.perfil-cabecera .perfil-cabecera-suave { color: #b4bac4; }
+.perfil-cabecera a.text-violet-300 { color: #e2e8f0; }
+.perfil-cabecera .perfil-cabecera-foto { background: #2b2e34; color: #f1f5f9; box-shadow: 0 0 0 2.5px #c3c8cf, 0 4px 12px -4px rgba(0, 0, 0, 0.6); }
+.perfil-cabecera .perfil-estado.perfil-estado-online { background: rgba(16, 185, 129, 0.12); color: #4ade80; border-color: rgba(74, 222, 128, 0.4); }
+.perfil-cabecera .perfil-estado.perfil-estado-mantenimiento { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.4); }
+
+html.modo-claro .perfil-cabecera {
+  --perfil-fondo: #eef0f3;
+  background:
+    linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.7) 34%, transparent 44%, transparent 60%, rgba(255, 255, 255, 0.8) 71%, transparent 82%),
+    linear-gradient(135deg, #f4f5f7 0%, #e6e9ed 40%, #dadee4 58%, #eceef1 80%, #f7f8f9 100%);
+  border: 1px solid #d3d8df;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(23, 23, 43, 0.05), 0 10px 24px -18px rgba(23, 23, 43, 0.3);
 }
-html .perfil-cabecera .perfil-estado.perfil-estado-online,
-html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-online { background: rgba(6, 30, 22, 0.55); color: #4ade80; border-color: rgba(74, 222, 128, 0.55); }
-html .perfil-cabecera .perfil-estado.perfil-estado-mantenimiento,
-html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-mantenimiento { background: rgba(40, 30, 0, 0.55); color: #facc15; border-color: rgba(250, 204, 21, 0.55); }
+html.modo-claro .perfil-cabecera .perfil-cabecera-nombre { color: #17172b; text-shadow: none; }
+html.modo-claro .perfil-cabecera .perfil-cabecera-suave { color: #5f6672; text-shadow: none; }
+html.modo-claro .perfil-cabecera .perfil-rol { filter: brightness(0.62) saturate(1.4); text-shadow: none; }
+html.modo-claro .perfil-cabecera a.text-violet-300 { color: #475569; }
+html.modo-claro .perfil-cabecera .perfil-cabecera-foto { background: #e2e5ea; color: #334155; box-shadow: 0 0 0 2.5px #aeb5bf, 0 4px 10px -4px rgba(23, 23, 43, 0.3); }
+html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-online { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-mantenimiento { background: #fefce8; color: #a16207; border-color: #fde68a; }
