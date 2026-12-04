@@ -508,8 +508,13 @@ function SettingsPage() {
                   <LogOut className="h-4 w-4" />
                   Cerrar sesión
                 </button>
-                <div className="px-3 pt-1 text-[11px] text-muted-foreground/60">
-                  Clippr v1.0.0 · {String(__APP_BUILD_ID__).slice(0, 7)}
+                {/* Pie: interfaz (celular o escritorio, según el ancho) y versión. El identificador del build queda solo en data-build. */}
+                <div
+                  data-build={String(__APP_BUILD_ID__)}
+                  className="pie-version pt-1 text-center text-[10.5px] font-semibold uppercase tracking-[0.14em]"
+                >
+                  <span className="lg:hidden">Clippr Mobile · V{__APP_VERSION__}</span>
+                  <span className="hidden lg:inline">Clippr Web · V{__APP_VERSION__}</span>
                 </div>
               </aside>
 

@@ -2093,3 +2093,6 @@ html.modo-claro .perfil-cabecera-foto { background: rgba(255, 255, 255, 0.18); c
 html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-online { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(110, 231, 183, 0.45); }
 html.modo-claro .perfil-cabecera .perfil-estado.perfil-estado-mantenimiento { background: rgba(250, 204, 21, 0.16); color: #fde047; border-color: rgba(253, 224, 71, 0.5); }
 html.modo-claro .menu-rol { filter: brightness(0.62) saturate(1.4); }
+/* Pie de Configuración: gris discreto en claro y oscuro. */
+.pie-version { color: rgba(255, 255, 255, 0.38); }
+html.modo-claro .pie-version { color: #9a98ab; }
