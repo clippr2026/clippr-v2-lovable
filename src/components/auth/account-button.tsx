@@ -38,6 +38,16 @@ export function AccountButton() {
     };
   }, [userId, employeeId]);
 
+  // Al cambiar la foto desde Configuración, el avatar se actualiza sin recargar.
+  React.useEffect(() => {
+    const alCambiar = (e: Event) => {
+      const url = (e as CustomEvent).detail?.url;
+      if (typeof url === "string") setPhoto(url);
+    };
+    window.addEventListener("clippr:foto-perfil", alCambiar);
+    return () => window.removeEventListener("clippr:foto-perfil", alCambiar);
+  }, []);
+
   if (loading) return <span className="h-11 w-11" />;
 
   if (!session) {

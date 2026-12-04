@@ -2038,3 +2038,16 @@ html.modo-claro .turno-cobrar, html.modo-claro .turno-cobrar * { color: #ffffff 
 /* Íconos de campos de formulario con su propio tono (--h): suaves, y más oscuros en modo claro. */
 .icono-tono { color: oklch(0.8 0.12 var(--h)); }
 html.modo-claro .icono-tono { color: oklch(0.52 0.14 var(--h)); }
+
+/* Configuración → cabecera de perfil personal (degradado sutil celeste/violeta, claro y oscuro). */
+.perfil-cabecera { --perfil-fondo: #120f22; background: linear-gradient(150deg, rgba(56, 189, 248, 0.16), rgba(139, 92, 246, 0.2) 55%, rgba(18, 15, 34, 0.9)), #120f22; border: 1px solid rgba(167, 139, 250, 0.22); }
+.perfil-cabecera-foto { background: rgba(139, 92, 246, 0.25); color: #ddd6fe; box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.7), 0 0 22px -4px rgba(139, 92, 246, 0.7); }
+.perfil-cabecera-nombre { color: #ffffff; }
+.perfil-cabecera-suave { color: rgba(255, 255, 255, 0.55); }
+.perfil-cabecera-boton { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); color: #ffffff; }
+html.modo-claro .perfil-cabecera { --perfil-fondo: #f3f0ff; background: linear-gradient(150deg, rgba(56, 189, 248, 0.14), rgba(139, 92, 246, 0.14) 55%, #ffffff); border-color: #ddd6fe; }
+html.modo-claro .perfil-cabecera-foto { background: #ede9fe; color: #6d28d9; box-shadow: 0 0 0 2px #a78bfa; }
+html.modo-claro .perfil-cabecera-nombre { color: #17172b; }
+html.modo-claro .perfil-cabecera-suave { color: #6b6880; }
+html.modo-claro .perfil-cabecera-boton { background: #ffffff; border-color: #ddd9ec; color: #17172b; }
+html.modo-claro .perfil-cabecera .text-emerald-400 { color: #059669; }

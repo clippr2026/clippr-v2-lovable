@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
+import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
 import {
   Check,
   MapPin,
@@ -370,6 +371,7 @@ function SettingsPage() {
                   visible, lado a lado con la sección — mobileDrilledIn no
                   se usa ahí. */}
               <aside className={cn("space-y-5", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
+                <PerfilCabecera />
                 {gruposVisibles.map((g) => (
                   <div key={g.label}>
                     <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70 px-3 mb-2">
