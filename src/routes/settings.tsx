@@ -11,6 +11,7 @@ import { Topbar } from "@/components/topbar";
 import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
 import { AparienciaSection } from "@/components/settings/apariencia-section";
 import { SunMoon } from "lucide-react";
+import { readLightMode, setTema } from "@/lib/color-mode";
 import {
   Check,
   MapPin,
@@ -234,6 +235,35 @@ function SaveStatusIndicator() {
 
 
 
+// Apariencia no va como tarjeta: es una fila con switch (ver FilaModoOscuro).
+const tarjetasDe = (items: NavItem[]) => items.filter((it) => it.id !== "apariencia");
+
+function FilaModoOscuro() {
+  const [oscuro, setOscuro] = useState(true);
+  useEffect(() => setOscuro(!readLightMode()), []);
+  const cambiar = () => {
+    const siguiente = !oscuro;
+    setTema(siguiente ? "oscuro" : "claro");
+    setOscuro(siguiente);
+  };
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={oscuro}
+      onClick={cambiar}
+      style={{ "--h": 280 } as React.CSSProperties}
+      className="ajuste-tarjeta mt-2.5 flex h-[52px] w-full items-center gap-3 rounded-2xl px-3.5 text-left lg:hidden"
+    >
+      <Moon className={cn("ajuste-tarjeta-icono h-5 w-5 shrink-0", TINTE)} strokeWidth={1.9} />
+      <span className="flex-1 text-[15px] font-semibold">Modo oscuro</span>
+      <span className={cn("modo-switch relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors", oscuro && "modo-switch-on")}>
+        <span className={cn("absolute top-[3px] h-5 w-5 rounded-full bg-white shadow transition-all", oscuro ? "left-[21px]" : "left-[3px]")} />
+      </span>
+    </button>
+  );
+}
+
 function SettingsPage() {
   const [active, setActive] = useState<SectionId>("branding");
   const sectionRef = useRef<HTMLElement>(null);
@@ -385,11 +415,12 @@ function SettingsPage() {
                       {g.label}
                     </div>
                     {enGrilla ? (
+                      <>
                       <div className="grid auto-rows-fr grid-cols-2 gap-2.5 lg:hidden">
-                        {g.items.map((it, idx) => {
+                        {tarjetasDe(g.items).map((it, idx, lista) => {
                           const Icon = it.icon;
                           // Si la sección tiene un número impar de opciones, la última ocupa el ancho completo (sin huecos).
-                          const ancha = g.items.length % 2 === 1 && idx === g.items.length - 1;
+                          const ancha = lista.length % 2 === 1 && idx === lista.length - 1;
                           return (
                             <button
                               key={it.id}
@@ -404,6 +435,9 @@ function SettingsPage() {
                           );
                         })}
                       </div>
+                      {/* Apariencia: fila compacta con el switch, sin abrir otra pantalla. */}
+                      {g.items.some((it) => it.id === "apariencia") ? <FilaModoOscuro /> : null}
+                      </>
                     ) : null}
                     <div className={cn("ajuste-grupo space-y-1", enGrilla && "hidden lg:block", !enGrilla && "ajuste-lista")}>
                       {g.items.map((it) => {

@@ -245,7 +245,7 @@ export function PerfilCabecera() {
               <Pencil className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: estiloRol.color }}>
+          <div className="perfil-rol mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: estiloRol.color }}>
             <IconoRol className="h-3.5 w-3.5" />
             {rol}
           </div>
