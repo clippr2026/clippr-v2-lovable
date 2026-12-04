@@ -143,7 +143,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "General",
     items: [
       { id: "branding", label: "Página pública", icon: Globe, hue: 295 },
-      { id: "senas", label: "Reservas", icon: CalendarCheck, hue: 128 },
+      { id: "senas", label: "Reservas | Señas", icon: CalendarCheck, hue: 128 },
       { id: "resenas", label: "Reseñas", icon: Star, hue: 88 },
       { id: "fidelizacion", label: "Fidelización", icon: Gift, hue: 320 },
     ],
