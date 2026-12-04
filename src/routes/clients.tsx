@@ -5,6 +5,7 @@ import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogram
 import { cargarValoresDeServicios } from "@/components/agenda/use-agenda-data";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { ResumenClientes } from "@/components/clientes/resumen-clientes";
+import { BarraSucursal } from "@/components/branch-selector";
 import { FilaCliente } from "@/components/clientes/fila-cliente";
 import { ListadoGrupo } from "@/components/clientes/listado-grupo";
 import { ClasificacionClientes } from "@/components/clientes/clasificacion-clientes";
@@ -1483,6 +1484,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
         {/* Celular: la página se desplaza de forma natural (AppShell ya deja lugar para la barra inferior).
             Computadora (lg+): el listado se desplaza dentro de su panel. */}
         <div className="lg:h-[calc(100dvh-92px)] lg:overflow-hidden animate-fade-up flex flex-col gap-3 pb-2 lg:pb-0">
+          <BarraSucursal className="pt-1" />
           <ResumenClientes
             registrados={registrados}
             counts={grupos?.counts ?? {}}

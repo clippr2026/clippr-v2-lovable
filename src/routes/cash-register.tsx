@@ -91,6 +91,7 @@ import { attendanceSystemAppliesToDate, getPenaltyBreakdown } from "@/lib/presen
 import { PresentismoRevisionPanel } from "@/components/professionals/presentismo-revision-panel";
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
 import { FilasJornada, ResumenDelCierre, SeccionJornada, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
+import { BarraSucursal } from "@/components/branch-selector";
 import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre, totalesDeAdelantos } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
 import { useCashMovements, type CashMovement, type ProfessionalAdvance } from "@/hooks/use-cash-movements";
@@ -1198,6 +1199,7 @@ function CashRegisterPage() {
             }}
           />
         )}
+        {tab !== "nueva" && tab !== "nuevo-gasto" && <BarraSucursal className="mt-3 mb-1" />}
         {tab !== "nueva" && tab !== "nuevo-gasto" && tab !== "gastos" && (
           <CartelAPagar businessId={data.businessId} onClick={() => setTab("gastos")} />
         )}

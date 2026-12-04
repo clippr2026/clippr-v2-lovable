@@ -9,7 +9,7 @@ import { whatsappHref as armarWhatsappHref } from "@/lib/contacto-valido";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import {
   createFileRoute,
-  useNavigate } from "@tanstack/react-router"; import * as React from "react"; import { createPortal } from "react-dom"; import { supabase } from "@/integrations/supabase/client"; import { toast } from "sonner"; import { ClientesNoAtendidosButton } from "@/components/agenda/clientes-no-atendidos"; import { AgendaLista, TurnosDeEstado } from "@/components/agenda/agenda-lista"; import { AppShell } from "@/components/app-shell"; import { SelectorEstados } from "@/components/agenda/selector-estados"; import {   ChevronLeft, Check, LayoutGrid, List, DoorOpen,
+  useNavigate } from "@tanstack/react-router"; import * as React from "react"; import { createPortal } from "react-dom"; import { supabase } from "@/integrations/supabase/client"; import { toast } from "sonner"; import { ClientesNoAtendidosButton } from "@/components/agenda/clientes-no-atendidos"; import { AgendaLista, TurnosDeEstado } from "@/components/agenda/agenda-lista"; import { AppShell } from "@/components/app-shell"; import { SelectorEstados } from "@/components/agenda/selector-estados"; import { BarraSucursal } from "@/components/branch-selector"; import {   ChevronLeft, Check, LayoutGrid, List, DoorOpen,
   ChevronRight,
   Plus,
   Calendar as CalendarIcon,
@@ -1637,6 +1637,7 @@ function AgendaPage() {
         {/* Celular: encabezado simple. Botón «Hoy» a la izquierda, mes y año grandes (tocar abre el calendario),
             debajo el día con flechas para ir al anterior o al siguiente, y a la derecha el cambio de vista y el +. */}
         {/* La fecha queda centrada en la pantalla: a la derecha hay un hueco igual al botón «Hoy». */}
+        <BarraSucursal className="mb-2 pt-1.5 sm:hidden" />
         <div className="encabezado-agenda mb-2.5 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-2 pt-1.5 sm:hidden">
           <button
             type="button"

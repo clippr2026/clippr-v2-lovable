@@ -9,16 +9,30 @@ import { cn } from "@/lib/utils";
  * (useAuth().activeBranchId), así cambiar de sucursal en una pantalla se
  * refleja en todas sin recargar la página.
  *
- * branches.length <= 1: no se muestra nada — con una sola sucursal (o con 0
- * filas, negocio todavía no migrado) no hay nada que elegir ni hace falta
- * repetir el nombre. Con 2 o más, desplegable para elegir.
+ * Con una sola sucursal se muestra su nombre sin flecha; con 2 o más, desplegable para elegir.
+ * Sin sucursales (negocio todavía no migrado) no se muestra nada.
  */
 export function BranchSelector({ className }: { className?: string }) {
   const { branches, activeBranchId, setActiveBranchId, profile } = useAuth();
 
   // Un profesional no elige sucursal: trabaja en la suya.
   if (profile?.role === "profesional") return null;
-  if (branches.length <= 1) return null;
+  if (branches.length === 0) return null;
+
+  // Una sola sucursal: solo su nombre, sin flecha.
+  if (branches.length === 1) {
+    return (
+      <div
+        className={cn(
+          "selector-sucursal flex h-9 max-w-full items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/12 px-3.5 text-sm font-semibold text-white",
+          className,
+        )}
+      >
+        <Store className="h-4 w-4 shrink-0 text-violet-300" />
+        <span className="truncate">{branches[0].name}</span>
+      </div>
+    );
+  }
 
   return (
     <SelectClippr
@@ -29,5 +43,19 @@ export function BranchSelector({ className }: { className?: string }) {
       onChange={setActiveBranchId}
       opciones={branches.map((b) => ({ id: b.id, label: b.name }))}
     />
+  );
+}
+
+/**
+ * Selector de sucursal centrado para el celular, dentro de cada sección (Clientes, Agenda, Caja, Asesor IA,
+ * Configuración). En la computadora ya está en el encabezado. No se muestra a un profesional ni sin sucursales.
+ */
+export function BarraSucursal({ className }: { className?: string }) {
+  const { branches, profile } = useAuth();
+  if (profile?.role === "profesional" || branches.length === 0) return null;
+  return (
+    <div className={cn("flex justify-center lg:hidden", className)}>
+      <BranchSelector />
+    </div>
   );
 }

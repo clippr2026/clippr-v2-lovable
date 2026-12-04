@@ -9,6 +9,7 @@ import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { Topbar } from "@/components/topbar";
 import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
+import { BarraSucursal } from "@/components/branch-selector";
 import { AparienciaSection } from "@/components/settings/apariencia-section";
 import { SunMoon } from "lucide-react";
 import { readLightMode, setTema } from "@/lib/color-mode";
@@ -419,6 +420,7 @@ function SettingsPage() {
                   se usa ahí. */}
               <aside className={cn("space-y-5 max-lg:space-y-4 max-lg:pb-[calc(7rem+env(safe-area-inset-bottom,0px))]", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
                 <PerfilCabecera />
+                <BarraSucursal />
                 {gruposVisibles.map((g) => {
                   // En el celular las funciones principales van en tarjetas de dos columnas; Soporte y Legal, en lista.
                   const enGrilla = g.label !== "Soporte" && g.label !== "Legal";

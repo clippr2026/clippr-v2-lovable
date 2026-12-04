@@ -700,7 +700,7 @@ export function AppSidebar() {
   const { branches, profile } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { items: navItems } = useMobileNavItems();
-  const hasBranchBar = branches.length > 1 && profile?.role !== "profesional";
+  const hasBranchBar = branches.length > 0 && profile?.role !== "profesional";
   // Celular: la cabecera completa (logo, tema, WWW, campanita, perfil y sucursal) vive solo en Inicio. En las
   // demás secciones no hay cabecera: el nombre de la sección ya se ve en la barra de abajo. Si la persona
   // no tiene Inicio, se mantiene la completa (si no, se quedaría sin perfil ni cerrar sesión).

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { BarraSucursal } from "@/components/branch-selector";
 import { whatsappHref } from "@/lib/contacto-valido";
 import { createPortal } from "react-dom";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -247,6 +248,7 @@ function AdvisorRoute() {
             </div>
           )}
         </div>
+        <BarraSucursal className="mt-3" />
 
         <AdvisorContent
           advisorTab={advisorTab}
