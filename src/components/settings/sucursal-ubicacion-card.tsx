@@ -156,12 +156,11 @@ export function SucursalUbicacion({
   if (!loc) return null;
 
   const point = candidate ?? (hasLoc ? { lat: loc.latitude as number, lng: loc.longitude as number } : null);
+  // Sin dirección ni punto guardado (por ejemplo, una sucursal recién creada): no se muestra nada del mapa.
+  if (!point && !searching && !notFound && address.trim().length === 0) return null;
 
   return (
     <div className="space-y-2">
-      <div className="text-xs text-muted-foreground">
-        La ubicación sale de la dirección: al cambiarla, el mapa se actualiza solo.
-      </div>
       {searching && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> Buscando la dirección…
@@ -171,9 +170,6 @@ export function SucursalUbicacion({
         <div className="text-xs text-amber-300">
           No encontré esa dirección. Probá agregando la ciudad o pegá un link de Google Maps.
         </div>
-      )}
-      {!searching && !point && !notFound && (
-        <div className="text-xs text-amber-300">Sin ubicación: solo se puede fichar con QR</div>
       )}
       {point && (
         <div className="rounded-xl bg-black/20 p-2.5 ring-1 ring-white/10">
@@ -194,6 +190,7 @@ export function SucursalUbicacion({
           </div>
         </div>
       )}
+      {(point || notFound) && (
       <div>
         <button
           type="button"
@@ -220,6 +217,7 @@ export function SucursalUbicacion({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
