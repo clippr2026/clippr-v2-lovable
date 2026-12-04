@@ -3052,6 +3052,10 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     load();
   }
 
+  const [catsPendientes, setCatsPendientes] = useState<Array<{ categoria: string; destino: string }>>([]);
+  const [guardandoCats, setGuardandoCats] = useState(false);
+  useUnsavedGuard(catsPendientes.length > 0);
+
   // Eliminar una categoría nunca borra sus ítems en silencio: si está
   // vacía se confirma y se borra directo; si tiene ítems, primero hay que
   // elegir a dónde moverlos (moveItemsModal).
@@ -3059,18 +3063,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     setConfirmDelCat(category);
   }
 
+  // Eliminar una categoría queda pendiente hasta «Guardar cambios»: solo se saca de la vista. Si se sale sin
+  // guardar, Configuración avisa y al descartar se recarga lo guardado (la categoría y sus ítems siguen igual).
   function removeCategoryFromList(category: string) {
-    const currentCategories = categories.filter((c) => c !== category);
-    if (isService)
-      saveCategories(
-        customServiceCategories.filter((c) => c !== category),
-        "service",
-      );
-    else
-      saveCategories(
-        customCatalogCategories.filter((c) => c !== category),
-        "catalog",
-      );
+    if (isService) setCustomServiceCategories((prev) => prev.filter((c) => c !== category));
+    else setCustomCatalogCategories((prev) => prev.filter((c) => c !== category));
     if (category === activeCat) {
       selectCategory(TODOS);
     }
@@ -3084,23 +3081,31 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     setConfirmDelCat(null);
     // Los ítems de la categoría no se borran: pasan a la categoría por defecto, que solo se ve en "Todos".
     const sinCategoria = isService ? "Servicios" : "Productos";
-    const hayItems = rows.some((r) => r.category === category);
-    if (hayItems && businessId) {
-      let q = supabase
-        .from("price_catalog")
-        .update({ category: sinCategoria })
-        .eq("business_id", businessId)
-        .eq("category", category);
-      if (activeBranchId) q = q.eq("branch_id", activeBranchId);
-      const { error } = await q;
-      if (error) return toast.error("No se pudo eliminar: " + error.message);
-      setRows((prev) => prev.map((r) => (r.category === category ? { ...r, category: sinCategoria } : r)));
-    }
+    setCatsPendientes((prev) => [...prev, { categoria: category, destino: sinCategoria }]);
+    setRows((prev) => prev.map((r) => (r.category === category ? { ...r, category: sinCategoria } : r)));
     setForm((f) => (f.category === category ? { ...f, category: categories.find((c) => c !== category) ?? sinCategoria } : f));
     removeCategoryFromList(category);
-    toast.success("Categoría eliminada");
-    markSettingsDirty();
-    if (hayItems) load();
+    toast("Tocá «Guardar cambios» para confirmar.");
+  }
+
+  // Aplica las categorías eliminadas: mueve sus ítems y guarda la lista de categorías.
+  async function guardarCategoriasPendientes() {
+    if (!businessId || catsPendientes.length === 0) return;
+    setGuardandoCats(true);
+    for (const { categoria, destino } of catsPendientes) {
+      let q = supabase.from("price_catalog").update({ category: destino }).eq("business_id", businessId).eq("category", categoria);
+      if (activeBranchId) q = q.eq("branch_id", activeBranchId);
+      const { error } = await q;
+      if (error) {
+        setGuardandoCats(false);
+        return toast.error("No se pudo guardar: " + error.message);
+      }
+    }
+    await persistCategoryList(isService ? customServiceCategories : customCatalogCategories, isService ? "service" : "catalog");
+    setCatsPendientes([]);
+    setGuardandoCats(false);
+    toast.success("Cambios guardados");
+    load();
   }
 
   async function moveItemsAndDeleteCategory() {
@@ -3109,20 +3114,13 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     const target = moveTargetCategory;
     if (!target || target === category) return;
     setMoveItemsModal(null);
-    let moveCatQuery = supabase
-      .from("price_catalog")
-      .update({ category: target })
-      .eq("business_id", businessId)
-      .eq("category", category);
-    if (activeBranchId) moveCatQuery = moveCatQuery.eq("branch_id", activeBranchId);
-    await moveCatQuery;
+    // También queda pendiente hasta «Guardar cambios».
+    setCatsPendientes((prev) => [...prev, { categoria: category, destino: target }]);
     setRows((prev) =>
       prev.map((r) => (r.category === category ? { ...r, category: target } : r)),
     );
     removeCategoryFromList(category);
-    toast.success("Ítems movidos y categoría eliminada");
-    markSettingsDirty();
-    load();
+    toast("Tocá «Guardar cambios» para confirmar.");
   }
 
   const botonAgregar = (
@@ -3789,6 +3787,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         </div>,
         document.body,
       )}
+      <FloatingSaveButton visible={catsPendientes.length > 0} saving={guardandoCats} raised={hasPending && saveStalled} onClick={() => void guardarCategoriasPendientes()} />
       <FloatingSaveButton
         visible={hasPending && saveStalled}
         onClick={() =>
