@@ -20,8 +20,7 @@ import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-b
 import { toast } from "sonner";
 import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
 import { cn } from "@/lib/utils";
-import { avisarIdentidad, cambiarConfig, leerConfig } from "@/lib/config-sucursal";
-import { processImage } from "@/components/settings/shared";
+import { cambiarConfig } from "@/lib/config-sucursal";
 
 // Tablas con datos operativos reales de una sucursal — si cualquiera tiene
 // filas con este branch_id, "Eliminar definitivamente" queda bloqueado y
@@ -95,8 +94,6 @@ export function SucursalesSection() {
   // Punto encontrado por la dirección (o pegado), se guarda junto con Guardar.
   const [pendingLoc, setPendingLoc] = React.useState<{ lat: number; lng: number } | null>(null);
   const [savingEdit, setSavingEdit] = React.useState(false);
-  // Identidad comercial de la sucursal que se edita (solo secundarias: la principal es la del negocio).
-  const [identidad, setIdentidad] = React.useState<BorradorIdentidad | null>(null);
   const [principal, setPrincipal] = React.useState<{ name: string; logo: string | null } | null>(null);
   React.useEffect(() => {
     if (!businessId) return;
@@ -164,19 +161,6 @@ export function SucursalesSection() {
     setEditingId(b.id);
     setEditName(b.name);
     setEditAddress(b.address ?? "");
-    setIdentidad(null);
-    if (businessId && !b.is_principal) {
-      void leerConfig(businessId, b.id).then(({ schedule }) => {
-        const br = (schedule._branding ?? {}) as Record<string, unknown>;
-        const t = (k: string) => (typeof br[k] === "string" ? (br[k] as string) : "");
-        // Sin datos propios todavía: se completa con el nombre comercial y el logo del principal.
-        setIdentidad({
-          nombre: t("name") || principal?.name || "",
-          logo: t("avatar_url") || t("logo_url") || principal?.logo || null,
-          portada: t("cover_url") || null,
-        });
-      });
-    }
   }
 
   async function saveEdit(id: string) {
@@ -203,29 +187,6 @@ export function SucursalesSection() {
     const editada = branches.find((x) => x.id === id);
     if (editada?.is_principal && businessId) {
       await supabase.from("businesses").update({ address: editAddress.trim() || null } as never).eq("id", businessId);
-    }
-    // Identidad comercial: solo en la configuración propia de esta sucursal (no toca las demás).
-    if (identidad && businessId) {
-      if (!identidad.nombre.trim()) {
-        setSavingEdit(false);
-        toast.error("Escribí el nombre comercial");
-        return;
-      }
-      const r = await cambiarConfig(businessId, id, (sch) => ({
-        ...sch,
-        _branding: {
-          ...((sch._branding ?? {}) as Record<string, unknown>),
-          name: identidad.nombre.trim(),
-          avatar_url: identidad.logo ?? "",
-          cover_url: identidad.portada ?? "",
-        },
-      }));
-      if (r.error) {
-        setSavingEdit(false);
-        toast.error("No se pudo guardar la identidad comercial");
-        return;
-      }
-      avisarIdentidad();
     }
     setSavingEdit(false);
     setEditingId(null);
@@ -355,20 +316,6 @@ export function SucursalesSection() {
               />
             )}
 
-            {/* La principal usa la identidad del negocio (Página pública): acá no se muestra nada de eso. */}
-            {b.is_principal ? null : identidad && businessId ? (
-              <IdentidadComercial
-                businessId={businessId}
-                branchId={b.id}
-                principal={principal}
-                valor={identidad}
-                onChange={setIdentidad}
-              />
-            ) : (
-              <div className="flex items-center gap-2 border-t border-white/[0.07] pt-3 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" /> Cargando identidad comercial…
-              </div>
-            )}
 
 
 
@@ -569,93 +516,3 @@ export function SucursalesSection() {
   );
 }
 
-type BorradorIdentidad = { nombre: string; logo: string | null; portada: string | null };
-
-/**
- * Editar sucursal → Identidad comercial: nombre comercial y logo (del negocio principal o propios) y portada
- * propia. Las imágenes se suben al elegirlas; todo se guarda con «Guardar».
- */
-function IdentidadComercial({
-  businessId,
-  branchId,
-  principal,
-  valor,
-  onChange,
-}: {
-  businessId: string;
-  branchId: string;
-  principal: { name: string; logo: string | null } | null;
-  valor: BorradorIdentidad;
-  onChange: (v: BorradorIdentidad) => void;
-}) {
-  const [subiendo, setSubiendo] = React.useState<"logo" | "portada" | null>(null);
-  async function subir(file: File | null, tipo: "logo" | "portada") {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return toast.error("Elegí una imagen JPG, PNG o WEBP");
-    setSubiendo(tipo);
-    try {
-      const { blob, ext, type } = tipo === "logo" ? await processImage(file, 512, 512, 0.8) : await processImage(file, 2000, 1400, 0.8);
-      const path = `${businessId}/${branchId}/${tipo === "logo" ? "profile" : "cover"}.${ext}`;
-      const { error } = await supabase.storage.from("business-assets").upload(path, blob, { upsert: true, contentType: type });
-      if (error) throw new Error(error.message);
-      const url = `${supabase.storage.from("business-assets").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
-      onChange(tipo === "logo" ? { ...valor, logo: url } : { ...valor, portada: url });
-    } catch (e) {
-      toast.error("No se pudo subir la imagen: " + (e as Error).message);
-    } finally {
-      setSubiendo(null);
-    }
-  }
-  const boton = "inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/10";
-  const rotulo = "text-xs font-semibold text-muted-foreground";
-  return (
-    <div className="space-y-3 border-t border-white/[0.07] pt-3">
-      <div className="text-sm font-semibold">Identidad comercial</div>
-
-      <div className="space-y-1.5">
-        <div className={rotulo}>Nombre comercial</div>
-        <input
-          className={inputCls}
-          value={valor.nombre}
-          onChange={(e) => onChange({ ...valor, nombre: e.target.value })}
-          placeholder="Ej.: Auro Stylo"
-          aria-label="Nombre comercial"
-          maxLength={60}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <div className={rotulo}>Logo</div>
-        <div className="flex items-center gap-3">
-          <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/5 ring-1 ring-white/10">
-            {valor.logo ? <img src={valor.logo} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Logo</span>}
-          </div>
-          <label className={cn(boton, "cursor-pointer")}>
-            {subiendo === "logo" ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            Cambiar logo
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => void subir(e.target.files?.[0] ?? null, "logo")} />
-          </label>
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <div className={rotulo}>Foto de portada</div>
-        <div className="flex items-center gap-3">
-          <div className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
-            {valor.portada ? <img src={valor.portada} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Sin portada</span>}
-          </div>
-          <label className={cn(boton, "cursor-pointer")}>
-            {subiendo === "portada" ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            {valor.portada ? "Cambiar portada" : "Subir portada"}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => void subir(e.target.files?.[0] ?? null, "portada")} />
-          </label>
-          {valor.portada ? (
-            <button type="button" className={boton} onClick={() => onChange({ ...valor, portada: null })}>
-              Quitar
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}

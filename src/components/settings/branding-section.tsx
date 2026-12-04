@@ -512,14 +512,15 @@ export function BrandingSection() {
       leerFicha(businessId, ramaId),
       leerConfig(businessId, ramaId).then((c) => ({ data: { schedule: c.schedule } })),
       ramaId
-        ? supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle()
+        ? supabase.from("businesses").select("slug,name,avatar_url,logo_url").eq("id", businessId).maybeSingle()
         : Promise.resolve({ data: null }),
       activeBranchId
         ? (supabase.from("branches" as any) as any).select("address").eq("id", activeBranchId).maybeSingle()
         : Promise.resolve({ data: null }),
     ]).then(([bizRes, settRes, negRes, sucRes]) => {
       const direccionSucursal = ((sucRes as { data: { address?: string | null } | null }).data?.address ?? "").trim();
-      ramaSlug.current = ramaId ? (((negRes as { data: { slug?: string } | null }).data?.slug as string) ?? null) : null;
+      const neg = (negRes as { data: { slug?: string; name?: string | null; avatar_url?: string | null; logo_url?: string | null } | null }).data;
+      ramaSlug.current = ramaId ? ((neg?.slug as string) ?? null) : null;
       const biz = bizRes.data as Record<string, unknown> | null;
       const schedule = (settRes.data?.schedule ?? {}) as Record<
         string,
@@ -530,7 +531,8 @@ export function BrandingSection() {
         cfg.featured_clients,
       );
       setData({
-        name: (biz?.name as string) ?? "",
+        // Sucursal sin nombre propio todavía: arranca con el del negocio principal (se guarda como suyo).
+        name: ((biz?.name as string) || (ramaId ? neg?.name ?? "" : "")) ?? "",
         slug: (biz?.slug as string) ?? "",
         address: direccionSucursal || ((cfg.address as string) ?? (biz?.address as string) ?? ""),
         phone: denormalizeStoredPhoneForInput(
@@ -542,7 +544,7 @@ export function BrandingSection() {
         website: (cfg.website as string) ?? "",
         description: (cfg.description as string) ?? "",
         logo_url: (cfg.logo_url as string) ?? "",
-        avatar_url: (biz?.avatar_url as string) ?? "",
+        avatar_url: ((biz?.avatar_url as string) || (ramaId ? neg?.avatar_url || neg?.logo_url || "" : "")) ?? "",
         cover_url: (biz?.cover_url as string) ?? "",
         portfolio_urls: Array.isArray(cfg.portfolio_urls)
           ? (cfg.portfolio_urls as string[]).filter(Boolean).slice(0, 3)
