@@ -9,6 +9,8 @@ import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
 import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
+import { AparienciaSection } from "@/components/settings/apariencia-section";
+import { SunMoon } from "lucide-react";
 import {
   Check,
   MapPin,
@@ -107,6 +109,7 @@ type SectionId =
   | "tardanza"
   | "plan"
   | "seguridad"
+  | "apariencia"
   | "clippi"
   | "terminos"
   | "privacidad"
@@ -158,6 +161,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
       { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
+      { id: "apariencia", label: "Apariencia", icon: SunMoon, hue: 75 },
     ],
   },
   // «Integraciones» (Mercado Pago) todavía no existe: no se muestra hasta que esté implementado.
@@ -500,6 +504,7 @@ function SettingsPage() {
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "seguridad" && <SeguridadSection />}
+                {active === "apariencia" && <AparienciaSection />}
                 {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>

@@ -1,11 +1,12 @@
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Camera, Crown, Globe, Handshake, Loader2, Pencil, Scissors, Share2, ShieldCheck, UserRound, X } from "lucide-react";
+import { Camera, Crown, Globe, Handshake, Loader2, Pencil, Scissors, Share2, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { nombreAcceso } from "@/lib/puestos";
+import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
 // estado de acceso, rol, negocio y accesos a la página pública de reservas. Solo datos reales de la cuenta.
@@ -55,7 +56,6 @@ export function PerfilCabecera() {
   const [negocio, setNegocio] = React.useState<{ nombre: string; slug: string } | null>(null);
   const [nombre, setNombre] = React.useState<string>("");
   const [subiendo, setSubiendo] = React.useState(false);
-  const [editando, setEditando] = React.useState(false);
   const archivo = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
@@ -141,6 +141,7 @@ export function PerfilCabecera() {
       if (!guardada) throw new Error("Tu cuenta no tiene una ficha de profesional donde guardar la foto.");
       setFoto(url);
       window.dispatchEvent(new CustomEvent(EVENTO_FOTO_PERFIL, { detail: { url } }));
+      avisarPerfilActualizado();
       toast.success("Foto actualizada");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo cambiar la foto");
@@ -209,9 +210,9 @@ export function PerfilCabecera() {
 
       <div className="mt-2.5 flex items-center justify-center gap-1.5">
         <h2 className="perfil-cabecera-nombre truncate text-xl font-bold">{nombre || "Mi cuenta"}</h2>
-        <button type="button" onClick={() => setEditando(true)} aria-label="Editar perfil" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
+        <Link to="/mi-perfil" aria-label="Editar perfil" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
           <Pencil className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
 
       <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-semibold">
@@ -239,75 +240,6 @@ export function PerfilCabecera() {
         </div>
       ) : null}
 
-      {editando && userId ? (
-        <VentanaNombre
-          actual={nombre}
-          onCerrar={() => setEditando(false)}
-          onGuardado={(n) => {
-            setNombre(n);
-            setEditando(false);
-          }}
-          userId={userId}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function VentanaNombre({ actual, userId, onCerrar, onGuardado }: { actual: string; userId: string; onCerrar: () => void; onGuardado: (n: string) => void }) {
-  const [valor, setValor] = React.useState(actual);
-  const [guardando, setGuardando] = React.useState(false);
-
-  async function guardar() {
-    const limpio = valor.replace(/\s+/g, " ").trim();
-    if (limpio.length < 2) return toast.error("Escribí tu nombre y apellido");
-    setGuardando(true);
-    const { error } = await supabase.from("profiles").update({ full_name: limpio } as never).eq("id", userId);
-    setGuardando(false);
-    if (error) return toast.error("No se pudo guardar el nombre");
-    toast.success("Perfil actualizado");
-    onGuardado(limpio);
-  }
-
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-[calc(1rem+env(safe-area-inset-top,0px))] backdrop-blur-sm"
-      onClick={() => !guardando && onCerrar()}
-    >
-      <div className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#08070f] text-left text-white shadow-2xl ring-1 ring-violet-400/30" onClick={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
-          <h3 className="text-lg font-semibold">Editar perfil</h3>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/70">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="space-y-2 px-5 py-4">
-          <label className="block text-sm font-semibold text-white/80" htmlFor="perfil-nombre">
-            Nombre y apellido
-          </label>
-          <input
-            id="perfil-nombre"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
-            autoComplete="name"
-            className="pr-campo h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-base text-white outline-none focus:border-violet-400/60"
-          />
-          <p className="text-xs text-white/50">Es el nombre de tu cuenta. El nombre que ven los clientes en la agenda se cambia desde Equipo.</p>
-        </div>
-        <div className="shrink-0 border-t border-white/10 px-5 py-4">
-          <button
-            type="button"
-            disabled={guardando}
-            onClick={() => void guardar()}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
-          >
-            {guardando ? <Loader2 className="size-4 animate-spin" /> : null}
-            {guardando ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
   );
 }

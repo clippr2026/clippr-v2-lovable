@@ -24,11 +24,12 @@ import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/compone
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { readLightMode, setLightMode } from "@/lib/color-mode";
+import { Moon, Sun } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
 import { BranchSelector } from "@/components/branch-selector";
-import { ColorModeToggle } from "@/components/color-mode";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,7 +152,10 @@ function NavItems({ onNavigate, vertical }: { onNavigate?: () => void; vertical?
 const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 
 function UserMenu() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, permissions } = useAuth();
+  // El modo claro/oscuro vive en Configuración → Apariencia; quien no entra a Configuración lo cambia desde acá.
+  const [claro, setClaro] = React.useState(false);
+  React.useEffect(() => setClaro(readLightMode()), []);
   const userId = user?.id ?? null;
   const employeeId = (profile as { employee_id?: string | null } | null)?.employee_id ?? null;
   // Foto de perfil: la de la ficha de barbero vinculada a la cuenta y, si no hay, la del perfil
@@ -239,6 +243,18 @@ function UserMenu() {
           </Link>
         </DropdownMenuItem>
         <PushAvisosButton app="clippr" className="w-full" />
+        {!permissions.configuracion ? (
+          <DropdownMenuItem
+            onSelect={(e) => {
+              e.preventDefault();
+              setLightMode(!claro);
+              setClaro(!claro);
+            }}
+            className="h-11 cursor-pointer"
+          >
+            {claro ? <Moon className="h-4 w-4 mr-2" /> : <Sun className="h-4 w-4 mr-2" />} {claro ? "Pasar a modo oscuro" : "Pasar a modo claro"}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator className="my-2" />
         {negocio?.puede_irse ? (
           <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">
@@ -726,9 +742,6 @@ export function AppSidebar() {
 
           {/* Right cluster */}
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            {/* Modo claro/oscuro: en el celular, centrado en el encabezado (justo
-                arriba del selector de sucursal); en desktop, junto al resto. */}
-            <ColorModeToggle />
             {/* Selector de sucursal — único en toda la app, siempre visible.
                 Cerca del perfil/menú de usuario en desktop (ver spec: "cerca
                 del nombre/logo o del perfil"). Con 1 sola sucursal muestra
