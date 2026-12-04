@@ -4168,6 +4168,8 @@ export function EquipoSection() {
                 que si no iría después de las tarjetas de solo acceso. */}
             {principalBarberRow && coincide(nombreFila(principalBarberRow), rolDeFila(principalBarberRow)) && renderBarberCard(principalBarberRow)}
             {sortedAccessUsers
+              // Cada sucursal tiene su propio equipo: se ven los de esta sucursal (y el dueño, que está en todas).
+              .filter((user) => !activeBranchId || !user.branch_id || user.branch_id === activeBranchId || user.role === "admin_general" || (!!authUser?.id && user.auth_user_id === authUser.id))
               .filter((user) => !user.employee_id || !rows.some((emp) => emp.id === user.employee_id))
               .filter((user) => coincide(user.name ?? "", accessInfoFor(user, false).rolNombre))
               .map((user) => (
