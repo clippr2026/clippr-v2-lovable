@@ -3,7 +3,7 @@ import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-me
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { ChevronRight, Landmark, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, Landmark, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
 import { condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,7 +21,8 @@ type SenasConfig = {
   rules: {
     all: SenasRule; // a cualquier cliente
     first: SenasRule; // clientes que vienen por primera vez
-    noshow: SenasRule & { min: number }; // clientes que faltaron `min` veces o más
+    // clientes que faltaron `min` veces o más; `reset_after` visitas seguidas sin faltar después: se deja de pedir (0 = nunca).
+    noshow: SenasRule & { min: number; reset_after: number };
   };
   amount_type: "percent" | "fixed";
   amount_value: number;
@@ -42,7 +43,7 @@ const emptyRule = (): SenasRule => ({ enabled: false, all_services: false, servi
 
 const DEFAULTS: SenasConfig = {
   enabled: false,
-  rules: { all: emptyRule(), first: emptyRule(), noshow: { ...emptyRule(), min: 1 } },
+  rules: { all: emptyRule(), first: emptyRule(), noshow: { ...emptyRule(), min: 1, reset_after: 0 } },
   amount_type: "percent",
   amount_value: 30,
   proof_mode: "review",
@@ -82,13 +83,13 @@ function rulesFromLegacy(r: Record<string, any>, tipo: "percent" | "fixed", valo
     return {
       all: { enabled: always.length > 0, all_services: false, services: always, ...imp },
       first: { enabled: !!r.first_time, all_services: allServices, services, ...imp },
-      noshow: { enabled: noShowMin > 0, all_services: allServices, services, min: noShowMin || 1, ...imp },
+      noshow: { enabled: noShowMin > 0, all_services: allServices, services, min: noShowMin || 1, reset_after: 0, ...imp },
     };
   }
   return {
     all: { enabled: true, all_services: allServices, services: [...new Set([...services, ...always])], ...imp },
     first: { ...emptyRule(), ...imp },
-    noshow: { ...emptyRule(), ...imp, min: 1 },
+    noshow: { ...emptyRule(), ...imp, min: 1, reset_after: 0 },
   };
 }
 
@@ -101,7 +102,11 @@ function fromRaw(raw: Record<string, any> | null): SenasConfig {
     ? {
         all: ruleFromRaw(r.rules.all, type, valor),
         first: ruleFromRaw(r.rules.first, type, valor),
-        noshow: { ...ruleFromRaw(r.rules.noshow, type, valor), min: Math.max(1, Number(r.rules.noshow?.min) || 1) },
+        noshow: {
+          ...ruleFromRaw(r.rules.noshow, type, valor),
+          min: Math.max(1, Number(r.rules.noshow?.min) || 1),
+          reset_after: Math.max(0, Number(r.rules.noshow?.reset_after) || 0),
+        },
       }
     : rulesFromLegacy(r, type, valor);
   return {
@@ -186,7 +191,7 @@ function ServiceChips({
                   onClick={() => onToggle(s.id)}
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition",
-                    on ? "bg-primary/20 text-foreground ring-primary/60" : "bg-white/[0.03] text-muted-foreground ring-white/10",
+                    on ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-muted-foreground ring-white/10",
                   )}
                 >
                   {s.name}
@@ -204,13 +209,19 @@ const pesosAR = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const textoImporte = (r: { amount_type: "percent" | "fixed"; amount_value: number }) =>
   r.amount_type === "fixed" ? pesosAR(r.amount_value) : r.amount_value >= 100 ? "Pago total" : `${r.amount_value}%`;
 
-// Una regla: interruptor y, al activarla, sus servicios, su importe y (inasistencias) desde cuántas faltas.
+const ordinal = (n: number) => (n === 1 ? "primera" : n === 2 ? "segunda" : n === 3 ? "tercera" : `${n}.ª`);
+
+// Una regla, resumida y desplegable (una sola abierta a la vez): interruptor, resumen y, al abrirla,
+// servicios, importe y (inasistencias) cuántas faltas hacen falta y cuándo se deja de pedir.
 function RuleBlock({
   title,
   rule,
   services,
   grouped,
   min,
+  resetAfter,
+  abierta,
+  onAbrir,
   onPatch,
   onToggleService,
 }: {
@@ -219,58 +230,78 @@ function RuleBlock({
   services: Service[];
   grouped: [string, Service[]][];
   min?: number;
-  onPatch: (patch: Partial<SenasRule> & { min?: number }) => void;
+  resetAfter?: number;
+  abierta: boolean;
+  onAbrir: (v: boolean) => void;
+  onPatch: (patch: Partial<SenasRule> & { min?: number; reset_after?: number }) => void;
   onToggleService: (id: string) => void;
 }) {
-  const [abierto, setAbierto] = useState<"servicios" | "importe" | null>(null);
+  const [detalle, setDetalle] = useState<"servicios" | "importe" | null>(null);
   const todos = services.length > 0 && services.every((s) => rule.services.includes(s.id));
   const elegidos = services.filter((s) => rule.services.includes(s.id));
-  const resumenServicios = todos
-    ? "Todos los servicios"
-    : elegidos.length === 0
-      ? "Elegí los servicios"
-      : elegidos.length <= 2
-        ? elegidos.map((s) => s.name).join(" y ")
-        : `${elegidos.length} servicios`;
+  const resumenServicios = todos ? "Todos los servicios" : elegidos.length === 0 ? "Sin servicios" : `${elegidos.length} ${elegidos.length === 1 ? "servicio" : "servicios"}`;
   const fila = "flex w-full items-center justify-between gap-3 border-t border-white/10 py-3 text-left";
+  const selectCls = "rounded-full bg-white/[0.06] px-3 py-2 text-base font-semibold text-violet-300 ring-1 ring-white/10";
   return (
-    <div className="rounded-2xl bg-white/[0.03] px-4 ring-1 ring-white/10">
-      <label className="flex cursor-pointer items-center justify-between gap-3 py-3.5">
+    <div className={cn("rounded-2xl px-4 ring-1 transition", abierta ? "bg-violet-500/[0.07] ring-violet-400/40" : "bg-white/[0.03] ring-white/10")}>
+      <div className="flex items-center justify-between gap-3 pt-3.5">
         <span className="text-base font-semibold">{title}</span>
-        <Toggle on={rule.enabled} onChange={(v) => onPatch({ enabled: v })} />
-      </label>
-      {rule.enabled && (
-        <>
-          <button type="button" className={fila} onClick={() => setAbierto(abierto === "servicios" ? null : "servicios")}>
-            <span className="min-w-0">
-              <span className="block text-xs text-white/55">Servicios</span>
-              <span className={cn("block truncate text-base", elegidos.length === 0 && "text-amber-300")}>{resumenServicios}</span>
+        <Toggle
+          on={rule.enabled}
+          onChange={(v) => {
+            onPatch({ enabled: v });
+            onAbrir(v);
+          }}
+        />
+      </div>
+      <button type="button" disabled={!rule.enabled} onClick={() => onAbrir(!abierta)} className="flex w-full items-center justify-between gap-3 pb-3.5 pt-1 text-left disabled:opacity-60">
+        <span className="min-w-0">
+          {rule.enabled ? (
+            <>
+              <span className={cn("block truncate text-base", elegidos.length === 0 ? "text-amber-300" : "text-violet-300")}>
+                {resumenServicios} · {textoImporte(rule)}
+              </span>
+              {min !== undefined && (
+                <span className="block text-sm text-white/55">
+                  Desde la {ordinal(min)} inasistencia{resetAfter ? ` · se deja de pedir tras ${resetAfter} ${resetAfter === 1 ? "visita" : "visitas"}` : ""}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="block text-sm text-white/45">Desactivada</span>
+          )}
+        </span>
+        {rule.enabled && <ChevronDown className={cn("h-5 w-5 shrink-0 text-white/45 transition", abierta && "rotate-180")} />}
+      </button>
+      {rule.enabled && abierta && (
+        <div className="pb-1">
+          <button type="button" className={fila} onClick={() => setDetalle(detalle === "servicios" ? null : "servicios")}>
+            <span className="text-base">Servicios</span>
+            <span className={cn("flex items-center gap-1 text-base font-semibold", elegidos.length === 0 ? "text-amber-300" : "text-violet-300")}>
+              {todos ? "Todos" : elegidos.length === 0 ? "Elegí servicios" : `${elegidos.length} ${elegidos.length === 1 ? "seleccionado" : "seleccionados"}`}
+              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", detalle === "servicios" && "rotate-90")} />
             </span>
-            <ChevronRight className={cn("h-5 w-5 shrink-0 text-white/45 transition", abierto === "servicios" && "rotate-90")} />
           </button>
-          {abierto === "servicios" && (
+          {detalle === "servicios" && (
             <div className="pb-3">
               <button
                 type="button"
                 onClick={() => onPatch({ services: todos ? [] : services.map((s) => s.id) })}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition",
-                  todos ? "bg-primary/20 text-foreground ring-primary/60" : "bg-white/[0.03] text-muted-foreground ring-white/10",
-                )}
+                className={cn("rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition", todos ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-muted-foreground ring-white/10")}
               >
                 Todos los servicios
               </button>
               <ServiceChips grouped={grouped} selected={rule.services} onToggle={onToggleService} />
             </div>
           )}
-          <button type="button" className={fila} onClick={() => setAbierto(abierto === "importe" ? null : "importe")}>
-            <span className="text-base font-semibold">Importe</span>
+          <button type="button" className={fila} onClick={() => setDetalle(detalle === "importe" ? null : "importe")}>
+            <span className="text-base">Importe de la seña</span>
             <span className="flex items-center gap-1 text-base font-semibold text-violet-300">
               {textoImporte(rule)}
-              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", abierto === "importe" && "rotate-90")} />
+              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", detalle === "importe" && "rotate-90")} />
             </span>
           </button>
-          {abierto === "importe" && (
+          {detalle === "importe" && (
             <div className="space-y-2.5 pb-3">
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -294,7 +325,7 @@ function RuleBlock({
                               : { amount_type: "fixed", amount_value: rule.amount_type === "fixed" ? rule.amount_value : 5000 },
                         )
                       }
-                      className={cn("h-10 rounded-full text-sm font-semibold ring-1", on ? "bg-violet-500/25 ring-violet-400/60" : "bg-white/[0.03] text-white/70 ring-white/10")}
+                      className={cn("h-10 rounded-full text-sm font-semibold ring-1", on ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-white/70 ring-white/10")}
                     >
                       {l}
                     </button>
@@ -319,22 +350,36 @@ function RuleBlock({
             </div>
           )}
           {min !== undefined && (
-            <div className={fila}>
-              <span className="text-base">Solicitar después de</span>
-              <select
-                value={min}
-                onChange={(e) => onPatch({ min: Number(e.target.value) })}
-                className="rounded-full bg-white/[0.06] px-3 py-2 text-base font-semibold ring-1 ring-white/10"
-              >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? "inasistencia" : "inasistencias"}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div className={fila}>
+                <span className="text-base">Inasistencias necesarias</span>
+                <select value={min} onChange={(e) => onPatch({ min: Number(e.target.value) })} className={selectCls}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="border-t border-white/10 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-base">Dejar de solicitar después de</span>
+                  <select value={resetAfter ?? 0} onChange={(e) => onPatch({ reset_after: Number(e.target.value) })} className={selectCls}>
+                    <option value={0}>Nunca</option>
+                    {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? "visita" : "visitas"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="mt-1 text-sm text-white/55">
+                  {resetAfter ? "Visitas consecutivas sin inasistencias." : "Se le sigue pidiendo seña aunque vuelva a venir bien."}
+                </p>
+              </div>
+            </>
           )}
-        </>
+        </div>
       )}
     </div>
   );
@@ -356,6 +401,8 @@ export function SenasSection() {
   const [ventana, setVentanaAbierta] = useState<Ventana | null>(null);
   // Pago y confirmación: los datos bancarios se despliegan al tocar la transferencia.
   const [datosAbiertos, setDatosAbiertos] = useState(false);
+  // Reglas de señas: cerradas por defecto y una sola abierta a la vez.
+  const [reglaAbierta, setReglaAbierta] = useState<"all" | "first" | "noshow" | null>(null);
   const antesDeVentana = useRef<{ cfg: SenasConfig; dirty: boolean } | null>(null);
   // Reglas de reservas (arriba) se guardan con el mismo botón de abajo.
   const [horariosDirty, setHorariosDirty] = useState(false);
@@ -380,6 +427,7 @@ export function SenasSection() {
   useUnsavedGuard(dirty);
   const setVentana = (v: Ventana | null) => {
     if (v) antesDeVentana.current = { cfg, dirty };
+    setReglaAbierta(null);
     setVentanaAbierta(v);
   };
   const cerrarSinGuardar = () => {
@@ -448,7 +496,7 @@ export function SenasSection() {
   }, [services]);
 
   type RuleKey = keyof SenasConfig["rules"];
-  const patchRule = (key: RuleKey, patch: Partial<SenasRule> & { min?: number }) => {
+  const patchRule = (key: RuleKey, patch: Partial<SenasRule> & { min?: number; reset_after?: number }) => {
     setCfg((c) => ({ ...c, rules: { ...c.rules, [key]: { ...c.rules[key], ...patch } } }));
     setDirty(true);
   };
@@ -492,7 +540,12 @@ export function SenasSection() {
         rules: {
           all: { ...cfg.rules.all, all_services: false },
           first: { ...cfg.rules.first, all_services: false },
-          noshow: { ...cfg.rules.noshow, all_services: false, min: Math.max(1, cfg.rules.noshow.min || 1) },
+          noshow: {
+            ...cfg.rules.noshow,
+            all_services: false,
+            min: Math.max(1, cfg.rules.noshow.min || 1),
+            reset_after: Math.max(0, cfg.rules.noshow.reset_after || 0),
+          },
         },
         // Importe general (pantallas que todavía no miran cada regla): el de la primera regla activa.
         amount_type: importeGeneral.amount_type,
@@ -626,12 +679,14 @@ export function SenasSection() {
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">
                 {ventana === "reglas" && (
                   <>
-                    <p className="text-sm text-white/60">Elegí cuándo solicitar una seña y cuánto cobrar.</p>
+                    <p className="text-sm text-white/60">Elegí a quién solicitar una seña, en qué servicios y cuánto cobrar.</p>
                     <RuleBlock
                       title="Todos los clientes"
                       rule={cfg.rules.all}
                       services={services}
                       grouped={grouped}
+                      abierta={reglaAbierta === "all"}
+                      onAbrir={(v) => setReglaAbierta(v ? "all" : null)}
                       onPatch={(patch) => patchRule("all", patch)}
                       onToggleService={(id) => toggleRuleService("all", id)}
                     />
@@ -640,6 +695,8 @@ export function SenasSection() {
                       rule={cfg.rules.first}
                       services={services}
                       grouped={grouped}
+                      abierta={reglaAbierta === "first"}
+                      onAbrir={(v) => setReglaAbierta(v ? "first" : null)}
                       onPatch={(patch) => patchRule("first", patch)}
                       onToggleService={(id) => toggleRuleService("first", id)}
                     />
@@ -649,10 +706,16 @@ export function SenasSection() {
                       services={services}
                       grouped={grouped}
                       min={cfg.rules.noshow.min}
+                      resetAfter={cfg.rules.noshow.reset_after}
+                      abierta={reglaAbierta === "noshow"}
+                      onAbrir={(v) => setReglaAbierta(v ? "noshow" : null)}
                       onPatch={(patch) => patchRule("noshow", patch)}
                       onToggleService={(id) => toggleRuleService("noshow", id)}
                     />
-                    <p className="text-xs text-white/50">Si coinciden dos reglas, se pide la seña más alta (no se suman).</p>
+                    <p className="flex items-start gap-2 text-sm text-white/55">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                      Si coinciden varias reglas, se aplica la seña de mayor importe.
+                    </p>
                   </>
                 )}
 
