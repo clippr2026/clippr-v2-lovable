@@ -366,12 +366,6 @@ export function SucursalesSection() {
               </div>
             )}
 
-            {b.is_active && (
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-                <div className="min-w-0 text-sm font-semibold">Mostrar en la página pública</div>
-                <Toggle on={!hiddenPublic.includes(b.id)} onChange={(v) => togglePublicVisible(b.id, v)} />
-              </div>
-            )}
 
 
             {/* La principal no tiene acciones (no se archiva ni se elimina). */}
