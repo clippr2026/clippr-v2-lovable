@@ -213,7 +213,7 @@ export function PerfilCabecera() {
       ) : null}
 
       <div className="flex items-center gap-3.5">
-        <div className="relative h-[60px] w-[60px] shrink-0">
+        <div className="relative h-[70px] w-[70px] shrink-0">
           <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
             {foto ? <img src={foto} alt="" className="no-invert h-full w-full object-cover" /> : <span className="text-xl font-bold">{inicial}</span>}
           </div>
