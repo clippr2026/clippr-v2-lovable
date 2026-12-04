@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
+import { fusionarConfigSucursal } from "@/lib/config-sucursal";
 import { guardarTokenDeInicio, tokenGuardado } from "@/lib/push";
 import { PushAvisosButton } from "@/components/push-avisos-button";
 import { publicButtonStyle } from "@/lib/public-button";
@@ -68,10 +69,11 @@ function PublicProfilePageConMantenimiento() {
   return <PaginaNegocio slug={slug} />;
 }
 
-export function PaginaNegocio({ slug }: { slug: string }) {
+// `sucursal`: id de la sucursal del enlace myclippr.com/<negocio>/<sucursal> (sin él, la principal).
+export function PaginaNegocio({ slug, sucursal }: { slug: string; sucursal?: string | null }) {
   return (
-    <ConMantenimiento slug={slug}>
-      <PublicProfilePage slug={slug} />
+    <ConMantenimiento slug={slug} sucursal={sucursal ?? null}>
+      <PublicProfilePage key={sucursal ?? "principal"} slug={slug} sucursal={sucursal ?? null} />
     </ConMantenimiento>
   );
 }
@@ -115,7 +117,7 @@ type DayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 type DaySchedule = { enabled: boolean; start: string; end: string };
 type ScheduleMap = Record<DayKey, DaySchedule>;
 
-type PublicBranch = { id: string; name: string; address: string | null };
+type PublicBranch = { id: string; name: string; address: string | null; slug?: string | null; is_principal?: boolean | null };
 
 const PUBLIC_BRANCH_STORAGE_PREFIX = "clippr_public_branch_";
 
@@ -599,7 +601,7 @@ function FeaturedClientCard({
   );
 }
 
-function PublicProfilePage({ slug }: { slug: string }) {
+function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string | null }) {
 
   // App instalada desde el correo: guarda el link del turno que viaja en la dirección de inicio.
   const [appInstalada, setAppInstalada] = React.useState(false);
@@ -617,6 +619,8 @@ function PublicProfilePage({ slug }: { slug: string }) {
   const [business, setBusiness] = React.useState<Business | null>(null);
   const [branches, setBranches] = React.useState<PublicBranch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = React.useState<string | null>(null);
+  // Sucursal secundaria que se está mostrando (null = la principal).
+  const [secundariaId, setSecundariaId] = React.useState<string | null>(null);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [services, setServices] = React.useState<Service[]>([]);
   const [schedule, setSchedule] = React.useState<ScheduleMap | null>(null);
@@ -874,6 +878,12 @@ function PublicProfilePage({ slug }: { slug: string }) {
   React.useEffect(() => {
     const bid = business?.id;
     if (!bid) return;
+    // Una sucursal secundaria arranca sin reseñas propias (las del negocio son de la principal).
+    if (secundariaId) {
+      setReviews([]);
+      setReviewStats({ avg: null, count: 0, byPro: {} });
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const [rv, st] = await Promise.all([
@@ -898,7 +908,7 @@ function PublicProfilePage({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [business?.id, reloadTick]);
+  }, [business?.id, reloadTick, secundariaId]);
 
   // Logo del local para la pantalla de carga (se pide aparte y antes que el resto).
   const [splashLogo, setSplashLogo] = React.useState<string | null>(null);
@@ -966,7 +976,7 @@ function PublicProfilePage({ slug }: { slug: string }) {
         const hiddenBranchIds = hiddenPublicBranchIds((publicSettingsRow as { schedule?: unknown } | null)?.schedule);
         const { data: branchRows } = await supabase
           .from("public_booking_branches" as any)
-          .select("id,name,address")
+          .select("id,name,address,slug,is_principal")
           .eq("business_id", businessId)
           .order("name", { ascending: true });
         const allBranches = (branchRows ?? []) as PublicBranch[];
@@ -975,15 +985,19 @@ function PublicProfilePage({ slug }: { slug: string }) {
         const branchList = visibleBranches.length > 0 ? visibleBranches : allBranches;
         let effectiveBranchId: string | null = null;
         if (branchList.length > 0) {
+          // La sucursal sale del enlace: myclippr.com/<negocio>/<sucursal>; sin ella, la principal.
+          const principal = branchList.find((b) => b.is_principal) ?? null;
           const candidate =
-            selectedBranchId && branchList.some((b) => b.id === selectedBranchId)
-              ? selectedBranchId
-              : readStoredBranchId(slug);
+            sucursal && allBranches.some((b) => b.id === sucursal)
+              ? sucursal
+              : principal?.id ?? readStoredBranchId(slug);
           effectiveBranchId =
-            candidate && branchList.some((b) => b.id === candidate)
+            candidate && allBranches.some((b) => b.id === candidate)
               ? candidate
               : branchList[0].id;
         }
+        // Sucursal secundaria: su página es propia y separada (ficha, diseño, catálogo y estado propios).
+        const secundaria = allBranches.find((b) => b.id === effectiveBranchId && !b.is_principal) ?? null;
 
         // El tema real (_branding.theme) se resuelve primero que cualquier otro dato.
         // Así el loader conoce el fondo correcto antes de que termine de cargar el resto
@@ -1004,6 +1018,18 @@ function PublicProfilePage({ slug }: { slug: string }) {
             .maybeSingle();
           if (!fallbackSettingsRes.error) settingsSchedule = (fallbackSettingsRes.data as any)?.schedule ?? null;
         }
+        let fichaSucursal: Record<string, unknown> | null = null;
+        if (secundaria) {
+          const { data: propia } = await supabase
+            .from("public_booking_branch_settings" as any)
+            .select("schedule")
+            .eq("business_id", businessId)
+            .eq("branch_id", secundaria.id)
+            .maybeSingle();
+          settingsSchedule = fusionarConfigSucursal(settingsSchedule, (propia as { schedule?: unknown } | null)?.schedule ?? {});
+          const b = (settingsSchedule as Record<string, unknown>)._branding;
+          fichaSucursal = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        }
         const branding = extractBranding(settingsSchedule);
         if (!cancelled) setResolvedTheme(branding.theme === "light" ? "light" : "dark");
         if (!cancelled) setReviewVisibility(visibilidadResenas(settingsSchedule));
@@ -1011,7 +1037,10 @@ function PublicProfilePage({ slug }: { slug: string }) {
         // Métricas reales de cabecera (agregados sin PII vía RPC dedicada).
         // Aislado en su propio try/catch: si la RPC no existe o falla, la página igual carga.
         let statsResult: { clientsAttended: number; servicesCompleted: number; startDate: string | null } | null = null;
-        try {
+        if (secundaria) {
+          // Las métricas del negocio no son de esta sucursal: arranca en 0 (con su propia fecha de apertura).
+          statsResult = { clientsAttended: 0, servicesCompleted: 0, startDate: (fichaSucursal?.business_start_date as string) || null };
+        } else try {
           const { data: statsData, error: statsError } = await supabase.rpc("get_public_business_stats", {
             p_business_id: businessId,
           });
@@ -1084,7 +1113,21 @@ function PublicProfilePage({ slug }: { slug: string }) {
           servicesError: servicesRes.error?.message,
         });
 
-        const mergedBusiness = {
+        const texto = (k: string) => (typeof fichaSucursal?.[k] === "string" && (fichaSucursal[k] as string).trim()) || null;
+        const mergedBusiness = secundaria
+          ? {
+              ...(businessData as Business),
+              // Solo lo de la sucursal: lo que no configuró queda vacío.
+              name: texto("name") || secundaria.name,
+              avatar_url: texto("avatar_url"),
+              cover_url: texto("cover_url"),
+              logo_url: texto("logo_url"),
+              address: texto("address") || secundaria.address,
+              phone: texto("phone"),
+              email: texto("email"),
+              instagram: texto("instagram"),
+            }
+          : {
           ...(businessData as Business),
           address: branding.address || (businessData as Business).address,
           phone: branding.phone || (businessData as Business).phone,
@@ -1140,6 +1183,7 @@ function PublicProfilePage({ slug }: { slug: string }) {
           setBusiness(mergedBusiness as Business);
           setBranches(branchList);
           setSelectedBranchId(effectiveBranchId);
+          setSecundariaId(secundaria?.id ?? null);
           setHeaderStats(statsResult);
           const employeeRoles =
             settingsSchedule && typeof settingsSchedule === "object" && (settingsSchedule as Record<string, unknown>)._employeeRoles &&
@@ -1398,6 +1442,37 @@ function PublicProfilePage({ slug }: { slug: string }) {
         .public-landing[data-theme="light"] [class*="border-white"] { border-color: var(--border) !important; }
         .public-landing[data-theme="light"] [class*="bg-white/"] { background-color: rgba(255,255,255,0.72) !important; }
       `}</style>
+      {branches.length > 1 && business.slug ? (
+        // Arriba de la portada: cada sucursal es su propia página, con su enlace (myclippr.com/<negocio>/<sucursal>).
+        <nav aria-label="Sucursales" className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 pt-4">
+          <MapPin className={cn("h-4 w-4", isLight ? "text-zinc-500" : "text-white/55")} />
+          {branches.map((b) => {
+            const activa = b.id === selectedBranchId;
+            const href = b.is_principal || !b.slug ? `/${business.slug}` : `/${business.slug}/${b.slug}`;
+            return (
+              <a
+                key={b.id}
+                href={href}
+                aria-current={activa ? "page" : undefined}
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem(`${PUBLIC_BRANCH_STORAGE_PREFIX}${slug}`, b.id);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
+                  activa ? "text-white" : isLight ? "bg-black/5 text-zinc-600 hover:bg-black/10" : "bg-white/[0.07] text-white/70 hover:bg-white/10",
+                )}
+                style={activa ? { background: cAccent } : undefined}
+              >
+                {b.name.replace(/^\s*sucursal\s+/i, "")}
+              </a>
+            );
+          })}
+        </nav>
+      ) : null}
       <PublicHero
         name={business.name}
         coverUrl={business.cover_url ?? null}
@@ -1420,36 +1495,6 @@ function PublicProfilePage({ slug }: { slug: string }) {
         onRatingClick={() => setAbrirResenas((n) => n + 1)}
         bubble={profileNote ? <AnnouncementBubble>{profileNote}</AnnouncementBubble> : undefined}
       >
-        {branches.length > 1 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 text-white/50" />
-            {branches.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => {
-                  setSelectedBranchId(b.id);
-                  try {
-                    window.localStorage.setItem(`${PUBLIC_BRANCH_STORAGE_PREFIX}${slug}`, b.id);
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold transition",
-                  b.id === selectedBranchId
-                    ? "text-white"
-                    : isLight
-                      ? "bg-black/5 text-zinc-600 hover:bg-black/10"
-                      : "bg-white/5 text-white/60 hover:bg-white/10",
-                )}
-                style={b.id === selectedBranchId ? { background: cAccent } : undefined}
-              >
-                {b.name}
-              </button>
-            ))}
-          </div>
-        )}
       </PublicHero>
 
 

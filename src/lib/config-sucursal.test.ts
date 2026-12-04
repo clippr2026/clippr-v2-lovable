@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { fusionarConfigSucursal, sucursalSecundaria } from "./config-sucursal";
+
+describe("configuración por sucursal", () => {
+  it("la principal usa la del negocio", () => {
+    const br = [{ id: "a", is_principal: true }, { id: "b", is_principal: false }];
+    expect(sucursalSecundaria(br, "a")).toBeNull();
+    expect(sucursalSecundaria(br, "b")).toBe("b");
+    expect(sucursalSecundaria(br, null)).toBeNull();
+  });
+
+  it("una secundaria no hereda la configuración del negocio, solo lo de cada profesional", () => {
+    const negocio = { _branding: { name: "Monserrat" }, _categories: { service: ["Cortes"] }, _employeeSchedules: { e1: { mon: 1 } }, _publicVisibility: { employees: { e1: false }, services: { s1: true } } };
+    const sucursal = { _publicSiteStatus: { maintenance: true } };
+    const f = fusionarConfigSucursal(negocio, sucursal);
+    expect(f._branding).toBeUndefined();
+    expect(f._categories).toBeUndefined();
+    expect(f._publicSiteStatus).toEqual({ maintenance: true });
+    expect(f._employeeSchedules).toEqual({ e1: { mon: 1 } });
+    expect(f._publicVisibility).toEqual({ employees: { e1: false } });
+  });
+});

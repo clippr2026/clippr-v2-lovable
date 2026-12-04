@@ -3,6 +3,7 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { esAndroid } from "@/lib/es-android";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
+import { fusionarConfigSucursal } from "@/lib/config-sucursal";
 import { hiddenPublicBranchIds } from "@/lib/public-branches";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { EntrySplash, normalizeEntryEffect, type EntryEffectKey } from "@/components/entry-effects";
@@ -99,7 +100,7 @@ type InicioReserva = { perfil: string; sucursal: string | null };
 
 export function PaginaReserva({ slug, inicio }: { slug: string; inicio?: InicioReserva }) {
   return (
-    <ConMantenimiento slug={slug}>
+    <ConMantenimiento slug={slug} sucursal={inicio?.sucursal ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sucursal") : null)}>
       <PublicBookingPage slug={slug} inicio={inicio} />
     </ConMantenimiento>
   );
@@ -148,7 +149,7 @@ type Service = {
 };
 
 type BookingStep = "services" | "promo" | "professional" | "datetime" | "products" | "details" | "done";
-type PublicBranch = { id: string; name: string; address: string | null };
+type PublicBranch = { id: string; name: string; address: string | null; is_principal?: boolean | null };
 
 const PUBLIC_BRANCH_STORAGE_PREFIX = "clippr_public_branch_";
 
@@ -964,7 +965,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         const hiddenBranchIds = hiddenPublicBranchIds((publicSettingsRow as { schedule?: unknown } | null)?.schedule);
         const { data: branchRows } = await supabase
           .from("public_booking_branches" as any)
-          .select("id,name,address")
+          .select("id,name,address,is_principal")
           .eq("business_id", businessId)
           .order("name", { ascending: true });
         const allBranches = (branchRows ?? []) as PublicBranch[];
@@ -989,11 +990,19 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           .select("id,branch_id,name,price,offer,description,sort_order")
           .eq("business_id", businessId);
 
-        const settingsPromise = supabase
-          .from("public_booking_settings")
-          .select("schedule")
-          .eq("business_id", businessId)
-          .maybeSingle();
+        // Sucursal secundaria: su propia configuración (diseño, catálogo, formulario…), más lo de cada profesional.
+        const esSecundaria = allBranches.some((b) => b.id === effectiveBranchId && b.is_principal === false);
+        const settingsPromise = (async () => {
+          const r = await supabase.from("public_booking_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+          if (!esSecundaria || r.error) return r;
+          const propia = await supabase
+            .from("public_booking_branch_settings" as any)
+            .select("schedule")
+            .eq("business_id", businessId)
+            .eq("branch_id", effectiveBranchId!)
+            .maybeSingle();
+          return { ...r, data: { schedule: fusionarConfigSucursal((r.data as any)?.schedule, (propia.data as any)?.schedule) } as any };
+        })();
 
         // Horario semanal, anticipación máxima (_settings) y promociones
         // (_promotions) son por sucursal (branch_settings) — ver
@@ -1155,7 +1164,23 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           }));
 
         if (!cancelled) {
-          setBusiness(businessData as Business);
+          // Sucursal secundaria: nombre, fotos y contacto propios (lo que no configuró queda vacío).
+          if (esSecundaria) {
+            const fb = ((settingsSchedule as Record<string, any> | null)?._branding ?? {}) as Record<string, any>;
+            const t = (k: string) => (typeof fb[k] === "string" && fb[k].trim()) || null;
+            const rama = allBranches.find((b) => b.id === effectiveBranchId);
+            setBusiness({
+              ...(businessData as Business),
+              name: t("name") || rama?.name || (businessData as Business).name,
+              avatar_url: t("avatar_url"),
+              cover_url: t("cover_url"),
+              logo_url: t("logo_url"),
+              address: t("address") || rama?.address || null,
+              phone: t("phone"),
+              email: t("email"),
+              instagram: t("instagram"),
+            } as Business);
+          } else setBusiness(businessData as Business);
           setBranches(branchList);
           setSelectedBranchId(effectiveBranchId);
           setEmployees(visibleEmployees);

@@ -1414,7 +1414,11 @@ export function BrandingSection() {
     { icon: Instagram, label: "Instagram", key: "instagram", placeholder: "@tunegocio" },
   ];
 
-  const previewSlug = slugify(data.slug) || slugify(data.name);
+  const previewSlug = ramaId
+    ? ramaSlug.current && slugify(data.slug)
+      ? `${ramaSlug.current}/${slugify(data.slug)}`
+      : ""
+    : slugify(data.slug) || slugify(data.name);
   const previewPanel = previewSlug ? (
     <PublicPagePreview
       slug={previewSlug}

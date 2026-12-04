@@ -143,7 +143,8 @@ export function PublicPagePreview({
   const innerH = mode === "mobile" ? Math.round(innerW * 2.05) : girado ? Math.round((innerW * 390) / 844) : Math.min(Math.round(innerW * 0.66), maxH);
   const deviceH = Math.round(innerH / scale);
   void boxHpx;
-  const previewUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/negocio/${slug}?preview=1`;
+  // «negocio/sucursal»: la página de una sucursal secundaria (enlace myclippr.com/<negocio>/<sucursal>).
+  const previewUrl = `${typeof window !== "undefined" ? window.location.origin : ""}${slug.includes("/") ? `/${slug}` : `/negocio/${slug}`}?preview=1`;
   const frame = (
     <div className="relative" style={{ width: innerW, height: innerH }}>
     <iframe

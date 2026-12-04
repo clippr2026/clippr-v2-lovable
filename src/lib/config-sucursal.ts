@@ -84,3 +84,21 @@ export async function leerConfigActual(businessId: string): Promise<{ data: { sc
   return { data: { schedule: r.schedule }, error: r.error };
 }
 export const guardarConfigActual = (businessId: string, schedule: Fila) => guardarConfig(businessId, sucursalSecundariaActiva(), schedule);
+
+/**
+ * Configuración pública de una sucursal secundaria: la suya propia, más lo que Equipo guarda por profesional en la
+ * del negocio (horarios, fechas especiales, roles y si está online de cada profesional, claves «_employee…» y
+ * _publicVisibility.employees), porque esos datos son de cada persona y no del local.
+ */
+export function fusionarConfigSucursal(negocio: unknown, sucursal: unknown): Record<string, unknown> {
+  const n = (negocio && typeof negocio === "object" ? negocio : {}) as Record<string, any>;
+  const s = (sucursal && typeof sucursal === "object" ? sucursal : {}) as Record<string, any>;
+  const out: Record<string, unknown> = { ...s };
+  for (const k of Object.keys(n)) {
+    if (k.startsWith("_employee")) out[k] = { ...(n[k] ?? {}), ...(s[k] ?? {}) };
+  }
+  const vn = (n._publicVisibility ?? {}) as Record<string, any>;
+  const vs = (s._publicVisibility ?? {}) as Record<string, any>;
+  if (vn.employees || vs.employees) out._publicVisibility = { ...vs, employees: { ...(vn.employees ?? {}), ...(vs.employees ?? {}) } };
+  return out;
+}

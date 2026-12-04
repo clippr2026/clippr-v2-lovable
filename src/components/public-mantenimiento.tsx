@@ -9,7 +9,7 @@ type Estado = { cargando: true } | { cargando: false; mantenimiento: boolean; no
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-export function usePublicMantenimiento(slug: string): Estado {
+export function usePublicMantenimiento(slug: string, sucursal: string | null = null): Estado {
   const [estado, setEstado] = React.useState<Estado>({ cargando: true });
   React.useEffect(() => {
     let vigente = true;
@@ -19,6 +19,29 @@ export function usePublicMantenimiento(slug: string): Estado {
         const { data } = await (isUuid(slug) ? q.eq("id", slug) : q.eq("slug", slug)).maybeSingle();
         const negocio = data as { id?: string; name?: string | null; avatar_url?: string | null; logo_url?: string | null } | null;
         let mantenimiento = false;
+        // Sucursal secundaria (enlace myclippr.com/<negocio>/<sucursal>): su propio estado, nombre y logo.
+        let propia: { nombre: string; logo: string | null } | null = null;
+        if (negocio?.id && sucursal) {
+          const { data: br } = await (supabase.from("public_booking_branches" as any) as any)
+            .select("id,name,is_principal")
+            .eq("business_id", negocio.id)
+            .eq("id", sucursal)
+            .maybeSingle();
+          if (br && !br.is_principal) {
+            const { data: st } = await (supabase.from("public_booking_branch_settings" as any) as any)
+              .select("schedule")
+              .eq("business_id", negocio.id)
+              .eq("branch_id", sucursal)
+              .maybeSingle();
+            const sch = ((st as { schedule?: Record<string, any> } | null)?.schedule ?? {}) as Record<string, any>;
+            mantenimiento = sch._publicSiteStatus?.maintenance === true;
+            propia = { nombre: (sch._branding?.name as string) || (br.name as string) || "", logo: (sch._branding?.avatar_url as string) || (sch._branding?.logo_url as string) || null };
+          }
+        }
+        if (propia) {
+          if (vigente) setEstado({ cargando: false, mantenimiento, nombre: propia.nombre, logo: propia.logo });
+          return;
+        }
         if (negocio?.id) {
           const { data: st } = await supabase.from("public_booking_settings").select("schedule").eq("business_id", negocio.id).maybeSingle();
           const estadoSitio = ((st as { schedule?: Record<string, unknown> } | null)?.schedule?._publicSiteStatus ?? {}) as Record<string, unknown>;
@@ -39,7 +62,7 @@ export function usePublicMantenimiento(slug: string): Estado {
     return () => {
       vigente = false;
     };
-  }, [slug]);
+  }, [slug, sucursal]);
   return estado;
 }
 
@@ -61,9 +84,9 @@ export function PantallaMantenimiento({ nombre, logo }: { nombre: string; logo: 
 }
 
 /** Envuelve la página pública: en mantenimiento muestra el aviso en su lugar. */
-export function ConMantenimiento({ slug, children }: { slug: string; children: React.ReactNode }) {
+export function ConMantenimiento({ slug, sucursal = null, children }: { slug: string; sucursal?: string | null; children: React.ReactNode }) {
   const esPreview = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1";
-  const estado = usePublicMantenimiento(slug);
+  const estado = usePublicMantenimiento(slug, sucursal);
   if (!esPreview && !estado.cargando && estado.mantenimiento) {
     return <PantallaMantenimiento nombre={estado.nombre} logo={estado.logo} />;
   }

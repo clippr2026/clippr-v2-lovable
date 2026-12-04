@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PaginaReserva } from "@/routes/reservar/$slug";
+import { PaginaNegocio } from "@/routes/negocio/$slug";
 
 // Enlace corto de un profesional: myclippr.com/<local>/<nombre>
 export const Route = createFileRoute("/$negocio_/$profesional")({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/$negocio_/$profesional")({
   component: EnlaceProfesional,
 });
 
-type Destino = { profesional: string; sucursal: string | null };
+type Destino = { profesional: string | null; sucursal: string | null };
 
 function EnlaceProfesional() {
   const params = Route.useParams();
@@ -34,7 +35,9 @@ function EnlaceProfesional() {
     };
   }, [negocio, profesional]);
 
-  if (destino) return <PaginaReserva key={destino.profesional} slug={negocio} inicio={{ perfil: destino.profesional, sucursal: destino.sucursal }} />;
+  // myclippr.com/<negocio>/<sucursal>: la página de esa sucursal.
+  if (destino && !destino.profesional) return <PaginaNegocio slug={negocio} sucursal={destino.sucursal} />;
+  if (destino && destino.profesional) return <PaginaReserva key={destino.profesional} slug={negocio} inicio={{ perfil: destino.profesional, sucursal: destino.sucursal }} />;
   return (
     <main className="grid min-h-dvh place-items-center bg-[#08070b] px-6 text-center text-white">
       {destino === undefined ? (
