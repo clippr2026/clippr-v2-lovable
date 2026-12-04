@@ -139,3 +139,33 @@ export function identidadSucursal(principal: FichaPrincipal | null, brandingSucu
 
 export const EVENTO_IDENTIDAD = "clippr:identidad-actualizada";
 export const avisarIdentidad = () => window.dispatchEvent(new Event(EVENTO_IDENTIDAD));
+
+// ── Señas por sucursal ────────────────────────────────────────────────────────────────────────────────
+// La principal usa business_settings.senas_config; cada secundaria, la suya en branch_settings.senas_config
+// (vacía = señas apagadas). Devuelve la misma forma que un select de business_settings.
+export async function leerSenasConfig(
+  businessId: string,
+  sucursal: string | null = sucursalSecundariaActiva(),
+): Promise<{ data: { senas_config: Record<string, any> | null } | null; error: { message: string } | null }> {
+  const r = sucursal
+    ? await (supabase.from("branch_settings" as any) as any).select("senas_config").eq("business_id", businessId).eq("branch_id", sucursal).maybeSingle()
+    : await supabase.from("business_settings").select("senas_config").eq("business_id", businessId).maybeSingle();
+  const cfg = ((r.data as { senas_config?: Record<string, any> | null } | null)?.senas_config ?? null) as Record<string, any> | null;
+  return { data: { senas_config: cfg }, error: r.error ? { message: r.error.message } : null };
+}
+
+export async function guardarSenasConfig(businessId: string, sucursal: string | null, senas: Record<string, unknown>): Promise<{ error: { message: string } | null }> {
+  if (sucursal) {
+    const r = await (supabase.from("branch_settings" as any) as any).upsert(
+      { business_id: businessId, branch_id: sucursal, senas_config: senas },
+      { onConflict: "business_id,branch_id" },
+    );
+    return { error: r.error ? { message: r.error.message } : null };
+  }
+  const table = supabase.from("business_settings") as any;
+  const { data: existing } = await table.select("business_id").eq("business_id", businessId).maybeSingle();
+  const r = existing
+    ? await table.update({ senas_config: senas }).eq("business_id", businessId)
+    : await table.insert({ business_id: businessId, senas_config: senas });
+  return { error: r.error ? { message: r.error.message } : null };
+}

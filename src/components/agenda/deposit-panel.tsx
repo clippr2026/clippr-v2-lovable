@@ -9,6 +9,7 @@ import { DestinoSena } from "@/components/senas/destino-sena";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 import { useAuth } from "@/hooks/use-auth";
+import { leerSenasConfig } from "@/lib/config-sucursal";
 
 type DepositRow = {
   id: string;
@@ -199,7 +200,7 @@ export function DepositPanel({
             businessId ??
             ((await supabase.from("appointments").select("business_id").eq("id", appointmentId).maybeSingle()).data?.business_id as string | undefined);
           if (!biz) return null;
-          return supabase.from("business_settings").select("senas_config").eq("business_id", biz).maybeSingle();
+          return leerSenasConfig(biz);
         })();
     const [{ data: row }, settingsRes] = await Promise.all([depositQuery, settingsQuery]);
     const found = (row as DepositRow | null) ?? null;

@@ -65,6 +65,7 @@ import { DevolucionSenaForm, devolverSena, type DevolucionSena } from "@/compone
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
 import { estiloEstado } from "@/lib/estado-visual";
+import { leerSenasConfig } from "@/lib/config-sucursal";
 
 /**
  * Stable callback identity that always invokes the latest closure.
@@ -508,15 +509,11 @@ function AgendaPage() {
 
   React.useEffect(() => {
     if (!businessId) return;
-    supabase
-      .from("business_settings")
-      .select("senas_config")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    leerSenasConfig(businessId)
       .then(({ data: bsData }) => {
-        if (bsData?.senas_config) setSenasConfig(bsData.senas_config as typeof senasConfig);
+        setSenasConfig((bsData?.senas_config ?? null) as typeof senasConfig);
       });
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
 
   const serviceRequiresDeposit = (serviceName: string | null) => {
     if (!senasConfig?.enabled || !serviceName) return false;

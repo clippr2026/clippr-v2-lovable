@@ -422,7 +422,7 @@ export function PostulacionesPanel({
   onSelectTab: (t: BolsaTab) => void;
   inline?: boolean;
 }) {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const [rows, setRows] = React.useState<JoinRequest[]>([]);
   const [rentals, setRentals] = React.useState<RentalReq[]>([]);
   const [busy, setBusy] = React.useState(false);
@@ -434,12 +434,12 @@ export function PostulacionesPanel({
   const load = React.useCallback(async () => {
     if (!businessId) return;
     const [a, b] = await Promise.all([
-      (supabase as any).rpc("business_join_requests", { p_business: businessId }),
-      (supabase as any).rpc("business_rental_requests", { p_business: businessId }),
+      (supabase as any).rpc("business_join_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
+      (supabase as any).rpc("business_rental_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
     ]);
     setRows((a.data as JoinRequest[] | null) ?? []);
     setRentals((b.data as RentalReq[] | null) ?? []);
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
   React.useEffect(() => {
     void load();
   }, [load, refreshKey]);
@@ -567,15 +567,15 @@ export function PostulacionesPanel({
 
 // Tarjeta con el código del negocio y, debajo, las solicitudes que llegaron con ese código.
 export function SolicitudesPendientes({ onAccept, refreshKey }: { onAccept: (req: JoinRequest) => void; refreshKey: number }) {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const [rows, setRows] = React.useState<JoinRequest[]>([]);
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
     if (!businessId) return;
-    const reqs = await (supabase as any).rpc("business_join_requests", { p_business: businessId });
+    const reqs = await (supabase as any).rpc("business_join_requests", { p_business: businessId, p_branch: activeBranchId ?? null });
     setRows((reqs.data as JoinRequest[] | null) ?? []);
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
   React.useEffect(() => {
     void load();
   }, [load, refreshKey]);

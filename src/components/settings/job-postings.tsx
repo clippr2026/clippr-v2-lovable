@@ -5,6 +5,7 @@ import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useIdentidadComercial } from "@/hooks/use-identidad";
 import { Toggle } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
 import { BolsaTabs, type BolsaTab } from "@/components/settings/bolsa-tabs";
@@ -39,7 +40,9 @@ function joinPrice(price: string, period: Period): string | null {
 
 // Avisos del negocio (personal o alquiler de puestos): crear, pausar, editar, borrar.
 export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTab, inline = false }: { open?: boolean; onClose?: () => void; onSelectTab: (t: BolsaTab) => void; inline?: boolean }) {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
+  // Cada sucursal publica sus propios avisos, con su nombre comercial.
+  const identidad = useIdentidadComercial();
   const setOpen = (v: boolean) => {
     if (!v) onClose();
   };
@@ -61,10 +64,11 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
       .from("job_postings")
       .select("id,title,description,schedule,is_active,kind,price")
       .eq("business_id", businessId)
+      .match(activeBranchId ? { branch_id: activeBranchId } : {})
       .order("created_at", { ascending: false });
     setRows((data as Posting[] | null) ?? []);
     setLoading(false);
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
 
   React.useEffect(() => {
     if (open || inline) void load();
@@ -76,13 +80,13 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
     if (!businessId || !(open || inline)) return;
     void (async () => {
       const [a, b] = await Promise.all([
-        (supabase as any).rpc("business_join_requests", { p_business: businessId }),
-        (supabase as any).rpc("business_rental_requests", { p_business: businessId }),
+        (supabase as any).rpc("business_join_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
+        (supabase as any).rpc("business_rental_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
       ]);
       const contar = (x: { data: unknown }) => ((x.data as { status: string }[] | null) ?? []).filter((r) => r.status === "pending").length;
       setPendientes(contar(a) + contar(b));
     })();
-  }, [businessId, open, inline]);
+  }, [businessId, activeBranchId, open, inline]);
 
   function startEdit(p: Posting | null) {
     setEditing(p ? p.id : "new");
@@ -108,9 +112,12 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
     let error: unknown = null;
     if (editing === "new") {
       const { data: biz } = await supabase.from("businesses").select("name").eq("id", businessId).maybeSingle();
-      ({ error } = await (supabase as any)
-        .from("job_postings")
-        .insert({ ...payload, business_id: businessId, business_name: (biz as { name?: string } | null)?.name || "Barbería" }));
+      ({ error } = await (supabase as any).from("job_postings").insert({
+        ...payload,
+        business_id: businessId,
+        branch_id: activeBranchId ?? null,
+        business_name: identidad?.nombre || (biz as { name?: string } | null)?.name || "Barbería",
+      }));
     } else {
       ({ error } = await (supabase as any).from("job_postings").update(payload).eq("id", editing));
     }

@@ -220,7 +220,7 @@ function years(date: string | null): number | null {
 
 // Página pública: cualquiera mira; con sesión, el profesional se postula y el negocio solicita.
 function BolsaPublicaPage() {
-  const { session, businessId, user, loading: authLoading } = useAuth();
+  const { session, businessId, activeBranchId, user, loading: authLoading } = useAuth();
   const [tab, setTab] = React.useState<"ofertas" | "alquileres" | "profesionales">("ofertas");
   const [section, setSection] = React.useState<"locales" | "bolsa">("locales");
   const [sort, setSort] = React.useState<SortKey>("relevantes");
@@ -335,7 +335,7 @@ function BolsaPublicaPage() {
     if (!businessId) return;
     if (!p.user_id) return toast.error("Actualizá la página e iniciá sesión de nuevo para invitar.");
     const uid = p.user_id;
-    await send(uid, () => (supabase as any).rpc("invite_professional", { p_business: businessId, p_user: uid }), `Invitación enviada a ${p.full_name}`);
+    await send(uid, () => (supabase as any).rpc("invite_professional", { p_business: businessId, p_user: uid, p_branch: activeBranchId ?? null }), `Invitación enviada a ${p.full_name}`);
     setInviteStatus((m) => (m[uid] ? m : { ...m, [uid]: "invited" }));
   }
 

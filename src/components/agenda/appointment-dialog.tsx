@@ -42,6 +42,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { EnviarAvisoCliente } from "@/components/agenda/enviar-aviso-cliente";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { claveTelefono, emailValido, limpiarTelefono, telefonoValido } from "@/lib/contacto-valido";
+import { leerSenasConfig } from "@/lib/config-sucursal";
 import {
   type RepeatWeekday,
   type RepeatEndMode,
@@ -494,15 +495,11 @@ export function AppointmentDialog({
 
   React.useEffect(() => {
     if (!open || !businessId) return;
-    supabase
-      .from("business_settings")
-      .select("senas_config")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    leerSenasConfig(businessId)
       .then(({ data }) => {
         setSenasConfig((data?.senas_config as SenasConfig | null) ?? null);
       });
-  }, [open, businessId]);
+  }, [open, businessId, activeBranchId]);
 
   React.useEffect(() => {
     if (!open) return;

@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Field, Toggle, inputCls, useUnsavedGuard } from "@/components/settings/shared";
+import { guardarSenasConfig, leerSenasConfig, sucursalSecundaria } from "@/lib/config-sucursal";
 
 // Se guarda en business_settings.senas_config (JSON). Los campos que esta pantalla
 // no maneja (por ejemplo el texto viejo "msg") se conservan al guardar.
@@ -231,7 +232,10 @@ function RuleBlock({
 }
 
 export function SenasSection() {
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, branches } = useAuth();
+  // Señas por sucursal: se guarda siempre donde se leyó (si se cambia de sucursal en el medio, no se pisa otra).
+  const secundaria = sucursalSecundaria(branches, activeBranchId);
+  const origenSenas = useRef<string | null | undefined>(undefined);
   const [cfg, setCfg] = useState<SenasConfig>(DEFAULTS);
   const [raw, setRaw] = useState<Record<string, any>>({});
   const [services, setServices] = useState<Service[]>([]);
@@ -291,9 +295,10 @@ export function SenasSection() {
       .order("name", { ascending: true });
     if (activeBranchId) svcQuery = svcQuery.eq("branch_id", activeBranchId);
     const [{ data: settings }, { data: svc }] = await Promise.all([
-      supabase.from("business_settings").select("senas_config").eq("business_id", businessId).maybeSingle(),
+      leerSenasConfig(businessId, secundaria),
       svcQuery,
     ]);
+    origenSenas.current = secundaria;
     const stored = ((settings as any)?.senas_config ?? {}) as Record<string, any>;
     const svcList = ((svc ?? []) as Service[]).filter((s) => !!s.name);
     const loaded = fromRaw(stored);
@@ -307,7 +312,7 @@ export function SenasSection() {
     setServices(svcList);
     setDirty(false);
     setLoading(false);
-  }, [businessId, activeBranchId]);
+  }, [businessId, activeBranchId, secundaria]);
 
   useEffect(() => {
     void load();
@@ -397,12 +402,11 @@ export function SenasSection() {
           },
         },
       };
-      const table = supabase.from("business_settings") as any;
-      const { data: existing } = await table.select("business_id").eq("business_id", businessId).maybeSingle();
-      const { error } = existing
-        ? await table.update({ senas_config: next }).eq("business_id", businessId)
-        : await table.insert({ business_id: businessId, senas_config: next });
-      if (error) throw error;
+      if (origenSenas.current === undefined || origenSenas.current !== secundaria) {
+        throw new Error("Cambiaste de sucursal mientras se guardaba. Volvé a intentarlo.");
+      }
+      const { error } = await guardarSenasConfig(businessId, origenSenas.current, next);
+      if (error) throw new Error(error.message);
       setRaw(next);
       setDirty(false);
       toast.success("Configuración de señas guardada");

@@ -103,6 +103,7 @@ import { useCajaData } from "@/components/cash-register/use-caja-data";
 import { NuevaVentaTab } from "@/routes/cash-register";
 import { toast } from "sonner";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
+import { leerSenasConfig } from "@/lib/config-sucursal";
 import {
   resolveServicePricing,
   type EmployeeServiceOverrideMap,
@@ -1116,13 +1117,9 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   const [senasConfigRaw, setSenasConfigRaw] = useState<Record<string, any> | null>(null);
   useEffect(() => {
     if (!businessId) return;
-    supabase
-      .from("business_settings")
-      .select("senas_config")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    leerSenasConfig(businessId)
       .then(({ data: bs }) => setSenasConfigRaw((bs?.senas_config as Record<string, any> | null) ?? null));
-  }, [businessId]);
+  }, [businessId, ramaActiva]);
   const accionesTurno = crearAccionesTurno({
     userId: sesionActiva?.user.id,
     profile: profile as never,

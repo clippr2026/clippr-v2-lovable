@@ -5,6 +5,7 @@ import { ChevronRight, HandCoins, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SenasPendientesModal } from "./senas-pendientes-modal";
 import { useReembolsosPorRevisar, useSenasPendientes, type SenaPendiente } from "./use-senas-pendientes";
+import { leerSenasConfig } from "@/lib/config-sucursal";
 
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 const BA = "America/Argentina/Buenos_Aires";
@@ -116,18 +117,14 @@ export function SenasCajaCard({
   React.useEffect(() => {
     if (!hideWhenDisabled || !businessId) return;
     let cancelled = false;
-    void supabase
-      .from("business_settings")
-      .select("senas_config")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    void leerSenasConfig(businessId)
       .then(({ data }) => {
         if (!cancelled) setEnabled(Boolean(((data as any)?.senas_config ?? {}).enabled));
       });
     return () => {
       cancelled = true;
     };
-  }, [hideWhenDisabled, businessId]);
+  }, [hideWhenDisabled, businessId, branchId]);
 
   const pendTotal = pend.items.reduce((s, i) => s + i.amount, 0);
   const reembTotal = reemb.items.reduce((s, i) => s + i.amount, 0);
