@@ -8,7 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
-import { PerfilCabecera, useEstadoPaginaPublica } from "@/components/settings/perfil-cabecera";
+import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
 import { AparienciaSection } from "@/components/settings/apariencia-section";
 import { SunMoon } from "lucide-react";
 import {
@@ -246,10 +246,8 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile, businessId } = useAuth();
+  const { profile } = useAuth();
   const navigate = useNavigate();
-  // Estado de la página pública (Online / En mantenimiento) para la tarjeta «Página pública».
-  const paginaEnMantenimiento = useEstadoPaginaPublica(businessId);
   // Mi suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
@@ -401,17 +399,6 @@ function SettingsPage() {
                               className={cn("ajuste-tarjeta relative flex min-h-[74px] flex-col items-start justify-start gap-1.5 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]", ancha && "col-span-2")}
                             >
                               <Icon className={cn("ajuste-tarjeta-icono h-[22px] w-[22px] shrink-0", TINTE)} strokeWidth={1.9} />
-                              {it.id === "branding" && paginaEnMantenimiento !== null ? (
-                                <span
-                                  className={cn(
-                                    "absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                                    paginaEnMantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online",
-                                  )}
-                                >
-                                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                                  {paginaEnMantenimiento ? "Mantenimiento" : "Online"}
-                                </span>
-                              ) : null}
                               <span className="min-w-0 break-words text-[15px] font-semibold leading-[1.2]">{it.label}</span>
                             </button>
                           );

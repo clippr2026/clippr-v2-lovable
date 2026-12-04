@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { nombreAcceso } from "@/lib/puestos";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
+import { guardarMantenimiento } from "@/lib/estado-pagina-publica";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
 // estado de acceso, rol, negocio y accesos a la página pública de reservas. Solo datos reales de la cuenta.
@@ -82,7 +83,9 @@ export function useEstadoPaginaPublica(businessId: string | null): boolean | nul
 }
 
 export function PerfilCabecera() {
-  const { user, profile, businessId, jobTitle } = useAuth();
+  const { user, profile, businessId, jobTitle, permissions } = useAuth();
+  const mantenimiento = useEstadoPaginaPublica(businessId);
+  const [guardandoEstado, setGuardandoEstado] = React.useState(false);
   const userId = user?.id ?? null;
   const employeeId = profile?.employee_id ?? null;
   const [foto, setFoto] = React.useState<string | null>(null);
@@ -177,53 +180,78 @@ export function PerfilCabecera() {
 
   const inicial = (nombre || "?").trim().charAt(0).toUpperCase();
 
-  return (
-    <div className="perfil-cabecera relative overflow-hidden rounded-3xl px-4 pb-3.5 pt-4 text-center">
+  const puedeCambiarEstado = Boolean(businessId && permissions.branding);
 
-      <div className="relative mx-auto h-[68px] w-[68px]">
-        <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
-          {foto ? (
-            <img src={foto} alt="" className="no-invert h-full w-full object-cover" />
-          ) : (
-            <span className="text-2xl font-bold">{inicial}</span>
-          )}
-        </div>
+  async function cambiarEstado() {
+    if (!businessId || mantenimiento === null || guardandoEstado) return;
+    const siguiente = !mantenimiento;
+    setGuardandoEstado(true);
+    const ok = await guardarMantenimiento(businessId, siguiente);
+    setGuardandoEstado(false);
+    if (!ok) return toast.error("No se pudo guardar el estado de la página. Probá de nuevo.");
+    // Mismo aviso que usa Inicio: todo lo que muestra el estado se actualiza solo.
+    window.dispatchEvent(new CustomEvent("clippr:public-site-status-updated", { detail: { maintenance: siguiente } }));
+    toast.success(siguiente ? "Página en mantenimiento" : "Página online");
+  }
+
+  return (
+    <div className="perfil-cabecera relative overflow-hidden rounded-3xl p-3.5">
+      {businessId && mantenimiento !== null ? (
         <button
           type="button"
-          onClick={() => archivo.current?.click()}
-          disabled={subiendo}
-          aria-label="Cambiar foto de perfil"
-          className="absolute -bottom-0.5 -right-0.5 grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-white shadow-lg ring-2 ring-[var(--perfil-fondo)] disabled:opacity-70"
+          onClick={() => void cambiarEstado()}
+          disabled={!puedeCambiarEstado || guardandoEstado}
+          aria-label={mantenimiento ? "Página en mantenimiento. Tocá para ponerla online" : "Página online. Tocá para ponerla en mantenimiento"}
+          className={
+            "perfil-estado absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition active:scale-95 disabled:cursor-default " +
+            (mantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online")
+          }
         >
-          {subiendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+          {guardandoEstado ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className="h-2 w-2 rounded-full bg-current shadow-[0_0_8px_currentColor]" />}
+          {mantenimiento ? "Mantenimiento" : "Online"}
         </button>
-        <input
-          ref={archivo}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void cambiarFoto(f);
-          }}
-        />
-      </div>
+      ) : null}
 
-      <div className="mt-2 flex items-center justify-center gap-1.5">
-        <h2 className="perfil-cabecera-nombre truncate text-xl font-bold">{nombre || "Mi cuenta"}</h2>
-        <Link to="/mi-perfil" aria-label="Editar perfil" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
-          <Pencil className="h-4 w-4" />
-        </Link>
-      </div>
+      <div className="flex items-center gap-3.5">
+        <div className="relative h-[60px] w-[60px] shrink-0">
+          <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
+            {foto ? <img src={foto} alt="" className="no-invert h-full w-full object-cover" /> : <span className="text-xl font-bold">{inicial}</span>}
+          </div>
+          <button
+            type="button"
+            onClick={() => archivo.current?.click()}
+            disabled={subiendo}
+            aria-label="Cambiar foto de perfil"
+            className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-white shadow-md ring-2 ring-[var(--perfil-fondo)] disabled:opacity-70"
+          >
+            {subiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+          </button>
+          <input
+            ref={archivo}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void cambiarFoto(f);
+            }}
+          />
+        </div>
 
-      <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-semibold">
-        <span className="inline-flex items-center gap-1.5" style={{ color: estiloRol.color }}>
-          <IconoRol className="h-4 w-4" />
-          {rol}
-        </span>
+        <div className="min-w-0 flex-1 pr-[7.5rem] text-left max-[380px]:pr-[6.5rem]">
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="perfil-cabecera-nombre truncate text-lg font-bold leading-tight">{nombre || "Mi cuenta"}</h2>
+            <Link to="/mi-perfil" aria-label="Editar perfil" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
+              <Pencil className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: estiloRol.color }}>
+            <IconoRol className="h-3.5 w-3.5" />
+            {rol}
+          </div>
+          {negocio?.nombre ? <div className="perfil-cabecera-suave truncate text-[13px]">{negocio.nombre}</div> : null}
+        </div>
       </div>
-      {negocio?.nombre ? <div className="perfil-cabecera-suave mt-0.5 truncate text-sm">{negocio.nombre}</div> : null}
-
     </div>
   );
 }
