@@ -9,8 +9,6 @@ import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
 import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
-import { AparienciaSection } from "@/components/settings/apariencia-section";
-import { SunMoon } from "lucide-react";
 import {
   Check,
   MapPin,
@@ -109,7 +107,6 @@ type SectionId =
   | "tardanza"
   | "plan"
   | "seguridad"
-  | "apariencia"
   | "clippi"
   | "terminos"
   | "privacidad"
@@ -161,7 +158,6 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
       { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
-      { id: "apariencia", label: "Apariencia", icon: SunMoon, hue: 75 },
     ],
   },
   // «Integraciones» (Mercado Pago) todavía no existe: no se muestra hasta que esté implementado.
@@ -374,14 +370,36 @@ function SettingsPage() {
                   sección (no queda atrás con scroll). En desktop siempre
                   visible, lado a lado con la sección — mobileDrilledIn no
                   se usa ahí. */}
-              <aside className={cn("space-y-5", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
+              <aside className={cn("space-y-5 max-lg:space-y-4", mobileDrilledIn ? "hidden lg:block" : "block animate-fade-up")}>
                 <PerfilCabecera />
-                {gruposVisibles.map((g) => (
+                {gruposVisibles.map((g) => {
+                  // En el celular las funciones principales van en tarjetas de dos columnas; Soporte y Legal, en lista.
+                  const enGrilla = g.label !== "Soporte" && g.label !== "Legal";
+                  return (
                   <div key={g.label}>
-                    <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70 px-3 mb-2">
+                    <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70 px-3 mb-2 max-lg:px-1 max-lg:text-[11px] max-lg:font-semibold">
                       {g.label}
                     </div>
-                    <div className="ajuste-grupo space-y-1">
+                    {enGrilla ? (
+                      <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+                        {g.items.map((it) => {
+                          const Icon = it.icon;
+                          return (
+                            <button
+                              key={it.id}
+                              type="button"
+                              style={{ "--h": it.hue } as React.CSSProperties}
+                              onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
+                              className="ajuste-tarjeta flex min-h-[88px] flex-col items-start justify-between gap-2 rounded-2xl p-3.5 text-left transition active:scale-[0.98]"
+                            >
+                              <Icon className={cn("ajuste-tarjeta-icono h-6 w-6", TINTE)} strokeWidth={1.9} />
+                              <span className="text-[15px] font-semibold leading-tight">{it.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                    <div className={cn("ajuste-grupo space-y-1", enGrilla && "hidden lg:block", !enGrilla && "ajuste-lista")}>
                       {g.items.map((it) => {
                         const isActive = active === it.id && !it.to;
                         const Icon = it.icon;
@@ -438,7 +456,8 @@ function SettingsPage() {
                       })}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 <div className="px-3 pt-1 text-[11px] text-muted-foreground/60">
                   Clippr v1.0.0 · {String(__APP_BUILD_ID__).slice(0, 7)}
                 </div>
@@ -504,7 +523,6 @@ function SettingsPage() {
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "seguridad" && <SeguridadSection />}
-                {active === "apariencia" && <AparienciaSection />}
                 {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>

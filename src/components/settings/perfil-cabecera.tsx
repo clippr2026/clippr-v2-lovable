@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { nombreAcceso } from "@/lib/puestos";
+import { ColorModeToggle } from "@/components/color-mode";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
@@ -178,8 +179,10 @@ export function PerfilCabecera() {
   const inicial = (nombre || "?").trim().charAt(0).toUpperCase();
 
   return (
-    <div className="perfil-cabecera relative overflow-hidden rounded-3xl px-4 pb-4 pt-5 text-center">
-      <div className="relative mx-auto h-[76px] w-[76px]">
+    <div className="perfil-cabecera relative overflow-hidden rounded-3xl px-4 pb-3.5 pt-4 text-center">
+      {/* Modo claro/oscuro: arriba a la derecha de Configuración (fuera del encabezado de Inicio). */}
+      <ColorModeToggle className="absolute right-3 top-3" />
+      <div className="relative mx-auto h-[68px] w-[68px]">
         <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
           {foto ? (
             <img src={foto} alt="" className="no-invert h-full w-full object-cover" />
@@ -208,18 +211,14 @@ export function PerfilCabecera() {
         />
       </div>
 
-      <div className="mt-2.5 flex items-center justify-center gap-1.5">
+      <div className="mt-2 flex items-center justify-center gap-1.5">
         <h2 className="perfil-cabecera-nombre truncate text-xl font-bold">{nombre || "Mi cuenta"}</h2>
         <Link to="/mi-perfil" aria-label="Editar perfil" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
           <Pencil className="h-4 w-4" />
         </Link>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-semibold">
-        <span className="inline-flex items-center gap-1.5 text-emerald-400">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_currentColor]" />
-          Acceso activo
-        </span>
+      <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-semibold">
         <span className="inline-flex items-center gap-1.5" style={{ color: estiloRol.color }}>
           <IconoRol className="h-4 w-4" />
           {rol}
@@ -228,7 +227,7 @@ export function PerfilCabecera() {
       {negocio?.nombre ? <div className="perfil-cabecera-suave mt-0.5 truncate text-sm">{negocio.nombre}</div> : null}
 
       {businessId ? (
-        <div className="mt-3.5 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={abrirPagina} className="perfil-cabecera-boton flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold">
             <Globe className="h-4 w-4 text-sky-300" />
             Página pública
