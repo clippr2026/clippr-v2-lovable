@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // El cliente de Supabase necesita su propio `this` en rpc: si se pierde, todas las llamadas fallan
 // antes de llegar al servidor (pasó con «No se pudo cargar la fidelización»).
+vi.mock("@/hooks/use-auth", () => ({ sucursalActiva: () => null }));
 vi.mock("@/integrations/supabase/client", () => {
   const cliente = {
     url: "https://ejemplo",
@@ -17,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => {
 describe("fidelización: llamadas a la base", () => {
   it("cargarPrograma llega al servidor con el cliente bien enlazado", async () => {
     const { cargarPrograma } = await import("./fidelizacion");
-    await expect(cargarPrograma("negocio-1")).resolves.toEqual({ fn: "fidelizacion_programa", args: { p_business: "negocio-1" } });
+    await expect(cargarPrograma("negocio-1", null)).resolves.toEqual({ fn: "fidelizacion_programa", args: { p_business: "negocio-1", p_branch: null } });
   });
   it("canjear manda la recompensa y el cobro", async () => {
     const { canjearRecompensa } = await import("./fidelizacion");

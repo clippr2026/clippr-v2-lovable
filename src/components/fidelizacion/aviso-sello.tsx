@@ -83,6 +83,7 @@ export function AvisoSelloFidelizacion() {
         <TarjetaSellos
           compacta
           nombre={aviso.negocio?.nombre ?? ""}
+          sucursal={aviso.negocio?.sucursal}
           logo={aviso.negocio?.logo}
           visitas={aviso.visitas}
           marcados={vista.marcados}

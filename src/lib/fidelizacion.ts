@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sucursalActiva } from "@/hooks/use-auth";
 
 // Fidelización: la base suma y anula los sellos sola a partir de los cobros (ver la migración
 // 20261203070000_fidelizacion). Acá solo se leen y se piden acciones puntuales (activar, canjear, enviar).
@@ -43,7 +44,8 @@ export type Tarjeta = {
   total_sellos: number;
   historial: Movimiento[] | null;
 };
-export type Negocio = { nombre: string; slug: string | null; logo: string | null; branding?: Record<string, unknown> };
+/** `sucursal`: nombre de la sucursal de la tarjeta (solo si el negocio tiene más de una). */
+export type Negocio = { nombre: string; slug: string | null; logo: string | null; branding?: Record<string, unknown>; sucursal?: string | null };
 export type FichaFidelizacion = {
   programa: Programa | null;
   tarjeta: Tarjeta | null;
@@ -230,11 +232,15 @@ async function llamar<T>(f: string, a: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const cargarPrograma = (business: string) =>
-  llamar<{ programa: Programa | null; puede_configurar: boolean; slug: string | null; negocio: Negocio | null }>("fidelizacion_programa", { p_business: business });
-export const guardarPrograma = (business: string, p: Programa) => llamar<Programa>("fidelizacion_programa_guardar", { p_business: business, p_datos: p });
-export const cargarFicha = (cliente: string) => llamar<FichaFidelizacion>("fidelizacion_cliente", { p_client: cliente });
-export const activarTarjeta = (cliente: string) => llamar<FichaFidelizacion>("fidelizacion_activar", { p_client: cliente });
+// Cada sucursal tiene su propio programa y sus tarjetas. Sin sucursal indicada, la elegida ahora (null = la principal).
+export const cargarPrograma = (business: string, rama: string | null = sucursalActiva()) =>
+  llamar<{ programa: Programa | null; puede_configurar: boolean; slug: string | null; negocio: Negocio | null }>("fidelizacion_programa", { p_business: business, p_branch: rama });
+export const guardarPrograma = (business: string, p: Programa, rama: string | null = sucursalActiva()) =>
+  llamar<Programa>("fidelizacion_programa_guardar", { p_business: business, p_datos: p, p_branch: rama });
+export const cargarFicha = (cliente: string, rama: string | null = sucursalActiva()) =>
+  llamar<FichaFidelizacion>("fidelizacion_cliente", { p_client: cliente, p_branch: rama });
+export const activarTarjeta = (cliente: string, rama: string | null = sucursalActiva()) =>
+  llamar<FichaFidelizacion>("fidelizacion_activar", { p_client: cliente, p_branch: rama });
 export const canjearRecompensa = (recompensa: string, pago?: string | null) =>
   llamar<FichaFidelizacion>("fidelizacion_canjear", { p_recompensa: recompensa, p_payment: pago ?? null });
 export const cambiarCorreos = (cliente: string, acepta: boolean) => llamar<null>("fidelizacion_correos_cliente", { p_client: cliente, p_acepta: acepta });
@@ -247,11 +253,12 @@ export type Panel = {
   visitas: number | null;
   clientes: Array<{ client_id: string; nombre: string; telefono: string | null; sellos: number; disponibles: number; activada_at: string }>;
 };
-export const cargarPanel = (business: string, buscar?: string) => llamar<Panel>("fidelizacion_panel", { p_business: business, p_buscar: buscar ?? null });
+export const cargarPanel = (business: string, buscar?: string, rama: string | null = sucursalActiva()) =>
+  llamar<Panel>("fidelizacion_panel", { p_business: business, p_buscar: buscar ?? null, p_branch: rama });
 
 /** Manda la tarjeta por correo (pedido del negocio) y despacha la cola enseguida. */
-export async function enviarTarjeta(cliente: string): Promise<boolean> {
-  const encolado = await llamar<boolean>("fidelizacion_enviar", { p_client: cliente });
+export async function enviarTarjeta(cliente: string, rama: string | null = sucursalActiva()): Promise<boolean> {
+  const encolado = await llamar<boolean>("fidelizacion_enviar", { p_client: cliente, p_branch: rama });
   despacharCorreos();
   return encolado;
 }

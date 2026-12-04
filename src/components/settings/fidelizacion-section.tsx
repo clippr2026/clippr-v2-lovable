@@ -71,7 +71,8 @@ const completo = (p: Partial<Programa>): Programa => ({ ...PROGRAMA_INICIAL, ...
 const inputCls = "cj-texto h-11 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 text-base outline-none focus:border-violet-400/60";
 
 export function FidelizacionSection() {
-  const { businessId } = useAuth();
+  // Cada sucursal tiene su propio programa: al cambiar de sucursal se vuelve a cargar el de la elegida.
+  const { businessId, activeBranchId } = useAuth();
   const [cargando, setCargando] = React.useState(true);
   const [guardado, setGuardado] = React.useState<Programa | null>(null);
   const [puede, setPuede] = React.useState(false);
@@ -86,7 +87,7 @@ export function FidelizacionSection() {
     if (!businessId) return;
     setErrorCarga(false);
     setCargando(true);
-    void cargarPrograma(businessId)
+    void cargarPrograma(businessId, activeBranchId)
       .then((r) => {
         setGuardado(r.programa ? completo(r.programa) : null);
         setPuede(r.puede_configurar);
@@ -96,7 +97,7 @@ export function FidelizacionSection() {
       })
       .catch(() => setErrorCarga(true))
       .finally(() => setCargando(false));
-  }, [businessId, intento]);
+  }, [businessId, activeBranchId, intento]);
 
   if (cargando)
     return (
@@ -122,7 +123,7 @@ export function FidelizacionSection() {
     return (
       <div className="pr-editor mx-auto max-w-lg space-y-5 pb-36 lg:pb-10">
         <h2 className="cj-texto text-[1.65rem] font-extrabold leading-tight">Premiá a tus clientes por volver.</h2>
-        <TarjetaSellos nombre={nombre} logo={negocio?.logo} visitas={PROGRAMA_INICIAL.visitas} marcados={3} recompensas={PROGRAMA_INICIAL.recompensas} diseno={PROGRAMA_INICIAL.diseno} />
+        <TarjetaSellos nombre={nombre} sucursal={negocio?.sucursal} logo={negocio?.logo} visitas={PROGRAMA_INICIAL.visitas} marcados={3} recompensas={PROGRAMA_INICIAL.recompensas} diseno={PROGRAMA_INICIAL.diseno} />
         <p className="cj-suave flex items-center justify-center gap-2 text-center text-sm">
           <Wallet className="cj-violeta size-4 shrink-0" /> Los sellos se suman automáticamente desde Caja.
         </p>
@@ -220,17 +221,20 @@ export function FidelizacionSection() {
 // ───────────────────────── Crear ─────────────────────────
 
 function useServicios(businessId: string) {
+  const { activeBranchId } = useAuth();
   const [servicios, setServicios] = React.useState<Servicio[]>([]);
   React.useEffect(() => {
+    // Servicios de la sucursal elegida (el programa es de esa sucursal).
     void supabase
       .from("price_catalog")
       .select("id,name,price")
       .eq("business_id", businessId)
+      .match(activeBranchId ? { branch_id: activeBranchId } : {})
       .not("duration_min", "is", null)
       .is("deleted_at", null)
       .order("name")
       .then(({ data }) => setServicios((data ?? []) as Servicio[]));
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
   return servicios;
 }
 
@@ -315,6 +319,7 @@ function CarruselDisenos({ programa: p, negocio, onDiseno }: { programa: Program
           <div key={e.id} className="w-full shrink-0 snap-center px-1 py-2">
             <TarjetaSellos
               nombre={negocio?.nombre ?? "Tu negocio"}
+              sucursal={negocio?.sucursal}
               logo={negocio?.logo}
               visitas={p.visitas}
               marcados={Math.min(3, p.visitas - 1)}
@@ -739,7 +744,7 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
         >
           {ventana === "recompensas" ? (
             <>
-              <TarjetaSellos nombre={negocio?.nombre ?? "Tu negocio"} logo={negocio?.logo} visitas={borrador.visitas} marcados={Math.min(3, borrador.visitas - 1)} recompensas={borrador.recompensas} diseno={borrador.diseno} compacta />
+              <TarjetaSellos nombre={negocio?.nombre ?? "Tu negocio"} sucursal={negocio?.sucursal} logo={negocio?.logo} visitas={borrador.visitas} marcados={Math.min(3, borrador.visitas - 1)} recompensas={borrador.recompensas} diseno={borrador.diseno} compacta />
               <EditorRecompensas programa={borrador} cambiar={cambiar} servicios={servicios} conCalculadora />
             </>
           ) : null}

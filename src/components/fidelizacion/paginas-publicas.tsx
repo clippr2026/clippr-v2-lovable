@@ -141,7 +141,7 @@ export function ProgramaPublico({ slug }: { slug: string }) {
         <h1 className="mt-2 text-2xl font-bold">Tarjeta de fidelización</h1>
         <p className="mt-1 text-white/65">Cada visita a {datos.negocio.nombre} suma un sello y tiene premio.</p>
       </div>
-      <TarjetaSellos nombre={datos.negocio.nombre} logo={datos.negocio.logo} visitas={p.visitas} marcados={0} recompensas={p.recompensas ?? []} linea="Los sellos se suman solos al pagar." diseno={p.diseno} />
+      <TarjetaSellos nombre={datos.negocio.nombre} sucursal={datos.negocio.sucursal} logo={datos.negocio.logo} visitas={p.visitas} marcados={0} recompensas={p.recompensas ?? []} linea="Los sellos se suman solos al pagar." diseno={p.diseno} />
 
       <div className="rounded-3xl border border-white/10 bg-[#121019] p-5">
         {paso === "inicio" ? (
@@ -260,6 +260,7 @@ export function TarjetaPublica({ token, baja }: { token: string; baja: boolean }
       </div>
       <TarjetaSellos
         nombre={t.negocio.nombre}
+        sucursal={t.negocio.sucursal}
         logo={t.negocio.logo}
         visitas={t.programa.visitas}
         marcados={vista.marcados}

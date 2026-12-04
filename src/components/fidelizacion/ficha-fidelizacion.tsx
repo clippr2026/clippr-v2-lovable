@@ -84,6 +84,7 @@ export function FichaFidelizacionCliente({ clientId }: { clientId: string }) {
       <TarjetaSellos
         compacta
         nombre={ficha.negocio?.nombre || "Tu negocio"}
+        sucursal={ficha.negocio?.sucursal}
         logo={ficha.negocio?.logo}
         visitas={p.visitas}
         marcados={vista.marcados}

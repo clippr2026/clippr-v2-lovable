@@ -11,6 +11,7 @@ import { estiloTarjeta, type EstiloTarjeta } from "@/lib/fidelizacion-disenos";
  */
 export function TarjetaSellos({
   nombre,
+  sucursal,
   visitas,
   marcados,
   recompensas,
@@ -24,6 +25,8 @@ export function TarjetaSellos({
   className,
 }: {
   nombre: string;
+  /** De qué sucursal es la tarjeta (solo cuando el negocio tiene más de una). */
+  sucursal?: string | null;
   visitas: number;
   marcados: number;
   recompensas: RecompensaConfig[];
@@ -62,6 +65,11 @@ export function TarjetaSellos({
         )}
         <div className="min-w-0 flex-1">
           <div className={cn("truncate leading-tight", fuenteTitulo, compacta ? "text-base" : "text-lg sm:text-xl")}>{titulo}</div>
+          {sucursal ? (
+            <div className="truncate text-xs font-semibold" style={{ color: e.suave }}>
+              {sucursal}
+            </div>
+          ) : null}
           {lema ? (
             <div className="truncate text-xs" style={{ color: e.suave }}>
               {lema}
