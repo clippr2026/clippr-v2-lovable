@@ -21,9 +21,10 @@ describe("Sucursales ocultas en la página pública", () => {
     }
   });
 
-  it("Configuración → Sucursales ofrece 'Mostrar en la página pública' solo para sucursales activas", () => {
-    const src = readSrc("src/components/settings/sucursales-section.tsx");
-    expect(src).toContain("Mostrar en la página pública");
-    expect(src).toMatch(/\{b\.is_active && \(\s*\n\s*<div className="flex items-center justify-between gap-3 border-t/);
+  it("'Mostrar en la página pública' está en Configuración → Página pública, para la sucursal elegida", () => {
+    const pagina = readSrc("src/components/settings/branding-section.tsx");
+    expect(pagina).toContain("Mostrar en la página pública");
+    expect(pagina).toContain("<MostrarEnPagina businessId={businessId} branchId={activeBranchId} />");
+    expect(readSrc("src/components/settings/sucursales-section.tsx")).not.toContain("Mostrar en la página pública");
   });
 });
