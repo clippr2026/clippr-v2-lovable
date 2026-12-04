@@ -981,6 +981,12 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
           .eq("business_id", businessId)
           .order("name", { ascending: true });
         const allBranches = (branchRows ?? []) as PublicBranch[];
+        // Sucursal marcada «no mostrar en la página pública»: su enlace no muestra la página, va a la principal.
+        const ocultaPedida = sucursal ? allBranches.find((b) => b.id === sucursal && !b.is_principal && hiddenBranchIds.includes(b.id)) : null;
+        if (ocultaPedida && !esVistaPrevia() && (businessData as Business).slug) {
+          window.location.replace(`/${(businessData as Business).slug}`);
+          return;
+        }
         const visibleBranches = allBranches.filter((b) => !hiddenBranchIds.includes(b.id));
         // Si por error se ocultaran todas, se muestran todas (nunca una página sin sucursales).
         const branchList = visibleBranches.length > 0 ? visibleBranches : allBranches;
@@ -2096,4 +2102,9 @@ function SelectorSucursales({
       ) : null}
     </div>
   );
+}
+
+/** Vista previa de Configuración (?preview=1): muestra la página aunque esté oculta o en mantenimiento. */
+function esVistaPrevia() {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1";
 }
