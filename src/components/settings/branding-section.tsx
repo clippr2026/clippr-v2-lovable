@@ -429,7 +429,7 @@ function denormalizeStoredPhoneForInput(phone: string): string {
 }
 
 export function BrandingSection() {
-  const { businessId, activeBranchId, branches } = useAuth();
+  const { businessId, activeBranchId, branches, reloadBranches } = useAuth();
   // Sucursal secundaria elegida: su página pública es propia y separada (null = la principal / el negocio).
   const ramaId = sucursalSecundaria(branches, activeBranchId);
   const ramaSlug = React.useRef<string | null>(null);
@@ -1042,8 +1042,11 @@ export function BrandingSection() {
         })
         .eq("id", activeBranchId);
       if (!errSuc) {
+        const cambio = (direccionGuardada.current ?? "") !== data.address;
         direccionGuardada.current = data.address;
         setUbicacionPendiente(null);
+        // Sucursales (y el resto de la app) muestran la dirección nueva sin recargar.
+        if (cambio) void reloadBranches();
       }
     }
 
