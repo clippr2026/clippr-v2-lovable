@@ -1,0 +1,86 @@
+import { supabase } from "@/integrations/supabase/client";
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
+
+// Configuración por sucursal. La sucursal principal usa la configuración del negocio (businesses y
+// business_settings, como siempre); cada sucursal secundaria tiene la suya propia, completa y separada,
+// en branch_settings.schedule (arranca vacía). En una secundaria, los datos de la ficha que en la principal
+// viven en businesses (nombre, fotos, contacto) se guardan dentro de schedule._branding.
+
+type Fila = Record<string, unknown>;
+
+/** La sucursal secundaria elegida (null = la principal o el negocio sin sucursales). */
+export function sucursalSecundaria(
+  branches: Array<{ id: string; is_principal: boolean }>,
+  activeBranchId: string | null,
+): string | null {
+  const b = branches.find((x) => x.id === activeBranchId);
+  return b && !b.is_principal ? b.id : null;
+}
+
+/** schedule de la configuración (negocio o sucursal secundaria). */
+export async function leerConfig(businessId: string, sucursal: string | null): Promise<{ schedule: Fila; error: { message: string } | null }> {
+  const r = sucursal
+    ? await (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId).eq("branch_id", sucursal).maybeSingle()
+    : await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+  return { schedule: ((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila, error: r.error ? { message: r.error.message } : null };
+}
+
+export async function guardarConfig(businessId: string, sucursal: string | null, schedule: Fila): Promise<{ error: { message: string } | null }> {
+  const r = sucursal
+    ? await (supabase.from("branch_settings" as any) as any).upsert({ business_id: businessId, branch_id: sucursal, schedule }, { onConflict: "business_id,branch_id" })
+    : await supabase.from("business_settings").upsert({ business_id: businessId, schedule } as never, { onConflict: "business_id" });
+  return { error: r.error ? { message: r.error.message } : null };
+}
+
+/** Lee y cambia una parte del schedule sin pisar el resto. */
+export async function cambiarConfig(
+  businessId: string,
+  sucursal: string | null,
+  cambio: (schedule: Fila) => Fila,
+): Promise<{ error: { message: string } | null }> {
+  const { schedule, error } = await leerConfig(businessId, sucursal);
+  if (error) return { error };
+  return guardarConfig(businessId, sucursal, cambio(schedule));
+}
+
+export const CAMPOS_FICHA = ["name", "slug", "address", "phone", "email", "instagram", "avatar_url", "cover_url", "business_start_date"] as const;
+export type Ficha = Partial<Record<(typeof CAMPOS_FICHA)[number], string | null>>;
+
+/** Ficha pública: en la principal, la fila de businesses; en una secundaria, su _branding y su enlace. */
+export async function leerFicha(businessId: string, sucursal: string | null): Promise<{ data: Ficha | null; error: { message: string } | null }> {
+  if (!sucursal) {
+    const r = await supabase.from("businesses").select(CAMPOS_FICHA.join(",")).eq("id", businessId).maybeSingle();
+    return { data: (r.data as Ficha | null) ?? null, error: r.error ? { message: r.error.message } : null };
+  }
+  const [cfg, br] = await Promise.all([
+    leerConfig(businessId, sucursal),
+    (supabase.from("branches" as any) as any).select("slug").eq("id", sucursal).maybeSingle(),
+  ]);
+  const b = (cfg.schedule._branding ?? {}) as Fila;
+  const ficha: Ficha = {};
+  for (const k of CAMPOS_FICHA) ficha[k] = typeof b[k] === "string" ? (b[k] as string) : null;
+  ficha.slug = ((br.data as { slug?: string } | null)?.slug ?? null) as string | null;
+  return { data: ficha, error: cfg.error ?? (br.error ? { message: br.error.message } : null) };
+}
+
+/** Guarda la ficha pública. En una secundaria, el enlace va a la sucursal y el resto a su _branding. */
+export async function guardarFicha(businessId: string, sucursal: string | null, campos: Ficha): Promise<{ ok: boolean; error: { message: string } | null }> {
+  if (!sucursal) {
+    const r = await supabase.from("businesses").update(campos as never).eq("id", businessId).select("id").maybeSingle();
+    return { ok: !!r.data, error: r.error ? { message: r.error.message } : null };
+  }
+  const { slug, ...resto } = campos;
+  if (slug !== undefined && slug) {
+    const r = await (supabase.from("branches" as any) as any).update({ slug }).eq("id", sucursal).select("id").maybeSingle();
+    if (r.error) return { ok: false, error: { message: r.error.message } };
+  }
+  const r = await cambiarConfig(businessId, sucursal, (s) => ({ ...s, _branding: { ...((s._branding ?? {}) as Fila), ...resto } }));
+  return { ok: !r.error, error: r.error };
+}
+
+/** Igual que un select de business_settings, para la configuración de la sucursal elegida ahora. */
+export async function leerConfigActual(businessId: string): Promise<{ data: { schedule: Fila } | null; error: { message: string } | null }> {
+  const r = await leerConfig(businessId, sucursalSecundariaActiva());
+  return { data: { schedule: r.schedule }, error: r.error };
+}
+export const guardarConfigActual = (businessId: string, schedule: Fila) => guardarConfig(businessId, sucursalSecundariaActiva(), schedule);

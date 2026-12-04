@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { nombreAcceso } from "@/lib/puestos";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 import { guardarMantenimiento } from "@/lib/estado-pagina-publica";
+import { leerConfigActual } from "@/lib/config-sucursal";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
 // estado de acceso, rol, negocio y accesos a la página pública de reservas. Solo datos reales de la cuenta.
@@ -50,17 +51,15 @@ async function comprimirFoto(file: File): Promise<Blob> {
 
 /** Estado de la página pública (mismo dato que el botón Online/Mantenimiento de Inicio). null = cargando. */
 export function useEstadoPaginaPublica(businessId: string | null): boolean | null {
+  // La sucursal elegida tiene su propio estado: se vuelve a leer al cambiarla.
+  const { activeBranchId } = useAuth();
   const [mantenimiento, setMantenimiento] = React.useState<boolean | null>(null);
 
   React.useEffect(() => {
     if (!businessId) return;
     let cancelado = false;
     const cargar = () =>
-      void supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle()
+      void leerConfigActual(businessId)
         .then(({ data }) => {
           const schedule = ((data as { schedule?: unknown } | null)?.schedule ?? {}) as Record<string, unknown>;
           const estado = (schedule._publicSiteStatus ?? {}) as Record<string, unknown>;
@@ -77,7 +76,7 @@ export function useEstadoPaginaPublica(businessId: string | null): boolean | nul
       cancelado = true;
       window.removeEventListener("clippr:public-site-status-updated", alCambiar);
     };
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
 
   return mantenimiento;
 }

@@ -2,6 +2,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Check, ChevronDown, ChevronRight, Loader2, Minus, Plus, Tag, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Toggle, ConfirmDialog } from "@/components/settings/shared";
@@ -95,7 +96,7 @@ async function fetchEmployees(businessId: string, branchId: string | null): Prom
 }
 
 async function fetchSchedule(businessId: string): Promise<Schedule> {
-  const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+  const { data } = await leerConfigActual(businessId!);
   const schedule = (data?.schedule ?? {}) as Schedule;
   scheduleCache.set(businessId, schedule);
   return schedule;
@@ -160,9 +161,7 @@ async function readBusinessSchedule(businessId: string): Promise<Schedule> {
 async function patchBusinessSchedule(businessId: string, mutate: (schedule: Schedule) => Schedule): Promise<string | null> {
   const existing = await fetchSchedule(businessId);
   const next = mutate({ ...existing });
-  const { error } = await supabase
-    .from("business_settings")
-    .upsert({ business_id: businessId, schedule: next }, { onConflict: "business_id" });
+  const { error } = await guardarConfigActual(businessId!, next);
   if (!error) scheduleCache.set(businessId, next);
   return error ? error.message : null;
 }

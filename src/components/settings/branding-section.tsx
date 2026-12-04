@@ -1,4 +1,5 @@
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
+import { guardarConfig, guardarFicha, leerConfig, leerFicha, sucursalSecundaria } from "@/lib/config-sucursal";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
@@ -427,7 +428,10 @@ function denormalizeStoredPhoneForInput(phone: string): string {
 }
 
 export function BrandingSection() {
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, branches } = useAuth();
+  // Sucursal secundaria elegida: su página pública es propia y separada (null = la principal / el negocio).
+  const ramaId = sucursalSecundaria(branches, activeBranchId);
+  const ramaSlug = React.useRef<string | null>(null);
   const [data, setData] = useState<BrandingData>(EMPTY_BRANDING);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -495,21 +499,18 @@ export function BrandingSection() {
       return;
     }
     // Load name/slug + assets públicos desde businesses; el resto desde _branding.
+    // En una sucursal secundaria: su propia ficha y su propio _branding (arranca vacía).
+    realDataLoadedRef.current = false;
+    setLoading(true);
     Promise.all([
-      supabase
-        .from("businesses")
-        .select(
-          "name,slug,address,phone,email,instagram,avatar_url,cover_url,business_start_date",
-        )
-        .eq("id", businessId)
-        .maybeSingle(),
-      supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle(),
-    ]).then(([bizRes, settRes]) => {
-      const biz = bizRes.data;
+      leerFicha(businessId, ramaId),
+      leerConfig(businessId, ramaId).then((c) => ({ data: { schedule: c.schedule } })),
+      ramaId
+        ? supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]).then(([bizRes, settRes, negRes]) => {
+      ramaSlug.current = ramaId ? (((negRes as { data: { slug?: string } | null }).data?.slug as string) ?? null) : null;
+      const biz = bizRes.data as Record<string, unknown> | null;
       const schedule = (settRes.data?.schedule ?? {}) as Record<
         string,
         unknown
@@ -593,7 +594,7 @@ export function BrandingSection() {
       realDataLoadedRef.current = true;
       setLoading(false);
     });
-  }, [businessId]);
+  }, [businessId, ramaId]);
 
   // El preview sale de la URL real ya persistida (nada de object URLs locales,
   // que se pierden en re-renders / scroll / cambios de sección).
@@ -662,11 +663,9 @@ export function BrandingSection() {
     >,
   ): Promise<boolean> {
     if (!businessId) return false;
-    const { data: existingRow, error: loadError } = await supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle();
+    const leido = await leerConfig(businessId, ramaId);
+    const existingRow = { schedule: leido.schedule };
+    const loadError = leido.error;
     if (loadError) {
       console.error("[branding] load settings error", loadError);
       toast.error("No se pudo leer la configuración: " + loadError.message);
@@ -689,12 +688,7 @@ export function BrandingSection() {
       },
     };
 
-    const { error } = await supabase
-      .from("business_settings")
-      .upsert(
-        { business_id: businessId, schedule: nextSchedule },
-        { onConflict: "business_id" },
-      );
+    const { error } = await guardarConfig(businessId, ramaId, nextSchedule);
     if (error) {
       console.error("[branding] persistBrandingPatch error", { patch, error });
       toast.error("No se pudo guardar la configuración: " + error.message);
@@ -708,12 +702,9 @@ export function BrandingSection() {
     cover_url?: string | null;
   }): Promise<boolean> {
     if (!businessId) return false;
-    const { data: row, error } = await supabase
-      .from("businesses")
-      .update(fields)
-      .eq("id", businessId)
-      .select("id")
-      .maybeSingle();
+    const guardado = await guardarFicha(businessId, ramaId, fields);
+    const row = guardado.ok ? { id: businessId } : null;
+    const error = guardado.error;
     if (error) {
       console.error("[branding] persistAsset error", { fields, error });
       toast.error("No se pudo guardar la imagen: " + error.message);
@@ -734,7 +725,7 @@ export function BrandingSection() {
     setUploadingAvatar(true);
     try {
       const { blob, ext, type } = await processImage(file, 512, 512, 0.8);
-      const url = await uploadBlob(blob, `${businessId}/profile.${ext}`, type);
+      const url = await uploadBlob(blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}profile.${ext}`, type);
       if (!url) return;
       setData((d) => ({ ...d, avatar_url: url }));
       toast.success("Foto cargada");
@@ -750,7 +741,7 @@ export function BrandingSection() {
     setUploadingCover(true);
     try {
       const { blob, ext, type } = await processImage(file, 2000, 1400, 0.8);
-      const url = await uploadBlob(blob, `${businessId}/cover.${ext}`, type);
+      const url = await uploadBlob(blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}cover.${ext}`, type);
       if (!url) return;
       setData((d) => ({ ...d, cover_url: url }));
       toast.success("Portada cargada");
@@ -777,7 +768,7 @@ export function BrandingSection() {
       const { blob, ext, type } = await processImage(file, 1200, 900, 0.78);
       const url = await uploadBlob(
         blob,
-        `${businessId}/portfolio-${index + 1}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}portfolio-${index + 1}.${ext}`,
         type,
       );
       if (!url) return;
@@ -923,7 +914,7 @@ export function BrandingSection() {
       const { blob, ext, type } = await processImage(file, 512, 512, 0.82);
       const url = await uploadBlob(
         blob,
-        `${businessId}/featured-${id}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-${id}.${ext}`,
         type,
       );
       if (!url) return;
@@ -956,7 +947,7 @@ export function BrandingSection() {
       });
       const url = await uploadBlob(
         blob,
-        `${businessId}/featured-club-${id}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-club-${id}.${ext}`,
         type,
       );
       if (!url) return;
@@ -975,7 +966,7 @@ export function BrandingSection() {
     setSaving(true);
     let logo_url = data.logo_url;
     if (logoFile) {
-      const url = await uploadImage(logoFile, `${businessId}/logo`);
+      const url = await uploadImage(logoFile, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`);
       if (url) logo_url = url;
     }
 
@@ -1001,46 +992,41 @@ export function BrandingSection() {
     if (!finalSlug) {
       return fail("Definí una URL pública (slug) o un nombre.");
     }
-    // Validar que no esté usado por otro negocio.
-    const { data: clash } = await supabase
-      .from("businesses")
-      .select("id")
-      .eq("slug", finalSlug)
-      .neq("id", businessId)
-      .maybeSingle();
+    // Validar que no esté usado por otro negocio (en una sucursal, la base revisa que no choque con
+    // otra sucursal ni con un profesional del negocio).
+    const { data: clash } = ramaId
+      ? await (supabase.from("branches" as any) as any).select("id").eq("business_id", businessId).eq("slug", finalSlug).neq("id", ramaId).maybeSingle()
+      : await supabase
+          .from("businesses")
+          .select("id")
+          .eq("slug", finalSlug)
+          .neq("id", businessId)
+          .maybeSingle();
     if (clash) {
-      return fail("Esa URL pública ya está en uso. Probá otra.");
+      return fail(ramaId ? "Ese enlace ya lo usa otra sucursal. Probá otro." : "Esa URL pública ya está en uso. Probá otra.");
     }
 
     const normalizedPhone = normalizeWhatsAppArgentina(data.phone);
 
     // Save name + slug to businesses. Pedimos la fila de vuelta para detectar
     // el caso RLS: un UPDATE que no matchea filas devuelve éxito con 0 filas.
-    const nameResult = await supabase
-      .from("businesses")
-      .update({
-        name: data.name,
-        slug: finalSlug,
-        avatar_url: avatar_url || null,
-        cover_url: cover_url || null,
-        address: data.address || null,
-        phone: data.phone || null,
-        email: data.email || null,
-        instagram: data.instagram || null,
-        business_start_date: data.business_start_date || null,
-      })
-      .eq("id", businessId)
-      .select("id,name,slug")
-      .maybeSingle();
+    const fichaGuardada = await guardarFicha(businessId, ramaId, {
+      name: data.name,
+      slug: finalSlug,
+      avatar_url: avatar_url || null,
+      cover_url: cover_url || null,
+      address: data.address || null,
+      phone: data.phone || null,
+      email: data.email || null,
+      instagram: data.instagram || null,
+      business_start_date: data.business_start_date || null,
+    });
+    const nameResult = { error: fichaGuardada.error, data: fichaGuardada.ok ? { id: businessId } : null };
 
     // Save branding fields inside schedule._branding (schedule column exists).
     // Importante: siempre hacemos merge y preservamos imágenes/clientes destacados
     // si el estado llega vacío por una carga incompleta, para no pisar datos existentes.
-    const { data: existingRow } = await supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle();
+    const existingRow = { schedule: (await leerConfig(businessId, ramaId)).schedule };
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<
       string,
       unknown
@@ -1108,12 +1094,7 @@ export function BrandingSection() {
         featured_positions: data.featured_positions,
       },
     };
-    const cfgResult = await supabase
-      .from("business_settings")
-      .upsert(
-        { business_id: businessId, schedule: newSchedule },
-        { onConflict: "business_id" },
-      );
+    const cfgResult = await guardarConfig(businessId, ramaId, newSchedule);
 
     setSaving(false);
     if (nameResult.error) {
@@ -1149,9 +1130,10 @@ export function BrandingSection() {
       setLogoFile(null);
     }
     // Avisar al header (botón 🌐) para que actualice el link al instante.
-    window.dispatchEvent(
-      new CustomEvent("clippr:slug-updated", { detail: { slug: finalSlug } }),
-    );
+    if (!ramaId)
+      window.dispatchEvent(
+        new CustomEvent("clippr:slug-updated", { detail: { slug: finalSlug } }),
+      );
     baselineRef.current = fotoRef.current;
     guardadoEnRef.current = Date.now();
     setDirty(false);
@@ -1375,8 +1357,11 @@ export function BrandingSection() {
   const publicSiteOrigin = import.meta.env.DEV ? window.location.origin : "https://myclippr.com";
   const publicSiteOriginShort = publicSiteOrigin.replace(/^https?:\/\//, "");
   const publicSlug = slugify(data.slug) || slugify(data.name);
-  const publicUrl = enlaceNegocio(publicSiteOrigin, publicSlug);
-  const publicUrlShort = enlaceNegocio(publicSiteOriginShort, publicSlug);
+  // En una sucursal secundaria: myclippr.com/<negocio>/<sucursal>.
+  const enlaceDe = (origen: string) =>
+    ramaId && ramaSlug.current ? `${enlaceNegocio(origen, ramaSlug.current)}/${publicSlug}` : enlaceNegocio(origen, publicSlug);
+  const publicUrl = enlaceDe(publicSiteOrigin);
+  const publicUrlShort = enlaceDe(publicSiteOriginShort);
 
   async function copyPublicLink() {
     if (!publicSlug) return;
@@ -1525,7 +1510,9 @@ export function BrandingSection() {
                   className={CAMPO}
                 />
                 <span className="cj-suave mt-1.5 block break-all text-xs">
-                  {publicSiteOriginShort}/negocio/{slugify(data.slug) || slugify(data.name) || "tu-negocio"}
+                  {ramaId && ramaSlug.current
+                    ? `${publicSiteOriginShort}/${ramaSlug.current}/${slugify(data.slug) || "sucursal"}`
+                    : `${publicSiteOriginShort}/negocio/${slugify(data.slug) || slugify(data.name) || "tu-negocio"}`}
                 </span>
               </label>
               <label className="cj-linea block border-t pt-3">

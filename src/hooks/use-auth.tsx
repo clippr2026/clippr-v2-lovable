@@ -375,6 +375,9 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
 // Sucursal elegida, para las consultas que no son componentes (Clientes la manda a la base).
 let sucursalActual: string | null = null;
 export const sucursalActiva = () => sucursalActual;
+// La sucursal elegida si es secundaria (tiene su propia configuración); null = la principal o sin sucursales.
+let secundariaActual: string | null = null;
+export const sucursalSecundariaActiva = () => secundariaActual;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null);
@@ -388,6 +391,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [branchesLoading, setBranchesLoading] = React.useState(true);
   const [activeBranchId, setActiveBranchIdState] = React.useState<string | null>(null);
   sucursalActual = activeBranchId;
+  secundariaActual = (() => {
+    const b = branches.find((x) => x.id === activeBranchId);
+    return b && !b.is_principal ? b.id : null;
+  })();
 
   // Ref con la sesión actual, siempre al día (a diferencia del `session` de
   // useState, que quedaría "congelado" dentro del closure de

@@ -7,6 +7,7 @@ import { SERVICE_COMMISSION_KEY } from "@/lib/service-pricing";
 import { ServiceProfessionalsTab, ServiceScheduleTab, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
@@ -1397,11 +1398,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   useEffect(() => {
     if (!isService || !businessId) return;
     let cancelled = false;
-    void supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    void leerConfigActual(businessId!)
       .then(({ data }) => {
         if (cancelled) return;
         const sch = (data?.schedule ?? {}) as Record<string, any>;
@@ -1420,15 +1417,10 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     const before = featuredId;
     setFeaturedId(next);
     // Se relee antes de guardar para no pisar colores, anuncio ni el resto del branding.
-    const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+    const { data } = await leerConfigActual(businessId!);
     const schedule = ((data?.schedule ?? {}) as Record<string, any>) || {};
     const branding = (schedule._branding && typeof schedule._branding === "object" ? schedule._branding : {}) as Record<string, unknown>;
-    const { error } = await supabase
-      .from("business_settings")
-      .upsert(
-        { business_id: businessId, schedule: { ...schedule, _branding: { ...branding, featured_service_id: next, featured_service_desc: next ? (branding.featured_service_desc ?? "") : "" } } },
-        { onConflict: "business_id" },
-      );
+    const { error } = await guardarConfigActual(businessId!, { ...schedule, _branding: { ...branding, featured_service_id: next, featured_service_desc: next ? (branding.featured_service_desc ?? "") : "" } });
     if (error) {
       setFeaturedId(before);
       return toast.error("No se pudo marcar el servicio destacado");
@@ -1442,14 +1434,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     const before = promoIds;
     const on = before.includes(row.id);
     setPromoIds(on ? before.filter((x) => x !== row.id) : [...before, row.id]);
-    const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+    const { data } = await leerConfigActual(businessId!);
     const schedule = ((data?.schedule ?? {}) as Record<string, any>) || {};
     const branding = (schedule._branding && typeof schedule._branding === "object" ? schedule._branding : {}) as Record<string, any>;
     const current: string[] = Array.isArray(branding.promo_service_ids) ? branding.promo_service_ids.filter((x: unknown): x is string => typeof x === "string") : [];
     const next = on ? current.filter((x) => x !== row.id) : current.includes(row.id) ? current : [...current, row.id];
-    const { error } = await supabase
-      .from("business_settings")
-      .upsert({ business_id: businessId, schedule: { ...schedule, _branding: { ...branding, promo_service_ids: next } } }, { onConflict: "business_id" });
+    const { error } = await guardarConfigActual(businessId!, { ...schedule, _branding: { ...branding, promo_service_ids: next } });
     if (error) {
       setPromoIds(before);
       return toast.error("No se pudo marcar la promo");
@@ -1530,11 +1520,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
 
       const [catalogRes, settingsRes] = await Promise.all([
         initialCatalogQuery.order("category").order("name"),
-        supabase
-          .from("business_settings")
-          .select("schedule")
-          .eq("business_id", businessId)
-          .maybeSingle(),
+        leerConfigActual(businessId!),
       ]);
 
       if (cancelled) return;
@@ -1668,11 +1654,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   // Save categories to Supabase (called by global save)
   const persistCategories = useCallback(async () => {
     if (!businessId) return;
-    const { data: existingRow } = await supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle();
+    const { data: existingRow } = await leerConfigActual(businessId!);
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<
       string,
       unknown
@@ -1684,15 +1666,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     const updatedCats = isService
       ? { ...existingCats, service: customServiceCategories }
       : { ...existingCats, catalog: customCatalogCategories };
-    await supabase
-      .from("business_settings")
-      .upsert(
-        {
-          business_id: businessId,
-          schedule: { ...existingSchedule, _categories: updatedCats },
-        },
-        { onConflict: "business_id" },
-      );
+    await guardarConfigActual(businessId!, { ...existingSchedule, _categories: updatedCats });
   }, [businessId, isService, customServiceCategories, customCatalogCategories]);
 
   // Guarda el orden de categorías en el momento en que el usuario lo cambia.
@@ -1701,24 +1675,14 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const persistCategoryList = useCallback(
     async (next: string[], type: "catalog" | "service") => {
       if (!businessId) return;
-      const { data: existingRow } = await supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle();
+      const { data: existingRow } = await leerConfigActual(businessId!);
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
       const existingCats = (existingSchedule._categories ?? {}) as Record<string, unknown>;
       const updatedCats =
         type === "service"
           ? { ...existingCats, service: next }
           : { ...existingCats, catalog: next };
-      await supabase.from("business_settings").upsert(
-        {
-          business_id: businessId,
-          schedule: { ...existingSchedule, _categories: updatedCats },
-        },
-        { onConflict: "business_id" },
-      );
+      await guardarConfigActual(businessId!, { ...existingSchedule, _categories: updatedCats });
     },
     [businessId],
   );
@@ -1729,11 +1693,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const persistItemOrder = useCallback(
     async (category: string, orderedIds: string[]) => {
       if (!businessId) return;
-      const { data: existingRow } = await supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle();
+      const { data: existingRow } = await leerConfigActual(businessId!);
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
       const existingOrder = (existingSchedule._itemOrder ?? {}) as Record<string, unknown>;
       const kind = isService ? "service" : "catalog";
@@ -1742,13 +1702,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         ...existingOrder,
         [kind]: { ...existingKindOrder, [category]: orderedIds },
       };
-      await supabase.from("business_settings").upsert(
-        {
-          business_id: businessId,
-          schedule: { ...existingSchedule, _itemOrder: updatedOrder },
-        },
-        { onConflict: "business_id" },
-      );
+      await guardarConfigActual(businessId!, { ...existingSchedule, _itemOrder: updatedOrder });
     },
     [businessId, isService],
   );
@@ -2208,20 +2162,13 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         if (isService && businessId) {
           serviceReservableMapRef.current = nextServiceReservableMap;
           setServiceReservableMap(nextServiceReservableMap);
-          const { data: existingRow } = await supabase
-            .from("business_settings")
-            .select("schedule")
-            .eq("business_id", businessId)
-            .maybeSingle();
+          const { data: existingRow } = await leerConfigActual(businessId!);
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
           >;
           const visibility = getPublicVisibility(existingSchedule);
-          await supabase.from("business_settings").upsert(
-            {
-              business_id: businessId,
-              schedule: {
+          await guardarConfigActual(businessId!, {
                 ...existingSchedule,
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
@@ -2234,10 +2181,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   ...visibility,
                   services: nextServiceReservableMap,
                 },
-              },
-            },
-            { onConflict: "business_id" },
-          );
+              });
         }
 
         if (!isService && businessId) {
@@ -2268,19 +2212,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
               description: nextBookingConfig[id]?.miniDesc ?? "",
             }));
 
-          const { data: existingRow } = await supabase
-            .from("business_settings")
-            .select("schedule")
-            .eq("business_id", businessId)
-            .maybeSingle();
+          const { data: existingRow } = await leerConfigActual(businessId!);
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
           >;
-          await supabase.from("business_settings").upsert(
-            {
-              business_id: businessId,
-              schedule: {
+          await guardarConfigActual(businessId!, {
                 ...existingSchedule,
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
@@ -2289,10 +2226,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                   config: nextBookingConfig,
                   recommended,
                 },
-              },
-            },
-            { onConflict: "business_id" },
-          );
+              });
         }
 
         await persistCategoriesRef.current();

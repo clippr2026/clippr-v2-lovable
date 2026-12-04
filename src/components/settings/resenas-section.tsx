@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { Toggle } from "@/components/settings/shared";
 import { SelectClippr } from "@/components/ui/select-clippr";
@@ -28,7 +29,7 @@ function hoyAR(): string {
 }
 
 export function ResenasSection() {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const [cargando, setCargando] = useState(true);
   const [lista, setLista] = useState<ResenaNegocio[]>([]);
   const [equipo, setEquipo] = useState<{ id: string; is_active: boolean | null }[]>([]);
@@ -44,9 +45,10 @@ export function ResenasSection() {
     const resenas: ResenaNegocio[] = [];
     // De a mil: se traen todas.
     for (let desde = 0; ; desde += 1000) {
-      const { data, error } = await (supabase.from("reviews" as any) as any)
-        .select(COLUMNAS)
-        .eq("business_id", businessId)
+      let consulta = (supabase.from("reviews" as any) as any).select(COLUMNAS).eq("business_id", businessId);
+      // Solo las reseñas de la sucursal elegida (una sucursal nueva arranca sin reseñas).
+      if (activeBranchId) consulta = consulta.eq("branch_id", activeBranchId);
+      const { data, error } = await consulta
         .order("review_date", { ascending: false })
         .order("created_at", { ascending: false })
         .order("id")
@@ -62,7 +64,7 @@ export function ResenasSection() {
       supabase.from("employees").select("id,is_active").eq("business_id", businessId),
       (supabase.from("branches" as any) as any).select("id,name").eq("business_id", businessId),
       (supabase.from("review_reports" as any) as any).select("review_id"),
-      supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+      leerConfigActual(businessId),
     ]);
     setLista(resenas);
     setEquipo((em.data ?? []) as { id: string; is_active: boolean | null }[]);
@@ -70,7 +72,7 @@ export function ResenasSection() {
     setDenunciadas(new Set(((de.data ?? []) as { review_id: string }[]).map((x) => x.review_id)));
     setVisibilidad(visibilidadResenas(aj.data?.schedule));
     setCargando(false);
-  }, [businessId]);
+  }, [businessId, activeBranchId]);
 
   useEffect(() => {
     void cargar();
@@ -82,13 +84,11 @@ export function ResenasSection() {
     const nueva = { ...visibilidad, ...cambios };
     setVisibilidad(nueva);
     // Se relee antes de guardar para no pisar otras configuraciones.
-    const { data, error: errorLectura } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+    const { data, error: errorLectura } = await leerConfigActual(businessId);
     const schedule = (data?.schedule ?? {}) as Record<string, unknown>;
     const { error } = errorLectura
       ? { error: errorLectura }
-      : await supabase
-          .from("business_settings")
-          .upsert({ business_id: businessId, schedule: { ...schedule, _reviews: { show_business: nueva.negocio, show_pros: nueva.profesionales } } }, { onConflict: "business_id" });
+      : await guardarConfigActual(businessId, { ...schedule, _reviews: { show_business: nueva.negocio, show_pros: nueva.profesionales } });
     if (error) {
       setVisibilidad(antes);
       toast.error("No se pudo guardar");

@@ -24,6 +24,8 @@ import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/compone
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
+import { leerConfigActual } from "@/lib/config-sucursal";
+import { guardarMantenimiento } from "@/lib/estado-pagina-publica";
 import { ESTILO_ROL } from "@/components/settings/perfil-cabecera";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
@@ -258,7 +260,9 @@ function UserMenu() {
 }
 
 function PublicSiteMenu() {
-  const { businessId } = useAuth();
+  const { businessId, activeBranchId, branches } = useAuth();
+  // Sucursal secundaria: su propio estado y su propio enlace (myclippr.com/<negocio>/<sucursal>).
+  const secundaria = branches.find((b) => b.id === activeBranchId && !b.is_principal) ?? null;
   const [slug, setSlug] = React.useState<string>("");
   const [maintenance, setMaintenance] = React.useState(false);
   const [savingMaintenance, setSavingMaintenance] = React.useState(false);
@@ -266,26 +270,22 @@ function PublicSiteMenu() {
   const loadSiteState = React.useCallback(() => {
     if (!businessId) return;
 
-    supabase
-      .from("businesses")
-      .select("slug")
-      .eq("id", businessId)
-      .maybeSingle()
-      .then(({ data }) => {
-        setSlug(((data?.slug as string) || "").trim());
-      });
+    void Promise.all([
+      supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
+      secundaria ? (supabase.from("branches" as any) as any).select("slug").eq("id", secundaria.id).maybeSingle() : Promise.resolve({ data: null }),
+    ]).then(([neg, suc]: any[]) => {
+      const base = ((neg.data?.slug as string) || "").trim();
+      const rama = ((suc?.data?.slug as string) || "").trim();
+      setSlug(secundaria ? (base && rama ? `${base}/${rama}` : "") : base);
+    });
 
-    supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    leerConfigActual(businessId)
       .then(({ data }) => {
         const schedule = (data?.schedule ?? {}) as Record<string, unknown>;
         const publicStatus = (schedule._publicSiteStatus ?? {}) as Record<string, unknown>;
         setMaintenance(publicStatus.maintenance === true);
       });
-  }, [businessId]);
+  }, [businessId, secundaria?.id]);
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -306,7 +306,12 @@ function PublicSiteMenu() {
   }, [businessId, loadSiteState]);
 
   const publicSiteOrigin = import.meta.env.DEV ? window.location.origin : "https://myclippr.com";
-  const publicUrl = slug ? enlaceNegocio(publicSiteOrigin, slug) : "";
+  // «negocio/sucursal» en una secundaria: el enlace del negocio más el de la sucursal.
+  const publicUrl = slug
+    ? slug.includes("/")
+      ? `${enlaceNegocio(publicSiteOrigin, slug.split("/")[0])}/${slug.split("/")[1]}`
+      : enlaceNegocio(publicSiteOrigin, slug)
+    : "";
   const publicUrlShort = slug ? publicUrl.replace(/^https?:\/\//, "") : "Configurá la URL pública";
 
   async function updateMaintenance(nextMaintenance: boolean) {
@@ -315,37 +320,9 @@ function PublicSiteMenu() {
     setMaintenance(nextMaintenance);
     setSavingMaintenance(true);
 
-    const { data: existingRow } = await supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle();
-
-    const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
-    const existingStatus = (existingSchedule._publicSiteStatus ?? {}) as Record<string, unknown>;
-
-    const { error } = await supabase.from("business_settings").upsert(
-      {
-        business_id: businessId,
-        schedule: {
-          ...existingSchedule,
-          _publicSiteStatus: {
-            ...existingStatus,
-            maintenance: nextMaintenance,
-          },
-        },
-      },
-      { onConflict: "business_id" },
-    );
-
-    // Se vuelve a leer lo guardado: el aviso de éxito solo sale si de verdad quedó en la base.
-    const { data: saved, error: readError } = await supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle();
-    const savedStatus = ((saved?.schedule ?? {}) as Record<string, unknown>)._publicSiteStatus as Record<string, unknown> | undefined;
-    const persisted = !readError && (savedStatus?.maintenance === true) === nextMaintenance;
+    // Mismo guardado que Configuración: en la sucursal elegida, y solo cuenta si quedó en la base.
+    const persisted = await guardarMantenimiento(businessId, nextMaintenance);
+    const error = null;
 
     setSavingMaintenance(false);
 
