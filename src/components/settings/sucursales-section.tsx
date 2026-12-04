@@ -325,14 +325,8 @@ export function SucursalesSection() {
             {/* La dirección y la ubicación se cargan en Página pública → Información (con la sucursal elegida). */}
             {b.address ? <div className="text-xs text-muted-foreground">{b.address}</div> : null}
 
-            {b.is_principal ? (
-              <div className="border-t border-white/[0.07] pt-3">
-                <div className="text-sm font-semibold">Identidad comercial</div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  La sucursal principal usa el nombre, el logo y la portada del negocio. Se cambian en Configuración → Página pública.
-                </p>
-              </div>
-            ) : identidad && businessId ? (
+            {/* La principal usa la identidad del negocio (Página pública): acá no se muestra nada de eso. */}
+            {b.is_principal ? null : identidad && businessId ? (
               <IdentidadComercial
                 businessId={businessId}
                 branchId={b.id}
@@ -348,21 +342,15 @@ export function SucursalesSection() {
 
             {b.is_active && (
               <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold">Mostrar en la página pública</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    Apagado, sigue activa en la app pero no aparece para quienes sacan turno.
-                  </div>
-                </div>
+                <div className="min-w-0 text-sm font-semibold">Mostrar en la página pública</div>
                 <Toggle on={!hiddenPublic.includes(b.id)} onChange={(v) => togglePublicVisible(b.id, v)} />
               </div>
             )}
 
 
+            {/* La principal no tiene acciones (no se archiva ni se elimina). */}
+            {!b.is_principal && (
             <div className="space-y-2 border-t border-white/[0.07] pt-3">
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
-                Otras acciones
-              </div>
               <div className="flex flex-wrap items-center gap-2">
                 {!b.is_principal && b.is_active && (
                   <button
@@ -416,13 +404,10 @@ export function SucursalesSection() {
                     Eliminar
                   </button>
                 )}
-                {b.is_principal && (
-                  <p className="text-xs text-muted-foreground">
-                    Es la sucursal principal. Para archivarla, marcá primero otra como principal.
-                  </p>
-                )}
+
               </div>
             </div>
+            )}
             <div className="flex items-center gap-2 border-t border-white/[0.07] pt-3">
               <button
                 type="button"
