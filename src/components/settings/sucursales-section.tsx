@@ -68,6 +68,7 @@ export function SucursalesSection() {
   const [name, setName] = React.useState("");
   const [address, setAddress] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [locNueva, setLocNueva] = React.useState<{ lat: number; lng: number } | null>(null);
 
   // Sucursales ocultas en la página pública (siguen activas en la app).
   const [hiddenPublic, setHiddenPublic] = React.useState<string[]>([]);
@@ -142,9 +143,9 @@ export function SucursalesSection() {
       toast.error("No se pudo crear la sucursal");
       return;
     }
-    // Ubicación desde la dirección (para el mapa y el fichaje); si no se encuentra, se corrige en Editar.
-    if (address.trim().length >= 5) {
-      const punto = await geocodeAddress(address.trim()).catch(() => null);
+    // Ubicación: la que ya mostró el mapa (o el link pegado); si no, se busca por la dirección.
+    if (address.trim().length >= 5 || locNueva) {
+      const punto = locNueva ?? (await geocodeAddress(address.trim()).catch(() => null));
       if (punto) {
         await supabase
           .from("branches" as any)
@@ -162,6 +163,7 @@ export function SucursalesSection() {
     setCreating(false);
     setName("");
     setAddress("");
+    setLocNueva(null);
     setAddOpen(false);
     reportSaveStatus("saved");
     await reloadBranches();
@@ -492,6 +494,8 @@ export function SucursalesSection() {
                 placeholder="Ej.: Av. Santa Fe 1234"
               />
             </Field>
+            {/* El mapa se ve mientras se escribe la dirección, antes de crearla. */}
+            <SucursalUbicacion branchId={null} branchName={name || "la sucursal"} address={address} onPendingChange={setLocNueva} />
             <div className="flex items-center gap-2">
               <button
                 type="button"

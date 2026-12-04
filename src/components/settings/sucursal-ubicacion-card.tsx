@@ -65,7 +65,8 @@ export function SucursalUbicacion({
   savedAddress,
   onPendingChange,
 }: {
-  branchId: string;
+  /** null = sucursal que todavía no se creó (Agregar sucursal): no hay punto guardado. */
+  branchId: string | null;
   branchName: string;
   address: string;
   savedAddress?: string | null;
@@ -80,6 +81,11 @@ export function SucursalUbicacion({
   const [pasted, setPasted] = React.useState("");
 
   React.useEffect(() => {
+    if (!branchId) {
+      setLoc({ latitude: null, longitude: null } as unknown as BranchLoc);
+      setLoaded(true);
+      return;
+    }
     let cancelled = false;
     void supabase
       .from("branches" as any)
