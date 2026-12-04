@@ -11,7 +11,7 @@ import { DERIVADO, chatVigente, consultaVisible, type ChatGuardado } from "@/lib
 // Solo los tipos: las preguntas y respuestas se descargan recién al abrir el chat.
 import type { ClippiRespuesta, ClippiTema } from "@/lib/clippi";
 import {
-  PIDE_ASESOR, PIDE_TRAS_PROBAR, describirEquipo, escribirAsesor, marcarLeida, cerrarMiConsulta, miConsulta, pedirAsesor, type MiConsulta,
+  PIDE_ASESOR, PIDE_TRAS_PROBAR, describirEquipo, escribirAsesor, marcarLeida, miConsulta, pedirAsesor, type MiConsulta,
 } from "@/lib/soporte";
 
 const FOTO = "/clippi-v4.webp";
@@ -440,26 +440,13 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
     agregar({ de: "clippi", texto: "¡Genial! Acá estoy si necesitás otra cosa." });
   }
 
-  // Borrar la conversación también cierra la consulta con el asesor, si hay una sin cerrar.
-  async function borrarChat() {
-    if (consultando) return;
-    if (!consulta || consulta.estado !== "cerrada") {
-      setConsultando(true);
-      try {
-        await cerrarMiConsulta();
-        if (consulta) setConsulta({ ...consulta, estado: "cerrada", sin_leer: 0 });
-      } catch {
-        // Sin una consulta conocida se borra igual.
-        if (consulta) {
-          agregar({ de: "clippi", texto: "No pude cerrar la consulta. Revisá tu conexión y probá de nuevo." });
-          return;
-        }
-      } finally {
-        setConsultando(false);
-      }
-    }
+  // Borrar la conversación (con confirmación) solo limpia los mensajes de este chat: las solicitudes de soporte
+  // pendientes se conservan y el asesor sigue respondiendo por acá.
+  const [confirmarBorrado, setConfirmarBorrado] = React.useState(false);
+  function borrarChat() {
     guardarChat(cuenta, [], false);
     setMensajes([]);
+    setConfirmarBorrado(false);
   }
 
   async function preguntar(pregunta: string) {
@@ -511,14 +498,11 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
           <img src={FOTO} alt="" className="h-12 w-12 shrink-0 rounded-full border border-violet-400/60 bg-white object-cover" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-2">
-              <span className="text-lg font-bold">Clippi</span>
-              <span className="text-xs font-semibold text-white/60">Asistente</span>
-            </div>
-            <div className="text-sm text-white/60">Clippr</div>
+            <div className="text-lg font-bold leading-tight">Clippi</div>
+            <div className="text-sm text-white/60">Asistente virtual</div>
           </div>
-          {(mensajes.length > 0 || conAsesor) && !consultando && (
-            <button type="button" onClick={borrarChat} aria-label="Borrar conversación" title="Borrar conversación" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">
+          {mensajes.length > 0 && !consultando && (
+            <button type="button" onClick={() => setConfirmarBorrado(true)} aria-label="Borrar conversación" title="Borrar conversación" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">
               <Trash2 className="h-5 w-5 text-white/70" />
             </button>
           )}
@@ -526,6 +510,18 @@ function Chat({ cuenta, puede, onClose }: { cuenta: string; puede: (p: PermKey) 
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {confirmarBorrado ? (
+          <div className="flex items-center gap-2 border-b border-white/10 bg-white/[0.04] px-4 py-2.5">
+            <span className="min-w-0 flex-1 text-sm text-white/85">¿Borrar la conversación? Las solicitudes de soporte se conservan.</span>
+            <button type="button" onClick={() => setConfirmarBorrado(false)} className="h-9 shrink-0 rounded-full px-3 text-sm font-semibold text-white/70 ring-1 ring-white/15">
+              Cancelar
+            </button>
+            <button type="button" onClick={borrarChat} className="h-9 shrink-0 rounded-full bg-rose-500/90 px-3 text-sm font-semibold text-white">
+              Borrar
+            </button>
+          </div>
+        ) : null}
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
           {/* Consulta abierta sin conversación guardada (por ejemplo, pedida desde otro aparato). */}

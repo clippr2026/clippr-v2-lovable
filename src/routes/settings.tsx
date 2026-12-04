@@ -6,7 +6,7 @@ import React from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
-import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
+import { abrirClippi } from "@/lib/clippi-burbuja";
 import { Topbar } from "@/components/topbar";
 import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
 import { AparienciaSection } from "@/components/settings/apariencia-section";
@@ -294,6 +294,11 @@ function SettingsPage() {
   const sectionParam = seccionPedida === "cuenta" ? "plan" : seccionPedida;
   useEffect(() => {
     if (!sectionParam || !groups.some((g) => g.items.some((i) => i.id === sectionParam))) return;
+    // Clippi no tiene pantalla propia: el enlace abre directamente el chat.
+    if (sectionParam === "clippi") {
+      abrirClippi();
+      return;
+    }
     setActive(sectionParam as SectionId);
     setMobileDrilledIn(true);
   }, [sectionParam]);
@@ -338,6 +343,13 @@ function SettingsPage() {
     // con botón propio siguen guardando con su acción explícita.
     saveCurrentSection();
     setActive(section);
+  }
+
+  // Un toque: Clippi abre el chat (y vuelve a mostrar la burbuja) sin pasar por una pantalla intermedia.
+  function abrirItem(it: NavItem) {
+    if (it.id === "clippi") return abrirClippi();
+    if (it.to) return guardLeave(() => void navigate({ to: it.to! }));
+    requestSectionChange(it.id);
   }
 
   function goBackToList() {
@@ -427,7 +439,7 @@ function SettingsPage() {
                               key={it.id}
                               type="button"
                               style={{ "--h": it.hue } as React.CSSProperties}
-                              onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
+                              onClick={() => abrirItem(it)}
                               className={cn("ajuste-tarjeta relative flex min-h-[74px] flex-col items-start justify-start gap-1.5 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]", ancha && "col-span-2")}
                             >
                               <Icon className={cn("ajuste-tarjeta-icono h-[22px] w-[22px] shrink-0", TINTE)} strokeWidth={1.9} />
@@ -448,7 +460,7 @@ function SettingsPage() {
                           <button
                             key={it.id}
                             style={{ "--h": it.hue } as React.CSSProperties}
-                            onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
+                            onClick={() => abrirItem(it)}
                             className={cn(
                               "ajuste-item relative w-full flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-all group",
                               isActive
@@ -579,7 +591,6 @@ function SettingsPage() {
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "seguridad" && <SeguridadSection />}
                 {active === "apariencia" && <AparienciaSection />}
-                {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>
             </div>
