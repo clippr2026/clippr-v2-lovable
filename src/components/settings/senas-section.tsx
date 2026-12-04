@@ -3,7 +3,7 @@ import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-me
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { ChevronRight, Landmark, Loader2, MessageSquareText, Percent, ReceiptText, Timer, Users, Wallet, X } from "lucide-react";
+import { ChevronRight, Landmark, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
 import { condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,7 +14,8 @@ import { guardarSenasConfig, leerSenasConfig, sucursalSecundaria } from "@/lib/c
 // Se guarda en business_settings.senas_config (JSON). Los campos que esta pantalla
 // no maneja (por ejemplo el texto viejo "msg") se conservan al guardar.
 // Una regla de seña: a qué clientes aplica (según la regla) y en qué servicios.
-type SenasRule = { enabled: boolean; all_services: boolean; services: string[] };
+// Cada regla tiene su propio importe (si coinciden varias, el servidor pide el mayor, sin sumarlas).
+type SenasRule = { enabled: boolean; all_services: boolean; services: string[]; amount_type: "percent" | "fixed"; amount_value: number };
 type SenasConfig = {
   enabled: boolean;
   rules: {
@@ -37,7 +38,7 @@ type SenasConfig = {
 type Service = { id: string; name: string; category: string | null };
 
 
-const emptyRule = (): SenasRule => ({ enabled: false, all_services: false, services: [] });
+const emptyRule = (): SenasRule => ({ enabled: false, all_services: false, services: [], amount_type: "percent", amount_value: 30 });
 
 const DEFAULTS: SenasConfig = {
   enabled: false,
@@ -63,27 +64,31 @@ const HOLD_OPTIONS = [
 
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-function ruleFromRaw(x: any): SenasRule {
-  return { enabled: !!x?.enabled, all_services: !!x?.all_services, services: strList(x?.services) };
+// Sin importe propio (configuración anterior), la regla toma el importe general.
+function ruleFromRaw(x: any, tipo: "percent" | "fixed", valor: number): SenasRule {
+  const t = x?.amount_type === "fixed" ? "fixed" : x?.amount_type === "percent" ? "percent" : tipo;
+  const v = Number(x?.amount_value) > 0 ? Number(x.amount_value) : valor;
+  return { enabled: !!x?.enabled, all_services: !!x?.all_services, services: strList(x?.services), amount_type: t, amount_value: v };
 }
 
 // Configuración anterior (scope + trigger + lista "siempre") → las tres reglas de hoy.
-function rulesFromLegacy(r: Record<string, any>): SenasConfig["rules"] {
+function rulesFromLegacy(r: Record<string, any>, tipo: "percent" | "fixed", valor: number): SenasConfig["rules"] {
+  const imp = { amount_type: tipo, amount_value: valor };
   const allServices = r.scope === "all";
   const services = strList(r.services);
   const always = strList(r.always_services);
   const noShowMin = Math.max(0, Number(r.no_show_min) || 0);
   if (r.trigger === "conditional") {
     return {
-      all: { enabled: always.length > 0, all_services: false, services: always },
-      first: { enabled: !!r.first_time, all_services: allServices, services },
-      noshow: { enabled: noShowMin > 0, all_services: allServices, services, min: noShowMin || 1 },
+      all: { enabled: always.length > 0, all_services: false, services: always, ...imp },
+      first: { enabled: !!r.first_time, all_services: allServices, services, ...imp },
+      noshow: { enabled: noShowMin > 0, all_services: allServices, services, min: noShowMin || 1, ...imp },
     };
   }
   return {
-    all: { enabled: true, all_services: allServices, services: [...new Set([...services, ...always])] },
-    first: emptyRule(),
-    noshow: { ...emptyRule(), min: 1 },
+    all: { enabled: true, all_services: allServices, services: [...new Set([...services, ...always])], ...imp },
+    first: { ...emptyRule(), ...imp },
+    noshow: { ...emptyRule(), ...imp, min: 1 },
   };
 }
 
@@ -91,13 +96,14 @@ function fromRaw(raw: Record<string, any> | null): SenasConfig {
   const r = raw ?? {};
   const t = (r.payment?.transfer ?? {}) as Record<string, any>;
   const type = r.amount_type === "fixed" ? "fixed" : "percent";
+  const valor = Number(r.amount_value) > 0 ? Number(r.amount_value) : DEFAULTS.amount_value;
   const rules: SenasConfig["rules"] = r.rules
     ? {
-        all: ruleFromRaw(r.rules.all),
-        first: ruleFromRaw(r.rules.first),
-        noshow: { ...ruleFromRaw(r.rules.noshow), min: Math.max(1, Number(r.rules.noshow?.min) || 1) },
+        all: ruleFromRaw(r.rules.all, type, valor),
+        first: ruleFromRaw(r.rules.first, type, valor),
+        noshow: { ...ruleFromRaw(r.rules.noshow, type, valor), min: Math.max(1, Number(r.rules.noshow?.min) || 1) },
       }
-    : rulesFromLegacy(r);
+    : rulesFromLegacy(r, type, valor);
   return {
     enabled: !!r.enabled,
     rules,
@@ -194,38 +200,141 @@ function ServiceChips({
   );
 }
 
-// Un caso (interruptor): al activarlo aparecen los servicios para elegir.
+const pesosAR = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+const textoImporte = (r: { amount_type: "percent" | "fixed"; amount_value: number }) =>
+  r.amount_type === "fixed" ? pesosAR(r.amount_value) : r.amount_value >= 100 ? "Pago total" : `${r.amount_value}%`;
+
+// Una regla: interruptor y, al activarla, sus servicios, su importe y (inasistencias) desde cuántas faltas.
 function RuleBlock({
   title,
-  hint,
   rule,
+  services,
   grouped,
-  takenByOthers,
+  min,
   onPatch,
   onToggleService,
 }: {
   title: string;
-  hint: string;
   rule: SenasRule;
+  services: Service[];
   grouped: [string, Service[]][];
-  takenByOthers: Set<string>;
-  onPatch: (patch: Partial<SenasRule>) => void;
+  min?: number;
+  onPatch: (patch: Partial<SenasRule> & { min?: number }) => void;
   onToggleService: (id: string) => void;
 }) {
+  const [abierto, setAbierto] = useState<"servicios" | "importe" | null>(null);
+  const todos = services.length > 0 && services.every((s) => rule.services.includes(s.id));
+  const elegidos = services.filter((s) => rule.services.includes(s.id));
+  const resumenServicios = todos
+    ? "Todos los servicios"
+    : elegidos.length === 0
+      ? "Elegí los servicios"
+      : elegidos.length <= 2
+        ? elegidos.map((s) => s.name).join(" y ")
+        : `${elegidos.length} servicios`;
+  const fila = "flex w-full items-center justify-between gap-3 border-t border-white/10 py-3 text-left";
   return (
-    <div className={cn("rounded-xl p-3 ring-1 transition", rule.enabled ? "bg-violet-500/10 ring-violet-400/40" : "bg-white/[0.03] ring-white/10")}>
-      <label className="flex cursor-pointer items-center justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold">{title}</span>
-          <span className="block text-xs text-muted-foreground">{hint}</span>
-        </span>
+    <div className="rounded-2xl bg-white/[0.03] px-4 ring-1 ring-white/10">
+      <label className="flex cursor-pointer items-center justify-between gap-3 py-3.5">
+        <span className="text-base font-semibold">{title}</span>
         <Toggle on={rule.enabled} onChange={(v) => onPatch({ enabled: v })} />
       </label>
       {rule.enabled && (
-        <div className="mt-3">
-          <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">¿En qué servicios?</div>
-          <ServiceChips grouped={grouped} selected={rule.services} onToggle={onToggleService} hidden={takenByOthers} />
-        </div>
+        <>
+          <button type="button" className={fila} onClick={() => setAbierto(abierto === "servicios" ? null : "servicios")}>
+            <span className="min-w-0">
+              <span className="block text-xs text-white/55">Servicios</span>
+              <span className={cn("block truncate text-base", elegidos.length === 0 && "text-amber-300")}>{resumenServicios}</span>
+            </span>
+            <ChevronRight className={cn("h-5 w-5 shrink-0 text-white/45 transition", abierto === "servicios" && "rotate-90")} />
+          </button>
+          {abierto === "servicios" && (
+            <div className="pb-3">
+              <button
+                type="button"
+                onClick={() => onPatch({ services: todos ? [] : services.map((s) => s.id) })}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition",
+                  todos ? "bg-primary/20 text-foreground ring-primary/60" : "bg-white/[0.03] text-muted-foreground ring-white/10",
+                )}
+              >
+                Todos los servicios
+              </button>
+              <ServiceChips grouped={grouped} selected={rule.services} onToggle={onToggleService} />
+            </div>
+          )}
+          <button type="button" className={fila} onClick={() => setAbierto(abierto === "importe" ? null : "importe")}>
+            <span className="text-base font-semibold">Importe</span>
+            <span className="flex items-center gap-1 text-base font-semibold text-violet-300">
+              {textoImporte(rule)}
+              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", abierto === "importe" && "rotate-90")} />
+            </span>
+          </button>
+          {abierto === "importe" && (
+            <div className="space-y-2.5 pb-3">
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["percent", "Porcentaje"],
+                    ["fixed", "Monto fijo"],
+                    ["total", "Pago total"],
+                  ] as const
+                ).map(([k, l]) => {
+                  const on = k === "total" ? rule.amount_type === "percent" && rule.amount_value >= 100 : k === "percent" ? rule.amount_type === "percent" && rule.amount_value < 100 : rule.amount_type === "fixed";
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() =>
+                        onPatch(
+                          k === "total"
+                            ? { amount_type: "percent", amount_value: 100 }
+                            : k === "percent"
+                              ? { amount_type: "percent", amount_value: rule.amount_type === "percent" && rule.amount_value < 100 ? rule.amount_value : 30 }
+                              : { amount_type: "fixed", amount_value: rule.amount_type === "fixed" ? rule.amount_value : 5000 },
+                        )
+                      }
+                      className={cn("h-10 rounded-full text-sm font-semibold ring-1", on ? "bg-violet-500/25 ring-violet-400/60" : "bg-white/[0.03] text-white/70 ring-white/10")}
+                    >
+                      {l}
+                    </button>
+                  );
+                })}
+              </div>
+              {!(rule.amount_type === "percent" && rule.amount_value >= 100) && (
+                <div className="flex items-center gap-2">
+                  {rule.amount_type === "fixed" && <span className="text-white/60">$</span>}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={rule.amount_type === "percent" ? 99 : undefined}
+                    value={rule.amount_value || ""}
+                    onChange={(e) => onPatch({ amount_value: Number(e.target.value) })}
+                    className={cn(inputCls, "max-w-[160px]")}
+                  />
+                  {rule.amount_type === "percent" && <span className="text-white/60">% del servicio</span>}
+                </div>
+              )}
+            </div>
+          )}
+          {min !== undefined && (
+            <div className={fila}>
+              <span className="text-base">Solicitar después de</span>
+              <select
+                value={min}
+                onChange={(e) => onPatch({ min: Number(e.target.value) })}
+                className="rounded-full bg-white/[0.06] px-3 py-2 text-base font-semibold ring-1 ring-white/10"
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? "inasistencia" : "inasistencias"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -243,8 +352,10 @@ export function SenasSection() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   // Opción de señas abierta en su ventana.
-  type Ventana = "quien" | "importe" | "pago" | "validacion" | "tiempo" | "reparto" | "mensaje";
+  type Ventana = "reglas" | "pago" | "reparto" | "mensaje";
   const [ventana, setVentanaAbierta] = useState<Ventana | null>(null);
+  // Pago y confirmación: los datos bancarios se despliegan al tocar la transferencia.
+  const [datosAbiertos, setDatosAbiertos] = useState(false);
   const antesDeVentana = useRef<{ cfg: SenasConfig; dirty: boolean } | null>(null);
   // Reglas de reservas (arriba) se guardan con el mismo botón de abajo.
   const [horariosDirty, setHorariosDirty] = useState(false);
@@ -337,8 +448,6 @@ export function SenasSection() {
   }, [services]);
 
   type RuleKey = keyof SenasConfig["rules"];
-  const takenBy = (key: RuleKey) =>
-    new Set((Object.keys(cfg.rules) as RuleKey[]).filter((k) => k !== key).flatMap((k) => cfg.rules[k].services));
   const patchRule = (key: RuleKey, patch: Partial<SenasRule> & { min?: number }) => {
     setCfg((c) => ({ ...c, rules: { ...c.rules, [key]: { ...c.rules[key], ...patch } } }));
     setDirty(true);
@@ -352,16 +461,20 @@ export function SenasSection() {
     if (!cfg.enabled) return null;
     const active = (Object.entries(cfg.rules) as [RuleKey, SenasRule][]).filter(([, r]) => r.enabled);
     if (active.length === 0) return "Activá al menos un caso en el que se pida seña.";
-    if (active.some(([, r]) => r.services.length === 0)) return "En cada caso activado, elegí al menos un servicio.";
-    if (cfg.amount_type === "percent" && (cfg.amount_value <= 0 || cfg.amount_value > 100))
+    if (active.some(([, r]) => r.services.length === 0)) return "En cada regla activada, elegí al menos un servicio.";
+    if (active.some(([, r]) => r.amount_type === "percent" && (r.amount_value <= 0 || r.amount_value > 100)))
       return "El porcentaje de la seña debe estar entre 1 y 100.";
-    if (cfg.amount_type === "fixed" && cfg.amount_value <= 0) return "El monto de la seña debe ser mayor a 0.";
+    if (active.some(([, r]) => r.amount_type === "fixed" && r.amount_value <= 0)) return "El monto de la seña debe ser mayor a 0.";
     const t = cfg.payment.transfer;
     if (!t.enabled) return "Activá la transferencia para que el cliente sepa cómo pagar.";
     if (!t.alias.trim() && !t.cbu.trim()) return "Cargá el alias o el CBU/CVU donde reciben las señas.";
     return null;
   };
 
+  const importeGeneral = (["all", "first", "noshow"] as RuleKey[]).map((k) => cfg.rules[k]).find((r) => r.enabled) ?? {
+    amount_type: cfg.amount_type,
+    amount_value: cfg.amount_value,
+  };
   const save = async (): Promise<boolean> => {
     if (!businessId) return false;
     const problem = validate();
@@ -379,11 +492,11 @@ export function SenasSection() {
         rules: {
           all: { ...cfg.rules.all, all_services: false },
           first: { ...cfg.rules.first, all_services: false },
-          // Con una falta alcanza.
-          noshow: { ...cfg.rules.noshow, all_services: false, min: 1 },
+          noshow: { ...cfg.rules.noshow, all_services: false, min: Math.max(1, cfg.rules.noshow.min || 1) },
         },
-        amount_type: cfg.amount_type,
-        amount_value: cfg.amount_value,
+        // Importe general (pantallas que todavía no miran cada regla): el de la primera regla activa.
+        amount_type: importeGeneral.amount_type,
+        amount_value: importeGeneral.amount_value,
         proof_mode: cfg.proof_mode,
         hold_minutes: cfg.hold_minutes,
         lost_dist: cfg.lost_dist,
@@ -433,32 +546,36 @@ export function SenasSection() {
   }
 
   const off = !cfg.enabled;
-  const example = cfg.amount_type === "percent" ? Math.round((25000 * Math.min(cfg.amount_value, 100)) / 100) : Math.min(cfg.amount_value, 25000);
 
   // Resúmenes de cada opción (se ven en la lista; cada una abre su ventana).
-  const nombresRegla: Record<RuleKey, string> = { all: "Todos los clientes", first: "Clientes nuevos", noshow: "Clientes con inasistencias" };
+  const nombresRegla: Record<RuleKey, string> = { all: "Todos", first: "Nuevos", noshow: "Con inasistencias" };
   // Una regla sin servicios no pide seña: no se muestra como activa.
   const reglasActivas = (Object.keys(cfg.rules) as RuleKey[])
     .filter((k) => cfg.rules[k].enabled && cfg.rules[k].services.length > 0)
-    .map((k) => nombresRegla[k]);
-  const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+    .map((k) => `${nombresRegla[k]} ${textoImporte(cfg.rules[k])}`);
   const profPct = cfg.lost_dist === "custom" ? cfg.lost_prof : cfg.lost_dist === "professional" ? 100 : cfg.lost_dist === "split" ? 50 : 0;
+  const setProf = (n: number) => {
+    const v = Math.min(100, Math.max(0, Math.round(n)));
+    setCfg((c) => ({ ...c, lost_prof: v, lost_dist: v === 0 ? "local" : v === 100 ? "professional" : v === 50 ? "split" : "custom" }));
+    setDirty(true);
+  };
   const t = cfg.payment.transfer;
+  const datosBancarios = !!(t.alias.trim() || t.cbu.trim());
+  const tiempo = HOLD_OPTIONS.find((o) => o.v === cfg.hold_minutes)?.l ?? `${cfg.hold_minutes} minutos`;
   const opciones: { id: Ventana; icono: React.ComponentType<{ className?: string }>; titulo: string; resumen: string }[] = [
-    { id: "quien", icono: Users, titulo: "¿A quién se le solicita?", resumen: reglasActivas.length ? reglasActivas.join(" · ") : "Sin configurar" },
+    { id: "reglas", icono: Users, titulo: "Reglas de señas", resumen: reglasActivas.length ? reglasActivas.join(" · ") : "Clientes, servicios e importes" },
     {
-      id: "importe",
-      icono: Percent,
-      titulo: "Importe de la seña",
-      resumen: cfg.amount_type === "fixed" ? `Monto fijo · ${pesos(cfg.amount_value)}` : cfg.amount_value >= 100 ? "Pago total" : `Porcentaje · ${cfg.amount_value}% del servicio`,
+      id: "pago",
+      icono: Landmark,
+      titulo: "Pago y confirmación",
+      resumen: `${datosBancarios ? "Transferencia" : "Falta el alias"} · ${cfg.proof_mode === "auto" ? "Al recibir el comprobante" : "Revisión manual"} · ${tiempo.replace("minutos", "min")}`,
     },
-    { id: "pago", icono: Landmark, titulo: "Medios de pago", resumen: t.enabled ? `Transferencia bancaria${t.alias.trim() ? ` · ${t.alias.trim()}` : t.cbu.trim() ? "" : " · falta el alias"}` : "Sin medio de pago" },
-    { id: "validacion", icono: ReceiptText, titulo: "Validación del pago", resumen: cfg.proof_mode === "auto" ? "Confirmación al recibir el comprobante" : "Revisión manual" },
-    { id: "tiempo", icono: Timer, titulo: "Tiempo para pagar", resumen: HOLD_OPTIONS.find((o) => o.v === cfg.hold_minutes)?.l ?? `${cfg.hold_minutes} minutos` },
-    { id: "reparto", icono: Wallet, titulo: "Distribución de señas retenidas", resumen: `${100 - profPct}% negocio · ${profPct}% profesional` },
-    { id: "mensaje", icono: MessageSquareText, titulo: "Mensaje para el cliente", resumen: mensajeAdicionalSena(cfg.message) ? "Condiciones automáticas y mensaje propio" : "Condiciones automáticas" },
+    { id: "reparto", icono: Wallet, titulo: "Señas retenidas", resumen: `${100 - profPct}% negocio · ${profPct}% profesional` },
+    { id: "mensaje", icono: MessageSquareText, titulo: "Condiciones para el cliente", resumen: "Condiciones y mensaje personalizado" },
   ];
   const tituloVentana = opciones.find((o) => o.id === ventana)?.titulo ?? "";
+  const ejemplo = 12500;
+  const [verDatos, setVerDatos] = [datosAbiertos, setDatosAbiertos];
 
   return (
     <div className="space-y-4 pb-6">
@@ -471,7 +588,7 @@ export function SenasSection() {
             <Wallet className="h-5 w-5 shrink-0 text-emerald-300" />
             <div className="min-w-0 flex-1">
               <div className="text-base font-semibold leading-tight">Solicitar seña</div>
-              <div className="text-sm text-white/55">Se descuenta del cobro final; la comisión del profesional se calcula al realizarse el turno.</div>
+              <div className="text-sm text-white/55">Solicitá un pago anticipado para reservar.</div>
             </div>
             <Toggle on={cfg.enabled} onChange={(v) => set("enabled", v)} />
           </div>
@@ -507,183 +624,179 @@ export function SenasSection() {
                 </button>
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">
-                {ventana === "quien" && (
+                {ventana === "reglas" && (
                   <>
-                    <p className="text-sm text-white/60">
-                      Activá cada caso y elegí en qué servicios se pide. Un servicio va en un solo caso: los que ya elegiste en otro no aparecen.
-                    </p>
+                    <p className="text-sm text-white/60">Elegí cuándo solicitar una seña y cuánto cobrar.</p>
                     <RuleBlock
                       title="Todos los clientes"
-                      hint="Se pide siempre, sin importar quién reserve."
                       rule={cfg.rules.all}
+                      services={services}
                       grouped={grouped}
-                      takenByOthers={takenBy("all")}
                       onPatch={(patch) => patchRule("all", patch)}
                       onToggleService={(id) => toggleRuleService("all", id)}
                     />
                     <RuleBlock
                       title="Clientes nuevos"
-                      hint="Solo en su primer turno."
                       rule={cfg.rules.first}
+                      services={services}
                       grouped={grouped}
-                      takenByOthers={takenBy("first")}
                       onPatch={(patch) => patchRule("first", patch)}
                       onToggleService={(id) => toggleRuleService("first", id)}
                     />
                     <RuleBlock
                       title="Clientes con inasistencias"
-                      hint="Si faltaron al menos una vez a un turno."
                       rule={cfg.rules.noshow}
+                      services={services}
                       grouped={grouped}
-                      takenByOthers={takenBy("noshow")}
+                      min={cfg.rules.noshow.min}
                       onPatch={(patch) => patchRule("noshow", patch)}
                       onToggleService={(id) => toggleRuleService("noshow", id)}
                     />
-                  </>
-                )}
-
-                {ventana === "importe" && (
-                  <>
-                    <div className="grid gap-2">
-                      <Choice
-                        on={cfg.amount_type === "percent" && cfg.amount_value === 100}
-                        onClick={() => { set("amount_type", "percent"); set("amount_value", 100); }}
-                        title="Pago total"
-                      />
-                      <Choice
-                        on={cfg.amount_type === "percent" && cfg.amount_value !== 100}
-                        onClick={() => { set("amount_type", "percent"); if (cfg.amount_value === 100) set("amount_value", 30); }}
-                        title="Porcentaje"
-                      />
-                      <Choice on={cfg.amount_type === "fixed"} onClick={() => set("amount_type", "fixed")} title="Monto fijo" />
-                    </div>
-                    {!(cfg.amount_type === "percent" && cfg.amount_value === 100) && (
-                      <div className="max-w-[200px]">
-                        <Field label={cfg.amount_type === "percent" ? "Porcentaje (%)" : "Monto ($)"}>
-                          <input
-                            type="number"
-                            min={1}
-                            value={cfg.amount_value || ""}
-                            onChange={(e) => set("amount_value", Number(e.target.value))}
-                            className={inputCls}
-                          />
-                        </Field>
-                      </div>
-                    )}
-                    <p className="text-xs text-white/55">Ejemplo: en un servicio de $25.000 se pediría ${example.toLocaleString("es-AR")}.</p>
+                    <p className="text-xs text-white/50">Si coinciden dos reglas, se pide la seña más alta (no se suman).</p>
                   </>
                 )}
 
                 {ventana === "pago" && (
                   <>
-                    <div className="text-sm font-semibold">Transferencia bancaria</div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Alias">
-                        <input value={t.alias} onChange={(e) => setTransfer({ alias: e.target.value })} className={inputCls} />
-                      </Field>
-                      <Field label="CBU / CVU">
-                        <input value={t.cbu} onChange={(e) => setTransfer({ cbu: e.target.value })} className={inputCls} inputMode="numeric" />
-                      </Field>
-                      <Field label="Titular">
-                        <input value={t.holder} onChange={(e) => setTransfer({ holder: e.target.value })} className={inputCls} />
-                      </Field>
-                      <Field label="Banco (opcional)">
-                        <input value={t.bank} onChange={(e) => setTransfer({ bank: e.target.value })} className={inputCls} />
-                      </Field>
+                    <div className="text-sm font-semibold text-white/60">Medio de pago</div>
+                    <div className="rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+                      <button type="button" onClick={() => setVerDatos(!verDatos)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                        <Landmark className="h-5 w-5 shrink-0 text-violet-300" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-base font-semibold">Transferencia bancaria</span>
+                          <span className={cn("block text-sm", datosBancarios ? "text-white/55" : "text-amber-300")}>
+                            {datosBancarios ? "Datos bancarios configurados" : "Falta cargar el alias o el CBU"}
+                          </span>
+                        </span>
+                        <ChevronRight className={cn("h-5 w-5 shrink-0 text-white/45 transition", verDatos && "rotate-90")} />
+                      </button>
+                      {verDatos && (
+                        <div className="grid gap-3 border-t border-white/10 p-4 sm:grid-cols-2">
+                          <Field label="Alias">
+                            <input value={t.alias} onChange={(e) => setTransfer({ alias: e.target.value, enabled: true })} className={inputCls} />
+                          </Field>
+                          <Field label="CBU / CVU">
+                            <input value={t.cbu} onChange={(e) => setTransfer({ cbu: e.target.value, enabled: true })} className={inputCls} inputMode="numeric" />
+                          </Field>
+                          <Field label="Titular">
+                            <input value={t.holder} onChange={(e) => setTransfer({ holder: e.target.value })} className={inputCls} />
+                          </Field>
+                          <Field label="Banco (opcional)">
+                            <input value={t.bank} onChange={(e) => setTransfer({ bank: e.target.value })} className={inputCls} />
+                          </Field>
+                        </div>
+                      )}
                     </div>
-                  </>
-                )}
-
-                {ventana === "validacion" && (
-                  <div className="grid gap-2">
-                    <Choice
-                      on={cfg.proof_mode === "auto"}
-                      onClick={() => set("proof_mode", "auto")}
-                      title="Confirmación al recibir el comprobante"
-                      hint="El turno se confirma apenas el cliente sube el comprobante. No verifica que el dinero se haya acreditado en tu cuenta."
-                    />
-                    <Choice
-                      on={cfg.proof_mode === "review"}
-                      onClick={() => set("proof_mode", "review")}
-                      title="Revisión manual"
-                      hint="El turno queda pendiente hasta que revises y apruebes el comprobante."
-                    />
-                  </div>
-                )}
-
-                {ventana === "tiempo" && (
-                  <>
-                    <p className="text-sm text-white/60">Si el cliente no paga a tiempo, el turno puede liberarse.</p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="pt-1 text-sm font-semibold text-white/60">¿Cómo se confirma el turno?</div>
+                    <div className="grid gap-2">
+                      <Choice
+                        on={cfg.proof_mode === "review"}
+                        onClick={() => set("proof_mode", "review")}
+                        title="Revisión manual"
+                        hint="Confirmás el turno después de verificar el pago."
+                      />
+                      <Choice
+                        on={cfg.proof_mode === "auto"}
+                        onClick={() => set("proof_mode", "auto")}
+                        title="Al recibir el comprobante"
+                        hint="Confirma el turno sin verificar la acreditación del dinero."
+                      />
+                    </div>
+                    <div className="pt-1 text-sm font-semibold text-white/60">Tiempo para enviar el comprobante</div>
+                    <select
+                      value={cfg.hold_minutes}
+                      onChange={(e) => set("hold_minutes", Number(e.target.value))}
+                      className={cn(inputCls, "font-semibold")}
+                    >
                       {HOLD_OPTIONS.map((o) => (
-                        <Choice key={o.v} on={cfg.hold_minutes === o.v} onClick={() => set("hold_minutes", o.v)} title={o.l} />
+                        <option key={o.v} value={o.v}>
+                          {o.l}
+                        </option>
                       ))}
-                    </div>
+                    </select>
+                    <p className="text-xs text-white/55">Si no envía el comprobante a tiempo, se libera el turno. Si lo envía, queda reservado hasta su revisión.</p>
                   </>
                 )}
 
                 {ventana === "reparto" && (
                   <>
-                    <p className="text-sm text-white/60">
-                      Cuando un turno con seña se cancela o el cliente no asiste, la app te pregunta si la retenés o la devolvés. Si la
-                      retenés, así se reparte por defecto (podés cambiarlo en cada turno):
-                    </p>
-                    <div className="grid gap-2">
-                      <Choice on={cfg.lost_dist === "local"} onClick={() => set("lost_dist", "local")} title="100% negocio" />
-                      <Choice on={cfg.lost_dist === "professional"} onClick={() => set("lost_dist", "professional")} title="100% profesional" />
-                      <Choice on={cfg.lost_dist === "split"} onClick={() => set("lost_dist", "split")} title="50% negocio · 50% profesional" />
-                      <Choice on={cfg.lost_dist === "custom"} onClick={() => set("lost_dist", "custom")} title="Otro reparto" />
-                    </div>
-                    {cfg.lost_dist === "custom" && (
-                      <div className="max-w-[220px]">
-                        <Field label="Para el profesional (%)" hint={`El negocio recibe el ${100 - cfg.lost_prof}%.`}>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={cfg.lost_prof}
-                            onChange={(e) => set("lost_prof", Math.min(100, Math.max(0, Number(e.target.value))))}
-                            className={inputCls}
-                          />
-                        </Field>
+                    <p className="text-sm text-white/60">¿Cómo se reparte el dinero cuando se decide retener una seña?</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-white/10">
+                        <Store className="mx-auto h-5 w-5 text-violet-300" />
+                        <div className="mt-1 text-3xl font-extrabold text-violet-300">{100 - profPct}%</div>
+                        <div className="text-sm text-white/70">Negocio</div>
                       </div>
-                    )}
-                    <p className="text-xs text-white/55">
-                      Si el cliente cancela dentro del plazo de «Cancelar hasta» (Reglas de reservas, arriba en esta misma pantalla), la app te sugiere devolverla.
-                    </p>
+                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-white/10">
+                        <UserRound className="mx-auto h-5 w-5 text-emerald-300" />
+                        <div className="mt-1 text-3xl font-extrabold text-emerald-300">{profPct}%</div>
+                        <div className="text-sm text-white/70">Profesional</div>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={100 - profPct}
+                      onChange={(e) => setProf(100 - Number(e.target.value))}
+                      aria-label="Parte del negocio"
+                      className="w-full accent-violet-400"
+                    />
+                    <div className="flex gap-2">
+                      {(
+                        [
+                          ["Profesional", 100],
+                          ["50 / 50", 50],
+                          ["Negocio", 0],
+                        ] as const
+                      ).map(([l, v]) => (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => setProf(v)}
+                          className={cn("h-9 flex-1 rounded-full text-sm font-semibold ring-1", profPct === v ? "bg-white text-black ring-white" : "bg-white/[0.03] text-white/80 ring-white/15")}
+                        >
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5 border-t border-white/10 pt-3">
+                      <div className="text-sm text-white/55">Ejemplo con una seña de {pesosAR(ejemplo)}</div>
+                      <div className="flex justify-between text-base">
+                        <span>Negocio</span>
+                        <span className="font-bold">{pesosAR((ejemplo * (100 - profPct)) / 100)}</span>
+                      </div>
+                      <div className="flex justify-between text-base">
+                        <span>Profesional</span>
+                        <span className="font-bold">{pesosAR((ejemplo * profPct) / 100)}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-white/55">Podés modificar la distribución al resolver cada seña retenida.</p>
                   </>
                 )}
 
                 {ventana === "mensaje" && (
                   <>
-                    <div>
-                      <div className="mb-1 text-sm font-semibold">Condiciones (automáticas)</div>
-                      <p className="mb-1.5 text-xs text-white/55">Se arman con los plazos de Reglas de reservas, así nunca se contradicen.</p>
-                      <p className="whitespace-pre-line rounded-xl bg-white/[0.04] p-3 text-sm text-white/80 ring-1 ring-white/10">
-                        {condicionesSena(plazos.minCancel, plazos.minReschedule)}
-                      </p>
+                    <p className="text-sm text-white/60">Vista previa de lo que verá el cliente al reservar.</p>
+                    <div className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+                      <div className="mb-1.5 text-base font-semibold">Condiciones de reserva</div>
+                      <p className="whitespace-pre-line text-sm leading-6 text-white/80">{condicionesSena(plazos.minCancel, plazos.minReschedule)}</p>
                     </div>
-                    <Field label="Mensaje adicional (opcional)" hint="Solo información propia del negocio; se muestra debajo de las condiciones, que se arman solas.">
+                    <Field label="Mensaje personalizado (opcional)">
                       <textarea
                         value={cfg.message}
                         onChange={(e) => set("message", e.target.value)}
-                        rows={4}
-                        placeholder="Ej: ¡Muchas gracias! Te esperamos."
+                        rows={3}
+                        placeholder="Ej: ¡Muchas gracias! Te esperamos. 🙌"
                         className={cn(inputCls, "h-auto resize-y py-2.5")}
                       />
                     </Field>
+                    <p className="text-xs text-white/55">Los plazos se actualizan automáticamente según las reglas de reservas.</p>
                   </>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-5 py-4">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={cerrarSinGuardar}
-                  className="h-12 flex-1 rounded-full bg-white/5 px-4 text-base text-white/70 ring-1 ring-white/10 disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
                 <button
                   type="button"
                   disabled={saving}
@@ -696,7 +809,7 @@ export function SenasSection() {
                   }
                   className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
                 >
-                  {saving ? "Guardando…" : "Guardar"}
+                  {saving ? "Guardando…" : "Guardar cambios"}
                 </button>
               </div>
             </div>
