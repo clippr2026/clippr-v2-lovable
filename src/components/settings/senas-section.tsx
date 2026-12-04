@@ -3,12 +3,14 @@ import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-me
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, Info, Landmark, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Info, Landmark, UserPlus, UserX, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
 import { condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Field, Toggle, inputCls, useUnsavedGuard } from "@/components/settings/shared";
+import { Field, Toggle, inputCls as inputBase, useUnsavedGuard } from "@/components/settings/shared";
+// Campos legibles en modo claro y oscuro (la ventana usa el fondo del tema).
+const inputCls = cn(inputBase, "h-12 bg-transparent text-base ring-violet-400/30");
 import { guardarSenasConfig, leerSenasConfig, sucursalSecundaria } from "@/lib/config-sucursal";
 
 // Se guarda en business_settings.senas_config (JSON). Los campos que esta pantalla
@@ -148,60 +150,12 @@ function Choice({
       onClick={onClick}
       className={cn(
         "w-full rounded-xl px-3.5 py-3 text-left ring-1 transition",
-        on ? "bg-violet-500/20 ring-violet-400/50" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]",
+        on ? "bg-violet-500/20 ring-violet-400/50" : "bg-white/[0.03] ring-violet-400/20 hover:bg-white/[0.06]",
       )}
     >
       <div className="text-sm font-semibold">{title}</div>
-      {hint && <div className="mt-0.5 text-xs text-white/55">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs cj-suave">{hint}</div>}
     </button>
-  );
-}
-
-function ServiceChips({
-  grouped,
-  selected,
-  onToggle,
-  hidden,
-}: {
-  grouped: [string, Service[]][];
-  selected: string[];
-  onToggle: (id: string) => void;
-  /** Servicios ya elegidos en otro caso: no se ofrecen acá (un servicio va en un solo caso). */
-  hidden?: Set<string>;
-}) {
-  const visible = grouped
-    .map(([cat, list]) => [cat, list.filter((s) => selected.includes(s.id) || !hidden?.has(s.id))] as [string, Service[]])
-    .filter(([, list]) => list.length > 0);
-  return (
-    <div className="mt-3 space-y-3">
-      {grouped.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay servicios cargados.</p>}
-      {grouped.length > 0 && visible.length === 0 && (
-        <p className="text-sm text-muted-foreground">Ya elegiste todos los servicios en los otros casos.</p>
-      )}
-      {visible.map(([cat, list]) => (
-        <div key={cat}>
-          <div className="mb-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">{cat}</div>
-          <div className="flex flex-wrap gap-2">
-            {list.map((s) => {
-              const on = selected.includes(s.id);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => onToggle(s.id)}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition",
-                    on ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-muted-foreground ring-white/10",
-                  )}
-                >
-                  {s.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -209,177 +163,166 @@ const pesosAR = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const textoImporte = (r: { amount_type: "percent" | "fixed"; amount_value: number }) =>
   r.amount_type === "fixed" ? pesosAR(r.amount_value) : r.amount_value >= 100 ? "Pago total" : `${r.amount_value}%`;
 
-const ordinal = (n: number) => (n === 1 ? "primera" : n === 2 ? "segunda" : n === 3 ? "tercera" : `${n}.ª`);
+const ordinal = (n: number) => (n === 1 ? "primera" : n === 2 ? "segunda" : n === 3 ? "tercera" : n === 4 ? "cuarta" : "quinta");
+type ReglaClave = "all" | "first" | "noshow";
+const REGLAS: Record<ReglaClave, { titulo: string; icono: React.ComponentType<{ className?: string }>; texto: string }> = {
+  all: { titulo: "Todos los clientes", icono: Users, texto: "Solicitá una seña a cualquier cliente que reserve." },
+  first: { titulo: "Clientes nuevos", icono: UserPlus, texto: "Solicitá una seña en el primer turno de cada cliente." },
+  noshow: { titulo: "Clientes con inasistencias", icono: UserX, texto: "Solicitá una seña a quienes hayan faltado a un turno." },
+};
+const resumenServicios = (rule: SenasRule, services: Service[]) => {
+  const n = services.filter((s) => rule.services.includes(s.id)).length;
+  if (services.length > 0 && n === services.length) return "Todos los servicios";
+  return n === 0 ? "Sin servicios" : `${n} ${n === 1 ? "servicio" : "servicios"}`;
+};
 
-// Una regla, resumida y desplegable (una sola abierta a la vez): interruptor, resumen y, al abrirla,
-// servicios, importe y (inasistencias) cuántas faltas hacen falta y cuándo se deja de pedir.
-function RuleBlock({
-  title,
+// Tarjeta de una regla: título, interruptor, resumen y «Configurar» (la configuración va en su propia pantalla).
+function RuleCard({ clave, rule, services, onToggle, onConfigurar }: { clave: ReglaClave; rule: SenasRule; services: Service[]; onToggle: (v: boolean) => void; onConfigurar: () => void }) {
+  const { titulo, icono: Icono } = REGLAS[clave];
+  const sinServicios = rule.enabled && rule.services.length === 0;
+  return (
+    <div className="cj-tarjeta rounded-2xl px-4">
+      <div className="flex items-center gap-3 py-3.5">
+        <Icono className="h-5 w-5 shrink-0 cj-violeta" />
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold leading-tight">{titulo}</div>
+          <div className={cn("text-sm", sinServicios ? "text-amber-500" : "cj-suave")}>
+            {rule.enabled ? `${resumenServicios(rule, services)} · ${textoImporte(rule)}` : "Desactivada"}
+          </div>
+        </div>
+        <Toggle on={rule.enabled} onChange={onToggle} />
+      </div>
+      <button type="button" onClick={onConfigurar} className="cj-linea flex w-full items-center justify-between border-t py-3 text-left text-base font-semibold cj-violeta">
+        Configurar
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+const marca = (on: boolean) =>
+  cn("grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition", on ? "border-violet-500 bg-violet-500 text-white" : "border-current opacity-40");
+
+// Pantalla de una regla: servicios, importe y (inasistencias) condiciones. Sin desplegables.
+function RuleEditor({
+  clave,
   rule,
   services,
-  grouped,
   min,
   resetAfter,
-  abierta,
-  onAbrir,
   onPatch,
   onToggleService,
 }: {
-  title: string;
+  clave: ReglaClave;
   rule: SenasRule;
   services: Service[];
-  grouped: [string, Service[]][];
   min?: number;
   resetAfter?: number;
-  abierta: boolean;
-  onAbrir: (v: boolean) => void;
   onPatch: (patch: Partial<SenasRule> & { min?: number; reset_after?: number }) => void;
   onToggleService: (id: string) => void;
 }) {
-  const [detalle, setDetalle] = useState<"servicios" | "importe" | null>(null);
   const todos = services.length > 0 && services.every((s) => rule.services.includes(s.id));
-  const elegidos = services.filter((s) => rule.services.includes(s.id));
-  const resumenServicios = todos ? "Todos los servicios" : elegidos.length === 0 ? "Sin servicios" : `${elegidos.length} ${elegidos.length === 1 ? "servicio" : "servicios"}`;
-  const fila = "flex w-full items-center justify-between gap-3 border-t border-white/10 py-3 text-left";
-  const selectCls = "rounded-full bg-white/[0.06] px-3 py-2 text-base font-semibold text-violet-300 ring-1 ring-white/10";
+  const tipo: "percent" | "fixed" | "total" = rule.amount_type === "fixed" ? "fixed" : rule.amount_value >= 100 ? "total" : "percent";
+  const titulo = "mb-2 text-base font-semibold";
+  const selectCls = cn(inputCls, "font-semibold");
   return (
-    <div className={cn("rounded-2xl px-4 ring-1 transition", abierta ? "bg-violet-500/[0.07] ring-violet-400/40" : "bg-white/[0.03] ring-white/10")}>
-      <div className="flex items-center justify-between gap-3 pt-3.5">
-        <span className="text-base font-semibold">{title}</span>
-        <Toggle
-          on={rule.enabled}
-          onChange={(v) => {
-            onPatch({ enabled: v });
-            onAbrir(v);
-          }}
-        />
-      </div>
-      <button type="button" disabled={!rule.enabled} onClick={() => onAbrir(!abierta)} className="flex w-full items-center justify-between gap-3 pb-3.5 pt-1 text-left disabled:opacity-60">
-        <span className="min-w-0">
-          {rule.enabled ? (
-            <>
-              <span className={cn("block truncate text-base", elegidos.length === 0 ? "text-amber-300" : "text-violet-300")}>
-                {resumenServicios} · {textoImporte(rule)}
-              </span>
-              {min !== undefined && (
-                <span className="block text-sm text-white/55">
-                  Desde la {ordinal(min)} inasistencia{resetAfter ? ` · se deja de pedir tras ${resetAfter} ${resetAfter === 1 ? "visita" : "visitas"}` : ""}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="block text-sm text-white/45">Desactivada</span>
-          )}
-        </span>
-        {rule.enabled && <ChevronDown className={cn("h-5 w-5 shrink-0 text-white/45 transition", abierta && "rotate-180")} />}
-      </button>
-      {rule.enabled && abierta && (
-        <div className="pb-1">
-          <button type="button" className={fila} onClick={() => setDetalle(detalle === "servicios" ? null : "servicios")}>
-            <span className="text-base">Servicios</span>
-            <span className={cn("flex items-center gap-1 text-base font-semibold", elegidos.length === 0 ? "text-amber-300" : "text-violet-300")}>
-              {todos ? "Todos" : elegidos.length === 0 ? "Elegí servicios" : `${elegidos.length} ${elegidos.length === 1 ? "seleccionado" : "seleccionados"}`}
-              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", detalle === "servicios" && "rotate-90")} />
+    <div className="space-y-5">
+      <p className="text-sm cj-suave">{REGLAS[clave].texto}</p>
+
+      {min !== undefined && (
+        <section>
+          <h4 className={titulo}>¿Cuándo solicitarla?</h4>
+          <select value={min} onChange={(e) => onPatch({ min: Number(e.target.value) })} className={selectCls}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                Desde la {ordinal(n)} inasistencia
+              </option>
+            ))}
+          </select>
+        </section>
+      )}
+
+      <section>
+        <h4 className={titulo}>¿En qué servicios?</h4>
+        {services.length === 0 ? (
+          <p className="text-sm cj-suave">Todavía no hay servicios cargados en esta sucursal.</p>
+        ) : (
+          <div>
+            <button type="button" onClick={() => onPatch({ services: todos ? [] : services.map((s) => s.id) })} className="flex w-full items-center gap-3 py-2.5 text-left font-semibold">
+              <span className={marca(todos)}>{todos && <Check className="h-4 w-4" />}</span>
+              Todos los servicios
+            </button>
+            {services.map((s) => {
+              const on = rule.services.includes(s.id);
+              return (
+                <button key={s.id} type="button" onClick={() => onToggleService(s.id)} className="flex w-full items-center gap-3 py-2.5 pl-3 text-left">
+                  <span className={marca(on)}>{on && <Check className="h-4 w-4" />}</span>
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="cj-linea border-t pt-4">
+        <h4 className={titulo}>¿Cuánto cobrar?</h4>
+        {(
+          [
+            ["percent", "Porcentaje del servicio"],
+            ["fixed", "Monto fijo"],
+            ["total", "Pago total"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() =>
+              onPatch(
+                k === "total"
+                  ? { amount_type: "percent", amount_value: 100 }
+                  : k === "percent"
+                    ? { amount_type: "percent", amount_value: tipo === "percent" ? rule.amount_value : 30 }
+                    : { amount_type: "fixed", amount_value: tipo === "fixed" ? rule.amount_value : 5000 },
+              )
+            }
+            className="flex w-full items-center gap-3 py-2.5 text-left"
+          >
+            <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full border-2", tipo === k ? "border-violet-500" : "border-current opacity-40")}>
+              {tipo === k && <span className="h-3 w-3 rounded-full bg-violet-500" />}
             </span>
+            {l}
           </button>
-          {detalle === "servicios" && (
-            <div className="pb-3">
-              <button
-                type="button"
-                onClick={() => onPatch({ services: todos ? [] : services.map((s) => s.id) })}
-                className={cn("rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition", todos ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-muted-foreground ring-white/10")}
-              >
-                Todos los servicios
-              </button>
-              <ServiceChips grouped={grouped} selected={rule.services} onToggle={onToggleService} />
-            </div>
-          )}
-          <button type="button" className={fila} onClick={() => setDetalle(detalle === "importe" ? null : "importe")}>
-            <span className="text-base">Importe de la seña</span>
-            <span className="flex items-center gap-1 text-base font-semibold text-violet-300">
-              {textoImporte(rule)}
-              <ChevronRight className={cn("h-5 w-5 text-white/45 transition", detalle === "importe" && "rotate-90")} />
-            </span>
-          </button>
-          {detalle === "importe" && (
-            <div className="space-y-2.5 pb-3">
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    ["percent", "Porcentaje"],
-                    ["fixed", "Monto fijo"],
-                    ["total", "Pago total"],
-                  ] as const
-                ).map(([k, l]) => {
-                  const on = k === "total" ? rule.amount_type === "percent" && rule.amount_value >= 100 : k === "percent" ? rule.amount_type === "percent" && rule.amount_value < 100 : rule.amount_type === "fixed";
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() =>
-                        onPatch(
-                          k === "total"
-                            ? { amount_type: "percent", amount_value: 100 }
-                            : k === "percent"
-                              ? { amount_type: "percent", amount_value: rule.amount_type === "percent" && rule.amount_value < 100 ? rule.amount_value : 30 }
-                              : { amount_type: "fixed", amount_value: rule.amount_type === "fixed" ? rule.amount_value : 5000 },
-                        )
-                      }
-                      className={cn("h-10 rounded-full text-sm font-semibold ring-1", on ? "bg-violet-500/25 text-white ring-violet-400/60" : "bg-white/[0.03] text-white/70 ring-white/10")}
-                    >
-                      {l}
-                    </button>
-                  );
-                })}
-              </div>
-              {!(rule.amount_type === "percent" && rule.amount_value >= 100) && (
-                <div className="flex items-center gap-2">
-                  {rule.amount_type === "fixed" && <span className="text-white/60">$</span>}
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={rule.amount_type === "percent" ? 99 : undefined}
-                    value={rule.amount_value || ""}
-                    onChange={(e) => onPatch({ amount_value: Number(e.target.value) })}
-                    className={cn(inputCls, "max-w-[160px]")}
-                  />
-                  {rule.amount_type === "percent" && <span className="text-white/60">% del servicio</span>}
-                </div>
-              )}
-            </div>
-          )}
-          {min !== undefined && (
-            <>
-              <div className={fila}>
-                <span className="text-base">Inasistencias necesarias</span>
-                <select value={min} onChange={(e) => onPatch({ min: Number(e.target.value) })} className={selectCls}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="border-t border-white/10 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-base">Dejar de solicitar después de</span>
-                  <select value={resetAfter ?? 0} onChange={(e) => onPatch({ reset_after: Number(e.target.value) })} className={selectCls}>
-                    <option value={0}>Nunca</option>
-                    {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
-                      <option key={n} value={n}>
-                        {n} {n === 1 ? "visita" : "visitas"}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <p className="mt-1 text-sm text-white/55">
-                  {resetAfter ? "Visitas consecutivas sin inasistencias." : "Se le sigue pidiendo seña aunque vuelva a venir bien."}
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        ))}
+        {tipo !== "total" && (
+          <div className="mt-2 flex items-center gap-2">
+            {tipo === "fixed" && <span className="text-lg font-semibold">$</span>}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={tipo === "percent" ? 99 : undefined}
+              value={rule.amount_value || ""}
+              onChange={(e) => onPatch({ amount_value: Number(e.target.value) })}
+              className={inputCls}
+            />
+            {tipo === "percent" && <span className="text-lg font-semibold">%</span>}
+          </div>
+        )}
+      </section>
+
+      {resetAfter !== undefined && (
+        <section className="cj-linea border-t pt-4">
+          <h4 className={titulo}>¿Cuándo dejar de solicitarla?</h4>
+          <select value={resetAfter} onChange={(e) => onPatch({ reset_after: Number(e.target.value) })} className={selectCls}>
+            <option value={0}>Nunca</option>
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+              <option key={n} value={n}>
+                Después de {n} {n === 1 ? "visita" : "visitas"} sin faltar
+              </option>
+            ))}
+          </select>
+        </section>
       )}
     </div>
   );
@@ -402,7 +345,7 @@ export function SenasSection() {
   // Pago y confirmación: los datos bancarios se despliegan al tocar la transferencia.
   const [datosAbiertos, setDatosAbiertos] = useState(false);
   // Reglas de señas: cerradas por defecto y una sola abierta a la vez.
-  const [reglaAbierta, setReglaAbierta] = useState<"all" | "first" | "noshow" | null>(null);
+  const [reglaAbierta, setReglaAbierta] = useState<ReglaClave | null>(null);
   const antesDeVentana = useRef<{ cfg: SenasConfig; dirty: boolean } | null>(null);
   // Reglas de reservas (arriba) se guardan con el mismo botón de abajo.
   const [horariosDirty, setHorariosDirty] = useState(false);
@@ -635,25 +578,25 @@ export function SenasSection() {
       <HorariosSection parte="reservas" registrarGuardado={registrarGuardadoHorarios} onDirtyChange={setHorariosDirty} />
 
       <section>
-        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Configuración de señas</div>
+        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider cj-suave">Configuración de señas</div>
         <div className="cj-tarjeta rounded-2xl px-3.5">
           <div className="flex items-center gap-3 py-3">
             <Wallet className="h-5 w-5 shrink-0 text-emerald-300" />
             <div className="min-w-0 flex-1">
               <div className="text-base font-semibold leading-tight">Solicitar seña</div>
-              <div className="text-sm text-white/55">Solicitá un pago anticipado para reservar.</div>
+              <div className="text-sm cj-suave">Solicitá un pago anticipado para reservar.</div>
             </div>
             <Toggle on={cfg.enabled} onChange={(v) => set("enabled", v)} />
           </div>
           <div className={cn("transition-opacity", off && "pointer-events-none opacity-40")}>
             {opciones.map(({ id, icono: Icono, titulo, resumen }) => (
-              <button key={id} type="button" onClick={() => setVentana(id)} className="flex w-full items-center gap-3 border-t border-white/10 py-3 text-left">
-                <Icono className="h-5 w-5 shrink-0 text-violet-300" />
+              <button key={id} type="button" onClick={() => setVentana(id)} className="flex w-full items-center gap-3 border-t cj-linea py-3 text-left">
+                <Icono className="h-5 w-5 shrink-0 cj-violeta" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-semibold leading-tight">{titulo}</span>
-                  <span className="block break-words text-sm text-white/55">{resumen}</span>
+                  <span className="block break-words text-sm cj-suave">{resumen}</span>
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-white/45" />
+                <ChevronRight className="h-5 w-5 shrink-0 cj-suave" />
               </button>
             ))}
           </div>
@@ -667,74 +610,70 @@ export function SenasSection() {
             onClick={() => !saving && cerrarSinGuardar()}
           >
             <div
-              className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#08070f] text-white shadow-2xl ring-1 ring-violet-400/30"
+              className="cj-hoja cj-texto flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
-                <h3 className="text-lg font-semibold">{tituloVentana}</h3>
-                <button type="button" onClick={cerrarSinGuardar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/70">
+              <div className="cj-linea flex shrink-0 items-center justify-between border-b py-2 pl-5 pr-2">
+                {ventana === "reglas" && reglaAbierta ? (
+                  <button type="button" onClick={() => setReglaAbierta(null)} className="-ml-2 flex min-w-0 items-center gap-2 text-left">
+                    <ArrowLeft className="h-5 w-5 shrink-0" />
+                    <h3 className="truncate text-lg font-semibold">{REGLAS[reglaAbierta].titulo}</h3>
+                  </button>
+                ) : (
+                  <h3 className="text-lg font-semibold">{tituloVentana}</h3>
+                )}
+                <button type="button" onClick={cerrarSinGuardar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full cj-suave">
                   <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">
-                {ventana === "reglas" && (
+                {ventana === "reglas" && !reglaAbierta && (
                   <>
-                    <p className="text-sm text-white/60">Elegí a quién solicitar una seña, en qué servicios y cuánto cobrar.</p>
-                    <RuleBlock
-                      title="Todos los clientes"
-                      rule={cfg.rules.all}
-                      services={services}
-                      grouped={grouped}
-                      abierta={reglaAbierta === "all"}
-                      onAbrir={(v) => setReglaAbierta(v ? "all" : null)}
-                      onPatch={(patch) => patchRule("all", patch)}
-                      onToggleService={(id) => toggleRuleService("all", id)}
-                    />
-                    <RuleBlock
-                      title="Clientes nuevos"
-                      rule={cfg.rules.first}
-                      services={services}
-                      grouped={grouped}
-                      abierta={reglaAbierta === "first"}
-                      onAbrir={(v) => setReglaAbierta(v ? "first" : null)}
-                      onPatch={(patch) => patchRule("first", patch)}
-                      onToggleService={(id) => toggleRuleService("first", id)}
-                    />
-                    <RuleBlock
-                      title="Clientes con inasistencias"
-                      rule={cfg.rules.noshow}
-                      services={services}
-                      grouped={grouped}
-                      min={cfg.rules.noshow.min}
-                      resetAfter={cfg.rules.noshow.reset_after}
-                      abierta={reglaAbierta === "noshow"}
-                      onAbrir={(v) => setReglaAbierta(v ? "noshow" : null)}
-                      onPatch={(patch) => patchRule("noshow", patch)}
-                      onToggleService={(id) => toggleRuleService("noshow", id)}
-                    />
-                    <p className="flex items-start gap-2 text-sm text-white/55">
+                    <p className="text-sm cj-suave">Configurá cuándo solicitar un pago anticipado.</p>
+                    {(["all", "first", "noshow"] as ReglaClave[]).map((k) => (
+                      <RuleCard
+                        key={k}
+                        clave={k}
+                        rule={cfg.rules[k]}
+                        services={services}
+                        onToggle={(v) => patchRule(k, { enabled: v })}
+                        onConfigurar={() => setReglaAbierta(k)}
+                      />
+                    ))}
+                    <p className="flex items-start gap-2 text-sm cj-suave">
                       <Info className="mt-0.5 h-4 w-4 shrink-0" />
                       Si coinciden varias reglas, se aplica la seña de mayor importe.
                     </p>
                   </>
                 )}
+                {ventana === "reglas" && reglaAbierta && (
+                  <RuleEditor
+                    clave={reglaAbierta}
+                    rule={cfg.rules[reglaAbierta]}
+                    services={services}
+                    min={reglaAbierta === "noshow" ? cfg.rules.noshow.min : undefined}
+                    resetAfter={reglaAbierta === "noshow" ? cfg.rules.noshow.reset_after : undefined}
+                    onPatch={(patch) => patchRule(reglaAbierta, patch)}
+                    onToggleService={(id) => toggleRuleService(reglaAbierta, id)}
+                  />
+                )}
 
                 {ventana === "pago" && (
                   <>
-                    <div className="text-sm font-semibold text-white/60">Medio de pago</div>
-                    <div className="rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+                    <div className="text-sm font-semibold cj-suave">Medio de pago</div>
+                    <div className="rounded-2xl bg-white/[0.03] ring-1 ring-violet-400/20">
                       <button type="button" onClick={() => setVerDatos(!verDatos)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                        <Landmark className="h-5 w-5 shrink-0 text-violet-300" />
+                        <Landmark className="h-5 w-5 shrink-0 cj-violeta" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-semibold">Transferencia bancaria</span>
-                          <span className={cn("block text-sm", datosBancarios ? "text-white/55" : "text-amber-300")}>
+                          <span className={cn("block text-sm", datosBancarios ? "cj-suave" : "text-amber-300")}>
                             {datosBancarios ? "Datos bancarios configurados" : "Falta cargar el alias o el CBU"}
                           </span>
                         </span>
-                        <ChevronRight className={cn("h-5 w-5 shrink-0 text-white/45 transition", verDatos && "rotate-90")} />
+                        <ChevronRight className={cn("h-5 w-5 shrink-0 cj-suave transition", verDatos && "rotate-90")} />
                       </button>
                       {verDatos && (
-                        <div className="grid gap-3 border-t border-white/10 p-4 sm:grid-cols-2">
+                        <div className="grid gap-3 border-t cj-linea p-4 sm:grid-cols-2">
                           <Field label="Alias">
                             <input value={t.alias} onChange={(e) => setTransfer({ alias: e.target.value, enabled: true })} className={inputCls} />
                           </Field>
@@ -750,7 +689,7 @@ export function SenasSection() {
                         </div>
                       )}
                     </div>
-                    <div className="pt-1 text-sm font-semibold text-white/60">¿Cómo se confirma el turno?</div>
+                    <div className="pt-1 text-sm font-semibold cj-suave">¿Cómo se confirma el turno?</div>
                     <div className="grid gap-2">
                       <Choice
                         on={cfg.proof_mode === "review"}
@@ -765,7 +704,7 @@ export function SenasSection() {
                         hint="Confirma el turno sin verificar la acreditación del dinero."
                       />
                     </div>
-                    <div className="pt-1 text-sm font-semibold text-white/60">Tiempo para enviar el comprobante</div>
+                    <div className="pt-1 text-sm font-semibold cj-suave">Tiempo para enviar el comprobante</div>
                     <select
                       value={cfg.hold_minutes}
                       onChange={(e) => set("hold_minutes", Number(e.target.value))}
@@ -777,23 +716,23 @@ export function SenasSection() {
                         </option>
                       ))}
                     </select>
-                    <p className="text-xs text-white/55">Si no envía el comprobante a tiempo, se libera el turno. Si lo envía, queda reservado hasta su revisión.</p>
+                    <p className="text-xs cj-suave">Si no envía el comprobante a tiempo, se libera el turno. Si lo envía, queda reservado hasta su revisión.</p>
                   </>
                 )}
 
                 {ventana === "reparto" && (
                   <>
-                    <p className="text-sm text-white/60">¿Cómo se reparte el dinero cuando se decide retener una seña?</p>
+                    <p className="text-sm cj-suave">¿Cómo se reparte el dinero cuando se decide retener una seña?</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-white/10">
-                        <Store className="mx-auto h-5 w-5 text-violet-300" />
-                        <div className="mt-1 text-3xl font-extrabold text-violet-300">{100 - profPct}%</div>
-                        <div className="text-sm text-white/70">Negocio</div>
+                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-violet-400/20">
+                        <Store className="mx-auto h-5 w-5 cj-violeta" />
+                        <div className="mt-1 text-3xl font-extrabold cj-violeta">{100 - profPct}%</div>
+                        <div className="text-sm cj-texto opacity-80">Negocio</div>
                       </div>
-                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-white/10">
+                      <div className="rounded-2xl bg-white/[0.03] p-4 text-center ring-1 ring-violet-400/20">
                         <UserRound className="mx-auto h-5 w-5 text-emerald-300" />
                         <div className="mt-1 text-3xl font-extrabold text-emerald-300">{profPct}%</div>
-                        <div className="text-sm text-white/70">Profesional</div>
+                        <div className="text-sm cj-texto opacity-80">Profesional</div>
                       </div>
                     </div>
                     <input
@@ -818,14 +757,14 @@ export function SenasSection() {
                           key={l}
                           type="button"
                           onClick={() => setProf(v)}
-                          className={cn("h-9 flex-1 rounded-full text-sm font-semibold ring-1", profPct === v ? "bg-white text-black ring-white" : "bg-white/[0.03] text-white/80 ring-white/15")}
+                          className={cn("h-9 flex-1 rounded-full text-sm font-semibold ring-1", profPct === v ? "bg-violet-500 text-white ring-violet-500" : "cj-texto ring-violet-400/30")}
                         >
                           {l}
                         </button>
                       ))}
                     </div>
-                    <div className="space-y-1.5 border-t border-white/10 pt-3">
-                      <div className="text-sm text-white/55">Ejemplo con una seña de {pesosAR(ejemplo)}</div>
+                    <div className="space-y-1.5 border-t cj-linea pt-3">
+                      <div className="text-sm cj-suave">Ejemplo con una seña de {pesosAR(ejemplo)}</div>
                       <div className="flex justify-between text-base">
                         <span>Negocio</span>
                         <span className="font-bold">{pesosAR((ejemplo * (100 - profPct)) / 100)}</span>
@@ -835,16 +774,16 @@ export function SenasSection() {
                         <span className="font-bold">{pesosAR((ejemplo * profPct) / 100)}</span>
                       </div>
                     </div>
-                    <p className="text-xs text-white/55">Podés modificar la distribución al resolver cada seña retenida.</p>
+                    <p className="text-xs cj-suave">Podés modificar la distribución al resolver cada seña retenida.</p>
                   </>
                 )}
 
                 {ventana === "mensaje" && (
                   <>
-                    <p className="text-sm text-white/60">Vista previa de lo que verá el cliente al reservar.</p>
-                    <div className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+                    <p className="text-sm cj-suave">Vista previa de lo que verá el cliente al reservar.</p>
+                    <div className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-violet-400/20">
                       <div className="mb-1.5 text-base font-semibold">Condiciones de reserva</div>
-                      <p className="whitespace-pre-line text-sm leading-6 text-white/80">{condicionesSena(plazos.minCancel, plazos.minReschedule)}</p>
+                      <p className="whitespace-pre-line text-sm leading-6 cj-texto opacity-80">{condicionesSena(plazos.minCancel, plazos.minReschedule)}</p>
                     </div>
                     <Field label="Mensaje personalizado (opcional)">
                       <textarea
@@ -855,11 +794,11 @@ export function SenasSection() {
                         className={cn(inputCls, "h-auto resize-y py-2.5")}
                       />
                     </Field>
-                    <p className="text-xs text-white/55">Los plazos se actualizan automáticamente según las reglas de reservas.</p>
+                    <p className="text-xs cj-suave">Los plazos se actualizan automáticamente según las reglas de reservas.</p>
                   </>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-5 py-4">
+              <div className="flex shrink-0 items-center gap-2 border-t cj-linea px-5 py-4">
                 <button
                   type="button"
                   disabled={saving}
