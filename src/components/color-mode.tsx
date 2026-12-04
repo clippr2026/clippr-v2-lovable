@@ -8,6 +8,14 @@ import { cn } from "@/lib/utils";
 export function ColorModeFlag() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   React.useEffect(() => applyColorMode(pathname), [pathname]);
+  // En automático, sigue al celular cuando cambia de claro a oscuro.
+  React.useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+    if (!mq) return;
+    const alCambiar = () => applyColorMode(window.location.pathname);
+    mq.addEventListener?.("change", alCambiar);
+    return () => mq.removeEventListener?.("change", alCambiar);
+  }, []);
   return null;
 }
 

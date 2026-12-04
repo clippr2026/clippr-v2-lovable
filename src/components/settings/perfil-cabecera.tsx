@@ -1,12 +1,10 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Camera, Crown, Globe, Handshake, Loader2, Pencil, Scissors, Share2, ShieldCheck, UserRound } from "lucide-react";
+import { Camera, Crown, Handshake, Loader2, Pencil, Scissors, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { nombreAcceso } from "@/lib/puestos";
-import { ColorModeToggle } from "@/components/color-mode";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 
 // Cabecera de perfil personal arriba de Configuración: foto (con cámara para cambiarla), nombre (con lápiz),
@@ -49,16 +47,8 @@ async function comprimirFoto(file: File): Promise<Blob> {
   }
 }
 
-export function PerfilCabecera() {
-  const { user, profile, businessId, jobTitle } = useAuth();
-  const userId = user?.id ?? null;
-  const employeeId = profile?.employee_id ?? null;
-  const [foto, setFoto] = React.useState<string | null>(null);
-  const [negocio, setNegocio] = React.useState<{ nombre: string; slug: string } | null>(null);
-  const [nombre, setNombre] = React.useState<string>("");
-  const [subiendo, setSubiendo] = React.useState(false);
-  const archivo = React.useRef<HTMLInputElement>(null);
-  // Estado de la página pública (mismo dato que el menú del sitio en Inicio). null = todavía cargando.
+/** Estado de la página pública (mismo dato que el botón Online/Mantenimiento de Inicio). null = cargando. */
+export function useEstadoPaginaPublica(businessId: string | null): boolean | null {
   const [mantenimiento, setMantenimiento] = React.useState<boolean | null>(null);
 
   React.useEffect(() => {
@@ -88,6 +78,18 @@ export function PerfilCabecera() {
     };
   }, [businessId]);
 
+  return mantenimiento;
+}
+
+export function PerfilCabecera() {
+  const { user, profile, businessId, jobTitle } = useAuth();
+  const userId = user?.id ?? null;
+  const employeeId = profile?.employee_id ?? null;
+  const [foto, setFoto] = React.useState<string | null>(null);
+  const [negocio, setNegocio] = React.useState<{ nombre: string } | null>(null);
+  const [nombre, setNombre] = React.useState<string>("");
+  const [subiendo, setSubiendo] = React.useState(false);
+  const archivo = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     const meta = (user?.user_metadata ?? {}) as { full_name?: string };
     setNombre(profile?.full_name || meta.full_name || user?.email?.split("@")[0] || "");
@@ -119,29 +121,21 @@ export function PerfilCabecera() {
     let cancelado = false;
     void supabase
       .from("businesses")
-      .select("name, slug")
+      .select("name")
       .eq("id", businessId)
       .maybeSingle()
       .then(({ data }) => {
-        const d = data as { name?: string | null; slug?: string | null } | null;
-        if (!cancelado) setNegocio({ nombre: (d?.name ?? "").trim(), slug: (d?.slug ?? "").trim() });
+        const d = data as { name?: string | null } | null;
+        if (!cancelado) setNegocio({ nombre: (d?.name ?? "").trim() });
       });
-    const alCambiarSlug = (e: Event) => {
-      const s = (e as CustomEvent).detail?.slug;
-      if (typeof s === "string") setNegocio((n) => (n ? { ...n, slug: s } : n));
-    };
-    window.addEventListener("clippr:slug-updated", alCambiarSlug);
     return () => {
       cancelado = true;
-      window.removeEventListener("clippr:slug-updated", alCambiarSlug);
     };
   }, [businessId]);
 
   const rol = businessId ? nombreAcceso(profile?.role ?? "owner", jobTitle) ?? "Equipo" : "Profesional";
   const estiloRol = ESTILO_ROL[rol] ?? { icono: UserRound, color: "#c4a5ff" };
   const IconoRol = estiloRol.icono;
-  const origen = import.meta.env.DEV ? window.location.origin : "https://myclippr.com";
-  const enlace = negocio?.slug ? enlaceNegocio(origen, negocio.slug) : "";
 
   async function cambiarFoto(file: File) {
     if (!file.type.startsWith("image/")) return toast.error("Elegí una imagen JPG, PNG o WEBP");
@@ -181,36 +175,11 @@ export function PerfilCabecera() {
     }
   }
 
-  function abrirPagina() {
-    if (!enlace) return toast.error("Primero configurá la página pública");
-    window.open(enlace, "_blank", "noopener,noreferrer");
-  }
-
-  async function compartir() {
-    if (!enlace) return toast.error("Primero configurá la página pública");
-    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
-    if (typeof nav.share === "function") {
-      try {
-        await nav.share({ title: negocio?.nombre || "Reservá tu turno", url: enlace });
-        return;
-      } catch (e) {
-        if ((e as { name?: string })?.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(enlace);
-      toast.success("Enlace copiado");
-    } catch {
-      toast.error("No se pudo copiar el enlace");
-    }
-  }
-
   const inicial = (nombre || "?").trim().charAt(0).toUpperCase();
 
   return (
     <div className="perfil-cabecera relative overflow-hidden rounded-3xl px-4 pb-3.5 pt-4 text-center">
-      {/* Modo claro/oscuro: arriba a la derecha de Configuración (fuera del encabezado de Inicio). */}
-      <ColorModeToggle className="absolute right-3 top-3" />
+
       <div className="relative mx-auto h-[68px] w-[68px]">
         <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
           {foto ? (
@@ -254,33 +223,6 @@ export function PerfilCabecera() {
         </span>
       </div>
       {negocio?.nombre ? <div className="perfil-cabecera-suave mt-0.5 truncate text-sm">{negocio.nombre}</div> : null}
-
-      {businessId && mantenimiento !== null ? (
-        <div className="mt-2.5 flex justify-center">
-          <span
-            className={
-              "perfil-estado inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " +
-              (mantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online")
-            }
-          >
-            <span className="h-2 w-2 rounded-full bg-current shadow-[0_0_8px_currentColor]" />
-            {mantenimiento ? "Página en mantenimiento · no recibe reservas" : "Página online · recibiendo reservas"}
-          </span>
-        </div>
-      ) : null}
-
-      {businessId ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={abrirPagina} className="perfil-cabecera-boton flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold">
-            <Globe className="h-4 w-4 text-sky-300" />
-            Ver página
-          </button>
-          <button type="button" onClick={() => void compartir()} className="perfil-cabecera-boton flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold">
-            <Share2 className="h-4 w-4 text-violet-300" />
-            Compartir
-          </button>
-        </div>
-      ) : null}
 
     </div>
   );

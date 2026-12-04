@@ -8,7 +8,9 @@ import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { ClippiSoporteSection } from "@/components/settings/clippi-soporte-section";
 import { Topbar } from "@/components/topbar";
-import { PerfilCabecera } from "@/components/settings/perfil-cabecera";
+import { PerfilCabecera, useEstadoPaginaPublica } from "@/components/settings/perfil-cabecera";
+import { AparienciaSection } from "@/components/settings/apariencia-section";
+import { SunMoon } from "lucide-react";
 import {
   Check,
   MapPin,
@@ -107,6 +109,7 @@ type SectionId =
   | "tardanza"
   | "plan"
   | "seguridad"
+  | "apariencia"
   | "clippi"
   | "terminos"
   | "privacidad"
@@ -158,6 +161,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
+      { id: "apariencia", label: "Apariencia", icon: SunMoon, hue: 75 },
     ],
   },
   // «Integraciones» (Mercado Pago) todavía no existe: no se muestra hasta que esté implementado.
@@ -242,8 +246,10 @@ function SettingsPage() {
   // aside y section siguen lado a lado, sin drill-down.
   const [mobileDrilledIn, setMobileDrilledIn] = useState(false);
 
-  const { profile } = useAuth();
+  const { profile, businessId } = useAuth();
   const navigate = useNavigate();
+  // Estado de la página pública (Online / En mantenimiento) para la tarjeta «Página pública».
+  const paginaEnMantenimiento = useEstadoPaginaPublica(businessId);
   // Mi suscripción: solo el propietario lo ve, aunque otra persona tenga Configuración habilitada.
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   // Cada persona ve solo lo que le corresponde: Soporte (Clippi) es para quien usa al asistente.
@@ -382,17 +388,30 @@ function SettingsPage() {
                     </div>
                     {enGrilla ? (
                       <div className="grid auto-rows-fr grid-cols-2 gap-2.5 lg:hidden">
-                        {g.items.map((it) => {
+                        {g.items.map((it, idx) => {
                           const Icon = it.icon;
+                          // Si la sección tiene un número impar de opciones, la última ocupa el ancho completo (sin huecos).
+                          const ancha = g.items.length % 2 === 1 && idx === g.items.length - 1;
                           return (
                             <button
                               key={it.id}
                               type="button"
                               style={{ "--h": it.hue } as React.CSSProperties}
                               onClick={() => (it.to ? guardLeave(() => void navigate({ to: it.to! })) : requestSectionChange(it.id))}
-                              className="ajuste-tarjeta flex min-h-[74px] flex-col items-start justify-start gap-1.5 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]"
+                              className={cn("ajuste-tarjeta relative flex min-h-[74px] flex-col items-start justify-start gap-1.5 rounded-2xl px-3.5 py-3 text-left transition active:scale-[0.98]", ancha && "col-span-2")}
                             >
                               <Icon className={cn("ajuste-tarjeta-icono h-[22px] w-[22px] shrink-0", TINTE)} strokeWidth={1.9} />
+                              {it.id === "branding" && paginaEnMantenimiento !== null ? (
+                                <span
+                                  className={cn(
+                                    "absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                                    paginaEnMantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online",
+                                  )}
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                  {paginaEnMantenimiento ? "Mantenimiento" : "Online"}
+                                </span>
+                              ) : null}
                               <span className="min-w-0 break-words text-[15px] font-semibold leading-[1.2]">{it.label}</span>
                             </button>
                           );
@@ -523,6 +542,7 @@ function SettingsPage() {
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "seguridad" && <SeguridadSection />}
+                {active === "apariencia" && <AparienciaSection />}
                 {active === "clippi" && usaClippi(profile?.role) && <ClippiSoporteSection />}
                 </React.Fragment>
               </section>

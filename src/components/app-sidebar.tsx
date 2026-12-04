@@ -24,8 +24,6 @@ import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/compone
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
-import { readLightMode, setLightMode } from "@/lib/color-mode";
-import { Moon, Sun } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
@@ -153,9 +151,6 @@ const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 
 function UserMenu() {
   const { user, profile, signOut, permissions } = useAuth();
-  // El modo claro/oscuro vive en Configuración → Apariencia; quien no entra a Configuración lo cambia desde acá.
-  const [claro, setClaro] = React.useState(false);
-  React.useEffect(() => setClaro(readLightMode()), []);
   const userId = user?.id ?? null;
   const employeeId = (profile as { employee_id?: string | null } | null)?.employee_id ?? null;
   // Foto de perfil: la de la ficha de barbero vinculada a la cuenta y, si no hay, la del perfil
@@ -237,24 +232,15 @@ function UserMenu() {
         ) : null}
         {/* «Mi perfil» lo tiene toda cuenta, con cualquier rol: foto, nombre, datos personales y contraseña. El perfil
             profesional es opcional y se crea desde ahí. */}
-        <DropdownMenuItem asChild className="h-11 cursor-pointer">
-          <Link to="/mi-perfil">
-            <UserRound className="h-4 w-4 mr-2" /> Mi perfil
-          </Link>
-        </DropdownMenuItem>
-        <PushAvisosButton app="clippr" className="w-full" />
+        {/* Mi perfil y el tema están en Configuración; quien no entra a Configuración los sigue teniendo acá. */}
         {!permissions.configuracion ? (
-          <DropdownMenuItem
-            onSelect={(e) => {
-              e.preventDefault();
-              setLightMode(!claro);
-              setClaro(!claro);
-            }}
-            className="h-11 cursor-pointer"
-          >
-            {claro ? <Moon className="h-4 w-4 mr-2" /> : <Sun className="h-4 w-4 mr-2" />} {claro ? "Pasar a modo oscuro" : "Pasar a modo claro"}
+          <DropdownMenuItem asChild className="h-11 cursor-pointer">
+            <Link to="/mi-perfil">
+              <UserRound className="h-4 w-4 mr-2" /> Mi perfil
+            </Link>
           </DropdownMenuItem>
         ) : null}
+        <PushAvisosButton app="clippr" className="w-full" />
         <DropdownMenuSeparator className="my-2" />
         {negocio?.puede_irse ? (
           <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">

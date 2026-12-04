@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
+import { AparienciaSection } from "@/components/settings/apariencia-section";
 
 export const Route = createFileRoute("/mi-perfil")({
   head: () => ({ meta: [{ title: "Mi perfil · Clippr" }, { name: "robots", content: "noindex" }] }),
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/mi-perfil")({
 // «Mi perfil»: lo tiene toda cuenta, con cualquier rol. Los datos personales (foto, nombre y datos) son de cada
 // persona; el perfil profesional (descripción, especialidades, portafolio) es opcional y no significa atender clientes.
 function MiPerfilPage() {
-  const { loading, session, user, profile } = useAuth();
+  const { loading, session, user, profile, businessId, permissions } = useAuth();
   const navigate = useNavigate();
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
@@ -41,6 +42,12 @@ function MiPerfilPage() {
       </div>
       <div className="mx-auto max-w-md px-4 py-4">
         {user ? <MiPerfilContenido userId={user.id} defaultName={profile?.full_name ?? ""} /> : null}
+        {/* Quien no entra a Configuración elige el tema acá (en Configuración está en Apariencia). */}
+        {user && businessId && !permissions.configuracion ? (
+          <div className="mt-4">
+            <AparienciaSection />
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -12,16 +12,29 @@ const THEME_LIGHT = "#ffffff";
 // porque los locales tienen enlace corto (myclippr.com/<local>).
 export const PUBLIC_PATHS = new RegExp(`^/(?!(?:${RUTAS_APP.join("|")})(?:/|$))`, "i");
 
-// Respaldo en memoria por si localStorage no está disponible.
-let memory: boolean | null = null;
+export type Tema = "claro" | "oscuro" | "automatico";
+const GUARDADO: Record<Tema, string> = { claro: "light", oscuro: "dark", automatico: "auto" };
 
-export function readLightMode(): boolean {
+// Respaldo en memoria por si localStorage no está disponible.
+let memory: Tema | null = null;
+
+/** Tema elegido: claro, oscuro o automático (sigue al celular). Por defecto, oscuro. */
+export function readTema(): Tema {
   if (memory !== null) return memory;
   try {
-    return localStorage.getItem(COLOR_MODE_KEY) === "light";
+    const v = localStorage.getItem(COLOR_MODE_KEY);
+    return v === "light" ? "claro" : v === "auto" ? "automatico" : "oscuro";
   } catch {
-    return false;
+    return "oscuro";
   }
+}
+
+const sistemaClaro = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: light)").matches;
+
+/** ¿Se ve en claro ahora? (en automático depende del celular). */
+export function readLightMode(): boolean {
+  const t = readTema();
+  return t === "claro" || (t === "automatico" && sistemaClaro());
 }
 
 export function applyColorMode(pathname: string) {
@@ -32,15 +45,19 @@ export function applyColorMode(pathname: string) {
     ?.setAttribute("content", light ? THEME_LIGHT : THEME_DARK);
 }
 
-export function setLightMode(light: boolean) {
-  memory = light;
+export function setTema(t: Tema) {
+  memory = t;
   try {
-    localStorage.setItem(COLOR_MODE_KEY, light ? "light" : "dark");
+    localStorage.setItem(COLOR_MODE_KEY, GUARDADO[t]);
   } catch {
     // Sin almacenamiento: la elección dura hasta recargar.
   }
   applyColorMode(window.location.pathname);
 }
 
+export function setLightMode(light: boolean) {
+  setTema(light ? "claro" : "oscuro");
+}
+
 // Va en <head> y corre antes del primer pintado, para que no parpadee al recargar.
-export const COLOR_MODE_BOOT_SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)})==="light"&&!${PUBLIC_PATHS}.test(location.pathname))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
+export const COLOR_MODE_BOOT_SCRIPT = `try{var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if((m==="light"||(m==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))&&!${PUBLIC_PATHS}.test(location.pathname))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
