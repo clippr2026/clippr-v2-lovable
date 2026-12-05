@@ -410,7 +410,7 @@ export function MisEstadisticas({
               conceptos: [
                 [
                   "Turnos atendidos",
-                  "Cantidad de turnos que atendiste durante el período. Cada turno cuenta una sola vez.",
+                  "Cantidad de turnos que atendiste durante el período.",
                 ],
                 [
                   "Clientes nuevos",
