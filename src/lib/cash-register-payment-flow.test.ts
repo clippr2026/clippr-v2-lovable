@@ -25,7 +25,7 @@ describe("Monto recibido — tope correcto contra finalTotal (con propina), no s
     expect(cashRegisterSrc).not.toMatch(/sin contar la propina/);
     expect(cashRegisterSrc).toMatch(/setOverpay\(\{ diff: Math\.round\(receivedAmount - finalTotal\) \}\)/);
     expect(cashRegisterSrc).toMatch(/Recibiste de más/);
-    expect(cashRegisterSrc).toMatch(/Es vuelto: se lo devuelvo/);
+    expect(cashRegisterSrc).toMatch(/Devolver vuelto/);
   });
 
   it("el piso (monto insuficiente) ya no es exclusivo de efectivo — aplica a cualquier medio en Pago simple", () => {

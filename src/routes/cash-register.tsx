@@ -18498,7 +18498,7 @@ export function NuevaVentaTab({
                     });
                   }}
                 >
-                  Es vuelto: se lo devuelvo
+                  Devolver vuelto
                 </button>
               )}
               <button
