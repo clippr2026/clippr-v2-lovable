@@ -557,6 +557,21 @@ export function applyPromotionDiscount(
   return Math.max(0, Math.round(discounted));
 }
 
+/**
+ * Precio que paga el cliente por un turno: el de lista guardado menos la promo del turno (si tiene).
+ * Es la base de la seña y del cobro, igual que en la base de datos (_turno_precio_final).
+ */
+export function precioTurnoConPromo(turno: {
+  service_price?: number | string | null;
+  promotion_id?: string | null;
+  promotion_snapshot?: unknown;
+}): number {
+  const lista = Number(turno.service_price ?? 0) || 0;
+  const snap = turno.promotion_id ? (turno.promotion_snapshot as { discountType?: string; discountValue?: unknown } | null) : null;
+  if (!snap || snap.discountValue == null) return lista;
+  return applyPromotionDiscount(lista, snap as unknown as Promotion);
+}
+
 export type AppointmentPromotionSnapshot = { name?: string | null } | null | undefined;
 
 // Única fuente para el label visible de promoción en Agenda (y cualquier

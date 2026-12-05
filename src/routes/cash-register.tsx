@@ -202,6 +202,7 @@ import {
   isPromotionCurrentlyValid,
   isPromotionApplicable,
   applyPromotionDiscount,
+  type Promotion,
 } from "@/lib/service-pricing";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
@@ -16095,20 +16096,59 @@ export function NuevaVentaTab({
     );
   }, [data.promotions, cartItems, employeeId]);
 
+  // Promo que trae el turno (la que se ve en su tarjeta). Si al cobrar no está en la lista de promos vigentes
+  // de esta Caja (otra sucursal elegida, la promo se editó o se desactivó, todavía no cargó, otro profesional
+  // en la promo), igual se cobra con el descuento guardado en el turno: lo que el cliente reservó se respeta.
+  const promoTurno = React.useMemo<Promotion | null>(() => {
+    const pc = pendingCharge as { promotion_id?: string | null; promotion_snapshot?: unknown } | null;
+    const snap = pc?.promotion_id ? (pc.promotion_snapshot as { name?: string; discountType?: string; discountValue?: unknown } | null) : null;
+    if (!pc?.promotion_id || !snap || snap.discountValue == null) return null;
+    return {
+      id: pc.promotion_id,
+      name: snap.name ?? "Promoción",
+      discountType: snap.discountType === "percent" ? "percent" : "fixed",
+      discountValue: String(snap.discountValue),
+      active: true,
+      serviceIds: [],
+      employeeIds: [],
+      categoryNames: [],
+      hasVigencia: false,
+      days: {},
+      usageCount: 0,
+      maxUsesTotal: null,
+    } as unknown as Promotion;
+  }, [pendingCharge]);
+  // Servicio del turno dentro del carrito (por nombre o la entrada sintética del turno).
+  const nombreServicioTurno = (pendingCharge?.service_name ?? "").trim().toLowerCase();
+  const esServicioDelTurno = (svc: (typeof cartItems)[number]["svc"]) =>
+    !svc.is_catalog &&
+    (svc.name.trim().toLowerCase() === nombreServicioTurno ||
+      nombreServicioTurno.split(" + ").includes(svc.name.trim().toLowerCase()) ||
+      (!!syntheticServiceId && String(svc.id).startsWith(syntheticServiceId)));
+
   React.useEffect(() => {
     // Con el carrito vacío validPromotions siempre es [] (todavía no se cargó el servicio del
     // turno): limpiar acá borraba la promo precargada del turno antes de que el servicio entrara
     // al carrito, y el cobro salía a precio de lista. Solo se valida cuando ya hay ítems.
+    // La promo del turno no se borra mientras su servicio siga en el carrito.
+    if (promotionId && promoTurno && promotionId === promoTurno.id && cartItems.some(({ svc }) => esServicioDelTurno(svc))) return;
     if (promotionId && cartItems.length > 0 && !validPromotions.some((p) => p.id === promotionId)) {
       setPromotionId("");
     }
-  }, [promotionId, validPromotions, cartItems.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promotionId, validPromotions, cartItems, promoTurno]);
 
-  const selectedPromotion = validPromotions.find((p) => p.id === promotionId) ?? null;
+  const promoVigente = validPromotions.find((p) => p.id === promotionId) ?? null;
+  const usaPromoDelTurno = !promoVigente && !!promoTurno && promotionId === promoTurno.id;
+  const selectedPromotion = promoVigente ?? (usaPromoDelTurno ? promoTurno : null);
   const promoAppliesToItem = (svc: (typeof cartItems)[number]["svc"]) =>
     !!selectedPromotion &&
     !svc.is_catalog &&
-    isPromotionApplicable(selectedPromotion, { serviceId: svc.id, employeeId, category: svc.category ?? null });
+    (usaPromoDelTurno
+      ? esServicioDelTurno(svc)
+      : isPromotionApplicable(selectedPromotion, { serviceId: svc.id, employeeId, category: svc.category ?? null }) ||
+        // La promo del turno vale para su servicio aunque hoy el profesional no figure en la promo.
+        (!!promoTurno && selectedPromotion.id === promoTurno.id && esServicioDelTurno(svc)));
   // El precio de una promoción es siempre el mismo sin importar el medio de
   // pago (efectivo, transferencia, tarjeta, QR) — nunca se calcula sobre el
   // "Precio en efectivo" del servicio, siempre sobre el precio de LISTA.
@@ -17890,7 +17930,7 @@ export function NuevaVentaTab({
                   descuento/propina cargado en Ajustes, debajo. */}
               {/* Promociones vigentes que aplican a este cobro, en un desplegable arriba del total. Elegir una
                   aplica su descuento (se ve debajo, como siempre); «Sin promoción» la quita. */}
-              {!isSinCargo && validPromotions.length > 0 && (
+              {!isSinCargo && (validPromotions.length > 0 || usaPromoDelTurno) && (
                 <div className="mb-1.5 flex items-center gap-2 px-1">
                   <SelectClippr
                     compact
@@ -17906,9 +17946,16 @@ export function NuevaVentaTab({
                     }}
                     opciones={[
                       { id: "", label: "Sin promoción" },
+                      ...(usaPromoDelTurno && promoTurno ? [promoTurno] : []).map((p) => ({
+                        id: p.id,
+                        label: promoDiscountAmount > 0 ? `${p.name} −$${Math.round(promoDiscountAmount).toLocaleString("es-AR")}` : p.name,
+                      })),
                       ...validPromotions.map((p) => {
                         const ahorro = cartItems.reduce((acc, { svc, qty }) => {
-                          if (svc.is_catalog || !isPromotionApplicable(p, { serviceId: svc.id, employeeId, category: svc.category ?? null })) return acc;
+                          const aplica =
+                            isPromotionApplicable(p, { serviceId: svc.id, employeeId, category: svc.category ?? null }) ||
+                            (!!promoTurno && p.id === promoTurno.id && esServicioDelTurno(svc));
+                          if (svc.is_catalog || !aplica) return acc;
                           const sub = (priceOverrides[svc.id] ?? rawServicePriceById[svc.id] ?? Number(svc.price)) * qty;
                           return acc + (sub - applyPromotionDiscount(sub, p));
                         }, 0);

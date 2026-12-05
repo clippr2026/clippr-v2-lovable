@@ -711,9 +711,11 @@ export function AppointmentDialog({
     const regla = ((senasConfig as any).rules?.all ?? {}) as { amount_type?: string; amount_value?: number };
     const tipo = regla.amount_type ?? senasConfig.amount_type;
     const valor = Number(regla.amount_value) > 0 ? Number(regla.amount_value) : Number(senasConfig.amount_value) || 0;
-    if (tipo === "fixed") return Math.min(valor, Number(price) || valor);
-    return Math.round((Number(price) || 0) * Math.min(valor, 100) / 100);
-  }, [requiresDeposit, senasConfig, price]);
+    // Sobre el precio que paga el cliente: con promo, el precio ya descontado.
+    const base = Number(discountedPrice) || 0;
+    if (tipo === "fixed") return Math.min(valor, base || valor);
+    return Math.round(base * Math.min(valor, 100) / 100);
+  }, [requiresDeposit, senasConfig, discountedPrice]);
 
   const pickService = (id: string) => {
     setServiceId(id);

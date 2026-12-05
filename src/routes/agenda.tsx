@@ -31,7 +31,7 @@ import {
   Coffee,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { applyPromotionDiscount, resolvePromotionBadgeLabel, resolveServicePricing, type Promotion } from "@/lib/service-pricing";
+import { applyPromotionDiscount, precioTurnoConPromo, resolvePromotionBadgeLabel, resolveServicePricing, type Promotion } from "@/lib/service-pricing";
 import { appendHistorialCobro, readHistorialCobro, syncHistorialFromDB, attributionLabel } from "@/lib/cobro-historial";
 import { ServiceImage } from "@/components/ui/service-image";
 import { DepositPanel } from "@/components/agenda/deposit-panel";
@@ -1264,7 +1264,7 @@ function AgendaPage() {
       toast.info("Este turno ya tiene seña pagada.");
       return;
     }
-    const depositAmount = a.deposit_amount ?? calcDeposit(Number(a.service_price ?? 0));
+    const depositAmount = a.deposit_amount ?? calcDeposit(precioTurnoConPromo(a));
     navigate({
       to: "/cash-register",
       search: {
@@ -1289,8 +1289,10 @@ function AgendaPage() {
       return;
     }
     const depositPaid = Number(a.deposit_paid ?? 0);
+    // Con promo, lo que paga el cliente es el precio ya descontado (la Caja aplica la promo del turno).
     const totalPrice = Number(a.service_price ?? 0);
-    const remainder = depositPaid > 0 ? Math.max(0, totalPrice - depositPaid) : totalPrice;
+    const aPagar = precioTurnoConPromo(a);
+    const remainder = depositPaid > 0 ? Math.max(0, aPagar - depositPaid) : totalPrice;
     navigate({
       to: "/cash-register",
       search: {

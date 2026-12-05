@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { precioTurnoConPromo } from "@/lib/service-pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { appendHistorialCobro } from "@/lib/cobro-historial";
 import { devolverSena, type DevolucionSena } from "@/components/senas/devolucion-sena";
@@ -61,7 +62,7 @@ export function crearAccionesTurno(ctx: ContextoAccionesTurno) {
       toast.info("Este turno ya tiene seña pagada.");
       return;
     }
-    const depositAmount = a.deposit_amount ?? ctx.calcDeposit(Number(a.service_price ?? 0));
+    const depositAmount = a.deposit_amount ?? ctx.calcDeposit(precioTurnoConPromo(a as never));
     ctx.navigate({
       to: "/cash-register",
       search: {
