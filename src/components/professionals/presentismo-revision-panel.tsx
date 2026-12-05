@@ -748,12 +748,16 @@ export function PresentismoRevisionPanel({
                 <Check className="cj-verde size-4 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="cj-texto truncate text-[15px] font-semibold">{row.name}</div>
-                  <div className="cj-suave text-[13px] tabular-nums">
-                    {status === "ausente" ? (
-                      "Ausente"
-                    ) : (
-                      <>
-                        {shownStatus === "tarde" ? `Tarde · ${shownLate} min · ` : ""}
+                  {status === "ausente" ? (
+                    <div className="cj-suave text-[13px]">Ausente</div>
+                  ) : (
+                    <>
+                      {/* Primera línea: puntualidad y penalización. Segunda: entrada y salida. */}
+                      <div className={cn("text-[13px] tabular-nums", shownStatus === "tarde" ? "cj-rojo" : "cj-verde")}>
+                        {shownStatus === "tarde" ? `Tarde · ${shownLate} min` : "A tiempo"}
+                        {shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}
+                      </div>
+                      <div className="cj-suave text-[13px] tabular-nums">
                         Entrada {horaCorta(shownClockIn)} · Salida{" "}
                         {puedeSalida ? (
                           <button type="button" onClick={abrirSalida} className="underline decoration-dotted underline-offset-2">
@@ -762,10 +766,9 @@ export function PresentismoRevisionPanel({
                         ) : (
                           salidaTexto ?? "sin fichar"
                         )}
-                        {shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}
-                      </>
-                    )}
-                  </div>
+                      </div>
+                    </>
+                  )}
                 </div>
                 <button type="button" aria-label={`Corregir ${row.name}`} onClick={() => startAction(row.employeeId, status === "ausente" ? "mark_absent" : "correct_time")} className={iconBtn}>
                   <Pencil className="size-4" />
