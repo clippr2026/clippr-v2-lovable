@@ -8735,130 +8735,101 @@ function CierreRevisionDetalle({
   const saldoRealNum = parseMoneyInput(saldoReal);
   const ajusteCuenta = saldoRealNum - expected.digitalExpected;
 
-  return (
-    <div className="space-y-4">
-      {/* Resumen del cierre arriba (efectivo y banco, lado a lado) y, abajo,
-          el detalle de la jornada — mismo orden que el detalle de un día
-          cerrado. El efectivo contado y el saldo real son editables. */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="space-y-2 rounded-2xl border border-violet-400/30 bg-[#0b0a14] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-white"><Wallet className="size-4 text-amber-300" /> Efectivo en caja</div>
-            <span className={cn("text-xs font-semibold", diferencia === 0 ? "text-emerald-300" : "text-amber-300")}>{diferencia === 0 ? "Sin diferencia" : diferencia > 0 ? "Sobra" : "Falta"}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">Esperado</span>
-            <span className="text-base font-semibold tabular-nums">
-              ${Math.round(expected.cashExpected).toLocaleString("es-AR")}
-            </span>
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground">Dinero contado</label>
-            <div className="mt-1 flex h-11 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 focus-within:border-violet-300/50">
-              <span className="text-muted-foreground/70">$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={efectivoContado}
-                onChange={(e) => onEfectivoContadoChange(e.target.value.replace(/[^\d.,]/g, ""))}
-                className="w-full bg-transparent text-sm outline-none tabular-nums"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-            <span className="text-sm font-semibold text-white/80">
-              {diferencia === 0 ? "Diferencia" : diferencia > 0 ? "Sobra" : "Falta"}
-            </span>
-            <span
-              className={cn(
-                "text-lg font-bold tabular-nums",
-                diferencia === 0 ? "text-white" : diferencia > 0 ? "text-emerald-300" : "text-rose-300",
-              )}
-            >
-              ${Math.round(Math.abs(diferencia)).toLocaleString("es-AR")}
-            </span>
-          </div>
-        </section>
-
-        {/* Dinero en cuenta — arranca en 0 después de cada cierre (por eso la
-            recomendación de pasar el dinero a otra cuenta). Acá se deja
-            constancia del saldo real al momento de cerrar; el ajuste nunca se
-            mezcla con la diferencia de efectivo. */}
-        <section className="space-y-2 rounded-2xl border border-violet-400/30 bg-[#0b0a14] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-white"><CreditCard className="size-4 text-sky-300" /> Dinero digital</div>
-            <span className={cn("text-xs font-semibold", ajusteCuenta === 0 ? "text-emerald-300" : "text-amber-300")}>{ajusteCuenta === 0 ? "Sin diferencia" : ajusteCuenta > 0 ? "Sobra" : "Falta"}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">Saldo esperado</span>
-            <span className="text-base font-semibold tabular-nums text-sky-300">
-              ${Math.round(expected.digitalExpected).toLocaleString("es-AR")}
-            </span>
-          </div>
-          {senasOtroDia.length > 0 && (
-            <div className="rounded-xl bg-sky-400/10 px-3 py-2 text-xs leading-snug text-sky-100 ring-1 ring-sky-300/30">
-              Incluye <strong>{senasOtroDia.map((g) => g.texto).join(" y ")}</strong> ($
-              {Math.round(senasOtroDia.reduce((t, g) => t + g.monto, 0)).toLocaleString("es-AR")}): el cliente transfirió otro día,
-              con la caja ya cerrada o el local sin abrir, y por eso cuentan en esta caja.
-            </div>
-          )}
-          <div>
-            <label className="text-xs text-muted-foreground">Saldo real</label>
-            <div className="mt-1 flex h-11 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 focus-within:border-violet-300/50">
-              <span className="text-muted-foreground/70">$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={saldoReal}
-                onChange={(e) => onSaldoRealChange(e.target.value.replace(/[^\d.,]/g, ""))}
-                className="w-full bg-transparent text-sm outline-none tabular-nums"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-            <span className="text-sm font-semibold text-white/80">
-              {ajusteCuenta === 0 ? "Diferencia" : ajusteCuenta > 0 ? "Sobra" : "Falta"}
-            </span>
-            <span
-              className={cn(
-                "text-lg font-bold tabular-nums",
-                ajusteCuenta === 0 ? "text-white" : ajusteCuenta > 0 ? "text-emerald-300" : "text-rose-300",
-              )}
-            >
-              ${Math.round(Math.abs(ajusteCuenta)).toLocaleString("es-AR")}
-            </span>
-          </div>
-        </section>
+  // Estado de cada lado en una sola etiqueta: «Sin diferencia», «Sobran $X» o «Faltan $X».
+  const estadoDif = (d: number) =>
+    d === 0 ? "Sin diferencia" : `${d > 0 ? "Sobran" : "Faltan"} $${Math.round(Math.abs(d)).toLocaleString("es-AR")}`;
+  const claseDif = (d: number) => (d === 0 ? "cj-verde" : d > 0 ? "cj-amarillo" : "cj-rojo");
+  // Compacto, para que entre en la pantalla sin desplazarse: esperado y contado en la misma línea, y la
+  // diferencia en la etiqueta de arriba.
+  const lado = (args: {
+    titulo: string;
+    icono: React.ReactNode;
+    esperado: number;
+    contadoLabel: string;
+    valor: string;
+    onChange: (v: string) => void;
+    dif: number;
+    extra?: React.ReactNode;
+  }) => (
+    <section className="asis-fila space-y-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="cj-texto flex items-center gap-1.5 text-sm font-semibold">
+          {args.icono} {args.titulo}
+        </div>
+        <span className={cn("text-xs font-semibold tabular-nums", claseDif(args.dif))}>{estadoDif(args.dif)}</span>
       </div>
-
-      <div>
-        <label className="text-xs text-muted-foreground">
-          Observación{diferencia !== 0 ? " — obligatoria por la diferencia de efectivo" : " (opcional)"}
+      <div className="grid grid-cols-2 items-end gap-3">
+        <div>
+          <div className="cj-suave text-xs">Esperado</div>
+          <div className="cj-texto text-lg font-semibold tabular-nums">${Math.round(args.esperado).toLocaleString("es-AR")}</div>
+        </div>
+        <label className="block">
+          <span className="cj-suave text-xs">{args.contadoLabel}</span>
+          <span className="asis-campo mt-0.5 flex h-10 items-center gap-1.5 rounded-xl px-3">
+            <span className="cj-suave">$</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={args.valor}
+              onChange={(e) => args.onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+              className="w-full min-w-0 bg-transparent text-base font-semibold outline-none tabular-nums"
+            />
+          </span>
         </label>
-        <textarea
-          value={observacion}
-          onChange={(e) => onObservacionChange(e.target.value)}
-          rows={2}
-          placeholder={
-            diferencia !== 0
-              ? "Contá qué pasó con la diferencia (faltante/sobrante) antes de confirmar."
-              : "Novedades del día, diferencias, etc."
-          }
-          className={cn(
-            "mt-1 w-full rounded-2xl border px-4 py-3 text-sm outline-none resize-none bg-white/[0.04] focus:border-violet-300/50",
-            diferencia !== 0 && !observacion.trim() ? "border-amber-400/40" : "border-white/10",
-          )}
-        />
       </div>
+      {args.extra}
+    </section>
+  );
+
+  return (
+    <div className="space-y-3">
+      {/* Efectivo y dinero digital en una sola tarjeta. El efectivo contado y el saldo real son editables. */}
+      <div className="asis-lista overflow-hidden md:grid md:grid-cols-2">
+        {lado({
+          titulo: "Efectivo en caja",
+          icono: <Wallet className="cj-amarillo size-4" />,
+          esperado: expected.cashExpected,
+          contadoLabel: "Contado",
+          valor: efectivoContado,
+          onChange: onEfectivoContadoChange,
+          dif: diferencia,
+        })}
+        {/* Dinero en cuenta: el ajuste nunca se mezcla con la diferencia de efectivo. */}
+        {lado({
+          titulo: "Dinero digital",
+          icono: <CreditCard className="cj-azul size-4" />,
+          esperado: expected.digitalExpected,
+          contadoLabel: "Saldo real",
+          valor: saldoReal,
+          onChange: onSaldoRealChange,
+          dif: ajusteCuenta,
+          extra:
+            senasOtroDia.length > 0 ? (
+              <div className="rounded-xl bg-sky-400/10 px-3 py-2 text-xs leading-snug ring-1 ring-sky-300/30">
+                Incluye <strong>{senasOtroDia.map((g) => g.texto).join(" y ")}</strong> ($
+                {Math.round(senasOtroDia.reduce((t, g) => t + g.monto, 0)).toLocaleString("es-AR")}): el cliente transfirió otro día,
+                con la caja ya cerrada o el local sin abrir, y por eso cuentan en esta caja.
+              </div>
+            ) : null,
+        })}
+      </div>
+
+      <input
+        value={observacion}
+        onChange={(e) => onObservacionChange(e.target.value)}
+        aria-label="Observación"
+        placeholder={diferencia !== 0 ? "Observación obligatoria: ¿qué pasó con la diferencia?" : "Observación (opcional)"}
+        className={cn("asis-campo h-11 w-full rounded-xl px-4 text-sm outline-none", diferencia !== 0 && !observacion.trim() && "!border-amber-400/60")}
+      />
 
       {/* Detalle de servicios, productos, gastos, retiros y adelantos de la
           jornada: los adelantos de "Caja del día" son un egreso incluido en
           el efectivo/cuenta esperados de arriba; los de "Fondos externos"
           se listan aparte y NO entran en el cierre. */}
-      <details className="group rounded-2xl border border-violet-400/30 bg-[#0b0a14] [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.12),transparent_62%)]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-sm font-semibold text-white">
+      <details className="asis-lista group">
+        <summary className="cj-texto flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
           <span>Ver movimientos</span>
-          <ChevronDown className="size-4 text-white/60 transition-transform group-open:rotate-180" />
+          <ChevronDown className="cj-suave size-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="px-3 pb-4">
           <CierreMovimientosDetalleList
