@@ -465,6 +465,7 @@ function ProximosTurnosCard({ widgets }: { widgets: ReturnType<typeof useInicioW
                     </span>
                     {t.employee_name && (
                       <span className="flex max-w-[45%] shrink-0 items-center gap-1.5">
+                        <span className="truncate text-sm font-medium text-white">Con {t.employee_name}</span>
                         <img
                           src={t.employee_avatar || "/avatar-barbero.webp"}
                           alt=""
@@ -474,7 +475,6 @@ function ProximosTurnosCard({ widgets }: { widgets: ReturnType<typeof useInicioW
                             if (!e.currentTarget.src.endsWith("/avatar-barbero.webp")) e.currentTarget.src = "/avatar-barbero.webp";
                           }}
                         />
-                        <span className="truncate text-sm font-medium text-white">Con {t.employee_name}</span>
                       </span>
                     )}
                   </div>
