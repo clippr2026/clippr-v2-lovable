@@ -8758,13 +8758,14 @@ function CierreRevisionDetalle({
         </div>
         <span className={cn("text-xs font-semibold tabular-nums", claseDif(args.dif))}>{estadoDif(args.dif)}</span>
       </div>
-      <div className="grid grid-cols-2 items-end gap-3">
+      {/* Mismo alto en las dos columnas: etiqueta arriba y el valor centrado en una fila de 40 px, igual que el campo. */}
+      <div className="grid grid-cols-2 items-start gap-3">
         <div>
           <div className="cj-suave text-xs">Esperado</div>
-          <div className="cj-texto text-lg font-semibold tabular-nums">${Math.round(args.esperado).toLocaleString("es-AR")}</div>
+          <div className="cj-texto mt-0.5 flex h-10 items-center text-lg font-semibold tabular-nums">${Math.round(args.esperado).toLocaleString("es-AR")}</div>
         </div>
         <label className="block">
-          <span className="cj-suave text-xs">{args.contadoLabel}</span>
+          <span className="cj-suave block text-xs">{args.contadoLabel}</span>
           <span className="asis-campo mt-0.5 flex h-10 items-center gap-1.5 rounded-xl px-3">
             <span className="cj-suave">$</span>
             <input
