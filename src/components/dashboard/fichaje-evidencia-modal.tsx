@@ -10,7 +10,7 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 function horaCorta(iso: string) {
-  return new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function Foto({ titulo, hora, metodo, path }: { titulo: string; hora: string; metodo: string | null; path: string | null }) {
@@ -40,13 +40,14 @@ function Foto({ titulo, hora, metodo, path }: { titulo: string; hora: string; me
         </span>
         {metodo && <span className="text-muted-foreground">{METHOD_LABEL[metodo] ?? metodo}</span>}
       </div>
-      <div className="relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-black/40 ring-1 ring-white/10">
+      {/* La foto entera, sin recortar (antes se cortaba en cuadrado y parecía torcida). */}
+      <div className="relative grid aspect-[3/4] place-items-center overflow-hidden rounded-xl bg-black ring-1 ring-white/10">
         {url ? (
           <>
             <img
               src={url}
               alt={`Selfie de ${titulo.toLowerCase()}`}
-              className="size-full object-cover transition-transform"
+              className="size-full object-contain transition-transform"
               style={{ transform: `scaleX(-1) rotate(${giro}deg)` }}
             />
             <button
@@ -84,7 +85,7 @@ export function FichajeEvidenciaModal({ persona, onClose }: { persona: FichajeHo
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className={persona.clockOutAt ? "mt-4 grid grid-cols-2 gap-3" : "mx-auto mt-4 max-w-[16rem]"}>
           <Foto
             titulo="Entrada"
             hora={horaCorta(persona.clockInAt)}
