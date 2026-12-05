@@ -837,7 +837,7 @@ export function PresentismoRevisionPanel({
 
         {/* Penalización: solo se informa; se decide al continuar. */}
         {pen > 0 && (
-          <div className="cj-rojo mt-1.5 text-[13px]">Penalización posible: −{money(pen)} · se decide al continuar</div>
+          <div className="cj-rojo mt-1.5 text-[13px]">Penalización: −{money(pen)}</div>
         )}
         {pen === 0 && penAplicada !== null && penAplicada > 0 && (
           <div className="cj-rojo mt-1.5 text-[13px]">Penalización: −{money(penAplicada)}</div>
@@ -901,7 +901,7 @@ export function PresentismoRevisionPanel({
             <span className="min-w-0 flex-1">{nota}</span>
             <Pencil className="mt-0.5 size-3.5 shrink-0" />
           </button>
-        ) : notasOk || !isConfirmed ? (
+        ) : (
           <button
             type="button"
             onClick={() => {
@@ -912,7 +912,7 @@ export function PresentismoRevisionPanel({
           >
             <StickyNote className="size-3.5" /> Agregar nota
           </button>
-        ) : null}
+        )}
       </div>
     );
   };
