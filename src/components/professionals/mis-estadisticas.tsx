@@ -110,9 +110,16 @@ function Mosaicos({
   items: Array<{ valor: React.ReactNode; texto: string; tono: string }>;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1.5">
-      {items.map(({ valor, texto, tono }) => (
-        <div key={texto} className="min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-current/10">
+    <div className="grid grid-cols-6 gap-1.5">
+      {items.map(({ valor, texto, tono }, i) => (
+        <div
+          key={texto}
+          className={cn(
+            "min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-current/10",
+            // con una última fila de dos, ocupan el ancho completo
+            items.length % 3 === 2 && i >= items.length - 2 ? "col-span-3" : "col-span-2",
+          )}
+        >
           <div className={cn("text-2xl font-bold leading-none tabular-nums", tono)}>{valor}</div>
           <div className="cj-suave mt-1.5 text-xs leading-tight">{texto}</div>
         </div>
@@ -406,10 +413,6 @@ export function MisEstadisticas({
                   "Cantidad de turnos que atendiste durante el período. Cada turno cuenta una sola vez.",
                 ],
                 [
-                  "Clientes distintos",
-                  "Cantidad de personas distintas que atendiste durante el período. Si una persona vino varias veces, cuenta una sola vez.",
-                ],
-                [
                   "Clientes nuevos",
                   "Personas que visitaron el negocio por primera vez y se atendieron con vos.",
                 ],
@@ -426,7 +429,6 @@ export function MisEstadisticas({
             <Mosaicos
               items={[
                 { valor: p.turnos, texto: "Turnos atendidos", tono: "cj-verde" },
-                { valor: p.clientes, texto: "Clientes distintos", tono: "cj-violeta" },
                 { valor: p.nuevos, texto: "Clientes nuevos", tono: "cj-azul" },
                 {
                   valor: ind.recurrentesCantidad,
