@@ -102,7 +102,7 @@ describe("CierreCajaBtn — no exige ni muestra presentismo para un día anterio
 
   it("'Continuar' sigue sin habilitarse mientras haya puntualidad sin confirmar (el candado real es el trigger SQL)", () => {
     const step = readSrc("src/components/cash-register/cierre-prerequisitos-step.tsx");
-    expect(step).toContain("if (await continuarPanel.current()) onContinue();");
+    expect(step).toContain("if (await continuarPanel.current()) await onContinue();");
     expect(tsSrc).toMatch(/onClick=\{\(\) => setPrereqStep\(true\)\}/);
   });
 });

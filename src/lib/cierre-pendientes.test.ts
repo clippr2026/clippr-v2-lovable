@@ -33,16 +33,19 @@ describe("Cerrar un día desde Historial: paso previo de salidas y puntualidad",
   const ui = readSrc("src/routes/cash-register.tsx");
   const step = readSrc("src/components/cash-register/cierre-prerequisitos-step.tsx");
 
-  it("'Confirmar cierre' abre primero el paso previo y recién después la confirmación final", () => {
+  it("después de revisar, «Confirmar cierre» cierra la caja directo (sin otra pantalla de confirmación)", () => {
     expect(ui).toContain("onClick={() => setPrereqStep(true)}");
     expect(ui).toContain("<CierrePrerequisitosStep");
-    expect(ui).toMatch(/onContinue=\{\(\) => \{\s*setPrereqStep\(false\);\s*setConfirmStep\(true\);/);
+    expect(ui).toContain("onContinue={confirmar}");
+    expect(ui).toContain("onContinue={confirmarCierre}");
+    expect(ui).toContain('toast.success("Caja cerrada correctamente");');
   });
 
   it("la puntualidad se confirma siempre al cerrar (solo se saltea antes del corte) y 'Continuar' exige resolver todo", () => {
-    expect(step).toContain("const skip = !applies && salidasOtros.length === 0;");
-    expect(step).toContain('setDecided(skip ? "saltar" : "mostrar")');
-    expect(step).toContain("if (await continuarPanel.current()) onContinue();");
+    // nunca se cierra solo: el paso se muestra siempre y el cierre lo confirma el botón
+    expect(step).toContain('setDecided("mostrar");');
+    expect(step).toContain("Confirmar cierre");
+    expect(step).toContain("if (await continuarPanel.current()) await onContinue();");
     expect(step).toContain("<SalidasPendientesPanel");
     expect(step).toContain("<PresentismoRevisionPanel");
     // entrada y salida en el mismo módulo: la salida de cada profesional va en su fila

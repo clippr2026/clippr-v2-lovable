@@ -9088,7 +9088,7 @@ function CierreCajaBtn({
         toast.error("No se pudo guardar el cierre.");
         return;
       }
-      toast.success("Cierre registrado correctamente");
+      toast.success("Caja cerrada correctamente");
       cerrarModal();
       setObs("");
       setEfectivoContado("");
@@ -9151,10 +9151,7 @@ function CierreCajaBtn({
                   date={fechaCierre}
                   userName={chargedByUsername(userEmail)}
                   onVolver={() => setPrereqStep(false)}
-                  onContinue={() => {
-                    setPrereqStep(false);
-                    setConfirmStep(true);
-                  }}
+                  onContinue={confirmar}
                 />
               ) : (
                 <>
@@ -9378,7 +9375,7 @@ function CerrarDiaAnteriorCard({
       if (result.alreadyClosed) {
         toast.error("Ese día ya tiene un cierre guardado.");
       } else if (result.closed) {
-        toast.success(`Caja del ${fechaDDMMYYYY(selectedDate)} cerrada correctamente.`);
+        toast.success("Caja cerrada correctamente");
         const closedDate = selectedDate;
         resetReview();
         setSelectedDate("");
@@ -9462,10 +9459,7 @@ function CerrarDiaAnteriorCard({
                 date={selectedDate}
                 userName={chargedByUsername(userEmail)}
                 onVolver={() => setPrereqStep(false)}
-                onContinue={() => {
-                  setPrereqStep(false);
-                  setConfirmStep(true);
-                }}
+                onContinue={confirmarCierre}
               />
             ) : (
               <>

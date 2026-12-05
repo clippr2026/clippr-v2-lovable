@@ -28,7 +28,8 @@ export function CierrePrerequisitosStep({
   date: string; // YYYY-MM-DD
   userName: string;
   onVolver: () => void;
-  onContinue: () => void;
+  // Cierra la caja (sin otra pantalla de confirmación).
+  onContinue: () => void | Promise<void>;
 }) {
   const applies = date >= PRESENTISMO_START_DATE;
   const [profileId, setProfileId] = React.useState<string | null>(null);
@@ -50,9 +51,8 @@ export function CierrePrerequisitosStep({
 
   React.useEffect(() => {
     if (decided || salidasProg === null || salidasOtros === null || presentismoPending === null) return;
-    const skip = !applies && salidasOtros.length === 0;
-    setDecided(skip ? "saltar" : "mostrar");
-    if (skip) onContinue();
+    // Ya no se saltea: el cierre siempre lo confirma el botón «Confirmar cierre».
+    setDecided("mostrar");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salidasProg, salidasOtros, presentismoPending, decided]);
 
@@ -68,10 +68,18 @@ export function CierrePrerequisitosStep({
   }, []);
   const [continuando, setContinuando] = React.useState(false);
   const continuar = async () => {
-    if (!continuarPanel.current) return onContinue();
+    if (!continuarPanel.current) {
+      setContinuando(true);
+      try {
+        await onContinue();
+      } finally {
+        setContinuando(false);
+      }
+      return;
+    }
     setContinuando(true);
     try {
-      if (await continuarPanel.current()) onContinue();
+      if (await continuarPanel.current()) await onContinue();
     } finally {
       setContinuando(false);
     }
@@ -131,7 +139,7 @@ export function CierrePrerequisitosStep({
             className="asis-lote inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-all disabled:opacity-50"
           >
             {continuando ? <Loader2 className="size-4 animate-spin" /> : null}
-            Continuar
+            Confirmar cierre
           </button>
         </div>
       </div>
