@@ -68,8 +68,8 @@ export function CierrePrerequisitosStep({
       <div className={decided === "mostrar" ? "space-y-4 pb-2" : "hidden"}>
         {/* Validar personal: título corto y el número de pendientes, sin más texto. */}
         <div className="flex items-baseline justify-between gap-2">
-          <p className="text-lg font-semibold text-white">Validar asistencia</p>
-          <span className={pendientes > 0 ? "shrink-0 text-sm text-white/55" : "shrink-0 text-sm font-semibold text-emerald-300"}>
+          <p className="cj-texto text-lg font-semibold">Validar asistencia</p>
+          <span className={pendientes > 0 ? "cj-suave shrink-0 text-sm" : "cj-verde shrink-0 text-sm font-semibold"}>
             {cargando ? "" : pendientes > 0 ? `${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Todo confirmado"}
           </span>
         </div>
@@ -99,11 +99,11 @@ export function CierrePrerequisitosStep({
             />
           )}
         </div>
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex gap-2 border-t border-white/10 bg-[#08070f]/95 px-5 py-2.5 backdrop-blur">
+        <div className="asis-pie sticky bottom-0 -mx-5 -mb-5 flex gap-2 px-5 py-2.5 backdrop-blur">
           <button
             type="button"
             onClick={onVolver}
-            className="h-11 flex-1 rounded-full border border-white/[0.12] bg-white/[0.04] px-4 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08]"
+            className="asis-sec h-11 flex-1 rounded-full px-4 text-sm font-semibold transition"
           >
             Volver a revisar
           </button>
@@ -112,7 +112,7 @@ export function CierrePrerequisitosStep({
             onClick={onContinue}
             disabled={cargando || pendientes > 0}
             title={pendientes > 0 ? "Resolvé lo pendiente para continuar" : undefined}
-            className="h-11 flex-1 rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition-all hover:brightness-105 disabled:opacity-50"
+            className="asis-lote h-11 flex-1 rounded-full px-4 text-sm font-bold transition-all disabled:opacity-50"
           >
             {pendientes > 0 && !cargando ? `Continuar · ${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Continuar"}
           </button>

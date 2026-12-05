@@ -78,9 +78,7 @@ function PenaltyChoice({
           disabled={choice === "aplicar" && disableAplicar}
           onClick={() => onSelect(choice)}
           className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${
-            selected === choice
-              ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white"
-              : "text-muted-foreground ring-1 ring-white/10 hover:bg-white/5"
+            selected === choice ? "asis-lote" : "asis-sec"
           }`}
         >
           {choice === "aplicar" ? "Sí, aplicar" : "No, anular"}
@@ -696,7 +694,7 @@ export function PresentismoRevisionPanel({
         const f = fichajes.get(row.employeeId);
         const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
 
-        const iconBtn = "inline-flex size-9 items-center justify-center rounded-full text-white/60 hover:bg-white/5";
+        const iconBtn = "asis-icono inline-flex size-8 items-center justify-center rounded-full";
         const estadoTxt = shownStatus
           ? shownStatus === "tarde"
             ? `Tarde · ${shownLate} min`
@@ -704,18 +702,18 @@ export function PresentismoRevisionPanel({
               ? bloqueado ? "Ausente · día bloqueado en la agenda" : "Ausente"
               : "A tiempo"
           : trabajo ? "Trabajó sin fichar" : "Sin fichar";
-        const estadoCls = shownStatus === "tarde" ? "text-rose-300" : shownStatus === "a_tiempo" ? "text-emerald-300" : trabajo ? "text-amber-300" : "text-white/50";
+        const estadoCls = shownStatus === "tarde" ? "cj-rojo" : shownStatus === "a_tiempo" ? "cj-verde" : trabajo ? "cj-amarillo" : "cj-suave";
         const regla = shownRuleId ? rules.find((x) => x.id === shownRuleId) : null;
         const puedeTilde = Boolean(status) && !listo;
 
         // Ya validado: una línea.
         if (listo && !editingThis) {
           return (
-            <div key={row.employeeId} className="flex items-center gap-3 py-2.5">
-              <Check className="size-5 shrink-0 text-emerald-300" />
+            <div key={row.employeeId} className="asis-fila flex items-center gap-3 px-4 py-2.5">
+              <Check className="cj-verde size-4 shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-base font-semibold text-white">{row.name}</div>
-                <div className="text-sm tabular-nums text-white/55">
+                <div className="cj-texto truncate text-[15px] font-semibold">{row.name}</div>
+                <div className="cj-suave text-[13px] tabular-nums">
                   {status === "ausente"
                     ? "Ausente"
                     : `${shownStatus === "tarde" ? `Tarde · ${shownLate} min · ` : ""}${horaCorta(shownClockIn)} a ${horaCorta(ses?.clock_out_at ?? null)}${ses?.salidaManual ? " (salida manual)" : ""}${shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}`}
@@ -729,50 +727,14 @@ export function PresentismoRevisionPanel({
         }
 
         return (
-          <div key={row.employeeId} className="py-3">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="truncate text-base font-semibold text-white">{row.name}</div>
-                <div className={cn("text-sm font-medium", estadoCls)}>{estadoTxt}</div>
-                {shownClockIn && (
-                  <div className="text-sm tabular-nums text-white/65">
-                    Entrada: {horaCorta(shownClockIn)}
-                    {isConfirmed && <span className="text-emerald-300"> ✓</span>}
-                  </div>
-                )}
-                {status !== "ausente" && ses?.clock_out_at && (
-                  <div className="text-sm tabular-nums text-white/65">
-                    Salida: {horaCorta(ses.clock_out_at)}
-                    {ses.salidaManual ? " · manual" : ""}
-                    <span className="text-emerald-300"> ✓</span>
-                  </div>
-                )}
-                {faltaSalida && (
-                  <label className="flex items-center gap-1 text-sm text-amber-200">
-                    Salida sugerida:
-                    <input
-                      type="time"
-                      aria-label={`Hora de salida de ${row.name}`}
-                      value={salidaDe[row.employeeId] || defaultOut}
-                      onChange={(e) => setSalidaDe((cur) => ({ ...cur, [row.employeeId]: e.target.value }))}
-                      className="w-[4.6rem] rounded-md bg-amber-400/10 px-1 text-sm font-semibold tabular-nums text-amber-100 outline-none ring-1 ring-amber-300/25"
-                    />
-                  </label>
-                )}
-                {shownDiscount > 0 && (
-                  <div className="text-sm text-rose-300/90">
-                    Penalización: −{money(shownDiscount)}
-                    {regla ? ` (desde ${regla.min_minutes} min tarde)` : ""}
-                  </div>
-                )}
-                {trabajo && !shownClockIn && <div className="text-sm text-amber-200/80">Tuvo ventas: cargá su entrada con el lápiz.</div>}
-                {bloqueado && (
-                  <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className="text-sm text-sky-300 underline-offset-2 hover:underline">
-                    Vino igual
-                  </button>
-                )}
+          <div key={row.employeeId} className="asis-fila px-4 py-3">
+            {/* Nombre y estado a la izquierda; fotos, corregir y el tilde a la derecha. */}
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="cj-texto truncate text-[15px] font-semibold">{row.name}</div>
+                <div className={cn("text-[13px] font-medium", estadoCls)}>{estadoTxt}</div>
               </div>
-              <div className="flex shrink-0 items-center">
+              <div className="flex shrink-0 items-center gap-0.5">
                 {tieneFotos && (
                   <button type="button" aria-label={`Fotos de ${row.name}`} onClick={() => setFotosDe(f!)} className={iconBtn}>
                     <Camera className="size-4" />
@@ -794,24 +756,71 @@ export function PresentismoRevisionPanel({
                     disabled={saving}
                     aria-label={`Confirmar ${row.name}`}
                     onClick={() => void confirmarUna(row, { motivo: bloqueado ? "Día completo bloqueado en la agenda" : undefined, accion: bloqueado ? "mark_absent" : undefined })}
-                    className="ml-0.5 inline-flex size-10 items-center justify-center rounded-full text-violet-300 ring-2 ring-violet-400/70 hover:bg-violet-500/15 disabled:opacity-40"
+                    className="asis-tilde ml-1 inline-flex size-8 items-center justify-center rounded-full disabled:opacity-40"
                   >
-                    <Check className="size-5" />
+                    <Check className="size-4" />
                   </button>
                 )}
               </div>
             </div>
 
+            {/* Entrada y salida en una misma línea, separadas por una línea vertical. */}
+            {status !== "ausente" && (shownClockIn || faltaSalida || ses?.clock_out_at) && (
+              <div className="asis-horas mt-2 grid grid-cols-2">
+                <div className="px-3 py-1.5">
+                  <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Entrada</div>
+                  <div className="cj-texto text-[15px] font-semibold tabular-nums">
+                    {shownClockIn ? horaCorta(shownClockIn) : "—"}
+                    {isConfirmed && <span className="cj-verde"> ✓</span>}
+                  </div>
+                </div>
+                <div className="asis-sep px-3 py-1.5">
+                  {faltaSalida ? (
+                    <label className="block">
+                      <span className="cj-amarillo text-[11px] font-medium uppercase tracking-wide">Salida sugerida</span>
+                      <input
+                        type="time"
+                        aria-label={`Hora de salida de ${row.name}`}
+                        value={salidaDe[row.employeeId] || defaultOut}
+                        onChange={(e) => setSalidaDe((cur) => ({ ...cur, [row.employeeId]: e.target.value }))}
+                        className="asis-sugerida mt-0.5 block w-[5.2rem] rounded-md px-1.5 text-[15px] font-semibold tabular-nums outline-none"
+                      />
+                    </label>
+                  ) : (
+                    <>
+                      <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Salida{ses?.salidaManual ? " · manual" : ""}</div>
+                      <div className="cj-texto text-[15px] font-semibold tabular-nums">
+                        {ses?.clock_out_at ? horaCorta(ses.clock_out_at) : "—"}
+                        {ses?.clock_out_at && <span className="cj-verde"> ✓</span>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {shownDiscount > 0 && (
+              <div className="cj-rojo mt-1.5 text-[13px]">
+                Penalización: −{money(shownDiscount)}
+                {regla ? ` (desde ${regla.min_minutes} min tarde)` : ""}
+              </div>
+            )}
+            {trabajo && !shownClockIn && <div className="cj-amarillo mt-1.5 text-[13px]">Tuvo ventas: cargá su entrada con el lápiz.</div>}
+            {bloqueado && (
+              <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className="cj-violeta mt-1.5 text-[13px] font-medium underline-offset-2 hover:underline">
+                Vino igual
+              </button>
+            )}
+
             {editingThis && (
-              <div className="mt-2.5 space-y-2.5 rounded-xl bg-black/25 p-3 ring-1 ring-white/10">
+              <div className="asis-editor mt-2.5 space-y-2.5 rounded-xl p-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-sm font-semibold text-white">
+                  <div className="cj-texto text-sm font-semibold">
                     {actionFor!.action === "mark_absent" && "Marcar ausente"}
                     {actionFor!.action === "correct_time" && "Hora de entrada"}
                     {actionFor!.action === "override_penalty" && "Penalización"}
                     {(actionFor!.action === "confirm_late" || actionFor!.action === "confirm_on_time") && "Confirmar entrada"}
                   </div>
-                  <button type="button" aria-label="Cerrar" onClick={() => setActionFor(null)} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/5">
+                  <button type="button" aria-label="Cerrar" onClick={() => setActionFor(null)} className="asis-icono inline-flex size-8 items-center justify-center rounded-full">
                     <X className="size-4" />
                   </button>
                 </div>
@@ -820,18 +829,18 @@ export function PresentismoRevisionPanel({
                     type="time"
                     value={correctedTime}
                     onChange={(e) => setCorrectedTime(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-300/40"
+                    className="asis-campo h-11 w-full rounded-xl px-3 text-base outline-none"
                   />
                 )}
                 {live && (
                   <div className="space-y-1.5">
                     {live.lateMinutes === 0 ? (
-                      <div className="text-sm text-emerald-300/90">Con esa hora llega a tiempo.</div>
+                      <div className="cj-verde text-sm">Con esa hora llega a tiempo.</div>
                     ) : !live.ruleId ? (
-                      <div className="text-sm text-white/65">Llega {live.lateMinutes} min tarde, sin penalización.</div>
+                      <div className="cj-suave text-sm">Llega {live.lateMinutes} min tarde, sin penalización.</div>
                     ) : (
                       <>
-                        <div className="text-sm text-white/65">
+                        <div className="cj-suave text-sm">
                           Llega {live.lateMinutes} min tarde. ¿Aplicar penalización{live.discount !== null ? ` de ${money(live.discount)}` : ""}?
                         </div>
                         <PenaltyChoice selected={liveDecision} onSelect={setPenaltyChoice} />
@@ -841,7 +850,7 @@ export function PresentismoRevisionPanel({
                 )}
                 {actionFor!.action === "override_penalty" && (
                   <div className="space-y-1.5">
-                    <div className="text-sm text-white/65">
+                    <div className="cj-suave text-sm">
                       {requestedPenalty > 0 ? `Penalización calculada: ${money(requestedPenalty)}. ¿Se aplica?` : "No hay penalización calculada."}
                     </div>
                     <PenaltyChoice selected={penaltyChoice} onSelect={setPenaltyChoice} disableAplicar={requestedPenalty <= 0} />
@@ -851,14 +860,14 @@ export function PresentismoRevisionPanel({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Motivo (obligatorio)"
-                  className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-300/40"
+                  className="asis-campo h-11 w-full rounded-xl px-3 text-base outline-none"
                 />
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={submitAction}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                    className="asis-lote inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50"
                   >
                     {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar
                   </button>
@@ -866,7 +875,7 @@ export function PresentismoRevisionPanel({
                     <button
                       type="button"
                       onClick={() => startAction(row.employeeId, "override_penalty")}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-white/75 ring-1 ring-white/10 hover:bg-white/5"
+                      className="asis-sec inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
                     >
                       <Clock3 className="size-4" /> Penalización
                     </button>
@@ -888,10 +897,10 @@ export function PresentismoRevisionPanel({
                   type="button"
                   disabled={saving || entradasLote.length === 0}
                   onClick={() => void confirmarEntradas()}
-                  className="flex min-h-12 flex-col items-center justify-center rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-3 py-2 text-sm font-semibold leading-tight text-white disabled:opacity-40"
+                  className="asis-lote flex min-h-11 flex-col items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold leading-tight disabled:opacity-40"
                 >
                   <span>Confirmar todas las entradas</span>
-                  <span className="text-xs font-medium text-white/85">
+                  <span className="text-xs font-medium opacity-85">
                     {entradasLote.length === 1 ? "1 registro" : `${entradasLote.length} registros`}
                     {tardesLote.length > 0 ? ` · ${tardesLote.length} tarde` : ""}
                   </span>
@@ -904,31 +913,31 @@ export function PresentismoRevisionPanel({
                     setRevisarSalidas((v) => !v);
                   }}
                   className={cn(
-                    "flex min-h-12 flex-col items-center justify-center rounded-2xl px-3 py-2 text-sm font-semibold leading-tight disabled:opacity-40",
-                    revisarSalidas ? "bg-white/10 text-white ring-1 ring-violet-400/60" : "bg-gradient-to-r from-sky-400 to-violet-500 text-white",
+                    "flex min-h-11 flex-col items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold leading-tight disabled:opacity-40",
+                    revisarSalidas ? "asis-lote-activo" : "asis-lote",
                   )}
                 >
                   <span>Confirmar todas las salidas</span>
-                  <span className="text-xs font-medium text-white/85">{salidasLote.length === 1 ? "1 registro" : `${salidasLote.length} registros`}</span>
+                  <span className="text-xs font-medium opacity-85">{salidasLote.length === 1 ? "1 registro" : `${salidasLote.length} registros`}</span>
                 </button>
               </div>
             )}
             {tardesLote.length > 0 && entradasLote.length > 0 && (
-              <p className="-mt-1 px-1 text-xs text-white/50">
+              <p className="cj-suave -mt-1 px-1 text-xs">
                 Incluye llegadas tarde con su penalización: {tardesLote.map((r) => `${r.name} ${r.preview?.lateMinutes ?? 0} min${(r.preview?.discountAmountRequested ?? 0) > 0 ? ` (−${money(r.preview?.discountAmountRequested ?? 0)})` : ""}`).join(", ")}.
               </p>
             )}
 
             {/* Antes de guardar: qué salidas sugeridas se confirman. Se puede corregir la hora o dejar alguna afuera. */}
             {revisarSalidas && salidasLote.length > 0 && (
-              <div className="space-y-2 rounded-2xl border border-amber-300/25 bg-amber-400/[0.05] p-3">
-                <div className="text-sm font-semibold text-white">Salidas sugeridas a confirmar</div>
-                <p className="text-xs text-white/55">Se guardan como manuales (no fichadas). Corregí la hora o destildá la que no corresponda.</p>
-                <div className="divide-y divide-white/[0.08]">
+              <div className="asis-revision space-y-2 rounded-2xl p-3">
+                <div className="cj-texto text-sm font-semibold">Salidas sugeridas a confirmar</div>
+                <p className="cj-suave text-xs">Se guardan como manuales (no fichadas). Corregí la hora o destildá la que no corresponda.</p>
+                <div>
                   {salidasLote.map((r) => {
                     const incl = !salidasExcluidas.has(r.employeeId);
                     return (
-                      <div key={r.employeeId} className="flex items-center gap-3 py-2">
+                      <div key={r.employeeId} className="asis-fila flex items-center gap-3 py-2">
                         <input
                           type="checkbox"
                           checked={incl}
@@ -943,14 +952,14 @@ export function PresentismoRevisionPanel({
                           }
                           className="size-5 shrink-0 accent-violet-500"
                         />
-                        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", incl ? "text-white" : "text-white/40 line-through")}>{r.name}</span>
+                        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", incl ? "cj-texto" : "cj-gris line-through")}>{r.name}</span>
                         <input
                           type="time"
                           aria-label={`Hora de salida de ${r.name}`}
                           disabled={!incl}
                           value={salidaDe[r.employeeId] || defaultOut}
                           onChange={(e) => setSalidaDe((cur) => ({ ...cur, [r.employeeId]: e.target.value }))}
-                          className="h-9 w-[5.5rem] shrink-0 rounded-lg bg-white/[0.06] px-2 text-sm font-semibold tabular-nums text-white outline-none ring-1 ring-white/10 disabled:opacity-40"
+                          className="asis-campo h-9 w-[5.5rem] shrink-0 rounded-lg px-2 text-sm font-semibold tabular-nums outline-none disabled:opacity-40"
                         />
                       </div>
                     );
@@ -960,7 +969,7 @@ export function PresentismoRevisionPanel({
                   <button
                     type="button"
                     onClick={() => setRevisarSalidas(false)}
-                    className="h-10 rounded-full px-4 text-sm font-medium text-white/75 ring-1 ring-white/10 hover:bg-white/5"
+                    className="asis-sec h-10 rounded-full px-4 text-sm font-medium"
                   >
                     Cancelar
                   </button>
@@ -968,7 +977,7 @@ export function PresentismoRevisionPanel({
                     type="button"
                     disabled={saving || salidasIncluidas.length === 0}
                     onClick={() => void confirmarSalidas()}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-40"
+                    className="asis-lote inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-40"
                   >
                     {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
                     Guardar {salidasIncluidas.length === 1 ? "1 salida" : `${salidasIncluidas.length} salidas`}
@@ -978,12 +987,12 @@ export function PresentismoRevisionPanel({
             )}
 
             {pendientes.length > 0 && (
-              <div className="divide-y divide-white/[0.08] rounded-2xl border border-white/10 bg-[#0b0a14] px-4">{pendientes.map(renderRow)}</div>
+              <div className="asis-lista overflow-hidden">{pendientes.map(renderRow)}</div>
             )}
             {confirmados.length > 0 && (
               <div>
-                <div className="px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-white/40">Confirmados</div>
-                <div className="divide-y divide-white/[0.08] px-1">{confirmados.map(renderRow)}</div>
+                <div className="cj-suave px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide">Confirmados</div>
+                <div className="asis-lista overflow-hidden">{confirmados.map(renderRow)}</div>
               </div>
             )}
             {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
