@@ -403,22 +403,22 @@ export function MisEstadisticas({
               conceptos: [
                 [
                   "Turnos atendidos",
-                  "Servicios cobrados. Cada turno cuenta una sola vez, aunque tenga seña o varios pagos, y cuenta el día del turno.",
+                  "Cantidad de turnos que atendiste durante el período. Cada turno cuenta una sola vez.",
                 ],
                 [
-                  "Clientes únicos",
-                  "Cantidad de personas distintas que atendiste durante el período.",
+                  "Clientes atendidos",
+                  "Todas las personas que atendiste, tanto nuevas como habituales. Si una persona viene varias veces, se cuenta una sola vez.",
                 ],
                 [
                   "Clientes nuevos",
-                  "Clientes cuya primera visita al negocio fue con vos en el período.",
+                  "Personas que visitaron el negocio por primera vez y se atendieron con vos.",
                 ],
                 [
-                  "Recurrentes",
-                  "Clientes atendidos durante el período que ya se atendieron con vos dos veces o más.",
+                  "Clientes recurrentes",
+                  "Personas que atendiste durante el período y que ya se atendieron con vos dos veces o más, incluyendo la visita actual.",
                 ],
-                ["Cancelados", "Turnos cancelados de tu agenda."],
-                ["No asistieron", "Clientes que tenían turno y no se presentaron."],
+                ["Turnos cancelados", "Cantidad de turnos que fueron cancelados."],
+                ["No asistieron", "Turnos en los que el cliente no se presentó."],
               ],
               nota: "Un cliente nuevo también puede convertirse en recurrente dentro del mismo período.",
             }}
@@ -426,10 +426,14 @@ export function MisEstadisticas({
             <Mosaicos
               items={[
                 { valor: p.turnos, texto: "Turnos atendidos", tono: "cj-verde" },
-                { valor: p.clientes, texto: "Clientes únicos", tono: "cj-violeta" },
+                { valor: p.clientes, texto: "Clientes atendidos", tono: "cj-violeta" },
                 { valor: p.nuevos, texto: "Clientes nuevos", tono: "cj-azul" },
-                { valor: ind.recurrentesCantidad, texto: "Recurrentes", tono: "cj-violeta" },
-                { valor: p.cancelados, texto: "Cancelados", tono: "cj-amarillo" },
+                {
+                  valor: ind.recurrentesCantidad,
+                  texto: "Clientes recurrentes",
+                  tono: "cj-violeta",
+                },
+                { valor: p.cancelados, texto: "Turnos cancelados", tono: "cj-amarillo" },
                 { valor: p.no_asistieron, texto: "No asistieron", tono: "cj-rojo" },
               ]}
             />
