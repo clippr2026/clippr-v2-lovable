@@ -56,9 +56,10 @@ export function CierrePrerequisitosStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salidasProg, salidasOtros, presentismoPending, decided]);
 
-  const pendientes = (salidasProg?.length ?? 0) + (salidasOtros?.length ?? 0) + (presentismoPending?.length ?? 0);
-  // Una misma persona puede tener pendiente la puntualidad y la salida: se cuenta una sola vez.
-  const sinResolver = Array.from(new Set([...(presentismoPending ?? []), ...(salidasProg ?? []), ...(salidasOtros ?? [])]));
+  // Solo bloquean las entradas y ausencias sin confirmar. Las salidas son opcionales: se pueden cargar o
+  // confirmar, pero nunca impiden cerrar la caja.
+  const pendientes = presentismoPending?.length ?? 0;
+  const sinResolver = presentismoPending ?? [];
   const cargando = salidasProg === null || salidasOtros === null || presentismoPending === null;
 
   return (

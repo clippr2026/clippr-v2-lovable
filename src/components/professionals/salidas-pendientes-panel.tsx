@@ -97,9 +97,13 @@ export function SalidasPendientesPanel({
     <div className={embedded ? "mt-3" : "rounded-xl bg-white/[0.02] p-3.5 ring-1 ring-white/10"}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">{embedded ? "Otras personas sin salida" : "Salidas sin fichar"}</p>
-        <span className="rounded-full bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300 ring-1 ring-rose-400/25">
-          {rows.length} pendiente{rows.length === 1 ? "" : "s"}
-        </span>
+        {embedded ? (
+          <span className="cj-suave text-xs">Opcional</span>
+        ) : (
+          <span className="rounded-full bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300 ring-1 ring-rose-400/25">
+            {rows.length} pendiente{rows.length === 1 ? "" : "s"}
+          </span>
+        )}
       </div>
       {!embedded && (
         <p className="mb-3 text-xs text-rose-200/80">

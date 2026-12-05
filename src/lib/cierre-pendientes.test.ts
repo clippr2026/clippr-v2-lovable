@@ -48,5 +48,10 @@ describe("Cerrar un día desde Historial: paso previo de salidas y puntualidad",
     // entrada y salida en el mismo módulo: la salida de cada profesional va en su fila
     expect(step).toContain("showSalida");
     expect(step).toContain("Validar asistencia");
+    // las salidas son opcionales: solo bloquean las entradas y ausencias sin confirmar
+    expect(step).toContain("const pendientes = presentismoPending?.length ?? 0;");
+    const panel = readSrc("src/components/professionals/presentismo-revision-panel.tsx");
+    expect(panel).toContain("onSalidasPendingChange?.([]);");
+    expect(panel).toContain("const listo = Boolean(row.confirmation);");
   });
 });
