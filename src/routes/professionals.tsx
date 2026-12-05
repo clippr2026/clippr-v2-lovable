@@ -590,14 +590,15 @@ function ProfessionalsPage() {
           "colapsar" ni perderse, así que asegura el aire pedido sin
           depender de cómo el navegador resuelva márgenes adyacentes. */}
       {/* Pestañas en grilla, sin desplazamiento: 4 → 2 y 2; 5 → 3 y 2; 6 → 3 y 3 (en pantallas anchas, todas en una fila). */}
-      <div className="grid grid-cols-3 gap-1.5 pb-1 sm:grid-cols-5 sm:gap-3">
+      {/* En el celular: 3 arriba y las 2 de abajo centradas (grilla de 6 columnas, cada pestaña ocupa 2). */}
+      <div className="grid grid-cols-6 gap-1.5 pb-1 sm:grid-cols-5 sm:gap-3">
         {([
           { key: "turnos",             label: "Mi Agenda",             Icon: ClipboardList, tint: "text-cyan-300" },
           { key: "historial",         label: "Historial",             Icon: History,       tint: "text-sky-300"   },
           { key: "historial-pagos",    label: "Movimientos",           Icon: HandCoins,     tint: "text-amber-300" },
           { key: "resenas",            label: "Mis reseñas",           Icon: Star,          tint: "text-violet-300" },
           { key: "estadisticas",       label: "Estadísticas",          Icon: ChartColumnIncreasing, tint: "text-emerald-300" },
-        ] as const).map(({ key, label, Icon, tint }) => {
+        ] as const).map(({ key, label, Icon, tint }, i) => {
           const isActive = tab === key;
           return (
             <button
@@ -605,7 +606,8 @@ function ProfessionalsPage() {
               onClick={() => setTab(key)}
               data-activo={isActive || undefined}
               className={cn(
-                "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all",
+                "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all col-span-2 sm:col-span-1",
+                i === 3 && "col-start-2 sm:col-start-auto",
                 isActive
                   ? "ring-1 ring-primary/40 shadow-[0_0_30px_-10px_var(--neon-blue)] bg-white/[0.04]"
                   : "hover:bg-white/[0.04]"
