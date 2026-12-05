@@ -1,7 +1,8 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Camera, Check, Clock3, Loader2, Pencil, UserX, X } from "lucide-react";
+import { Camera, Check, Loader2, Pencil, StickyNote, UserX, X } from "lucide-react";
 import { getFichasDeAdministradores, getFichajesDeFecha, type FichajeHoyPersona } from "@/lib/fichaje";
 import { FichajeEvidenciaModal } from "@/components/dashboard/fichaje-evidencia-modal";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +13,8 @@ import {
   confirmAttendance,
   getAttendanceConfirmationsForDate,
   getScheduledProfessionalsForDate,
+  guardarNotaAsistencia,
+  notasDeAsistenciaDisponibles,
   previewAttendance,
   previewAttendanceAt,
   type AttendanceAction,
@@ -171,6 +174,7 @@ export function PresentismoRevisionPanel({
   showSalida = false,
   onSalidasPendingChange,
   onScheduledIdsChange,
+  registrarContinuar,
 }: {
   businessId: string;
   branchId: string;
@@ -188,6 +192,9 @@ export function PresentismoRevisionPanel({
   // los nombres de quienes TODAVÍA no tienen presentismo confirmado —
   // array vacío = todos confirmados, cierre de caja habilitado.
   onPendingChange?: (pendingNames: string[]) => void;
+  // «Continuar» del cierre: el panel registra acá la función que confirma lo que falta (y pregunta por las
+  // penalizaciones). Devuelve true cuando ya se puede seguir.
+  registrarContinuar?: (fn: (() => Promise<boolean>) | null) => void;
 }) {
   const [rows, setRows] = React.useState<Row[] | null>(null);
   // Profesionales con TODA su jornada bloqueada en la agenda (sin fichaje ni confirmación):
@@ -218,6 +225,20 @@ export function PresentismoRevisionPanel({
   const [editSalida, setEditSalida] = React.useState<string | null>(null);
   const [salidasExcluidas, setSalidasExcluidas] = React.useState<Set<string>>(new Set());
   const [rules, setRules] = React.useState<LatenessRule[]>([]);
+  // Notas por persona (se guardan en su confirmación; las de quien todavía no está confirmado, al continuar).
+  const [notas, setNotas] = React.useState<Record<string, string>>({});
+  const [notaAbierta, setNotaAbierta] = React.useState<string | null>(null);
+  const [notaTexto, setNotaTexto] = React.useState("");
+  const [notasOk, setNotasOk] = React.useState(false);
+  React.useEffect(() => {
+    void notasDeAsistenciaDisponibles().then(setNotasOk);
+  }, []);
+  // Ausencias marcadas en esta pantalla (se confirman al continuar).
+  const [ausentesLocal, setAusentesLocal] = React.useState<Set<string>>(new Set());
+  // Paso final: penalizaciones por tardanza y ausencias, antes de seguir con el cierre.
+  const [finalAbierto, setFinalAbierto] = React.useState(false);
+  const [decision, setDecision] = React.useState<Record<string, { aplicar: boolean; monto: string }>>({});
+  const finalResolver = React.useRef<((ok: boolean) => void) | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [actionFor, setActionFor] = React.useState<{ employeeId: string; action: AttendanceAction } | null>(null);
   const [reason, setReason] = React.useState("");
@@ -346,6 +367,11 @@ export function PresentismoRevisionPanel({
         setBloqueadoIds(new Set());
       }
       setRows(built);
+      setNotas((cur) => {
+        const next = { ...cur };
+        for (const r of built) if (r.confirmation?.nota && next[r.employeeId] === undefined) next[r.employeeId] = r.confirmation.nota;
+        return next;
+      });
       setRules((rulesRes.data ?? []) as unknown as LatenessRule[]);
       // Se reporta en CADA carga, no solo cuando queda todo confirmado —
       // así el aviso "X sin confirmar" de quien use este panel (ej. el
@@ -432,7 +458,7 @@ export function PresentismoRevisionPanel({
 
   async function submitAction() {
     if (!actionFor || !rows) return;
-    if (!reason.trim()) return toast.error("El motivo es obligatorio");
+    const motivo = reason.trim() || "Hora corregida al cerrar la caja";
     const row = rows.find((r) => r.employeeId === actionFor.employeeId);
     if (!row) return;
 
@@ -464,7 +490,7 @@ export function PresentismoRevisionPanel({
         correctedClockInAt: correctedIso ?? (actionFor.action === "override_penalty" ? currentClockIn : null),
         overrideDiscountAmount:
           actionFor.action === "override_penalty" ? (penaltyChoice === "aplicar" ? requestedPenalty : 0) : null,
-        reason: reason.trim(),
+        reason: motivo,
         confirmedBy,
         confirmedByName,
       });
@@ -479,7 +505,7 @@ export function PresentismoRevisionPanel({
           action: "override_penalty",
           correctedClockInAt: correctedIso,
           overrideDiscountAmount: 0,
-          reason: reason.trim(),
+          reason: motivo,
           confirmedBy,
           confirmedByName,
         });
@@ -522,6 +548,14 @@ export function PresentismoRevisionPanel({
     }
   }
 
+  // «Continuar» del cierre: el panel le pasa al paso de arriba una función que siempre llama a la versión vigente.
+  const continuarRef = React.useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+  React.useEffect(() => {
+    registrarContinuar?.(() => continuarRef.current());
+    return () => registrarContinuar?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (loading || !rows) {
     return (
       <div className="flex items-center gap-2 py-8 justify-center text-sm text-muted-foreground">
@@ -538,40 +572,7 @@ export function PresentismoRevisionPanel({
     );
   }
 
-  // El tilde de cada persona confirma su entrada (o su ausencia). La salida se carga aparte, si se quiere.
-  async function confirmarFila(r: Row, opts?: { motivo?: string; accion?: "confirm_on_time" | "confirm_late" | "mark_absent" }) {
-    const status = r.confirmation?.status ?? r.preview?.status ?? null;
-    if (!r.confirmation && (opts?.accion || status)) {
-      const accion = opts?.accion ?? (status === "tarde" ? "confirm_late" : status === "ausente" ? "mark_absent" : "confirm_on_time");
-      await confirmAttendance({
-        businessId,
-        employeeId: r.employeeId,
-        branchId,
-        date,
-        action: accion,
-        correctedClockInAt: null,
-        overrideDiscountAmount: null,
-        reason: opts?.motivo ?? "Confirmado sin cambios",
-        confirmedBy,
-        confirmedByName,
-      });
-    }
-    // La salida es opcional: nunca se registra sola al confirmar la entrada.
-  }
-  async function confirmarUna(r: Row, opts?: { motivo?: string; accion?: "confirm_on_time" | "confirm_late" | "mark_absent" }) {
-    setSaving(true);
-    try {
-      await confirmarFila(r, opts);
-      toast.success(`${r.name}: entrada confirmada`);
-      setActionFor(null);
-    } catch (e) {
-      toast.error(puntualidadMessage((e as Error).message));
-    } finally {
-      setSaving(false);
-      await load();
-    }
-  }
-  // Guarda la salida escrita (o la sugerida) como MANUAL: nunca figura como fichada.
+  // Guarda la salida escrita como MANUAL: nunca figura como fichada.
   async function guardarSalida(r: Row) {
     const clockIn = r.confirmation?.effectiveClockInAt ?? r.preview?.effectiveClockInAt ?? null;
     const ses = sessionByEmp.get(r.employeeId);
@@ -595,459 +596,421 @@ export function PresentismoRevisionPanel({
       await load();
     }
   }
-  // «Confirmar todas las entradas»: solo la entrada de quienes ficharon (a tiempo o tarde, con la penalización
-  // que marca la regla). No toca ninguna salida.
-  async function confirmarEntradas() {
-    setSaving(true);
-    let ok = 0;
+
+  // Nota de una persona: si ya está confirmada se guarda ahora; si no, al continuar (junto con su asistencia).
+  async function guardarNota(r: Row) {
+    const texto = notaTexto.trim();
+    setNotas((cur) => ({ ...cur, [r.employeeId]: texto }));
+    setNotaAbierta(null);
+    if (!r.confirmation) return;
     try {
-      for (const r of entradasLote) {
-        const st = r.preview?.status;
-        await confirmAttendance({
-          businessId,
-          employeeId: r.employeeId,
-          branchId,
-          date,
-          action: st === "tarde" ? "confirm_late" : "confirm_on_time",
-          correctedClockInAt: null,
-          overrideDiscountAmount: null,
-          reason: "Confirmado sin cambios",
-          confirmedBy,
-          confirmedByName,
-        });
-        ok += 1;
-      }
-      toast.success(ok === 1 ? "1 entrada confirmada" : `${ok} entradas confirmadas`);
-    } catch (e) {
-      toast.error(puntualidadMessage((e as Error).message));
-    } finally {
-      setSaving(false);
-      await load();
-    }
-  }
-  // «Confirmar todas las salidas»: las sugeridas que quedaron incluidas en la revisión. No toca ninguna entrada.
-  async function confirmarSalidas() {
-    const incluidas = salidasLote.filter((r) => !salidasExcluidas.has(r.employeeId));
-    setSaving(true);
-    let ok = 0;
-    try {
-      for (const r of incluidas) {
-        await guardarSalida(r);
-        ok += 1;
-      }
-      toast.success(ok === 1 ? "1 salida guardada como manual" : `${ok} salidas guardadas como manuales`);
-      setRevisarSalidas(false);
-      setSalidasExcluidas(new Set());
+      await guardarNotaAsistencia(businessId, r.employeeId, date, texto);
+      toast.success(texto ? "Nota guardada" : "Nota borrada");
     } catch (e) {
       toast.error((e as Error).message);
-    } finally {
-      setSaving(false);
-      await load();
     }
   }
 
-  // Estado de cada fila, calculado una vez (lo usan la lista y el agrupado).
+  // Estado de cada fila.
   const infoDe = (row: Row) => {
     const trabajo = trabajoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
     const bloqueado = !trabajo && bloqueadoIds.has(row.employeeId) && !desmarcadoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
-    const status = bloqueado ? "ausente" : (row.confirmation?.status ?? row.preview?.status ?? null);
+    const ausenteLocal = !row.confirmation && (ausentesLocal.has(row.employeeId) || bloqueado);
+    const status = ausenteLocal ? "ausente" : (row.confirmation?.status ?? row.preview?.status ?? null);
     const clockIn = row.confirmation?.effectiveClockInAt ?? row.preview?.effectiveClockInAt ?? null;
     const ses = sessionByEmp.get(row.employeeId);
-    const faltaSalida = showSalida && status !== "ausente" && Boolean(clockIn) && !ses?.clock_out_at;
-    // Pasa a Confirmados con la entrada (o la ausencia) confirmada. La salida es opcional y no bloquea.
-    const listo = Boolean(row.confirmation);
-    return { trabajo, bloqueado, status, clockIn, ses, faltaSalida, listo };
+    return { trabajo, bloqueado, ausenteLocal, status, clockIn, ses, listo: Boolean(row.confirmation) };
   };
-  // Lote de entradas: quienes ficharon y todavía no tienen la entrada confirmada. Quedan afuera las excepciones
-  // (sin fichar, día bloqueado, la que se está corrigiendo): esas se resuelven en su fila.
-  const entradasLote = rows.filter(
-    (r) => !r.confirmation && (r.preview?.status === "a_tiempo" || r.preview?.status === "tarde") && actionFor?.employeeId !== r.employeeId,
-  );
-  const tardesLote = entradasLote.filter((r) => r.preview?.status === "tarde");
-  // Lote de salidas: quienes no ficharon la salida y tienen una hora sugerida (con jornada fichada, o con la
-  // entrada ya confirmada si fue cargada a mano).
-  const salidasLote = rows.filter((r) => {
-    const i = infoDe(r);
-    return i.faltaSalida && (Boolean(i.ses) || Boolean(r.confirmation)) && actionFor?.employeeId !== r.employeeId;
-  });
-  const salidasIncluidas = salidasLote.filter((r) => !salidasExcluidas.has(r.employeeId));
 
-  return (
-    <div className="space-y-3 pb-4">
-      {(() => {
-        const renderRow = (row: Row) => {
-        const { trabajo, bloqueado, status, ses, faltaSalida, listo } = infoDe(row);
-        const lateMinutes = row.confirmation?.lateMinutes ?? row.preview?.lateMinutes ?? 0;
-        const discount = row.confirmation?.discountAmountApplied ?? row.preview?.discountAmountRequested ?? 0;
-        const ruleId = row.confirmation?.ruleId ?? row.preview?.ruleId ?? null;
-        const effectiveClockIn = row.confirmation?.effectiveClockInAt ?? row.preview?.effectiveClockInAt ?? null;
-        const requestedPenalty = row.confirmation?.discountAmountRequested ?? row.preview?.discountAmountRequested ?? 0;
-        const isConfirmed = Boolean(row.confirmation);
-        const esTarde = status === "tarde";
-        const editingThis = actionFor?.employeeId === row.employeeId;
+  // Penalización que todavía hay que decidir: tarde con descuento y sin decisión previa.
+  const penalizacionPendiente = (r: Row) => {
+    if (r.confirmation) {
+      return r.confirmation.status === "tarde" && r.confirmation.discountAmountApplied > 0 && !r.confirmation.penaltyOverridden
+        ? r.confirmation.discountAmountApplied
+        : 0;
+    }
+    if (ausentesLocal.has(r.employeeId)) return 0;
+    return r.preview?.status === "tarde" ? (r.preview?.discountAmountRequested ?? 0) : 0;
+  };
 
-        const live = editingThis && actionFor!.action === "correct_time" ? liveFor(row, correctedTime) : null;
-        const liveDecision = penaltyChoice ?? "aplicar";
-        const shownStatus = live?.status ?? status;
-        const shownLate = live ? live.lateMinutes : lateMinutes;
-        const shownRuleId = live ? live.ruleId : ruleId;
-        const shownDiscount = live ? (live.ruleId && liveDecision === "aplicar" ? (live.discount ?? 0) : 0) : discount;
-        const shownClockIn = live ? live.iso : effectiveClockIn;
-        const f = fichajes.get(row.employeeId);
-        const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
+  // Al tocar «Continuar»: si hay tardanzas con penalización, ausencias o entradas por cargar, se muestra el
+  // resumen final; si no, se confirma todo directo.
+  continuarRef.current = async () => {
+    const pendientesSinEntrada = rows.filter((r) => !r.confirmation && infoDe(r).trabajo && !infoDe(r).clockIn);
+    const tardes = rows.filter((r) => penalizacionPendiente(r) > 0);
+    const ausentes = rows.filter((r) => !r.confirmation && (infoDe(r).status === "ausente" || (!infoDe(r).status && !infoDe(r).trabajo)));
+    if (pendientesSinEntrada.length === 0 && tardes.length === 0 && ausentes.length === 0) {
+      return aplicarTodo();
+    }
+    setDecision((cur) => {
+      const next = { ...cur };
+      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = { aplicar: true, monto: String(Math.round(penalizacionPendiente(r))) };
+      return next;
+    });
+    setFinalAbierto(true);
+    return new Promise<boolean>((resolve) => {
+      finalResolver.current = resolve;
+    });
+  };
 
-        const iconBtn = "asis-icono inline-flex size-8 items-center justify-center rounded-full";
-        const estadoTxt = shownStatus
-          ? shownStatus === "tarde"
-            ? `Tarde · ${shownLate} min`
-            : shownStatus === "ausente"
-              ? bloqueado ? "Ausente · día bloqueado en la agenda" : "Ausente"
-              : "A tiempo"
-          : trabajo ? "Trabajó sin fichar" : "Sin fichar";
-        const estadoCls = shownStatus === "tarde" ? "cj-rojo" : shownStatus === "a_tiempo" ? "cj-verde" : trabajo ? "cj-amarillo" : "cj-suave";
-        const regla = shownRuleId ? rules.find((x) => x.id === shownRuleId) : null;
-        const puedeTilde = Boolean(status) && !isConfirmed;
+  // Confirma las entradas y ausencias que faltan, aplica lo decidido sobre las penalizaciones y guarda las notas.
+  async function aplicarTodo(): Promise<boolean> {
+    setSaving(true);
+    try {
+      for (const r of rows!) {
+        const i = infoDe(r);
+        const nota = (notas[r.employeeId] ?? "").trim();
+        const motivo = nota || "Confirmado al cerrar la caja";
+        const pen = penalizacionPendiente(r);
+        const d = decision[r.employeeId];
+        if (!r.confirmation) {
+          if (i.trabajo && !i.clockIn) continue;
+          const accion = i.status === "ausente" || !i.status ? "mark_absent" : i.status === "tarde" ? "confirm_late" : "confirm_on_time";
+          await confirmAttendance({
+            businessId, employeeId: r.employeeId, branchId, date, action: accion,
+            correctedClockInAt: null, overrideDiscountAmount: null,
+            reason: accion === "mark_absent" && !nota ? (i.bloqueado ? "Día completo bloqueado en la agenda" : "No fichó: ausente al cerrar la caja") : motivo,
+            confirmedBy, confirmedByName,
+          });
+        }
+        // Penalización decidida en el paso final (sobre la hora vigente, para no deshacer una corrección).
+        if (pen > 0 && d) {
+          const monto = d.aplicar ? Math.max(0, Math.round(Number(d.monto.replace(/[^\d]/g, "")) || 0)) : 0;
+          {
+            // Siempre queda registrada la decisión (así no se vuelve a preguntar).
+            await confirmAttendance({
+              businessId, employeeId: r.employeeId, branchId, date, action: "override_penalty",
+              correctedClockInAt: i.clockIn, overrideDiscountAmount: monto,
+              reason: d.aplicar ? `Penalización aplicada al cerrar la caja${nota ? ` · ${nota}` : ""}` : `Penalización no aplicada al cerrar la caja${nota ? ` · ${nota}` : ""}`,
+              confirmedBy, confirmedByName,
+            });
+          }
+        }
+        if (notasOk && nota && nota !== (r.confirmation?.nota ?? "")) {
+          await guardarNotaAsistencia(businessId, r.employeeId, date, nota);
+        }
+      }
+      await load();
+      return true;
+    } catch (e) {
+      toast.error(puntualidadMessage((e as Error).message));
+      await load();
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
 
-        const salidaTexto = ses?.clock_out_at ? `${horaCorta(ses.clock_out_at)}${ses.salidaManual ? " · manual" : ""}` : null;
-        const editandoSalida = editSalida === row.employeeId;
-        const puedeSalida = showSalida && status !== "ausente" && Boolean(shownClockIn) && (Boolean(ses) || isConfirmed);
-        // Carga o corrección manual de la salida (opcional).
-        const editorSalida = editandoSalida ? (
-          <div className="mt-2 flex items-center gap-2">
+  const cerrarFinal = (ok: boolean) => {
+    setFinalAbierto(false);
+    finalResolver.current?.(ok);
+    finalResolver.current = null;
+  };
+
+  const renderRow = (row: Row) => {
+    const { trabajo, bloqueado, ausenteLocal, status, ses } = infoDe(row);
+    const isConfirmed = Boolean(row.confirmation);
+    const editingThis = actionFor?.employeeId === row.employeeId;
+    const lateMinutes = row.confirmation?.lateMinutes ?? row.preview?.lateMinutes ?? 0;
+    const effectiveClockIn = row.confirmation?.effectiveClockInAt ?? row.preview?.effectiveClockInAt ?? null;
+    const live = editingThis && actionFor!.action === "correct_time" ? liveFor(row, correctedTime) : null;
+    const shownStatus = live?.status ?? status;
+    const shownLate = live ? live.lateMinutes : lateMinutes;
+    const shownClockIn = live ? live.iso : effectiveClockIn;
+    const pen = penalizacionPendiente(row);
+    const penAplicada = row.confirmation && (row.confirmation.penaltyOverridden || row.confirmation.discountAmountApplied === 0) ? row.confirmation.discountAmountApplied : null;
+    const f = fichajes.get(row.employeeId);
+    const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
+    const nota = notas[row.employeeId] ?? "";
+    const editandoSalida = editSalida === row.employeeId;
+    const puedeSalida = showSalida && status !== "ausente" && Boolean(shownClockIn) && (Boolean(ses) || isConfirmed);
+    const lapiz = "asis-icono inline-flex size-7 items-center justify-center rounded-full";
+
+    const estadoTxt = shownStatus
+      ? shownStatus === "tarde"
+        ? `Tarde · ${shownLate} min`
+        : shownStatus === "ausente"
+          ? bloqueado ? "Ausente · día bloqueado en la agenda" : "Ausente"
+          : "A tiempo"
+      : trabajo ? "Trabajó sin fichar" : "Sin fichar";
+    const estadoCls = shownStatus === "tarde" ? "cj-rojo" : shownStatus === "a_tiempo" ? "cj-verde" : trabajo ? "cj-amarillo" : "cj-suave";
+
+    const abrirSalida = () => {
+      if (!puedeSalida) return;
+      if (ses?.clock_out_at && !salidaDe[row.employeeId]) setSalidaDe((cur) => ({ ...cur, [row.employeeId]: horaCorta(ses.clock_out_at) }));
+      setEditSalida(row.employeeId);
+    };
+
+    return (
+      <div key={row.employeeId} className="asis-fila px-4 py-3">
+        {/* Encabezado: nombre y estado; las fotos del fichaje a la derecha. */}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              {isConfirmed && <Check className="cj-verde size-4 shrink-0" />}
+              <span className="cj-texto truncate text-[15px] font-semibold">{row.name}</span>
+            </div>
+            <div className={cn("text-[13px] font-medium", estadoCls)}>{estadoTxt}</div>
+          </div>
+          {tieneFotos && (
+            <button type="button" aria-label={`Fotos de ${row.name}`} onClick={() => setFotosDe(f!)} className="asis-icono inline-flex size-8 items-center justify-center rounded-full">
+              <Camera className="size-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Entrada y Salida, cada una con su lápiz. */}
+        {status !== "ausente" ? (
+          <div className="asis-horas mt-2 grid grid-cols-2">
+            <div className="flex items-start justify-between gap-1 px-3 py-1.5">
+              <div>
+                <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Entrada</div>
+                {shownClockIn ? (
+                  <div className="cj-texto text-[15px] font-semibold tabular-nums">{horaCorta(shownClockIn)}</div>
+                ) : (
+                  <div className="cj-gris text-[15px] font-semibold">Sin fichar</div>
+                )}
+              </div>
+              {!editingThis && (
+                <button type="button" aria-label={`Editar la entrada de ${row.name}`} onClick={() => startAction(row.employeeId, "correct_time")} className={lapiz}>
+                  <Pencil className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="asis-sep flex items-start justify-between gap-1 px-3 py-1.5">
+              <div>
+                <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Salida{ses?.salidaManual ? " · manual" : ""}</div>
+                {ses?.clock_out_at ? (
+                  <div className="cj-texto text-[15px] font-semibold tabular-nums">{horaCorta(ses.clock_out_at)}</div>
+                ) : (
+                  <div className="cj-gris text-[15px] font-semibold">Sin fichar</div>
+                )}
+              </div>
+              {puedeSalida && !editandoSalida && (
+                <button type="button" aria-label={`Editar la salida de ${row.name}`} onClick={abrirSalida} className={lapiz}>
+                  <Pencil className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Editor de la entrada */}
+        {editingThis && actionFor!.action === "correct_time" && (
+          <div className="asis-editor mt-2 space-y-2 rounded-xl p-3">
+            <div className="cj-texto text-sm font-semibold">Hora de entrada</div>
+            <input type="time" value={correctedTime} onChange={(e) => setCorrectedTime(e.target.value)} className="asis-campo h-10 w-full rounded-lg px-3 text-base outline-none" />
+            {live && (
+              <div className={cn("text-[13px]", live.lateMinutes === 0 ? "cj-verde" : "cj-suave")}>
+                {live.lateMinutes === 0 ? "Con esa hora llega a tiempo." : `Llega ${live.lateMinutes} min tarde. La penalización se decide al continuar.`}
+              </div>
+            )}
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (opcional)" className="asis-campo h-10 w-full rounded-lg px-3 text-sm outline-none" />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setActionFor(null)} className="asis-sec h-9 rounded-full px-4 text-sm font-medium">Cancelar</button>
+              <button type="button" disabled={saving} onClick={() => void submitAction()} className="asis-lote inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50">
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar entrada
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Editor de la salida (se guarda como manual) */}
+        {editandoSalida && (
+          <div className="asis-editor mt-2 space-y-2 rounded-xl p-3">
+            <div className="cj-texto text-sm font-semibold">Hora de salida</div>
             <input
               type="time"
               aria-label={`Hora de salida de ${row.name}`}
               value={salidaDe[row.employeeId] || (ses?.clock_out_at ? horaCorta(ses.clock_out_at) : defaultOut)}
               onChange={(e) => setSalidaDe((cur) => ({ ...cur, [row.employeeId]: e.target.value }))}
-              className="asis-campo h-10 w-[6.5rem] rounded-lg px-2 text-[15px] font-semibold tabular-nums outline-none"
+              className="asis-campo h-10 w-full rounded-lg px-3 text-base outline-none"
             />
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void guardarSalidaUna(row)}
-              className="asis-lote inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold disabled:opacity-50"
-            >
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar salida
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEditSalida(null)} className="asis-sec h-9 rounded-full px-4 text-sm font-medium">Cancelar</button>
+              <button type="button" disabled={saving} onClick={() => void guardarSalidaUna(row)} className="asis-lote inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50">
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar salida
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Penalización: solo se informa; se decide al continuar. */}
+        {pen > 0 && (
+          <div className="cj-rojo mt-1.5 text-[13px]">Penalización posible: −{money(pen)} · se decide al continuar</div>
+        )}
+        {pen === 0 && penAplicada !== null && penAplicada > 0 && (
+          <div className="cj-rojo mt-1.5 text-[13px]">Penalización: −{money(penAplicada)}</div>
+        )}
+        {trabajo && !shownClockIn && <div className="cj-amarillo mt-1.5 text-[13px]">Tuvo ventas: cargá su entrada con el lápiz.</div>}
+
+        {/* Ausencia: marcar / deshacer (solo quien no fichó y no tuvo ventas) */}
+        {!isConfirmed && !trabajo && !row.preview?.status && (
+          <div className="mt-1.5">
+            {ausenteLocal ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAusentesLocal((cur) => {
+                    const n = new Set(cur);
+                    n.delete(row.employeeId);
+                    return n;
+                  });
+                  if (bloqueado) setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId));
+                }}
+                className="cj-violeta text-[13px] font-medium"
+              >
+                Vino igual
+              </button>
+            ) : (
+              <button type="button" onClick={() => setAusentesLocal((cur) => new Set(cur).add(row.employeeId))} className="cj-suave inline-flex items-center gap-1 text-[13px] font-medium">
+                <UserX className="size-3.5" /> Marcar ausente
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Nota */}
+        {notaAbierta === row.employeeId ? (
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              autoFocus
+              value={notaTexto}
+              maxLength={300}
+              onChange={(e) => setNotaTexto(e.target.value)}
+              placeholder="Ej: Se retiró antes"
+              className="asis-campo h-10 min-w-0 flex-1 rounded-lg px-3 text-sm outline-none"
+            />
+            <button type="button" onClick={() => void guardarNota(row)} className="asis-lote inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold">
+              Guardar
             </button>
-            <button type="button" aria-label="Cancelar" onClick={() => setEditSalida(null)} className="asis-icono inline-flex size-9 items-center justify-center rounded-full">
+            <button type="button" aria-label="Cancelar" onClick={() => setNotaAbierta(null)} className="asis-icono inline-flex size-9 items-center justify-center rounded-full">
               <X className="size-4" />
             </button>
           </div>
-        ) : null;
-        const abrirSalida = () => {
-          if (!puedeSalida) return;
-          if (ses?.clock_out_at && !salidaDe[row.employeeId]) setSalidaDe((cur) => ({ ...cur, [row.employeeId]: horaCorta(ses.clock_out_at) }));
-          setEditSalida(row.employeeId);
-        };
+        ) : nota ? (
+          <button
+            type="button"
+            onClick={() => {
+              setNotaTexto(nota);
+              setNotaAbierta(row.employeeId);
+            }}
+            className="cj-suave mt-2 flex w-full items-start gap-1.5 text-left text-[13px]"
+          >
+            <StickyNote className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">{nota}</span>
+            <Pencil className="mt-0.5 size-3.5 shrink-0" />
+          </button>
+        ) : notasOk || !isConfirmed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setNotaTexto("");
+              setNotaAbierta(row.employeeId);
+            }}
+            className="cj-violeta mt-2 inline-flex items-center gap-1 text-[13px] font-medium"
+          >
+            <StickyNote className="size-3.5" /> Agregar nota
+          </button>
+        ) : null}
+      </div>
+    );
+  };
 
-        // Ya validado: una línea, con la salida (o «Sin fichar») que se puede cargar o corregir.
-        if (listo && !editingThis) {
-          return (
-            <div key={row.employeeId} className="asis-fila px-4 py-2.5">
-              <div className="flex items-center gap-3">
-                <Check className="cj-verde size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="cj-texto truncate text-[15px] font-semibold">{row.name}</div>
-                  {status === "ausente" ? (
-                    <div className="cj-suave text-[13px]">Ausente</div>
-                  ) : (
-                    <>
-                      {/* Primera línea: puntualidad y penalización. Segunda: entrada y salida. */}
-                      <div className={cn("text-[13px] tabular-nums", shownStatus === "tarde" ? "cj-rojo" : "cj-verde")}>
-                        {shownStatus === "tarde" ? `Tarde · ${shownLate} min` : "A tiempo"}
-                        {shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}
-                      </div>
-                      <div className="cj-suave text-[13px] tabular-nums">
-                        Entrada {horaCorta(shownClockIn)} · Salida{" "}
-                        {puedeSalida ? (
-                          <button type="button" onClick={abrirSalida} className="underline decoration-dotted underline-offset-2">
-                            {salidaTexto ?? "sin fichar"}
-                          </button>
-                        ) : (
-                          salidaTexto ?? "sin fichar"
-                        )}
-                      </div>
-                    </>
-                  )}
+  // Resumen del paso final.
+  const tardesFinal = rows.filter((r) => penalizacionPendiente(r) > 0);
+  const ausentesFinal = rows.filter((r) => !r.confirmation && (infoDe(r).status === "ausente" || (!infoDe(r).status && !infoDe(r).trabajo)));
+  const faltaEntrada = rows.filter((r) => !r.confirmation && infoDe(r).trabajo && !infoDe(r).clockIn);
+
+  return (
+    <div className="space-y-3 pb-4">
+      <div className="asis-lista overflow-hidden">{rows.map(renderRow)}</div>
+      {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
+
+      {finalAbierto &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/70 sm:items-center" onClick={() => cerrarFinal(false)}>
+            <div className="cj-hoja asis-lista max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+              <div className="cj-texto text-lg font-semibold">Antes de continuar</div>
+
+              {faltaEntrada.length > 0 && (
+                <div className="cj-amarillo mt-3 text-sm">
+                  Falta cargar la entrada de {faltaEntrada.map((r) => r.name).join(", ")} (tuvo ventas ese día). Cargala con el lápiz de Entrada.
                 </div>
-                <button type="button" aria-label={`Corregir ${row.name}`} onClick={() => startAction(row.employeeId, status === "ausente" ? "mark_absent" : "correct_time")} className={iconBtn}>
-                  <Pencil className="size-4" />
-                </button>
-              </div>
-              {editorSalida}
-            </div>
-          );
-        }
+              )}
 
-        return (
-          <div key={row.employeeId} className="asis-fila px-4 py-3">
-            {/* Nombre y estado a la izquierda; fotos, corregir y el tilde a la derecha. */}
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="cj-texto truncate text-[15px] font-semibold">{row.name}</div>
-                <div className={cn("text-[13px] font-medium", estadoCls)}>{estadoTxt}</div>
-              </div>
-              <div className="flex shrink-0 items-center gap-0.5">
-                {tieneFotos && (
-                  <button type="button" aria-label={`Fotos de ${row.name}`} onClick={() => setFotosDe(f!)} className={iconBtn}>
-                    <Camera className="size-4" />
-                  </button>
-                )}
-                {!status && !trabajo && !editingThis && (
-                  <button type="button" aria-label={`Marcar ausente a ${row.name}`} onClick={() => startAction(row.employeeId, "mark_absent")} className={iconBtn}>
-                    <UserX className="size-4" />
-                  </button>
-                )}
-                {status !== "ausente" && !editingThis && (
-                  <button type="button" aria-label={`Corregir entrada de ${row.name}`} onClick={() => startAction(row.employeeId, "correct_time")} className={iconBtn}>
-                    <Pencil className="size-4" />
-                  </button>
-                )}
-                {puedeTilde && !editingThis && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    aria-label={`Confirmar la entrada de ${row.name}`}
-                    onClick={() => void confirmarUna(row, { motivo: bloqueado ? "Día completo bloqueado en la agenda" : undefined, accion: bloqueado ? "mark_absent" : undefined })}
-                    className="asis-tilde ml-1 inline-flex size-8 items-center justify-center rounded-full disabled:opacity-40"
-                  >
-                    <Check className="size-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Entrada y salida en una misma línea, separadas por una línea vertical. */}
-            {status !== "ausente" && (shownClockIn || ses?.clock_out_at) && (
-              <div className="asis-horas mt-2 grid grid-cols-2">
-                <div className="px-3 py-1.5">
-                  <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Entrada</div>
-                  <div className="cj-texto text-[15px] font-semibold tabular-nums">
-                    {shownClockIn ? horaCorta(shownClockIn) : "—"}
-                    {isConfirmed && <span className="cj-verde"> ✓</span>}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={abrirSalida}
-                  disabled={!puedeSalida}
-                  aria-label={`Cargar o corregir la salida de ${row.name}`}
-                  className="asis-sep px-3 py-1.5 text-left disabled:cursor-default"
-                >
-                  <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Salida</div>
-                  {salidaTexto ? (
-                    <div className="cj-texto text-[15px] font-semibold tabular-nums">
-                      {horaCorta(ses!.clock_out_at)}
-                      {ses!.salidaManual && <span className="cj-suave text-xs font-medium"> · manual</span>}
+              {tardesFinal.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <div className="cj-texto text-[15px] font-semibold">¿Aplicar penalización por tardanza?</div>
+                  {tardesFinal.length > 1 && (
+                    <div className="flex gap-2">
+                      <button type="button" className="asis-sec h-8 rounded-full px-3 text-xs font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: true }])))}>
+                        Aplicar a todos
+                      </button>
+                      <button type="button" className="asis-sec h-8 rounded-full px-3 text-xs font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: false }])))}>
+                        No aplicar a ninguno
+                      </button>
                     </div>
-                  ) : (
-                    <div className="cj-gris text-[15px] font-semibold">Sin fichar</div>
                   )}
-                </button>
-              </div>
-            )}
-            {editorSalida}
-            {shownDiscount > 0 && (
-              <div className="cj-rojo mt-1.5 text-[13px]">
-                Penalización: −{money(shownDiscount)}
-                {regla ? ` (desde ${regla.min_minutes} min tarde)` : ""}
-              </div>
-            )}
-            {trabajo && !shownClockIn && <div className="cj-amarillo mt-1.5 text-[13px]">Tuvo ventas: cargá su entrada con el lápiz.</div>}
-            {bloqueado && (
-              <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className="cj-violeta mt-1.5 text-[13px] font-medium underline-offset-2 hover:underline">
-                Vino igual
-              </button>
-            )}
-
-            {editingThis && (
-              <div className="asis-editor mt-2.5 space-y-2.5 rounded-xl p-3">
-                <div className="flex items-center justify-between">
-                  <div className="cj-texto text-sm font-semibold">
-                    {actionFor!.action === "mark_absent" && "Marcar ausente"}
-                    {actionFor!.action === "correct_time" && "Hora de entrada"}
-                    {actionFor!.action === "override_penalty" && "Penalización"}
-                    {(actionFor!.action === "confirm_late" || actionFor!.action === "confirm_on_time") && "Confirmar entrada"}
-                  </div>
-                  <button type="button" aria-label="Cerrar" onClick={() => setActionFor(null)} className="asis-icono inline-flex size-8 items-center justify-center rounded-full">
-                    <X className="size-4" />
-                  </button>
-                </div>
-                {actionFor!.action === "correct_time" && (
-                  <input
-                    type="time"
-                    value={correctedTime}
-                    onChange={(e) => setCorrectedTime(e.target.value)}
-                    className="asis-campo h-11 w-full rounded-xl px-3 text-base outline-none"
-                  />
-                )}
-                {live && (
-                  <div className="space-y-1.5">
-                    {live.lateMinutes === 0 ? (
-                      <div className="cj-verde text-sm">Con esa hora llega a tiempo.</div>
-                    ) : !live.ruleId ? (
-                      <div className="cj-suave text-sm">Llega {live.lateMinutes} min tarde, sin penalización.</div>
-                    ) : (
-                      <>
-                        <div className="cj-suave text-sm">
-                          Llega {live.lateMinutes} min tarde. ¿Aplicar penalización{live.discount !== null ? ` de ${money(live.discount)}` : ""}?
+                  <div className="asis-lista overflow-hidden">
+                    {tardesFinal.map((r) => {
+                      const d = decision[r.employeeId] ?? { aplicar: true, monto: String(Math.round(penalizacionPendiente(r))) };
+                      const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
+                      return (
+                        <div key={r.employeeId} className="asis-fila space-y-2 px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="cj-texto truncate text-sm font-semibold">{r.name}</div>
+                              <div className="cj-rojo text-xs">Tarde · {minutos} min</div>
+                            </div>
+                            <label className="asis-campo flex h-9 w-28 items-center gap-1 rounded-lg px-2">
+                              <span className="cj-suave text-sm">−$</span>
+                              <input
+                                inputMode="numeric"
+                                aria-label={`Importe de la penalización de ${r.name}`}
+                                disabled={!d.aplicar}
+                                value={d.monto}
+                                onChange={(e) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, monto: e.target.value.replace(/[^\d]/g, "") } }))}
+                                className="w-full min-w-0 bg-transparent text-sm font-semibold tabular-nums outline-none disabled:opacity-40"
+                              />
+                            </label>
+                          </div>
+                          <PenaltyChoice selected={d.aplicar ? "aplicar" : "anular"} onSelect={(c) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, aplicar: c === "aplicar" } }))} />
                         </div>
-                        <PenaltyChoice selected={liveDecision} onSelect={setPenaltyChoice} />
-                      </>
-                    )}
+                      );
+                    })}
                   </div>
-                )}
-                {actionFor!.action === "override_penalty" && (
-                  <div className="space-y-1.5">
-                    <div className="cj-suave text-sm">
-                      {requestedPenalty > 0 ? `Penalización calculada: ${money(requestedPenalty)}. ¿Se aplica?` : "No hay penalización calculada."}
-                    </div>
-                    <PenaltyChoice selected={penaltyChoice} onSelect={setPenaltyChoice} disableAplicar={requestedPenalty <= 0} />
-                  </div>
-                )}
-                <input
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Motivo (obligatorio)"
-                  className="asis-campo h-11 w-full rounded-xl px-3 text-base outline-none"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={submitAction}
-                    className="asis-lote inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50"
-                  >
-                    {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar
-                  </button>
-                  {esTarde && actionFor!.action !== "override_penalty" && (
-                    <button
-                      type="button"
-                      onClick={() => startAction(row.employeeId, "override_penalty")}
-                      className="asis-sec inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
-                    >
-                      <Clock3 className="size-4" /> Penalización
-                    </button>
-                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        );
-        };
-        const pendientes = rows.filter((r) => !infoDe(r).listo);
-        const confirmados = rows.filter((r) => infoDe(r).listo);
-        return (
-          <>
-            {/* Dos lotes, cada uno con su parte: las excepciones quedan pendientes en su fila. */}
-            {(entradasLote.length > 0 || salidasLote.length > 0) && (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={saving || entradasLote.length === 0}
-                  onClick={() => void confirmarEntradas()}
-                  className="asis-lote flex min-h-11 flex-col items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold leading-tight disabled:opacity-40"
-                >
-                  <span>Confirmar todas las entradas</span>
-                  <span className="text-xs font-medium opacity-85">
-                    {entradasLote.length === 1 ? "1 registro" : `${entradasLote.length} registros`}
-                    {tardesLote.length > 0 ? ` · ${tardesLote.length} tarde` : ""}
-                  </span>
+              )}
+
+              {ausentesFinal.length > 0 && (
+                <div className="mt-4">
+                  <div className="cj-texto text-[15px] font-semibold">Se confirman como ausentes</div>
+                  <div className="cj-suave mt-0.5 text-sm">{ausentesFinal.map((r) => r.name).join(", ")}</div>
+                </div>
+              )}
+
+              <div className="mt-5 flex gap-2">
+                <button type="button" onClick={() => cerrarFinal(false)} className="asis-sec h-11 flex-1 rounded-full px-4 text-sm font-semibold">
+                  Volver a revisar
                 </button>
                 <button
                   type="button"
-                  disabled={saving || salidasLote.length === 0}
-                  onClick={() => {
-                    setSalidasExcluidas(new Set());
-                    setRevisarSalidas((v) => !v);
+                  disabled={saving || faltaEntrada.length > 0}
+                  onClick={async () => {
+                    const ok = await aplicarTodo();
+                    if (ok) cerrarFinal(true);
                   }}
-                  className={cn(
-                    "flex min-h-11 flex-col items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold leading-tight disabled:opacity-40",
-                    revisarSalidas ? "asis-lote-activo" : "asis-lote",
-                  )}
+                  className="asis-lote inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold disabled:opacity-50"
                 >
-                  <span>Confirmar todas las salidas</span>
-                  <span className="text-xs font-medium opacity-85">{salidasLote.length === 1 ? "1 registro" : `${salidasLote.length} registros`}</span>
+                  {saving ? <Loader2 className="size-4 animate-spin" /> : null} Confirmar y continuar
                 </button>
               </div>
-            )}
-            {tardesLote.length > 0 && entradasLote.length > 0 && (
-              <p className="cj-suave -mt-1 px-1 text-xs">
-                Incluye llegadas tarde con su penalización: {tardesLote.map((r) => `${r.name} ${r.preview?.lateMinutes ?? 0} min${(r.preview?.discountAmountRequested ?? 0) > 0 ? ` (−${money(r.preview?.discountAmountRequested ?? 0)})` : ""}`).join(", ")}.
-              </p>
-            )}
-
-            {/* Antes de guardar: qué salidas sugeridas se confirman. Se puede corregir la hora o dejar alguna afuera. */}
-            {revisarSalidas && salidasLote.length > 0 && (
-              <div className="asis-revision space-y-2 rounded-2xl p-3">
-                <div className="cj-texto text-sm font-semibold">Salidas a confirmar</div>
-                <p className="cj-suave text-xs">Es opcional. Se guardan como manuales (no fichadas): corregí la hora o destildá la que no corresponda.</p>
-                <div>
-                  {salidasLote.map((r) => {
-                    const incl = !salidasExcluidas.has(r.employeeId);
-                    return (
-                      <div key={r.employeeId} className="asis-fila flex items-center gap-3 py-2">
-                        <input
-                          type="checkbox"
-                          checked={incl}
-                          aria-label={`Incluir la salida de ${r.name}`}
-                          onChange={() =>
-                            setSalidasExcluidas((cur) => {
-                              const n = new Set(cur);
-                              if (n.has(r.employeeId)) n.delete(r.employeeId);
-                              else n.add(r.employeeId);
-                              return n;
-                            })
-                          }
-                          className="size-5 shrink-0 accent-violet-500"
-                        />
-                        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", incl ? "cj-texto" : "cj-gris line-through")}>{r.name}</span>
-                        <input
-                          type="time"
-                          aria-label={`Hora de salida de ${r.name}`}
-                          disabled={!incl}
-                          value={salidaDe[r.employeeId] || defaultOut}
-                          onChange={(e) => setSalidaDe((cur) => ({ ...cur, [r.employeeId]: e.target.value }))}
-                          className="asis-campo h-9 w-[5.5rem] shrink-0 rounded-lg px-2 text-sm font-semibold tabular-nums outline-none disabled:opacity-40"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setRevisarSalidas(false)}
-                    className="asis-sec h-10 rounded-full px-4 text-sm font-medium"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving || salidasIncluidas.length === 0}
-                    onClick={() => void confirmarSalidas()}
-                    className="asis-lote inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-40"
-                  >
-                    {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                    Guardar {salidasIncluidas.length === 1 ? "1 salida" : `${salidasIncluidas.length} salidas`}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {pendientes.length > 0 && (
-              <div className="asis-lista overflow-hidden">{pendientes.map(renderRow)}</div>
-            )}
-            {confirmados.length > 0 && (
-              <div>
-                <div className="cj-suave px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide">Confirmados</div>
-                <div className="asis-lista overflow-hidden">{confirmados.map(renderRow)}</div>
-              </div>
-            )}
-            {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
-          </>
-        );
-      })()}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

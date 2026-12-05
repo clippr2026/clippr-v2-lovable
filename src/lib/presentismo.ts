@@ -63,6 +63,8 @@ export type AttendanceConfirmation = {
   confirmedBy: string;
   confirmedByName: string;
   confirmedAt: string;
+  // Nota del cierre de caja («Se retiró antes», «Avisó que llegaba tarde»…). null si no tiene.
+  nota: string | null;
 };
 
 export async function getScheduledProfessionalsForDate(
@@ -200,7 +202,25 @@ function mapConfirmationRow(r: any): AttendanceConfirmation {
     confirmedBy: r.confirmed_by,
     confirmedByName: r.confirmed_by_name,
     confirmedAt: r.confirmed_at,
+    nota: typeof r.nota === "string" && r.nota.trim() ? r.nota : null,
   };
+}
+
+/** ¿La base ya tiene las notas de asistencia? (columna attendance_confirmations.nota) */
+export async function notasDeAsistenciaDisponibles(): Promise<boolean> {
+  const { error } = await supabase.from("attendance_confirmations" as any).select("nota").limit(1);
+  return !error;
+}
+
+/** Guarda (o borra, con texto vacío) la nota de asistencia de una persona en un día ya confirmado. */
+export async function guardarNotaAsistencia(businessId: string, employeeId: string, date: string, nota: string): Promise<void> {
+  const { error } = await supabase.rpc("set_attendance_note" as any, {
+    p_business_id: businessId,
+    p_employee_id: employeeId,
+    p_date: date,
+    p_nota: nota,
+  });
+  if (error) throw new Error(puntualidadMessage(error.message));
 }
 
 export async function confirmAttendance(params: {

@@ -42,7 +42,7 @@ describe("Cerrar un día desde Historial: paso previo de salidas y puntualidad",
   it("la puntualidad se confirma siempre al cerrar (solo se saltea antes del corte) y 'Continuar' exige resolver todo", () => {
     expect(step).toContain("const skip = !applies && salidasOtros.length === 0;");
     expect(step).toContain('setDecided(skip ? "saltar" : "mostrar")');
-    expect(step).toContain("disabled={cargando || pendientes > 0}");
+    expect(step).toContain("if (await continuarPanel.current()) onContinue();");
     expect(step).toContain("<SalidasPendientesPanel");
     expect(step).toContain("<PresentismoRevisionPanel");
     // entrada y salida en el mismo módulo: la salida de cada profesional va en su fila
@@ -52,6 +52,8 @@ describe("Cerrar un día desde Historial: paso previo de salidas y puntualidad",
     expect(step).toContain("const pendientes = presentismoPending?.length ?? 0;");
     const panel = readSrc("src/components/professionals/presentismo-revision-panel.tsx");
     expect(panel).toContain("onSalidasPendingChange?.([]);");
-    expect(panel).toContain("const listo = Boolean(row.confirmation);");
+    expect(panel).toContain("listo: Boolean(row.confirmation)");
+    // la penalización por tardanza se decide al continuar
+    expect(panel).toContain("¿Aplicar penalización por tardanza?");
   });
 });

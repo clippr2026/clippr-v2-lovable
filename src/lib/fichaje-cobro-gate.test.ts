@@ -31,7 +31,7 @@ describe("Fichaje: cobrar servicios y cerrar la caja", () => {
     const step = readSrc("src/components/cash-register/cierre-prerequisitos-step.tsx");
     expect(step).toContain("<SalidasPendientesPanel");
     expect(step).toContain("showSalida");
-    expect(step).toContain("disabled={cargando || pendientes > 0}");
+    expect(step).toContain("if (await continuarPanel.current()) onContinue();");
     // la salida queda marcada como cargada al cerrar la caja (nunca como fichada del profesional)
     expect(readSrc("src/lib/work-session-exit.ts")).toContain("Salida manual cargada al cerrar la caja");
     expect(readSrc("src/lib/work-session-exit.ts")).toContain('clock_out_method: "admin"');

@@ -61,6 +61,21 @@ export function CierrePrerequisitosStep({
   const pendientes = presentismoPending?.length ?? 0;
   const sinResolver = presentismoPending ?? [];
   const cargando = salidasProg === null || salidasOtros === null || presentismoPending === null;
+  // «Continuar»: el panel confirma lo que falta y pregunta por las penalizaciones; recién después se sigue.
+  const continuarPanel = React.useRef<(() => Promise<boolean>) | null>(null);
+  const registrarContinuar = React.useCallback((fn: (() => Promise<boolean>) | null) => {
+    continuarPanel.current = fn;
+  }, []);
+  const [continuando, setContinuando] = React.useState(false);
+  const continuar = async () => {
+    if (!continuarPanel.current) return onContinue();
+    setContinuando(true);
+    try {
+      if (await continuarPanel.current()) onContinue();
+    } finally {
+      setContinuando(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -71,7 +86,7 @@ export function CierrePrerequisitosStep({
         <div className="flex items-baseline justify-between gap-2">
           <p className="cj-texto text-lg font-semibold">Validar asistencia</p>
           <span className={pendientes > 0 ? "cj-suave shrink-0 text-sm" : "cj-verde shrink-0 text-sm font-semibold"}>
-            {cargando ? "" : pendientes > 0 ? `${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Todo confirmado"}
+            {cargando ? "" : pendientes > 0 ? `${sinResolver.length} por revisar` : "Todo confirmado"}
           </span>
         </div>
         <div className="space-y-2.5">
@@ -86,6 +101,7 @@ export function CierrePrerequisitosStep({
               showSalida
               onSalidasPendingChange={setSalidasProg}
               onScheduledIdsChange={setScheduledIds}
+              registrarContinuar={registrarContinuar}
             />
           )}
           {(!applies || scheduledIds !== null) && (
@@ -110,12 +126,12 @@ export function CierrePrerequisitosStep({
           </button>
           <button
             type="button"
-            onClick={onContinue}
-            disabled={cargando || pendientes > 0}
-            title={pendientes > 0 ? "Resolvé lo pendiente para continuar" : undefined}
-            className="asis-lote h-11 flex-1 rounded-full px-4 text-sm font-bold transition-all disabled:opacity-50"
+            onClick={() => void continuar()}
+            disabled={cargando || continuando}
+            className="asis-lote inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-all disabled:opacity-50"
           >
-            {pendientes > 0 && !cargando ? `Continuar · ${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Continuar"}
+            {continuando ? <Loader2 className="size-4 animate-spin" /> : null}
+            Continuar
           </button>
         </div>
       </div>
