@@ -640,7 +640,12 @@ export function PresentismoRevisionPanel({
           monto: String(Math.round(r.confirmation.discountAmountApplied > 0 ? r.confirmation.discountAmountApplied : r.confirmation.discountAmountRequested)),
         }
       : null;
-  const decisionInicial = (r: Row) => decisionGuardada(r) ?? { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
+  // Nunca viene nada elegido: siempre hay que tocar «Sí, aplicar» o «No, anular». El importe arranca con lo
+  // guardado (si ya se había decidido) o con lo que calcula la regla.
+  const decisionInicial = (r: Row): { aplicar: boolean | null; monto: string } => {
+    const g = decisionGuardada(r);
+    return { aplicar: null, monto: g?.aplicar ? g.monto : String(Math.round(penalizacionPendiente(r))) };
+  };
 
   // Al tocar «Continuar»: si hay tardanzas con penalización, ausencias o entradas por cargar, se muestra el
   // resumen final; si no, se confirma todo directo.
