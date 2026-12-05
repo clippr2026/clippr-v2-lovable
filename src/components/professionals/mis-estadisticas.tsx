@@ -406,7 +406,7 @@ export function MisEstadisticas({
                   "Cantidad de turnos que atendiste durante el período. Cada turno cuenta una sola vez.",
                 ],
                 [
-                  "Clientes atendidos",
+                  "Clientes distintos",
                   "Cantidad de personas distintas que atendiste durante el período. Si una persona vino varias veces, cuenta una sola vez.",
                 ],
                 [
@@ -426,7 +426,7 @@ export function MisEstadisticas({
             <Mosaicos
               items={[
                 { valor: p.turnos, texto: "Turnos atendidos", tono: "cj-verde" },
-                { valor: p.clientes, texto: "Clientes atendidos", tono: "cj-violeta" },
+                { valor: p.clientes, texto: "Clientes distintos", tono: "cj-violeta" },
                 { valor: p.nuevos, texto: "Clientes nuevos", tono: "cj-azul" },
                 {
                   valor: ind.recurrentesCantidad,
