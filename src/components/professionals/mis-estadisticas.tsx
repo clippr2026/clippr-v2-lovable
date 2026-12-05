@@ -3,6 +3,7 @@ import { CalendarDays, Info, Loader2 } from "lucide-react";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { cn } from "@/lib/utils";
+import { isAdminGeneralBarber } from "@/lib/fichaje-cobro-gate";
 import {
   DIAS_PARA_VOLVER,
   MINIMO_CASOS,
@@ -128,11 +129,14 @@ function Comparacion({
   titulo,
   propio,
   equipo,
+  menosEsMejor = false,
 }: {
   titulo: string;
   propio: number | null;
   equipo: number | null;
+  menosEsMejor?: boolean;
 }) {
+  const mejorQueEquipo = menosEsMejor && propio !== null && equipo !== null && propio < equipo;
   if (propio === null && equipo === null) {
     return (
       <div className="flex items-baseline justify-between gap-3 py-2">
@@ -158,8 +162,13 @@ function Comparacion({
   );
   return (
     <div className="space-y-1 py-2">
-      <div className="cj-texto text-sm font-medium">{titulo}</div>
-      {linea(propio, VIOLETA, "cj-violeta")}
+      <div className="cj-texto text-sm font-medium">
+        {titulo}
+        {menosEsMejor ? (
+          <span className="cj-suave text-xs font-normal"> (menos es mejor)</span>
+        ) : null}
+      </div>
+      {linea(propio, mejorQueEquipo ? VERDE : VIOLETA, mejorQueEquipo ? "cj-verde" : "cj-violeta")}
       {linea(equipo, GRIS, "cj-suave")}
     </div>
   );
@@ -169,9 +178,9 @@ function Comparacion({
 function Frecuencia({ una, dos, tres }: { una: number; dos: number; tres: number }) {
   const total = una + dos + tres;
   const grupos = [
-    { texto: "Una visita", n: una, color: "rgba(139,92,246,0.4)" },
+    { texto: "Una visita", n: una, color: "#c4b5fd" },
     { texto: "Dos visitas", n: dos, color: VIOLETA },
-    { texto: "Tres visitas o más", n: tres, color: "#5b21b6" },
+    { texto: "Tres visitas o más", n: tres, color: "#6d28d9" },
   ];
   return (
     <div className="space-y-1.5">
@@ -274,7 +283,25 @@ function Evolucion({ meses }: { meses: Estadisticas["evolucion"] }) {
 }
 
 /** Mi Panel → Estadísticas: números personales del profesional y el promedio de su sucursal. Solo muestra datos. */
-export function MisEstadisticas({ empId }: { empId: string | null }) {
+export function MisEstadisticas({
+  empId,
+  businessId,
+}: {
+  empId: string | null;
+  businessId?: string | null;
+}) {
+  // Dueño, administrador general o socio: no fichan su jornada, así que no se muestran «sin fichaje» ni la puntualidad.
+  const [noFicha, setNoFicha] = React.useState(false);
+  React.useEffect(() => {
+    if (!empId || !businessId) return;
+    let vigente = true;
+    isAdminGeneralBarber(businessId, empId)
+      .then((v) => vigente && setNoFicha(v))
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [empId, businessId]);
   const hoy = React.useMemo(() => new Date(), []);
   const [periodo, setPeriodo] = React.useState<Periodo>("este_mes");
   const inicial = rangoDePeriodo("este_mes", hoy);
@@ -314,6 +341,7 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
     );
 
   const p = datos?.propio;
+  const iguales = p ? p.volvieron_negocio === p.volvieron_propio : false;
   const ind = p ? indicadores(p) : null;
   const evolucion = evolucionConDatos(datos?.evolucion ?? []);
   const a = datos?.asistencia ?? null;
@@ -409,7 +437,7 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
 
           <Tarjeta
             titulo="Fidelización de clientes"
-            info={`Un cliente nuevo se evalúa cuando pasaron ${DIAS_PARA_VOLVER} días desde su primera visita. Cuenta como que volvió si regresó en cualquier momento después de esa primera visita, sin límite de días. Volvieron al negocio: con cualquier profesional. Volvieron con vos: con vos. Hacen falta ${MINIMO_CASOS} clientes evaluados o más para mostrar el porcentaje. Frecuencia de visitas: clientes que atendiste en el período según cuántas veces se atendieron con vos en total.`}
+            info={`Un cliente nuevo se evalúa cuando pasaron ${DIAS_PARA_VOLVER} días desde su primera visita. Cuenta como que volvió si regresó en cualquier momento después de esa primera visita, sin límite de días. Volvieron al negocio: con cualquier profesional. Volvieron con vos: con vos (si son los mismos, se muestra un solo dato). Hacen falta ${MINIMO_CASOS} clientes evaluados o más para mostrar el porcentaje. Frecuencia de visitas: clientes que atendiste en el período según cuántas veces se atendieron con vos en total.`}
           >
             {p.nuevos > 0 ? (
               <p className="cj-suave text-sm">
@@ -422,12 +450,20 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                 {SIN_DATOS}: {p.evaluables} de {MINIMO_CASOS} clientes evaluados.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ["Volvieron al negocio", ind.retencionNegocio, p.volvieron_negocio, "cj-texto"],
-                    ["Volvieron con vos", ind.retencionPropia, p.volvieron_propio, "cj-violeta"],
-                  ] as const
+              <div className={cn("grid gap-3", iguales ? "grid-cols-1" : "grid-cols-2")}>
+                {(iguales
+                  ? ([
+                      ["Volvieron con vos", ind.retencionPropia, p.volvieron_propio, "cj-violeta"],
+                    ] as const)
+                  : ([
+                      [
+                        "Volvieron al negocio",
+                        ind.retencionNegocio,
+                        p.volvieron_negocio,
+                        "cj-texto",
+                      ],
+                      ["Volvieron con vos", ind.retencionPropia, p.volvieron_propio, "cj-violeta"],
+                    ] as const)
                 ).map(([t, v, n, tono]) => (
                   <div key={t} className="min-w-0">
                     <div className={cn("text-3xl font-bold leading-none tabular-nums", tono)}>
@@ -436,6 +472,7 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                     <div className="cj-texto mt-1.5 text-sm leading-tight">{t}</div>
                     <div className="cj-suave text-xs">
                       {n} de {p.evaluables} clientes
+                      {iguales && n > 0 ? " · todos los que volvieron, volvieron con vos" : ""}
                     </div>
                   </div>
                 ))}
@@ -503,6 +540,7 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                     titulo="Inasistencias de clientes"
                     propio={ind.inasistencias}
                     equipo={datos.equipo.inasistencias}
+                    menosEsMejor
                   />
                 </div>
               </>
@@ -527,7 +565,7 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                 {ficha ? (
                   <>
                     <Fila texto="Jornadas con fichaje" valor={jornadasFichadas} />
-                    {jornadasTrabajadas !== null ? (
+                    {jornadasTrabajadas !== null && !noFicha ? (
                       <Fila
                         texto="Jornadas sin fichaje"
                         valor={Math.max(0, jornadasTrabajadas - jornadasFichadas)}
@@ -545,20 +583,21 @@ export function MisEstadisticas({ empId }: { empId: string | null }) {
                           }
                           tono={(a.tardanzas ?? 0) > 0 ? "cj-rojo" : "cj-texto"}
                         />
-                        {(() => {
-                          const v = porcentaje(
-                            a.a_horario ?? 0,
-                            (a.a_horario ?? 0) + (a.tardanzas ?? 0),
-                            1,
-                          );
-                          return (
-                            <Fila
-                              texto="Puntualidad sobre fichajes"
-                              valor={v === null ? "—" : `${v}%`}
-                              tono={v !== null && v >= 90 ? "cj-verde" : "cj-texto"}
-                            />
-                          );
-                        })()}
+                        {!noFicha &&
+                          (() => {
+                            const v = porcentaje(
+                              a.a_horario ?? 0,
+                              (a.a_horario ?? 0) + (a.tardanzas ?? 0),
+                              1,
+                            );
+                            return (
+                              <Fila
+                                texto="Puntualidad sobre fichajes"
+                                valor={v === null ? "—" : `${v}%`}
+                                tono={v !== null && v >= 90 ? "cj-verde" : "cj-texto"}
+                              />
+                            );
+                          })()}
                       </>
                     ) : null}
                   </>

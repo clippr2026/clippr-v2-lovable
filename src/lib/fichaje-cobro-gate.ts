@@ -12,7 +12,10 @@ function todayKey(date = new Date()) {
 // figura en el horario de hoy (como siempre), así no se frena a quien nunca ficha.
 // Tampoco se exige al administrador general, al dueño ni a los socios cuando además atienden como barberos: no ficha su propia jornada.
 // Si una consulta falla, no se frena la venta por un dato que no se pudo confirmar.
-async function isAdminGeneralBarber(businessId: string, employeeId: string): Promise<boolean> {
+export async function isAdminGeneralBarber(
+  businessId: string,
+  employeeId: string,
+): Promise<boolean> {
   const { data: tm } = await supabase
     .from("team_members")
     .select("id")
@@ -76,7 +79,13 @@ export async function assertProfessionalClockedIn(
     if (!scheduled) return;
   }
 
-  const { data: emp } = await supabase.from("employees").select("full_name").eq("id", employeeId).maybeSingle();
+  const { data: emp } = await supabase
+    .from("employees")
+    .select("full_name")
+    .eq("id", employeeId)
+    .maybeSingle();
   const name = (emp as { full_name?: string | null } | null)?.full_name ?? "El profesional";
-  throw new Error(`${name} todavía no fichó su jornada. Tiene que fichar la entrada para poder cobrar sus servicios.`);
+  throw new Error(
+    `${name} todavía no fichó su jornada. Tiene que fichar la entrada para poder cobrar sus servicios.`,
+  );
 }

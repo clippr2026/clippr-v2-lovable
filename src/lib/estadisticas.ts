@@ -17,13 +17,18 @@ export const MINIMO_CASOS = 5;
 /** Días que se le dan a un cliente nuevo para volver antes de contarlo en la retención. */
 export const DIAS_PARA_VOLVER = 21;
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function rangoDePeriodo(p: Exclude<Periodo, "personalizado">, hoy: Date): { desde: string; hasta: string } {
+export function rangoDePeriodo(
+  p: Exclude<Periodo, "personalizado">,
+  hoy: Date,
+): { desde: string; hasta: string } {
   const y = hoy.getFullYear();
   const m = hoy.getMonth();
   if (p === "este_mes") return { desde: iso(new Date(y, m, 1)), hasta: iso(new Date(y, m + 1, 0)) };
-  if (p === "mes_anterior") return { desde: iso(new Date(y, m - 1, 1)), hasta: iso(new Date(y, m, 0)) };
+  if (p === "mes_anterior")
+    return { desde: iso(new Date(y, m - 1, 1)), hasta: iso(new Date(y, m, 0)) };
   const meses = p === "ultimos_3" ? 3 : 6;
   return { desde: iso(new Date(y, m - (meses - 1), 1)), hasta: iso(new Date(y, m + 1, 0)) };
 }
@@ -54,8 +59,22 @@ export type MetricasPropias = {
 
 export type Estadisticas = {
   propio: MetricasPropias;
-  equipo: { profesionales: number; ocupacion: number | null; retencion_propia: number | null; recurrentes: number | null; inasistencias: number | null } | null;
-  evolucion: Array<{ mes: string; turnos: number; nuevos: number; min_disponible: number; min_atendido: number; evaluables: number; volvieron_propio: number }>;
+  equipo: {
+    profesionales: number;
+    ocupacion: number | null;
+    retencion_propia: number | null;
+    recurrentes: number | null;
+    inasistencias: number | null;
+  } | null;
+  evolucion: Array<{
+    mes: string;
+    turnos: number;
+    nuevos: number;
+    min_disponible: number;
+    min_atendido: number;
+    evaluables: number;
+    volvieron_propio: number;
+  }>;
   /** Jornadas trabajadas (con servicios atendidos o fichaje); la puntualidad solo si el profesional ficha. */
   asistencia: {
     jornadas_trabajadas?: number;
@@ -69,11 +88,17 @@ export type Estadisticas = {
   } | null;
 };
 
-export async function cargarEstadisticas(empleado: string, desde: string, hasta: string): Promise<Estadisticas> {
-  const { data, error } = await (supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(
-    "estadisticas_profesional",
-    { p_employee: empleado, p_desde: desde, p_hasta: hasta },
-  );
+export async function cargarEstadisticas(
+  empleado: string,
+  desde: string,
+  hasta: string,
+): Promise<Estadisticas> {
+  const { data, error } = await (
+    supabase.rpc as unknown as (
+      f: string,
+      a: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>
+  )("estadisticas_profesional", { p_employee: empleado, p_desde: desde, p_hasta: hasta });
   if (error) throw new Error(error.message);
   return data as Estadisticas;
 }
@@ -82,8 +107,14 @@ export async function cargarEstadisticas(empleado: string, desde: string, hasta:
 export function indicadores(p: MetricasPropias) {
   const conVisitas = p.una + p.dos + p.tres_mas;
   return {
-    ocupacionAgendada: p.min_disponible > 0 ? Math.min(100, Math.round((100 * p.min_agendado) / p.min_disponible)) : null,
-    ocupacionAtendida: p.min_disponible > 0 ? Math.min(100, Math.round((100 * p.min_atendido) / p.min_disponible)) : null,
+    ocupacionAgendada:
+      p.min_disponible > 0
+        ? Math.min(100, Math.round((100 * p.min_agendado) / p.min_disponible))
+        : null,
+    ocupacionAtendida:
+      p.min_disponible > 0
+        ? Math.min(100, Math.round((100 * p.min_atendido) / p.min_disponible))
+        : null,
     retencionNegocio: porcentaje(p.volvieron_negocio, p.evaluables),
     retencionPropia: porcentaje(p.volvieron_propio, p.evaluables),
     recurrentes: porcentaje(p.dos + p.tres_mas, conVisitas),
@@ -92,9 +123,13 @@ export function indicadores(p: MetricasPropias) {
   };
 }
 
-/** Evolución sin los meses anteriores a la primera actividad (antes de usar Clippr no hay nada que mostrar). */
+/** Turnos mínimos para que un mes inicial cuente como actividad real (un mes de prueba con 1 turno no arranca el gráfico). */
+export const MINIMO_TURNOS_MES = 10;
+
+/** Evolución desde el primer mes con actividad real; si ninguno llega al mínimo, desde el primero con algún turno. */
 export function evolucionConDatos<T extends { turnos: number }>(meses: T[]): T[] {
-  const primero = meses.findIndex((m) => m.turnos > 0);
+  let primero = meses.findIndex((m) => m.turnos >= MINIMO_TURNOS_MES);
+  if (primero < 0) primero = meses.findIndex((m) => m.turnos > 0);
   return primero < 0 ? [] : meses.slice(primero);
 }
 
@@ -107,4 +142,6 @@ export function mesEnCurso(mes: string, hoy = new Date()): boolean {
 
 /** Ocupación (%) de un mes, o null si no hubo jornadas terminadas. */
 export const ocupacionMes = (m: { min_disponible: number; min_atendido: number }) =>
-  m.min_disponible > 0 ? Math.min(100, Math.round((100 * m.min_atendido) / m.min_disponible)) : null;
+  m.min_disponible > 0
+    ? Math.min(100, Math.round((100 * m.min_atendido) / m.min_disponible))
+    : null;

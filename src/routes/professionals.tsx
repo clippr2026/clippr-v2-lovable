@@ -806,7 +806,7 @@ function ProfessionalsPage() {
         />
       )}
       {tab === "resenas" && <MisResenas />}
-      {tab === "estadisticas" && <MisEstadisticas key={empId ?? "sin"} empId={empId} />}
+      {tab === "estadisticas" && <MisEstadisticas key={empId ?? "sin"} empId={empId} businessId={businessId} />}
       {tab === "historial" && (
         <HistorialTabs businessId={businessId} empId={empId} />
       )}
