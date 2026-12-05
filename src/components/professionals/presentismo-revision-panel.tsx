@@ -623,15 +623,24 @@ export function PresentismoRevisionPanel({
   };
 
   // Penalización que todavía hay que decidir: tarde con descuento y sin decisión previa.
+  // Penalización que calcula la regla para una llegada tarde (0 si no corresponde). Siempre se puede revisar
+  // en «Antes de continuar», aunque ya se haya decidido antes.
   const penalizacionPendiente = (r: Row) => {
     if (r.confirmation) {
-      return r.confirmation.status === "tarde" && r.confirmation.discountAmountApplied > 0 && !r.confirmation.penaltyOverridden
-        ? r.confirmation.discountAmountApplied
-        : 0;
+      return r.confirmation.status === "tarde" ? r.confirmation.discountAmountRequested : 0;
     }
     if (ausentesLocal.has(r.employeeId)) return 0;
     return r.preview?.status === "tarde" ? (r.preview?.discountAmountRequested ?? 0) : 0;
   };
+  // Decisión ya guardada (aplicada o anulada) sobre la penalización.
+  const decisionGuardada = (r: Row): { aplicar: boolean; monto: string } | null =>
+    r.confirmation?.penaltyOverridden
+      ? {
+          aplicar: r.confirmation.discountAmountApplied > 0,
+          monto: String(Math.round(r.confirmation.discountAmountApplied > 0 ? r.confirmation.discountAmountApplied : r.confirmation.discountAmountRequested)),
+        }
+      : null;
+  const decisionInicial = (r: Row) => decisionGuardada(r) ?? { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
 
   // Al tocar «Continuar»: si hay tardanzas con penalización, ausencias o entradas por cargar, se muestra el
   // resumen final; si no, se confirma todo directo.
@@ -644,7 +653,7 @@ export function PresentismoRevisionPanel({
     }
     setDecision((cur) => {
       const next = { ...cur };
-      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
+      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = decisionInicial(r);
       return next;
     });
     setFinalAbierto(true);
@@ -676,8 +685,9 @@ export function PresentismoRevisionPanel({
         // Penalización decidida en el paso final (sobre la hora vigente, para no deshacer una corrección).
         if (pen > 0 && d && d.aplicar !== null) {
           const monto = d.aplicar ? Math.max(0, Math.round(Number(d.monto.replace(/[^\d]/g, "")) || 0)) : 0;
-          {
-            // Siempre queda registrada la decisión (así no se vuelve a preguntar).
+          // Si ya estaba decidida igual, no se vuelve a registrar.
+          const previa = r.confirmation?.penaltyOverridden ? Math.round(r.confirmation.discountAmountApplied) : null;
+          if (previa === null || previa !== monto) {
             await confirmAttendance({
               businessId, employeeId: r.employeeId, branchId, date, action: "override_penalty",
               correctedClockInAt: i.clockIn, overrideDiscountAmount: monto,
@@ -718,8 +728,7 @@ export function PresentismoRevisionPanel({
     const shownLate = live ? live.lateMinutes : lateMinutes;
     const shownClockIn = live ? live.iso : effectiveClockIn;
     const pen = penalizacionPendiente(row);
-    const penAplicada = row.confirmation && (row.confirmation.penaltyOverridden || row.confirmation.discountAmountApplied === 0) ? row.confirmation.discountAmountApplied : null;
-    const montoPen = pen > 0 ? pen : penAplicada ?? 0;
+    const montoPen = row.confirmation?.penaltyOverridden ? row.confirmation.discountAmountApplied : pen;
     const f = fichajes.get(row.employeeId);
     const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
     const nota = notas[row.employeeId] ?? "";
@@ -920,7 +929,7 @@ export function PresentismoRevisionPanel({
   const ausentesFinal = rows.filter((r) => !r.confirmation && (infoDe(r).status === "ausente" || (!infoDe(r).status && !infoDe(r).trabajo)));
   const faltaEntrada = rows.filter((r) => !r.confirmation && infoDe(r).trabajo && !infoDe(r).clockIn);
   // Hay que elegir «Sí, aplicar» o «No, anular» en cada tardanza antes de seguir.
-  const sinDecidir = tardesFinal.filter((r) => (decision[r.employeeId]?.aplicar ?? null) === null).length;
+  const sinDecidir = tardesFinal.filter((r) => (decision[r.employeeId] ?? decisionInicial(r)).aplicar === null).length;
 
   return (
     <div className="space-y-3 pb-4">
@@ -955,7 +964,7 @@ export function PresentismoRevisionPanel({
                   )}
                   <div className="asis-lista overflow-hidden">
                     {tardesFinal.map((r) => {
-                      const d = decision[r.employeeId] ?? { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
+                      const d = decision[r.employeeId] ?? decisionInicial(r);
                       const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
                       return (
                         <div key={r.employeeId} className="asis-fila space-y-2 px-3 py-2.5">
