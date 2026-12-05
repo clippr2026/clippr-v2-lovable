@@ -130,12 +130,12 @@ function SalidaRow({
   }
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
-      <span className="w-full text-xs text-rose-300/90">Salida pendiente</span>
+      <span className="w-full text-sm text-amber-200/90">No fichó la salida: cargá la hora</span>
       <input
         type="time"
         value={time}
         onChange={(e) => setTime(e.target.value)}
-        className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm text-foreground"
+        className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-base text-white"
       />
       <button
         type="button"
@@ -151,7 +151,7 @@ function SalidaRow({
           toast.success("Salida guardada");
           onSaved();
         }}
-        className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-violet-500/20 px-4 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/40 hover:bg-violet-500/30 disabled:opacity-50"
+        className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
       >
         {saving ? <Loader2 className="size-3.5 animate-spin" /> : null} Guardar salida
       </button>
@@ -533,9 +533,51 @@ export function PresentismoRevisionPanel({
     );
   }
 
+  // «Confirmar todos»: solo los que llegaron a tiempo (sin penalización ni nada que decidir).
+  const aTiempoPendientes = rows.filter(
+    (r) => !r.confirmation && r.preview?.status === "a_tiempo" && !(actionFor?.employeeId === r.employeeId),
+  );
+  async function confirmarTodos() {
+    setSaving(true);
+    let ok = 0;
+    try {
+      for (const r of aTiempoPendientes) {
+        await confirmAttendance({
+          businessId,
+          employeeId: r.employeeId,
+          branchId,
+          date,
+          action: "confirm_on_time",
+          correctedClockInAt: null,
+          overrideDiscountAmount: null,
+          reason: "Confirmado sin cambios",
+          confirmedBy,
+          confirmedByName,
+        });
+        ok += 1;
+      }
+      toast.success(ok === 1 ? "1 entrada confirmada" : `${ok} entradas confirmadas`);
+    } catch (e) {
+      toast.error(puntualidadMessage((e as Error).message));
+    } finally {
+      setSaving(false);
+      await load();
+    }
+  }
+
   return (
-    <div className="space-y-2.5">
-      {/* Primero los que falta confirmar; los ya confirmados quedan abajo. */}
+    <div className="space-y-2">
+      {aTiempoPendientes.length >= 2 && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void confirmarTodos()}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-5" />}
+          Confirmar los {aTiempoPendientes.length} que llegaron a tiempo
+        </button>
+      )}
       {(() => {
         const renderRow = (row: Row) => {
         const trabajo = trabajoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
@@ -547,154 +589,100 @@ export function PresentismoRevisionPanel({
         const effectiveClockIn = row.confirmation?.effectiveClockInAt ?? row.preview?.effectiveClockInAt ?? null;
         const requestedPenalty = row.confirmation?.discountAmountRequested ?? row.preview?.discountAmountRequested ?? 0;
         const isConfirmed = Boolean(row.confirmation);
-        // La penalización solo se puede ajustar si llegó tarde; Guardar solo
-        // hace falta donde no hay un botón Confirmar que guarde.
         const esTarde = status === "tarde";
-        const showGuardar = !(status && !isConfirmed);
         const editingThis = actionFor?.employeeId === row.employeeId;
 
-        // Mientras se escribe una hora nueva, la fila muestra el resultado que
-        // tendría (estado, minutos, regla, ajuste) antes de guardar.
         const live = editingThis && actionFor!.action === "correct_time" ? liveFor(row, correctedTime) : null;
-        const liveDecision = penaltyChoice ?? "aplicar"; // por defecto se aplica lo que dice la regla
+        const liveDecision = penaltyChoice ?? "aplicar";
         const shownStatus = live?.status ?? status;
         const shownLate = live ? live.lateMinutes : lateMinutes;
         const shownRuleId = live ? live.ruleId : ruleId;
         const shownDiscount = live ? (live.ruleId && liveDecision === "aplicar" ? (live.discount ?? 0) : 0) : discount;
         const shownClockIn = live ? live.iso : effectiveClockIn;
-
-        const iconBtns = (
-          <>
-                {(() => {
-                  const f = fichajes.get(row.employeeId);
-                  return f && (f.inSelfiePath || f.outSelfiePath) ? (
-                    <button
-                      type="button"
-                      aria-label="Ver fotos"
-                      title="Ver fotos"
-                      onClick={() => setFotosDe(f)}
-                      className="inline-flex size-9 items-center justify-center rounded-full text-sky-200 ring-1 ring-white/10 hover:bg-white/5"
-                    >
-                      <Camera className="size-4" />
-                    </button>
-                  ) : null;
-                })()}
-                {/* Quien ya fichó (a tiempo o tarde) estuvo presente: solo se
-                    puede marcar ausente a quien no tiene fichaje. */}
-                {!status && !trabajo && (
-                  <button
-                    type="button"
-                    aria-label="Marcar ausente"
-                    title="Marcar ausente"
-                    onClick={() => startAction(row.employeeId, "mark_absent")}
-                    className="inline-flex size-9 items-center justify-center rounded-full text-rose-300/80 ring-1 ring-white/10 hover:bg-white/5"
-                  >
-                    <UserX className="size-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label="Editar hora"
-                  title="Editar hora"
-                  onClick={() => startAction(row.employeeId, "correct_time")}
-                  className="inline-flex size-9 items-center justify-center rounded-full text-white/70 ring-1 ring-white/10 hover:bg-white/5"
-                >
-                  <Pencil className="size-4" />
-                </button>
-          </>
-        );
         const ses = sessionByEmp.get(row.employeeId);
+        const f = fichajes.get(row.employeeId);
+        const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
+        const faltaSalida = showSalida && status !== "ausente" && Boolean(shownClockIn) && !ses?.clock_out_at;
+
+        const textBtn = "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-white/75 ring-1 ring-white/10 hover:bg-white/5";
+        const chip = shownStatus ? (
+          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${STATUS_CLASS[shownStatus]}`}>
+            {STATUS_LABEL[shownStatus]}
+            {shownLate > 0 && shownStatus === "tarde" ? ` · ${shownLate} min` : ""}
+          </span>
+        ) : (
+          <span className={cn("shrink-0 text-sm", trabajo ? "font-medium text-amber-300" : "text-white/45")}>{trabajo ? "Trabajó sin fichar" : "Sin fichar"}</span>
+        );
+
+        // Ya confirmado: una sola línea (nombre, entrada y salida). El lápiz permite corregir.
+        if (isConfirmed && !editingThis && !faltaSalida) {
+          return (
+            <div key={row.employeeId} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 ring-1 ring-white/[0.07]">
+              <Check className="size-4 shrink-0 text-emerald-300" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-semibold text-white">{row.name}</div>
+                <div className="text-[13px] tabular-nums text-white/55">
+                  {status === "ausente" ? "Ausente" : (
+                    <>
+                      Entrada {horaCorta(shownClockIn)}
+                      {ses?.clock_out_at ? ` · Salida ${horaCorta(ses.clock_out_at)}` : ""}
+                      {shownLate > 0 ? ` · ${shownLate} min tarde` : ""}
+                      {shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}
+                    </>
+                  )}
+                </div>
+              </div>
+              <button type="button" aria-label="Corregir" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
+                <Pencil className="size-4" />
+              </button>
+            </div>
+          );
+        }
 
         return (
-          <div
-            key={row.employeeId}
-            className="rounded-2xl border border-white/10 bg-[#0b0a14] px-4 py-3.5 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.10),transparent_62%)]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-white">{row.name}</div>
-              <div className="flex shrink-0 items-center gap-2">
-                {!isConfirmed &&
-                  (shownStatus ? (
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${STATUS_CLASS[shownStatus]}`}>
-                      {STATUS_LABEL[shownStatus]}
-                      {live ? " · sin guardar" : ""}
-                    </span>
-                  ) : (
-                    <span className={cn("text-xs", trabajo ? "font-medium text-amber-300" : "text-white/45")}>{trabajo ? "Trabajó" : "Sin fichar"}</span>
-                  ))}
-                {isConfirmed && iconBtns}
+          <div key={row.employeeId} className="rounded-2xl border border-white/10 bg-[#0b0a14] px-4 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {isConfirmed && <Check className="size-4 shrink-0 text-emerald-300" />}
+                <span className="truncate text-base font-semibold text-white">{row.name}</span>
               </div>
+              {chip}
             </div>
-            {trabajo && !shownClockIn && (
-              <div className="mt-1 text-[13px] text-amber-200/80">Tuvo ventas este día: cargá su entrada y su salida para poder cerrar.</div>
-            )}
-            {(shownClockIn || bloqueado) && (
-              <div className="mt-1 text-[13px] text-white/60">
-                {isConfirmed && shownStatus && (
-                  <span className={`mb-1.5 flex w-fit rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${STATUS_CLASS[shownStatus]}`}>
-                    {STATUS_LABEL[shownStatus]} · confirmado
-                  </span>
-                )}
-                {shownClockIn && (
-                  <>
-                    Entrada <span className="tabular-nums text-white/80">{horaCorta(shownClockIn)}</span>
-                    {ses?.clock_out_at && (
-                      <>
-                        {" · "}Salida <span className="tabular-nums text-white/80">{horaCorta(ses.clock_out_at)}</span>
-                      </>
-                    )}
-                    {shownLate > 0 && <> · {shownLate} min tarde</>}
-                  </>
-                )}
-                {bloqueado && <>{shownClockIn ? " · " : ""}Día bloqueado</>}
+
+            {/* Entrada y salida, una al lado de la otra. */}
+            {status !== "ausente" && (shownClockIn || showSalida) ? (
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-white/[0.04] px-3 py-2">
+                  <div className="text-xs text-white/50">Entrada</div>
+                  <div className="text-lg font-semibold tabular-nums text-white">{shownClockIn ? horaCorta(shownClockIn) : "—"}</div>
+                </div>
+                <div className={cn("rounded-xl px-3 py-2", faltaSalida ? "bg-amber-400/[0.08] ring-1 ring-amber-300/25" : "bg-white/[0.04]")}>
+                  <div className={cn("text-xs", faltaSalida ? "text-amber-200/90" : "text-white/50")}>Salida</div>
+                  <div className="text-lg font-semibold tabular-nums text-white">{ses?.clock_out_at ? horaCorta(ses.clock_out_at) : faltaSalida ? "Falta" : "—"}</div>
+                </div>
               </div>
+            ) : null}
+            {trabajo && !shownClockIn && (
+              <div className="mt-2 text-sm text-amber-200/85">Tuvo ventas hoy: cargá su hora de entrada con «Corregir».</div>
+            )}
+            {bloqueado && <div className="mt-2 text-sm text-white/60">Tenía todo el día bloqueado en la agenda.</div>}
+            {!bloqueado && !status && !trabajo && (
+              <div className="mt-2 text-sm text-white/60">No fichó. Si vino, cargá su entrada; si no, marcalo ausente.</div>
             )}
             {(shownRuleId || shownDiscount !== 0) && (
-              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/50">
-                <span className="min-w-0 truncate">Regla: {ruleLabel(shownRuleId)}</span>
-                <span className={cn("shrink-0 font-semibold tabular-nums", shownDiscount > 0 ? "text-rose-300" : shownDiscount < 0 ? "text-emerald-300" : "")}>
-                  {shownDiscount === 0 ? "$0" : shownDiscount > 0 ? `-${money(shownDiscount)}` : `+${money(Math.abs(shownDiscount))}`}
+              <div className="mt-2 flex items-center justify-between gap-2 text-sm text-white/60">
+                <span className="min-w-0 truncate">Penalización ({ruleLabel(shownRuleId)})</span>
+                <span className={cn("shrink-0 font-semibold tabular-nums", shownDiscount > 0 ? "text-rose-300" : "text-white/70")}>
+                  {shownDiscount > 0 ? `−${money(shownDiscount)}` : "$0"}
                 </span>
               </div>
             )}
-            <div className={cn("mt-3 flex items-center gap-2", isConfirmed && "hidden")}>
-              {!isConfirmed && status && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() =>
-                    // Con una corrección o un ajuste de penalización abiertos,
-                    // Confirmar es lo que los guarda; si no, confirma directo.
-                    editingThis && (actionFor!.action === "correct_time" || actionFor!.action === "override_penalty")
-                      ? submitAction()
-                      : confirmDirect(
-                          row,
-                          status === "tarde" ? "confirm_late" : status === "ausente" ? "mark_absent" : "confirm_on_time",
-                          bloqueado ? "Día completo bloqueado en la agenda" : undefined,
-                        )
-                  }
-                  className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  <Check className="size-4" /> Confirmar
-                </button>
-              )}
-              {bloqueado && (
-                <button
-                  type="button"
-                  onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm text-white/70 ring-1 ring-white/10 hover:bg-white/5"
-                >
-                  <UserX className="size-4" /> Desmarcar
-                </button>
-              )}
-              {!isConfirmed && (
-                <div className="ml-auto flex shrink-0 items-center gap-2">
-                  {iconBtns}
-                </div>
-              )}
-            </div>
 
-            {showSalida && isConfirmed && !sessionByEmp.get(row.employeeId) && effectiveClockIn && status !== "ausente" && (
+            {/* La salida que falta se carga acá mismo. */}
+            {faltaSalida && ses && !ses.clock_out_at && (
+              <SalidaRow session={ses} defaultOut={defaultOut} date={date} editedBy={confirmedByName} onSaved={load} />
+            )}
+            {faltaSalida && !ses && isConfirmed && effectiveClockIn && (
               <SalidaRow
                 session={{ id: null, clock_in_at: effectiveClockIn, clock_out_at: null }}
                 defaultOut={defaultOut}
@@ -704,28 +692,59 @@ export function PresentismoRevisionPanel({
                 manual={{ businessId, branchId, employeeId: row.employeeId }}
               />
             )}
-            {/* Primero se confirma la entrada; recién después se pide la salida. */}
-            {showSalida && isConfirmed && ses && !ses.clock_out_at && (
-              <SalidaRow
-                session={ses}
-                defaultOut={defaultOut}
-                date={date}
-                editedBy={confirmedByName}
-                onSaved={load}
-              />
+
+            {!editingThis && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {!isConfirmed && status && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      confirmDirect(
+                        row,
+                        status === "tarde" ? "confirm_late" : status === "ausente" ? "mark_absent" : "confirm_on_time",
+                        bloqueado ? "Día completo bloqueado en la agenda" : undefined,
+                      )
+                    }
+                    className="inline-flex h-10 min-w-[8rem] flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    <Check className="size-4" /> {status === "ausente" ? "Confirmar ausente" : "Confirmar entrada"}
+                  </button>
+                )}
+                {!isConfirmed && !status && !trabajo && (
+                  <button type="button" onClick={() => startAction(row.employeeId, "mark_absent")} className={textBtn}>
+                    <UserX className="size-4" /> Ausente
+                  </button>
+                )}
+                {bloqueado && (
+                  <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className={textBtn}>
+                    Vino igual
+                  </button>
+                )}
+                {status !== "ausente" && (
+                  <button type="button" onClick={() => startAction(row.employeeId, "correct_time")} className={textBtn}>
+                    <Pencil className="size-4" /> {shownClockIn ? "Corregir" : "Cargar entrada"}
+                  </button>
+                )}
+                {tieneFotos && (
+                  <button type="button" onClick={() => setFotosDe(f!)} className={textBtn}>
+                    <Camera className="size-4" /> Fotos
+                  </button>
+                )}
+              </div>
             )}
 
             {editingThis && (
-              <div className="mt-3 space-y-2 rounded-lg bg-black/20 p-3 ring-1 ring-white/10">
+              <div className="mt-3 space-y-2.5 rounded-xl bg-black/25 p-3 ring-1 ring-white/10">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-foreground">
+                  <div className="text-sm font-semibold text-white">
                     {actionFor!.action === "mark_absent" && "Marcar ausente"}
-                    {actionFor!.action === "correct_time" && "Corregir hora de llegada"}
+                    {actionFor!.action === "correct_time" && "Hora de entrada"}
                     {actionFor!.action === "override_penalty" && "Penalización"}
-                    {(actionFor!.action === "confirm_late" || actionFor!.action === "confirm_on_time") && "Confirmar puntualidad"}
+                    {(actionFor!.action === "confirm_late" || actionFor!.action === "confirm_on_time") && "Confirmar entrada"}
                   </div>
-                  <button type="button" onClick={() => setActionFor(null)} className="text-muted-foreground hover:text-foreground">
-                    <X className="size-3.5" />
+                  <button type="button" aria-label="Cerrar" onClick={() => setActionFor(null)} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/5">
+                    <X className="size-4" />
                   </button>
                 </div>
                 {actionFor!.action === "correct_time" && (
@@ -733,22 +752,19 @@ export function PresentismoRevisionPanel({
                     type="time"
                     value={correctedTime}
                     onChange={(e) => setCorrectedTime(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-sm text-foreground outline-none focus:border-violet-300/40"
+                    className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-300/40"
                   />
                 )}
                 {live && (
                   <div className="space-y-1.5">
                     {live.lateMinutes === 0 ? (
-                      <div className="text-xs text-muted-foreground">Con esa hora llega a tiempo.</div>
+                      <div className="text-sm text-emerald-300/90">Con esa hora llega a tiempo.</div>
                     ) : !live.ruleId ? (
-                      <div className="text-xs text-muted-foreground">
-                        Con esa hora llega {live.lateMinutes} min tarde, pero ninguna regla aplica penalización.
-                      </div>
+                      <div className="text-sm text-white/65">Llega {live.lateMinutes} min tarde, sin penalización.</div>
                     ) : (
                       <>
-                        <div className="text-xs text-muted-foreground">
-                          Con esa hora llega {live.lateMinutes} min tarde. ¿Aplicar penalización
-                          {live.discount !== null ? ` (${money(live.discount)})` : ""}?
+                        <div className="text-sm text-white/65">
+                          Llega {live.lateMinutes} min tarde. ¿Aplicar penalización{live.discount !== null ? ` de ${money(live.discount)}` : ""}?
                         </div>
                         <PenaltyChoice selected={liveDecision} onSelect={setPenaltyChoice} />
                       </>
@@ -757,10 +773,8 @@ export function PresentismoRevisionPanel({
                 )}
                 {actionFor!.action === "override_penalty" && (
                   <div className="space-y-1.5">
-                    <div className="text-xs text-muted-foreground">
-                      {requestedPenalty > 0
-                        ? `Penalización calculada: ${money(requestedPenalty)}. ¿Se aplica?`
-                        : "No hay penalización calculada para esta jornada."}
+                    <div className="text-sm text-white/65">
+                      {requestedPenalty > 0 ? `Penalización calculada: ${money(requestedPenalty)}. ¿Se aplica?` : "No hay penalización calculada."}
                     </div>
                     <PenaltyChoice selected={penaltyChoice} onSelect={setPenaltyChoice} disableAplicar={requestedPenalty <= 0} />
                   </div>
@@ -769,27 +783,20 @@ export function PresentismoRevisionPanel({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Motivo (obligatorio)"
-                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-sm text-foreground outline-none focus:border-violet-300/40"
+                  className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-300/40"
                 />
-                <div className={`flex gap-2 ${showGuardar || esTarde ? "" : "hidden"}`}>
-                  {/* Si la fila tiene el botón Confirmar, ese es el que guarda. */}
-                  {showGuardar && (
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={submitAction}
-                      className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-400 to-violet-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Guardar
-                    </button>
-                  )}
-                  {esTarde && (
-                    <button
-                      type="button"
-                      onClick={() => startAction(row.employeeId, "override_penalty")}
-                      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-muted-foreground ring-1 ring-white/10"
-                    >
-                      <Clock3 className="size-3.5" /> Ajustar penalización
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={submitAction}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar
+                  </button>
+                  {esTarde && actionFor!.action !== "override_penalty" && (
+                    <button type="button" onClick={() => startAction(row.employeeId, "override_penalty")} className={textBtn}>
+                      <Clock3 className="size-4" /> Penalización
                     </button>
                   )}
                 </div>
@@ -803,15 +810,11 @@ export function PresentismoRevisionPanel({
         return (
           <>
             {pendientes.map(renderRow)}
-            {confirmados.length > 0 && pendientes.length > 0 ? (
-              <details className="rounded-xl bg-white/[0.02] ring-1 ring-white/10">
-                <summary className="cursor-pointer px-3.5 py-2.5 text-sm font-semibold text-white/80">
-                  Ya confirmados ({confirmados.length})
-                </summary>
-                <div className="space-y-2.5 p-2.5 pt-0">{confirmados.map(renderRow)}</div>
-              </details>
-            ) : (
-              confirmados.map(renderRow)
+            {confirmados.length > 0 && (
+              <>
+                {pendientes.length > 0 && <div className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-white/40">Confirmados</div>}
+                {confirmados.map(renderRow)}
+              </>
             )}
             {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
           </>

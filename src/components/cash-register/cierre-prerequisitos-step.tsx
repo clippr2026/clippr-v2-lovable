@@ -69,11 +69,11 @@ export function CierrePrerequisitosStep({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-base font-semibold text-white">Validar personal</p>
-            <p className="mt-0.5 text-xs text-white/50">Confirmá puntualidad y salidas antes de continuar.</p>
+            <p className="mt-0.5 text-sm text-white/55">Revisá la entrada y la salida de cada uno y confirmá.</p>
           </div>
           {pendientes > 0 ? (
             <span className="shrink-0 rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 ring-1 ring-rose-400/25">
-              {sinResolver.length} pendientes
+              {sinResolver.length === 1 ? "Falta 1" : `Faltan ${sinResolver.length}`}
             </span>
           ) : (
             <span className="shrink-0 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
@@ -122,7 +122,7 @@ export function CierrePrerequisitosStep({
             title={pendientes > 0 ? "Resolvé lo pendiente para continuar" : undefined}
             className="h-11 flex-1 rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition-all hover:brightness-105 disabled:opacity-50"
           >
-            Continuar
+            {pendientes > 0 && !cargando ? `Faltan ${sinResolver.length}` : "Continuar"}
           </button>
         </div>
       </div>
