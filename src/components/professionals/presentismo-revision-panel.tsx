@@ -658,7 +658,7 @@ export function PresentismoRevisionPanel({
     }
     setDecision((cur) => {
       const next = { ...cur };
-      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = decisionInicial(r);
+      for (const r of tardes) next[r.employeeId] = decisionInicial(r);
       return next;
     });
     setFinalAbierto(true);
