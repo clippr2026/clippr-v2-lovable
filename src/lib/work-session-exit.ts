@@ -47,9 +47,11 @@ export async function saveSessionExit(args: {
     .from("work_sessions" as any)
     .update({
       clock_out_at: out.toISOString(),
+      // Salida cargada por el negocio, no fichada.
+      clock_out_method: "admin",
       edited_by: args.editedBy,
       edited_at: new Date().toISOString(),
-      edit_reason: "Salida cargada al cerrar la caja",
+      edit_reason: "Salida manual cargada al cerrar la caja",
     })
     .eq("id", args.sessionId);
   if (error) return { ok: false, error: "No se pudo guardar la salida: " + error.message };
@@ -82,6 +84,8 @@ export async function saveManualSession(args: {
     clock_in_at: args.clockInAt,
     clock_out_at: out.toISOString(),
     source: "manual",
+    clock_in_method: "admin",
+    clock_out_method: "admin",
     edited_by: args.editedBy,
     edited_at: now,
     edit_reason: "Entrada y salida cargadas al cerrar la caja",
