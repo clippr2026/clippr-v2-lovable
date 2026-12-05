@@ -10,6 +10,9 @@ import {
   type HistorialVentaAnuladaRow,
 } from "@/lib/historial-movimientos";
 
+// Ids de price_catalog: los ítems de un cobro pendiente usan «__pending__…» y no son del catálogo.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Portado de cjLoadProfesionales / cjVerPagosProf / cjVerProduccion (app.js)
  * Tablas: employees, payments, professional_payouts, appointments
@@ -1315,7 +1318,7 @@ export async function fetchPendingVentasForProfessional(businessId: string, prof
       salesNeedingFallback
         .flatMap((p: any) => (Array.isArray(p?.items) ? p.items : []))
         .map((i: any) => i?.id)
-        .filter(Boolean),
+        .filter((id: any) => typeof id === "string" && UUID_RE.test(id)),
     ),
   );
   let catalogPriceById: Record<string, number> = {};
@@ -1324,8 +1327,8 @@ export async function fetchPendingVentasForProfessional(businessId: string, prof
       .from("price_catalog" as any)
       .select("id,price")
       .in("id", missingListPriceItemIds);
-    if (catalogError) throw new Error(catalogError.message);
-    catalogPriceById = Object.fromEntries((catalogRows ?? []).map((r: any) => [r.id, Number(r.price ?? 0)]));
+    // Solo visual: si falla, la venta se muestra igual sin precio de lista.
+    if (!catalogError) catalogPriceById = Object.fromEntries((catalogRows ?? []).map((r: any) => [r.id, Number(r.price ?? 0)]));
   }
   let catalogPriceByName: Record<string, number> = {};
   if (salesNeedingFallback.length > 0) {

@@ -246,6 +246,9 @@ import {
   StatCard,
 } from "@/components/liquidaciones/unified-row";
 
+// Ids de price_catalog: los ítems de un cobro pendiente usan «__pending__…» y no son del catálogo.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const MANUAL_PENDING_KEY = "clippr_pending_manual_charges";
 const HISTORIAL_KEY = "clippr_cobros_historial_v2";
 // Marca al inicio de payments.observations para guardar el historial
@@ -4826,7 +4829,7 @@ function ProfesionalesTab({
           salesNeedingFallback
             .flatMap((p: any) => (Array.isArray(p?.items) ? p.items : []))
             .map((i: any) => i?.id)
-            .filter(Boolean),
+            .filter((id: any) => typeof id === "string" && UUID_RE.test(id)),
         ),
       );
       const missingListPriceNames = Array.from(
@@ -4838,8 +4841,8 @@ function ProfesionalesTab({
           .from("price_catalog" as any)
           .select("id,price")
           .in("id", missingListPriceItemIds);
-        if (catalogError) throw catalogError;
-        catalogPriceById = Object.fromEntries(
+        // Solo visual: si falla, la venta se muestra igual sin precio de lista.
+        if (!catalogError) catalogPriceById = Object.fromEntries(
           (catalogRows ?? []).map((r: any) => [r.id, Number(r.price ?? 0)]),
         );
       }
@@ -10891,7 +10894,7 @@ function DetailModal({
     // Precio de lista y precio en efectivo de lo que se vendió, del catálogo.
     try {
       const items = ((payment as Record<string, unknown>).items as Array<{ id?: string | null; amount?: number; qty?: number; is_catalog?: boolean }> | null) ?? [];
-      const ids = items.map((it) => it?.id).filter((id): id is string => !!id);
+      const ids = items.map((it) => it?.id).filter((id): id is string => !!id && UUID_RE.test(id));
       if (!businessId || ids.length === 0) {
         setCorrectPrices({ list: null, cash: null });
         return;
