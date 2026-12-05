@@ -9934,6 +9934,8 @@ function CierresTab({
   const { activeBranchId } = useAuth();
   const [cierres, setCierres] = useState<any[]>([]);
   const [pendingCierres, setPendingCierres] = useState<PendingCierre[]>([]);
+  // La lista se muestra recién cuando llegaron el historial Y las pendientes (antes aparecían de a poco).
+  const [pendientesListas, setPendientesListas] = useState(false);
   const [jumpToDate, setJumpToDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any | null>(null);
@@ -9990,13 +9992,19 @@ function CierresTab({
   const loadPendingCierres = React.useCallback(() => {
     if (!businessId) {
       setPendingCierres([]);
+      setPendientesListas(true);
       return;
     }
     findAllPendingCierres(businessId, activeBranchId)
       .then(setPendingCierres)
-      .catch((e) => console.warn("[CierresTab] findAllPendingCierres:", e));
+      .catch((e) => console.warn("[CierresTab] findAllPendingCierres:", e))
+      .finally(() => setPendientesListas(true));
   }, [businessId, activeBranchId]);
 
+  // Al cambiar de negocio o sucursal se vuelve a esperar a que lleguen las pendientes de la nueva.
+  useEffect(() => {
+    setPendientesListas(false);
+  }, [businessId, activeBranchId]);
   useEffect(() => {
     loadPendingCierres();
     const handler = () => loadPendingCierres();
@@ -10338,7 +10346,7 @@ function CierresTab({
               }}
             />
           </div>
-        ) : loading ? (
+        ) : loading || !pendientesListas ? (
           <div className="pt-5">
             <div className="cj-tarjeta overflow-hidden">
               {[0, 1, 2, 3].map((i) => (
