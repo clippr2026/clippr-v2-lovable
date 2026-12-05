@@ -66,20 +66,12 @@ export function CierrePrerequisitosStep({
       {/* Los paneles se montan siempre (cargan y reportan lo pendiente), pero
           se ocultan hasta saber si hay algo para mostrar. */}
       <div className={decided === "mostrar" ? "space-y-4 pb-2" : "hidden"}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-base font-semibold text-white">Validar personal</p>
-            <p className="mt-0.5 text-sm text-white/55">Revisá la entrada y la salida de cada uno y confirmá.</p>
-          </div>
-          {pendientes > 0 ? (
-            <span className="shrink-0 rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 ring-1 ring-rose-400/25">
-              {sinResolver.length === 1 ? "Falta 1" : `Faltan ${sinResolver.length}`}
-            </span>
-          ) : (
-            <span className="shrink-0 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
-              Todo confirmado
-            </span>
-          )}
+        {/* Validar personal: título corto y el número de pendientes, sin más texto. */}
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-lg font-semibold text-white">Validar asistencia</p>
+          <span className={pendientes > 0 ? "shrink-0 text-sm text-white/55" : "shrink-0 text-sm font-semibold text-emerald-300"}>
+            {cargando ? "" : pendientes > 0 ? `${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Todo confirmado"}
+          </span>
         </div>
         <div className="space-y-2.5">
           {applies && profileId && (
@@ -122,7 +114,7 @@ export function CierrePrerequisitosStep({
             title={pendientes > 0 ? "Resolvé lo pendiente para continuar" : undefined}
             className="h-11 flex-1 rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition-all hover:brightness-105 disabled:opacity-50"
           >
-            {pendientes > 0 && !cargando ? `Faltan ${sinResolver.length}` : "Continuar"}
+            {pendientes > 0 && !cargando ? `Continuar · ${sinResolver.length} ${sinResolver.length === 1 ? "pendiente" : "pendientes"}` : "Continuar"}
           </button>
         </div>
       </div>

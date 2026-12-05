@@ -47,6 +47,6 @@ describe("Cerrar un día desde Historial: paso previo de salidas y puntualidad",
     expect(step).toContain("<PresentismoRevisionPanel");
     // entrada y salida en el mismo módulo: la salida de cada profesional va en su fila
     expect(step).toContain("showSalida");
-    expect(step).toContain("Validar personal");
+    expect(step).toContain("Validar asistencia");
   });
 });

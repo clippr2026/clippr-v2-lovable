@@ -20,9 +20,10 @@ import {
 } from "@/lib/presentismo";
 import type { LatenessRule } from "@/lib/fichaje";
 
+// Siempre en 24 horas y hora de Buenos Aires (sin «a. m.»).
 function horaCorta(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 // HH:MM de un instante en hora de Buenos Aires, para precargar el input de
@@ -597,27 +598,24 @@ export function PresentismoRevisionPanel({
     }
   }
 
+  // Estado de cada fila, calculado una vez (lo usan la lista y el agrupado).
+  const infoDe = (row: Row) => {
+    const trabajo = trabajoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
+    const bloqueado = !trabajo && bloqueadoIds.has(row.employeeId) && !desmarcadoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
+    const status = bloqueado ? "ausente" : (row.confirmation?.status ?? row.preview?.status ?? null);
+    const clockIn = row.confirmation?.effectiveClockInAt ?? row.preview?.effectiveClockInAt ?? null;
+    const ses = sessionByEmp.get(row.employeeId);
+    const faltaSalida = showSalida && status !== "ausente" && Boolean(clockIn) && !ses?.clock_out_at;
+    // Pasa a Confirmados solo con la entrada confirmada Y la salida registrada (o la ausencia confirmada).
+    const listo = Boolean(row.confirmation) && !faltaSalida;
+    return { trabajo, bloqueado, status, clockIn, ses, faltaSalida, listo };
+  };
+
   return (
-    <div className="space-y-2">
-      {aTiempoPendientes.length >= 2 && (
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => void confirmarTodos()}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-5" />}
-          Confirmar los {aTiempoPendientes.length} que llegaron a tiempo
-        </button>
-      )}
-      {aTiempoPendientes.length >= 2 && showSalida && aTiempoPendientes.some((r) => !sessionByEmp.get(r.employeeId)?.clock_out_at) && (
-        <p className="px-1 text-center text-xs text-white/50">Guarda también la salida que figura en cada tarjeta.</p>
-      )}
+    <div className="space-y-3 pb-4">
       {(() => {
         const renderRow = (row: Row) => {
-        const trabajo = trabajoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
-        const bloqueado = !trabajo && bloqueadoIds.has(row.employeeId) && !desmarcadoIds.has(row.employeeId) && !row.confirmation && !row.preview?.status;
-        const status = bloqueado ? "ausente" : (row.confirmation?.status ?? row.preview?.status ?? null);
+        const { trabajo, bloqueado, status, ses, faltaSalida, listo } = infoDe(row);
         const lateMinutes = row.confirmation?.lateMinutes ?? row.preview?.lateMinutes ?? 0;
         const discount = row.confirmation?.discountAmountApplied ?? row.preview?.discountAmountRequested ?? 0;
         const ruleId = row.confirmation?.ruleId ?? row.preview?.ruleId ?? null;
@@ -634,40 +632,35 @@ export function PresentismoRevisionPanel({
         const shownRuleId = live ? live.ruleId : ruleId;
         const shownDiscount = live ? (live.ruleId && liveDecision === "aplicar" ? (live.discount ?? 0) : 0) : discount;
         const shownClockIn = live ? live.iso : effectiveClockIn;
-        const ses = sessionByEmp.get(row.employeeId);
         const f = fichajes.get(row.employeeId);
         const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
-        const faltaSalida = showSalida && status !== "ausente" && Boolean(shownClockIn) && !ses?.clock_out_at;
 
-        const textBtn = "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-white/75 ring-1 ring-white/10 hover:bg-white/5";
-        const chip = shownStatus ? (
-          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${STATUS_CLASS[shownStatus]}`}>
-            {STATUS_LABEL[shownStatus]}
-            {shownLate > 0 && shownStatus === "tarde" ? ` · ${shownLate} min` : ""}
-          </span>
-        ) : (
-          <span className={cn("shrink-0 text-sm", trabajo ? "font-medium text-amber-300" : "text-white/45")}>{trabajo ? "Trabajó sin fichar" : "Sin fichar"}</span>
-        );
+        const iconBtn = "inline-flex size-9 items-center justify-center rounded-full text-white/60 hover:bg-white/5";
+        const estadoTxt = shownStatus
+          ? shownStatus === "tarde"
+            ? `Tarde · ${shownLate} min`
+            : shownStatus === "ausente"
+              ? bloqueado ? "Ausente · día bloqueado en la agenda" : "Ausente"
+              : "A tiempo"
+          : trabajo ? "Trabajó sin fichar" : "Sin fichar";
+        const estadoCls = shownStatus === "tarde" ? "text-rose-300" : shownStatus === "a_tiempo" ? "text-emerald-300" : trabajo ? "text-amber-300" : "text-white/50";
+        const regla = shownRuleId ? rules.find((x) => x.id === shownRuleId) : null;
+        const puedeTilde = Boolean(status) && !listo;
 
-        // Ya confirmado: una sola línea (nombre, entrada y salida). El lápiz permite corregir.
-        if (isConfirmed && !editingThis && !faltaSalida) {
+        // Ya validado: una línea.
+        if (listo && !editingThis) {
           return (
-            <div key={row.employeeId} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 ring-1 ring-white/[0.07]">
-              <Check className="size-4 shrink-0 text-emerald-300" />
+            <div key={row.employeeId} className="flex items-center gap-3 py-2.5">
+              <Check className="size-5 shrink-0 text-emerald-300" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold text-white">{row.name}</div>
-                <div className="text-[13px] tabular-nums text-white/55">
-                  {status === "ausente" ? "Ausente" : (
-                    <>
-                      Entrada {horaCorta(shownClockIn)}
-                      {ses?.clock_out_at ? ` · Salida ${horaCorta(ses.clock_out_at)}` : ""}
-                      {shownLate > 0 ? ` · ${shownLate} min tarde` : ""}
-                      {shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}
-                    </>
-                  )}
+                <div className="truncate text-base font-semibold text-white">{row.name}</div>
+                <div className="text-sm tabular-nums text-white/55">
+                  {status === "ausente"
+                    ? "Ausente"
+                    : `${shownStatus === "tarde" ? `Tarde · ${shownLate} min · ` : ""}${horaCorta(shownClockIn)} a ${horaCorta(ses?.clock_out_at ?? null)}${shownDiscount > 0 ? ` · −${money(shownDiscount)}` : ""}`}
                 </div>
               </div>
-              <button type="button" aria-label="Corregir" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
+              <button type="button" aria-label={`Corregir ${row.name}`} onClick={() => startAction(row.employeeId, status === "ausente" ? "mark_absent" : "correct_time")} className={iconBtn}>
                 <Pencil className="size-4" />
               </button>
             </div>
@@ -675,101 +668,72 @@ export function PresentismoRevisionPanel({
         }
 
         return (
-          <div key={row.employeeId} className="rounded-2xl border border-white/10 bg-[#0b0a14] px-4 py-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                {isConfirmed && <Check className="size-4 shrink-0 text-emerald-300" />}
-                <span className="truncate text-base font-semibold text-white">{row.name}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {chip}
-                {tieneFotos && (
-                  <button type="button" aria-label="Ver fotos" title="Ver fotos" onClick={() => setFotosDe(f!)} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
-                    <Camera className="size-4" />
-                  </button>
+          <div key={row.employeeId} className="py-3">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="truncate text-base font-semibold text-white">{row.name}</div>
+                <div className={cn("text-sm font-medium", estadoCls)}>{estadoTxt}</div>
+                {shownClockIn && <div className="text-sm tabular-nums text-white/65">Entrada: {horaCorta(shownClockIn)}</div>}
+                {status !== "ausente" && ses?.clock_out_at && (
+                  <div className="text-sm tabular-nums text-white/65">Salida: {horaCorta(ses.clock_out_at)}</div>
                 )}
-                {status !== "ausente" && shownClockIn && !editingThis && (
-                  <button type="button" aria-label="Corregir entrada" title="Corregir entrada" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
-                    <Pencil className="size-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Entrada y salida, una al lado de la otra. */}
-            {status !== "ausente" && (shownClockIn || showSalida) ? (
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-white/[0.04] px-3 py-2">
-                  <div className="text-xs text-white/50">Entrada</div>
-                  <div className="text-lg font-semibold tabular-nums text-white">{shownClockIn ? horaCorta(shownClockIn) : "—"}</div>
-                </div>
-                {faltaSalida ? (
-                  <label className="block rounded-xl bg-amber-400/[0.08] px-3 py-2 ring-1 ring-amber-300/30">
-                    <div className="text-xs text-amber-200/90">Salida · no fichó</div>
+                {faltaSalida && (
+                  <label className="flex items-center gap-1 text-sm text-amber-200">
+                    Salida sugerida:
                     <input
                       type="time"
                       aria-label={`Hora de salida de ${row.name}`}
                       value={salidaDe[row.employeeId] || defaultOut}
                       onChange={(e) => setSalidaDe((cur) => ({ ...cur, [row.employeeId]: e.target.value }))}
-                      className="w-full bg-transparent text-lg font-semibold tabular-nums text-white outline-none"
+                      className="w-[4.6rem] rounded-md bg-amber-400/10 px-1 text-sm font-semibold tabular-nums text-amber-100 outline-none ring-1 ring-amber-300/25"
                     />
                   </label>
-                ) : (
-                  <div className="rounded-xl bg-white/[0.04] px-3 py-2">
-                    <div className="text-xs text-white/50">Salida</div>
-                    <div className="text-lg font-semibold tabular-nums text-white">{ses?.clock_out_at ? horaCorta(ses.clock_out_at) : "—"}</div>
+                )}
+                {shownDiscount > 0 && (
+                  <div className="text-sm text-rose-300/90">
+                    Penalización: −{money(shownDiscount)}
+                    {regla ? ` (desde ${regla.min_minutes} min tarde)` : ""}
                   </div>
                 )}
-              </div>
-            ) : null}
-            {trabajo && !shownClockIn && (
-              <div className="mt-2 text-sm text-amber-200/85">Tuvo ventas hoy: cargá su hora de entrada con «Corregir».</div>
-            )}
-            {bloqueado && <div className="mt-2 text-sm text-white/60">Tenía todo el día bloqueado en la agenda.</div>}
-            {!bloqueado && !status && !trabajo && (
-              <div className="mt-2 text-sm text-white/60">No fichó. Si vino, cargá su entrada; si no, marcalo ausente.</div>
-            )}
-            {(shownRuleId || shownDiscount !== 0) && (
-              <div className="mt-2 flex items-center justify-between gap-2 text-sm text-white/60">
-                <span className="min-w-0 truncate">Penalización ({ruleLabel(shownRuleId)})</span>
-                <span className={cn("shrink-0 font-semibold tabular-nums", shownDiscount > 0 ? "text-rose-300" : "text-white/70")}>
-                  {shownDiscount > 0 ? `−${money(shownDiscount)}` : "$0"}
-                </span>
-              </div>
-            )}
-
-            {!editingThis && (
-              <div className="mt-3 flex items-center gap-2">
-                {(status && (!isConfirmed || faltaSalida)) ? (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void confirmarUna(row, { motivo: bloqueado ? "Día completo bloqueado en la agenda" : undefined, accion: bloqueado ? "mark_absent" : undefined })}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
-                  >
-                    <Check className="size-4" /> {status === "ausente" ? "Confirmar ausente" : isConfirmed ? "Guardar salida" : "Confirmar"}
-                  </button>
-                ) : null}
-                {!isConfirmed && !status && (
-                  <button type="button" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white">
-                    <Pencil className="size-4" /> Cargar entrada
-                  </button>
-                )}
-                {!isConfirmed && !status && !trabajo && (
-                  <button type="button" onClick={() => startAction(row.employeeId, "mark_absent")} className={textBtn}>
-                    <UserX className="size-4" /> Ausente
-                  </button>
-                )}
+                {trabajo && !shownClockIn && <div className="text-sm text-amber-200/80">Tuvo ventas: cargá su entrada con el lápiz.</div>}
                 {bloqueado && (
-                  <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className={textBtn}>
+                  <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className="text-sm text-sky-300 underline-offset-2 hover:underline">
                     Vino igual
                   </button>
                 )}
               </div>
-            )}
+              <div className="flex shrink-0 items-center">
+                {tieneFotos && (
+                  <button type="button" aria-label={`Fotos de ${row.name}`} onClick={() => setFotosDe(f!)} className={iconBtn}>
+                    <Camera className="size-4" />
+                  </button>
+                )}
+                {!status && !trabajo && !editingThis && (
+                  <button type="button" aria-label={`Marcar ausente a ${row.name}`} onClick={() => startAction(row.employeeId, "mark_absent")} className={iconBtn}>
+                    <UserX className="size-4" />
+                  </button>
+                )}
+                {status !== "ausente" && !editingThis && (
+                  <button type="button" aria-label={`Corregir entrada de ${row.name}`} onClick={() => startAction(row.employeeId, "correct_time")} className={iconBtn}>
+                    <Pencil className="size-4" />
+                  </button>
+                )}
+                {puedeTilde && !editingThis && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    aria-label={`Confirmar ${row.name}`}
+                    onClick={() => void confirmarUna(row, { motivo: bloqueado ? "Día completo bloqueado en la agenda" : undefined, accion: bloqueado ? "mark_absent" : undefined })}
+                    className="ml-0.5 inline-flex size-10 items-center justify-center rounded-full text-violet-300 ring-2 ring-violet-400/70 hover:bg-violet-500/15 disabled:opacity-40"
+                  >
+                    <Check className="size-5" />
+                  </button>
+                )}
+              </div>
+            </div>
 
             {editingThis && (
-              <div className="mt-3 space-y-2.5 rounded-xl bg-black/25 p-3 ring-1 ring-white/10">
+              <div className="mt-2.5 space-y-2.5 rounded-xl bg-black/25 p-3 ring-1 ring-white/10">
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-semibold text-white">
                     {actionFor!.action === "mark_absent" && "Marcar ausente"}
@@ -829,7 +793,11 @@ export function PresentismoRevisionPanel({
                     {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Guardar
                   </button>
                   {esTarde && actionFor!.action !== "override_penalty" && (
-                    <button type="button" onClick={() => startAction(row.employeeId, "override_penalty")} className={textBtn}>
+                    <button
+                      type="button"
+                      onClick={() => startAction(row.employeeId, "override_penalty")}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-white/75 ring-1 ring-white/10 hover:bg-white/5"
+                    >
                       <Clock3 className="size-4" /> Penalización
                     </button>
                   )}
@@ -839,16 +807,29 @@ export function PresentismoRevisionPanel({
           </div>
         );
         };
-        const pendientes = rows.filter((r) => !r.confirmation);
-        const confirmados = rows.filter((r) => r.confirmation);
+        const pendientes = rows.filter((r) => !infoDe(r).listo);
+        const confirmados = rows.filter((r) => infoDe(r).listo);
         return (
           <>
-            {pendientes.map(renderRow)}
+            {pendientes.length > 0 && (
+              <div className="divide-y divide-white/[0.08] rounded-2xl border border-white/10 bg-[#0b0a14] px-4">{pendientes.map(renderRow)}</div>
+            )}
+            {aTiempoPendientes.length >= 2 && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void confirmarTodos()}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 py-2.5 text-base font-semibold text-white disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-5" />}
+                Confirmar los {aTiempoPendientes.length} que llegaron a tiempo
+              </button>
+            )}
             {confirmados.length > 0 && (
-              <>
-                {pendientes.length > 0 && <div className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-white/40">Confirmados</div>}
-                {confirmados.map(renderRow)}
-              </>
+              <div>
+                <div className="px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-white/40">Confirmados</div>
+                <div className="divide-y divide-white/[0.08] px-1">{confirmados.map(renderRow)}</div>
+              </div>
             )}
             {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
           </>
