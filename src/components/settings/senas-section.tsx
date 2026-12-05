@@ -784,6 +784,9 @@ export function SenasSection() {
                     <div className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-violet-400/20">
                       <div className="mb-1.5 text-base font-semibold">Condiciones de reserva</div>
                       <p className="whitespace-pre-line text-sm leading-6 cj-texto opacity-80">{condicionesSena(plazos.minCancel, plazos.minReschedule)}</p>
+                      {mensajeAdicionalSena(cfg.message) ? (
+                        <p className="mt-2 whitespace-pre-line text-sm leading-6 cj-texto opacity-80">{mensajeAdicionalSena(cfg.message)}</p>
+                      ) : null}
                     </div>
                     <Field label="Mensaje personalizado (opcional)">
                       <textarea
@@ -794,7 +797,7 @@ export function SenasSection() {
                         className={cn(inputCls, "h-auto resize-y py-2.5")}
                       />
                     </Field>
-                    <p className="text-xs cj-suave">Los plazos se actualizan automáticamente según las reglas de reservas.</p>
+                    <p className="text-xs cj-suave">Los plazos salen de Reglas de reservas («Cancelar hasta» y «Reprogramar hasta») y se actualizan solos. Cada turno conserva las condiciones vigentes cuando se reservó.</p>
                   </>
                 )}
               </div>

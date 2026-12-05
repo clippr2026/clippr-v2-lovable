@@ -4,7 +4,7 @@ import { prepareProof } from "@/lib/comprobante";
 import * as React from "react";
 import { AppLocalInstalar } from "@/components/app-local-instalar";
 import { INSTALAR_APP_ACTIVO } from "@/lib/feature-flags";
-import { DEFAULT_SENAS_MESSAGE, condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
+import { DEFAULT_SENAS_MESSAGE, condicionesSena, mensajeAdicionalSena, plazoReservas } from "@/lib/senas-default-message";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Copy, MapPin, MessageCircle, RefreshCw, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { loadRescheduleDays, type RescheduleDay } from "@/lib/gestion-availability";
@@ -58,7 +58,8 @@ function waNumber(phone?: string | null): string {
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const hoursLabel = (h: number) => (h === 1 ? "1 hora" : `${h} horas`);
+// «hasta 2 horas antes» / «hasta 1 día antes»; Sin límite (0) = hasta el inicio del turno.
+const hoursLabel = (h: number) => (Number.isFinite(h) && h > 0 ? `hasta ${plazoReservas(h)} antes` : "hasta el inicio del turno");
 
 export function ManageBooking({ token, action }: { token: string; action?: string }) {
   const [data, setData] = React.useState<Booking | null>(null);
@@ -201,10 +202,10 @@ export function ManageBooking({ token, action }: { token: string; action?: strin
 
   const policy = active && !past && (!data.can_cancel || !data.can_reschedule);
   const policyText = !data.can_cancel && !data.can_reschedule
-    ? `Ya pasó el plazo para cancelar (hasta ${hoursLabel(limits.minCancel)} antes) y reprogramar (hasta ${hoursLabel(limits.minReschedule)} antes) este turno desde acá.`
+    ? `Ya pasó el plazo para cancelar (${hoursLabel(limits.minCancel)}) y reprogramar (${hoursLabel(limits.minReschedule)}) este turno desde acá.`
     : !data.can_cancel
-      ? `Ya pasó el plazo para cancelar este turno desde acá (hasta ${hoursLabel(limits.minCancel)} antes).`
-      : `Ya pasó el plazo para reprogramar este turno desde acá (hasta ${hoursLabel(limits.minReschedule)} antes).`;
+      ? `Ya pasó el plazo para cancelar este turno desde acá (${hoursLabel(limits.minCancel)}).`
+      : `Ya pasó el plazo para reprogramar este turno desde acá (${hoursLabel(limits.minReschedule)}).`;
 
   const header = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 22 }}>

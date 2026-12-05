@@ -2,32 +2,38 @@
 export const DEFAULT_SENAS_MESSAGE =
   "• La seña se descuenta del valor total del servicio.\n• Podés cancelar o reprogramar tu turno hasta 3 horas antes sin perder la seña.\n• Si cancelás con menos de 3 horas de anticipación o no asistís al turno, la seña no será reembolsable.\n\n¡Muchas gracias! Te esperamos. 🙌";
 
-function plazo(horas: number): string {
-  if (!Number.isFinite(horas) || horas <= 0) return "el momento del turno";
+/** Plazo con el mismo nombre que en Reglas de reservas («1 hora», «12 horas», «1 día», «2 días»). */
+export function plazoReservas(horas: number): string {
+  if (!Number.isFinite(horas) || horas <= 0) return "Sin límite";
   if (horas % 24 === 0) {
     const d = horas / 24;
-    return d === 1 ? "24 horas" : `${d} días`;
+    return d === 1 ? "1 día" : `${d} días`;
   }
   return horas === 1 ? "1 hora" : `${horas} horas`;
 }
 
+const conLimite = (h: number) => Number.isFinite(h) && h > 0;
+
 /**
- * Condiciones de la seña armadas con los plazos de Reglas de reservas (cancelar y reprogramar), así el mensaje
- * al cliente nunca contradice lo que la página permite.
+ * Condiciones de la seña armadas con los plazos de Reglas de reservas. Cancelar y reprogramar son reglas
+ * independientes: si coinciden van en una sola frase, si no, por separado. «Sin límite» (0) = hasta el inicio
+ * del turno. Es el mismo criterio que usa la base para bloquear la página pública y sugerir retener o devolver.
  */
 export function condicionesSena(minCancel: number, minReschedule: number): string {
-  const hasta = (h: number) => (Number.isFinite(h) && h > 0 ? `hasta ${plazo(h)} antes` : "hasta el horario del turno");
+  const cuando = (h: number, coma: boolean) =>
+    conLimite(h) ? `hasta ${plazoReservas(h)} antes` : `en cualquier momento antes de su inicio${coma ? "," : ""}`;
   const lineas = ["• La seña se descuenta del valor total del servicio."];
-  if (minCancel === minReschedule) {
-    lineas.push(`• Podés cancelar o reprogramar tu turno ${hasta(minCancel)} sin perder la seña.`);
+  const iguales = (conLimite(minCancel) ? minCancel : 0) === (conLimite(minReschedule) ? minReschedule : 0);
+  if (iguales) {
+    lineas.push(`• Podés cancelar o reprogramar tu turno ${cuando(minCancel, true)} sin perder la seña.`);
   } else {
-    lineas.push(`• Podés cancelar tu turno ${hasta(minCancel)} sin perder la seña.`);
-    lineas.push(`• Podés reprogramarlo ${hasta(minReschedule)}.`);
+    lineas.push(`• Podés cancelar tu turno ${cuando(minCancel, false)} sin perder la seña.`);
+    lineas.push(`• Podés reprogramar tu turno ${cuando(minReschedule, false)} sin perder la seña.`);
   }
-  // Política real: si cancela tarde o no asiste, el negocio decide en cada turno si la retiene o la devuelve.
+  // Si cancela tarde o no asiste, el negocio decide en cada turno si la retiene o la devuelve.
   lineas.push(
-    Number.isFinite(minCancel) && minCancel > 0
-      ? `• Si cancelás con menos de ${plazo(minCancel)} de anticipación o no asistís al turno, el negocio puede retener la seña.`
+    conLimite(minCancel)
+      ? "• Si cancelás fuera del plazo permitido o no asistís al turno, el negocio puede retener la seña."
       : "• Si no asistís al turno, el negocio puede retener la seña.",
   );
   return lineas.join("\n");

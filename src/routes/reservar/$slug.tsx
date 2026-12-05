@@ -78,6 +78,7 @@ import {
   type Promotion,
 } from "@/lib/service-pricing";
 import { recomendadosDeSucursal, type FilaProductoPublico, type ProductoRecomendado } from "@/lib/productos-recomendados";
+import { condicionesSena } from "@/lib/senas-default-message";
 
 export const Route = createFileRoute("/reservar/$slug")({
   head: () => ({
@@ -422,6 +423,21 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   const [selectedProductIds, setSelectedProductIds] = React.useState<string[]>([]);
 
   const [step, setStep] = React.useState<BookingStep>("services");
+  // Señas: si la sucursal las pide, las condiciones se muestran antes de confirmar (mismos plazos que usa la base).
+  const [senasPrevia, setSenasPrevia] = React.useState<{ enabled: boolean; minCancel: number; minReschedule: number } | null>(null);
+  React.useEffect(() => {
+    const bid = business?.id;
+    if (!bid) return;
+    let vigente = true;
+    void (supabase.rpc as any)("public_senas_condiciones_v1", { p_business_id: bid, p_branch_id: selectedBranchId })
+      .then(({ data, error }: { data: any; error: unknown }) => {
+        if (!vigente) return;
+        setSenasPrevia(error || !data ? null : { enabled: Boolean(data.enabled), minCancel: Number(data.minCancel ?? 3), minReschedule: Number(data.minReschedule ?? 3) });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [business?.id, selectedBranchId]);
   const [calMenuOpen, setCalMenuOpen] = React.useState(false);
   const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>([]);
   // Pestaña activa del paso "Servicios": null = "Todos", siempre primera y
@@ -2840,6 +2856,13 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                       triggerClassName="border-white/10 bg-white/[0.04] text-white"
                       inputClassName="border-white/10 bg-white/[0.04] text-white"
                     />
+                  ) : null}
+                  {senasPrevia?.enabled ? (
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      <p className="text-base font-bold">Condiciones de reserva</p>
+                      <p className="mt-1 text-sm text-white/65">Este turno puede requerir una seña. Si corresponde, vas a ver el importe y los datos para pagarla en el paso siguiente.</p>
+                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-white/80">{condicionesSena(senasPrevia.minCancel, senasPrevia.minReschedule)}</p>
+                    </div>
                   ) : null}
                   <Button disabled={submitting} onClick={submitBooking} className="w-full rounded-2xl py-6 font-bold hover:brightness-110" style={publicButtonStyle(accent, accentButtonText)}>
                     {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
