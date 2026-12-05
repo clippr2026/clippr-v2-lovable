@@ -962,15 +962,15 @@ export function PresentismoRevisionPanel({
                               <div className="cj-texto truncate text-sm font-semibold">{r.name}</div>
                               <div className="cj-rojo text-xs">Tarde · {minutos} min</div>
                             </div>
-                            <label className="asis-campo flex h-9 w-28 items-center gap-1 rounded-lg px-2">
-                              <span className="cj-suave text-sm">−$</span>
+                            <label className="asis-campo flex h-10 w-32 shrink-0 items-center gap-1 rounded-lg px-2.5">
+                              <span className="cj-rojo shrink-0 whitespace-nowrap text-sm font-semibold">−$</span>
                               <input
                                 inputMode="numeric"
                                 aria-label={`Importe de la penalización de ${r.name}`}
                                 disabled={!d.aplicar}
                                 value={d.monto}
                                 onChange={(e) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, monto: e.target.value.replace(/[^\d]/g, "") } }))}
-                                className="w-full min-w-0 bg-transparent text-sm font-semibold tabular-nums outline-none disabled:opacity-40"
+                                className="w-full min-w-0 bg-transparent text-right text-base font-semibold tabular-nums outline-none disabled:opacity-40"
                               />
                             </label>
                           </div>
