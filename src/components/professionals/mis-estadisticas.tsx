@@ -407,7 +407,7 @@ export function MisEstadisticas({
                 ],
                 [
                   "Clientes atendidos",
-                  "Todas las personas que atendiste, tanto nuevas como habituales. Si una persona viene varias veces, se cuenta una sola vez.",
+                  "Cantidad de personas distintas que atendiste durante el período. Si una persona vino varias veces, cuenta una sola vez.",
                 ],
                 [
                   "Clientes nuevos",
