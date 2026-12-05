@@ -30,6 +30,9 @@ const VERDE = "#10b981";
 const GRIS = "rgba(140,140,160,0.55)";
 const PISTA = "rgba(140,140,160,0.18)";
 
+/** Explicación del ⓘ: cada concepto con su título y una descripción breve; la nota va al final. */
+type InfoTarjeta = { conceptos: Array<[string, string]>; nota?: string };
+
 function Tarjeta({
   titulo,
   info,
@@ -37,7 +40,7 @@ function Tarjeta({
   className,
 }: {
   titulo: string;
-  info?: string;
+  info?: InfoTarjeta;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -59,9 +62,22 @@ function Tarjeta({
         ) : null}
       </div>
       {abierta && info ? (
-        <p className="cj-suave rounded-xl px-3 py-2 text-[13px] leading-snug ring-1 ring-current/10">
-          {info}
-        </p>
+        <div className="rounded-xl px-3 py-1 ring-1 ring-current/10">
+          <div className="cj-linea divide-y divide-current/10">
+            {info.conceptos.map(([t, d]) => (
+              <div key={t} className="py-2">
+                <div className="cj-texto text-[13px] font-semibold">{t}</div>
+                <div className="cj-suave mt-0.5 text-[13px] leading-snug">{d}</div>
+              </div>
+            ))}
+            {info.nota ? (
+              <div className="cj-suave flex gap-2 py-2 text-[13px] leading-snug">
+                <Info className="mt-0.5 size-3.5 shrink-0" />
+                <span>{info.nota}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
       ) : null}
       {children}
     </section>
@@ -383,7 +399,29 @@ export function MisEstadisticas({
         <div className={cn("space-y-3 transition-opacity", cargando && "opacity-60")}>
           <Tarjeta
             titulo="Actividad"
-            info="Turnos atendidos: servicios cobrados (un turno con seña o varios pagos cuenta una vez). Clientes únicos: personas distintas que atendiste. Clientes nuevos: su primera visita al negocio fue con vos en el período. Recurrentes: clientes del período que ya se atendieron con vos 2 veces o más. Un cliente nuevo que volvió dentro del mismo período cuenta como nuevo y como recurrente. Cancelados y no asistieron salen de tu agenda."
+            info={{
+              conceptos: [
+                [
+                  "Turnos atendidos",
+                  "Servicios cobrados. Cada turno cuenta una sola vez, aunque tenga seña o varios pagos, y cuenta el día del turno.",
+                ],
+                [
+                  "Clientes únicos",
+                  "Cantidad de personas distintas que atendiste durante el período.",
+                ],
+                [
+                  "Clientes nuevos",
+                  "Clientes cuya primera visita al negocio fue con vos en el período.",
+                ],
+                [
+                  "Recurrentes",
+                  "Clientes atendidos durante el período que ya se atendieron con vos dos veces o más.",
+                ],
+                ["Cancelados", "Turnos cancelados de tu agenda."],
+                ["No asistieron", "Clientes que tenían turno y no se presentaron."],
+              ],
+              nota: "Un cliente nuevo también puede convertirse en recurrente dentro del mismo período.",
+            }}
           >
             <Mosaicos
               items={[
@@ -399,7 +437,24 @@ export function MisEstadisticas({
 
           <Tarjeta
             titulo="Ocupación"
-            info="Sobre tus horarios de trabajo (con descansos, horarios especiales y bloqueos), solo en jornadas ya terminadas en las que trabajaste. Agendada: tiempo reservado en tu agenda (los cancelados liberan el horario). Atendida: duración de los servicios que cobraste, incluidos los que atendiste sin reserva; por eso puede ser mayor que la agendada. Tope de 100% por día."
+            info={{
+              conceptos: [
+                [
+                  "Agendada",
+                  "Tiempo reservado en tu agenda. Los turnos cancelados liberan el horario.",
+                ],
+                [
+                  "Atendida",
+                  "Duración de los servicios que cobraste, incluidos los que atendiste sin reserva.",
+                ],
+                [
+                  "Horas disponibles",
+                  "Tus horarios de trabajo, descontando descansos, horarios especiales y bloqueos.",
+                ],
+                ["Horas sin atender", "Horas disponibles en las que no atendiste a nadie."],
+              ],
+              nota: "Solo cuentan las jornadas ya terminadas en las que trabajaste, con un tope de 100% por día. La atendida puede ser mayor que la agendada por los clientes sin reserva.",
+            }}
           >
             {p.min_disponible > 0 ? (
               <>
@@ -437,7 +492,35 @@ export function MisEstadisticas({
 
           <Tarjeta
             titulo="Fidelización de clientes"
-            info={`Un cliente nuevo se evalúa cuando pasaron ${DIAS_PARA_VOLVER} días desde su primera visita. Cuenta como que volvió si regresó en cualquier momento después de esa primera visita, sin límite de días. Volvieron al negocio: con cualquier profesional. Volvieron con vos: con vos (si son los mismos, se muestra un solo dato). Hacen falta ${MINIMO_CASOS} clientes evaluados o más para mostrar el porcentaje. Frecuencia de visitas: clientes que atendiste en el período según cuántas veces se atendieron con vos en total.`}
+            info={{
+              conceptos: [
+                [
+                  "Plazo de evaluación",
+                  `Un cliente nuevo se evalúa cuando pasaron ${DIAS_PARA_VOLVER} días desde su primera visita.`,
+                ],
+                [
+                  "Volvieron al negocio",
+                  "Clientes nuevos que regresaron con cualquier profesional, en cualquier momento después de su primera visita.",
+                ],
+                [
+                  "Volvieron con vos",
+                  "Clientes nuevos que regresaron con vos. Si coincide con el dato anterior, se muestra uno solo.",
+                ],
+                [
+                  "Todavía en plazo",
+                  `Clientes nuevos que todavía no cumplieron los ${DIAS_PARA_VOLVER} días.`,
+                ],
+                [
+                  "No regresaron hasta la fecha",
+                  "Clientes evaluados que todavía no volvieron al negocio.",
+                ],
+                [
+                  "Frecuencia de visitas",
+                  "Clientes que atendiste en el período, según cuántas veces se atendieron con vos en total.",
+                ],
+              ],
+              nota: `Hacen falta ${MINIMO_CASOS} clientes evaluados o más para mostrar el porcentaje.`,
+            }}
           >
             {p.nuevos > 0 ? (
               <p className="cj-suave text-sm">
@@ -497,7 +580,18 @@ export function MisEstadisticas({
 
           <Tarjeta
             titulo="Evolución mensual"
-            info={`Tus últimos meses con actividad hasta el mes del período elegido; el mes actual figura «En curso». Ocupación: atendida, sobre jornadas ya terminadas. Retención: clientes nuevos de cada mes que volvieron con vos («—» con menos de ${MINIMO_CASOS} clientes evaluados).`}
+            info={{
+              conceptos: [
+                ["Atendidos", "Turnos atendidos en cada mes."],
+                ["Ocupación", "Ocupación atendida de cada mes, sobre jornadas ya terminadas."],
+                ["Nuevos", "Clientes nuevos de cada mes."],
+                [
+                  "Retención",
+                  `Clientes nuevos de cada mes que volvieron con vos. Con menos de ${MINIMO_CASOS} evaluados se muestra «—».`,
+                ],
+              ],
+              nota: "Se muestran tus últimos meses con actividad hasta el mes elegido. El mes actual figura «En curso».",
+            }}
           >
             {evolucion.length === 0 ? (
               <p className="cj-suave text-sm">{SIN_DATOS}.</p>
@@ -508,7 +602,25 @@ export function MisEstadisticas({
 
           <Tarjeta
             titulo="Comparación con el equipo"
-            info="Equipo: promedio de los profesionales de tu sucursal que atendieron en el mismo período, con los mismos cálculos (incluyéndote). Retención: clientes nuevos que volvieron con el mismo profesional. Inasistencias: turnos en que el cliente no vino. No se muestran nombres ni números de otras personas; con menos de 3 profesionales no se muestra."
+            info={{
+              conceptos: [
+                [
+                  "Equipo",
+                  "Promedio de los profesionales de tu sucursal que atendieron en el mismo período, incluyéndote.",
+                ],
+                [
+                  "Ocupación atendida",
+                  "Duración de los servicios cobrados sobre las horas disponibles.",
+                ],
+                ["Retención", "Clientes nuevos que volvieron con el mismo profesional."],
+                [
+                  "Clientes recurrentes",
+                  "Clientes que se atendieron dos veces o más con el mismo profesional.",
+                ],
+                ["Inasistencias de clientes", "Turnos en que el cliente no vino. Menos es mejor."],
+              ],
+              nota: "No se muestran nombres ni números de otras personas. Con menos de 3 profesionales no se muestra.",
+            }}
           >
             {datos?.equipo ? (
               <>
@@ -556,8 +668,34 @@ export function MisEstadisticas({
               titulo={ficha ? "Asistencia y puntualidad" : "Asistencia"}
               info={
                 ficha
-                  ? "Jornadas registradas: días con servicios cobrados o con fichaje. Sin fichaje: días en que atendiste pero no registraste la entrada; no quiere decir que hayas faltado. Tardanza: entrada después del horario esperado. Puntualidad: llegadas a horario sobre las entradas fichadas."
-                  : "Jornadas registradas: días con servicios cobrados. No tenés fichaje obligatorio, por eso no se muestra la puntualidad."
+                  ? {
+                      conceptos: [
+                        ["Jornadas registradas", "Días con servicios cobrados o con fichaje."],
+                        ["Jornadas con fichaje", "Días en que registraste la entrada."],
+                        ...(noFicha
+                          ? []
+                          : ([
+                              [
+                                "Jornadas sin fichaje",
+                                "Días en que atendiste pero no registraste la entrada. No quiere decir que hayas faltado.",
+                              ],
+                            ] as Array<[string, string]>)),
+                        ["Llegadas a horario", "Entradas fichadas dentro del horario esperado."],
+                        ["Tardanzas", "Entradas fichadas después del horario esperado."],
+                        ...(noFicha
+                          ? []
+                          : ([
+                              [
+                                "Puntualidad sobre fichajes",
+                                "Llegadas a horario sobre el total de entradas fichadas.",
+                              ],
+                            ] as Array<[string, string]>)),
+                      ],
+                    }
+                  : {
+                      conceptos: [["Jornadas registradas", "Días con servicios cobrados."]],
+                      nota: "No tenés fichaje obligatorio, por eso no se muestra la puntualidad.",
+                    }
               }
             >
               <div className="cj-linea divide-y divide-current/10">
