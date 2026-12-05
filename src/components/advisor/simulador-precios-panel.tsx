@@ -34,7 +34,12 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
   const hasta = new Date();
   const desde = new Date(hasta.getTime() - DIAS_BASE * 86_400_000);
   const [catalogo, ajustes, ventas] = await Promise.all([
-    supabase.from("price_catalog").select("id,name,price,duration_min,cash_discount").eq("business_id", businessId).eq("active", true).not("duration_min", "is", null).order("name"),
+    // Solo el catálogo de la sucursal elegida (cada sucursal tiene sus propios servicios y precios).
+    (() => {
+      let q = supabase.from("price_catalog").select("id,name,price,duration_min,cash_discount").eq("business_id", businessId).eq("active", true).not("duration_min", "is", null);
+      if (branchId) q = q.eq("branch_id", branchId);
+      return q.order("name");
+    })(),
     supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
     fetchAllRows<any>((from, to) => {
       let q = supabase
