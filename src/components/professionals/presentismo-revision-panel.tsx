@@ -237,7 +237,7 @@ export function PresentismoRevisionPanel({
   const [ausentesLocal, setAusentesLocal] = React.useState<Set<string>>(new Set());
   // Paso final: penalizaciones por tardanza y ausencias, antes de seguir con el cierre.
   const [finalAbierto, setFinalAbierto] = React.useState(false);
-  const [decision, setDecision] = React.useState<Record<string, { aplicar: boolean; monto: string }>>({});
+  const [decision, setDecision] = React.useState<Record<string, { aplicar: boolean | null; monto: string }>>({});
   const finalResolver = React.useRef<((ok: boolean) => void) | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [actionFor, setActionFor] = React.useState<{ employeeId: string; action: AttendanceAction } | null>(null);
@@ -644,7 +644,7 @@ export function PresentismoRevisionPanel({
     }
     setDecision((cur) => {
       const next = { ...cur };
-      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = { aplicar: true, monto: String(Math.round(penalizacionPendiente(r))) };
+      for (const r of tardes) if (!next[r.employeeId]) next[r.employeeId] = { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
       return next;
     });
     setFinalAbierto(true);
@@ -674,7 +674,7 @@ export function PresentismoRevisionPanel({
           });
         }
         // Penalización decidida en el paso final (sobre la hora vigente, para no deshacer una corrección).
-        if (pen > 0 && d) {
+        if (pen > 0 && d && d.aplicar !== null) {
           const monto = d.aplicar ? Math.max(0, Math.round(Number(d.monto.replace(/[^\d]/g, "")) || 0)) : 0;
           {
             // Siempre queda registrada la decisión (así no se vuelve a preguntar).
@@ -919,6 +919,8 @@ export function PresentismoRevisionPanel({
   const tardesFinal = rows.filter((r) => penalizacionPendiente(r) > 0);
   const ausentesFinal = rows.filter((r) => !r.confirmation && (infoDe(r).status === "ausente" || (!infoDe(r).status && !infoDe(r).trabajo)));
   const faltaEntrada = rows.filter((r) => !r.confirmation && infoDe(r).trabajo && !infoDe(r).clockIn);
+  // Hay que elegir «Sí, aplicar» o «No, anular» en cada tardanza antes de seguir.
+  const sinDecidir = tardesFinal.filter((r) => (decision[r.employeeId]?.aplicar ?? null) === null).length;
 
   return (
     <div className="space-y-3 pb-4">
@@ -953,7 +955,7 @@ export function PresentismoRevisionPanel({
                   )}
                   <div className="asis-lista overflow-hidden">
                     {tardesFinal.map((r) => {
-                      const d = decision[r.employeeId] ?? { aplicar: true, monto: String(Math.round(penalizacionPendiente(r))) };
+                      const d = decision[r.employeeId] ?? { aplicar: null, monto: String(Math.round(penalizacionPendiente(r))) };
                       const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
                       return (
                         <div key={r.employeeId} className="asis-fila space-y-2 px-3 py-2.5">
@@ -967,14 +969,14 @@ export function PresentismoRevisionPanel({
                               <input
                                 inputMode="numeric"
                                 aria-label={`Importe de la penalización de ${r.name}`}
-                                disabled={!d.aplicar}
+                                disabled={d.aplicar === false}
                                 value={d.monto}
                                 onChange={(e) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, monto: e.target.value.replace(/[^\d]/g, "") } }))}
                                 className="w-full min-w-0 bg-transparent text-right text-base font-semibold tabular-nums outline-none disabled:opacity-40"
                               />
                             </label>
                           </div>
-                          <PenaltyChoice selected={d.aplicar ? "aplicar" : "anular"} onSelect={(c) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, aplicar: c === "aplicar" } }))} />
+                          <PenaltyChoice selected={d.aplicar === null ? null : d.aplicar ? "aplicar" : "anular"} onSelect={(c) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, aplicar: c === "aplicar" } }))} />
                         </div>
                       );
                     })}
@@ -989,10 +991,16 @@ export function PresentismoRevisionPanel({
                 </div>
               )}
 
-              <div className="mt-5 flex gap-2">
+              {sinDecidir > 0 && (
+                <p className="cj-suave mt-4 text-center text-xs">
+                  {tardesFinal.length === 1 ? "Elegí si aplicás la penalización para continuar." : "Elegí si aplicás la penalización en cada caso para continuar."}
+                </p>
+              )}
+              <div className={cn("flex gap-2", sinDecidir > 0 ? "mt-2" : "mt-5")}>
                 <button type="button" onClick={() => cerrarFinal(false)} className="asis-sec h-11 flex-1 rounded-full px-4 text-sm font-semibold">
                   Volver a revisar
                 </button>
+                {sinDecidir === 0 && (
                 <button
                   type="button"
                   disabled={saving || faltaEntrada.length > 0}
@@ -1004,6 +1012,7 @@ export function PresentismoRevisionPanel({
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : null} Confirmar y continuar
                 </button>
+                )}
               </div>
             </div>
           </div>,
