@@ -1005,12 +1005,7 @@ export function PresentismoRevisionPanel({
                 </div>
               )}
 
-              {sinDecidir > 0 && (
-                <p className="cj-suave mt-4 text-center text-xs">
-                  {tardesFinal.length === 1 ? "Elegí si aplicás la penalización para continuar." : "Elegí si aplicás la penalización en cada caso para continuar."}
-                </p>
-              )}
-              <div className={cn("flex gap-2", sinDecidir > 0 ? "mt-2" : "mt-5")}>
+              <div className="mt-5 flex gap-2">
                 <button type="button" onClick={() => cerrarFinal(false)} className="asis-sec h-11 flex-1 rounded-full px-4 text-sm font-semibold">
                   Volver a revisar
                 </button>
