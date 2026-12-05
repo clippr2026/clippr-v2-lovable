@@ -719,6 +719,7 @@ export function PresentismoRevisionPanel({
     const shownClockIn = live ? live.iso : effectiveClockIn;
     const pen = penalizacionPendiente(row);
     const penAplicada = row.confirmation && (row.confirmation.penaltyOverridden || row.confirmation.discountAmountApplied === 0) ? row.confirmation.discountAmountApplied : null;
+    const montoPen = pen > 0 ? pen : penAplicada ?? 0;
     const f = fichajes.get(row.employeeId);
     const tieneFotos = Boolean(f && (f.inSelfiePath || f.outSelfiePath));
     const nota = notas[row.employeeId] ?? "";
@@ -750,7 +751,11 @@ export function PresentismoRevisionPanel({
               {isConfirmed && <Check className="cj-verde size-4 shrink-0" />}
               <span className="cj-texto truncate text-[15px] font-semibold">{row.name}</span>
             </div>
-            <div className={cn("text-[13px] font-medium", estadoCls)}>{estadoTxt}</div>
+            {/* Estado y, a su derecha, la penalización (si corresponde). */}
+            <div className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium">
+              <span className={estadoCls}>{estadoTxt}</span>
+              {montoPen > 0 && <span className="cj-rojo">· Penalización: −{money(montoPen)}</span>}
+            </div>
           </div>
           {tieneFotos && (
             <button type="button" aria-label={`Fotos de ${row.name}`} onClick={() => setFotosDe(f!)} className="asis-icono inline-flex size-8 items-center justify-center rounded-full">
@@ -835,13 +840,6 @@ export function PresentismoRevisionPanel({
           </div>
         )}
 
-        {/* Penalización: solo se informa; se decide al continuar. */}
-        {pen > 0 && (
-          <div className="cj-rojo mt-1.5 text-[13px]">Penalización: −{money(pen)}</div>
-        )}
-        {pen === 0 && penAplicada !== null && penAplicada > 0 && (
-          <div className="cj-rojo mt-1.5 text-[13px]">Penalización: −{money(penAplicada)}</div>
-        )}
         {trabajo && !shownClockIn && <div className="cj-amarillo mt-1.5 text-[13px]">Tuvo ventas: cargá su entrada con el lápiz.</div>}
 
         {/* Ausencia: marcar / deshacer (solo quien no fichó y no tuvo ventas) */}
