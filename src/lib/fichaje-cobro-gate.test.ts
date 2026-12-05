@@ -33,7 +33,8 @@ describe("Fichaje: cobrar servicios y cerrar la caja", () => {
     expect(step).toContain("showSalida");
     expect(step).toContain("disabled={cargando || pendientes > 0}");
     // la salida queda marcada como cargada al cerrar la caja (nunca como fichada del profesional)
-    expect(readSrc("src/lib/work-session-exit.ts")).toContain("Salida cargada al cerrar la caja");
+    expect(readSrc("src/lib/work-session-exit.ts")).toContain("Salida manual cargada al cerrar la caja");
+    expect(readSrc("src/lib/work-session-exit.ts")).toContain('clock_out_method: "admin"');
     expect(readSrc("src/components/professionals/salidas-pendientes-panel.tsx")).toContain(".is(\"clock_out_at\", null)");
   });
 
