@@ -208,6 +208,8 @@ export function PresentismoRevisionPanel({
   }, [businessId, branchId, date]);
   const [sessionByEmp, setSessionByEmp] = React.useState<Map<string, { id: string; clock_in_at: string; clock_out_at: string | null }>>(new Map());
   const [defaultOut, setDefaultOut] = React.useState("20:00");
+  // Hora de salida escrita en cada tarjeta (si no fichó la salida). Vacío = la del cierre del local.
+  const [salidaDe, setSalidaDe] = React.useState<Record<string, string>>({});
   const [rules, setRules] = React.useState<LatenessRule[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [actionFor, setActionFor] = React.useState<{ employeeId: string; action: AttendanceAction } | null>(null);
@@ -537,26 +539,56 @@ export function PresentismoRevisionPanel({
   const aTiempoPendientes = rows.filter(
     (r) => !r.confirmation && r.preview?.status === "a_tiempo" && !(actionFor?.employeeId === r.employeeId),
   );
+  // Un solo «Confirmar» por persona: confirma la entrada (si falta) y guarda la salida escrita (si no la fichó).
+  async function confirmarFila(r: Row, opts?: { motivo?: string; accion?: "confirm_on_time" | "confirm_late" | "mark_absent" }) {
+    const status = r.confirmation?.status ?? r.preview?.status ?? null;
+    if (!r.confirmation && (opts?.accion || status)) {
+      const accion = opts?.accion ?? (status === "tarde" ? "confirm_late" : status === "ausente" ? "mark_absent" : "confirm_on_time");
+      await confirmAttendance({
+        businessId,
+        employeeId: r.employeeId,
+        branchId,
+        date,
+        action: accion,
+        correctedClockInAt: null,
+        overrideDiscountAmount: null,
+        reason: opts?.motivo ?? "Confirmado sin cambios",
+        confirmedBy,
+        confirmedByName,
+      });
+      if (accion === "mark_absent") return;
+    }
+    const clockIn = r.confirmation?.effectiveClockInAt ?? r.preview?.effectiveClockInAt ?? null;
+    const ses = sessionByEmp.get(r.employeeId);
+    if (!showSalida || !clockIn || ses?.clock_out_at || status === "ausente") return;
+    const hhmm = salidaDe[r.employeeId] || defaultOut;
+    const res = ses
+      ? await saveSessionExit({ sessionId: ses.id, clockInAt: ses.clock_in_at, date, hhmm, editedBy: confirmedByName })
+      : await saveManualSession({ businessId, branchId, employeeId: r.employeeId, clockInAt: clockIn, date, hhmm, editedBy: confirmedByName });
+    if (!res.ok) throw new Error(res.error);
+  }
+  async function confirmarUna(r: Row, opts?: { motivo?: string; accion?: "confirm_on_time" | "confirm_late" | "mark_absent" }) {
+    setSaving(true);
+    try {
+      await confirmarFila(r, opts);
+      toast.success(`${r.name}: confirmado`);
+      setActionFor(null);
+    } catch (e) {
+      toast.error(puntualidadMessage((e as Error).message));
+    } finally {
+      setSaving(false);
+      await load();
+    }
+  }
   async function confirmarTodos() {
     setSaving(true);
     let ok = 0;
     try {
       for (const r of aTiempoPendientes) {
-        await confirmAttendance({
-          businessId,
-          employeeId: r.employeeId,
-          branchId,
-          date,
-          action: "confirm_on_time",
-          correctedClockInAt: null,
-          overrideDiscountAmount: null,
-          reason: "Confirmado sin cambios",
-          confirmedBy,
-          confirmedByName,
-        });
+        await confirmarFila(r);
         ok += 1;
       }
-      toast.success(ok === 1 ? "1 entrada confirmada" : `${ok} entradas confirmadas`);
+      toast.success(ok === 1 ? "1 confirmado" : `${ok} confirmados`);
     } catch (e) {
       toast.error(puntualidadMessage((e as Error).message));
     } finally {
@@ -577,6 +609,9 @@ export function PresentismoRevisionPanel({
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-5" />}
           Confirmar los {aTiempoPendientes.length} que llegaron a tiempo
         </button>
+      )}
+      {aTiempoPendientes.length >= 2 && showSalida && aTiempoPendientes.some((r) => !sessionByEmp.get(r.employeeId)?.clock_out_at) && (
+        <p className="px-1 text-center text-xs text-white/50">Guarda también la salida que figura en cada tarjeta.</p>
       )}
       {(() => {
         const renderRow = (row: Row) => {
@@ -646,7 +681,19 @@ export function PresentismoRevisionPanel({
                 {isConfirmed && <Check className="size-4 shrink-0 text-emerald-300" />}
                 <span className="truncate text-base font-semibold text-white">{row.name}</span>
               </div>
-              {chip}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {chip}
+                {tieneFotos && (
+                  <button type="button" aria-label="Ver fotos" title="Ver fotos" onClick={() => setFotosDe(f!)} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
+                    <Camera className="size-4" />
+                  </button>
+                )}
+                {status !== "ausente" && shownClockIn && !editingThis && (
+                  <button type="button" aria-label="Corregir entrada" title="Corregir entrada" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex size-8 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 hover:bg-white/5">
+                    <Pencil className="size-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Entrada y salida, una al lado de la otra. */}
@@ -656,10 +703,23 @@ export function PresentismoRevisionPanel({
                   <div className="text-xs text-white/50">Entrada</div>
                   <div className="text-lg font-semibold tabular-nums text-white">{shownClockIn ? horaCorta(shownClockIn) : "—"}</div>
                 </div>
-                <div className={cn("rounded-xl px-3 py-2", faltaSalida ? "bg-amber-400/[0.08] ring-1 ring-amber-300/25" : "bg-white/[0.04]")}>
-                  <div className={cn("text-xs", faltaSalida ? "text-amber-200/90" : "text-white/50")}>Salida</div>
-                  <div className="text-lg font-semibold tabular-nums text-white">{ses?.clock_out_at ? horaCorta(ses.clock_out_at) : faltaSalida ? "Falta" : "—"}</div>
-                </div>
+                {faltaSalida ? (
+                  <label className="block rounded-xl bg-amber-400/[0.08] px-3 py-2 ring-1 ring-amber-300/30">
+                    <div className="text-xs text-amber-200/90">Salida · no fichó</div>
+                    <input
+                      type="time"
+                      aria-label={`Hora de salida de ${row.name}`}
+                      value={salidaDe[row.employeeId] || defaultOut}
+                      onChange={(e) => setSalidaDe((cur) => ({ ...cur, [row.employeeId]: e.target.value }))}
+                      className="w-full bg-transparent text-lg font-semibold tabular-nums text-white outline-none"
+                    />
+                  </label>
+                ) : (
+                  <div className="rounded-xl bg-white/[0.04] px-3 py-2">
+                    <div className="text-xs text-white/50">Salida</div>
+                    <div className="text-lg font-semibold tabular-nums text-white">{ses?.clock_out_at ? horaCorta(ses.clock_out_at) : "—"}</div>
+                  </div>
+                )}
               </div>
             ) : null}
             {trabajo && !shownClockIn && (
@@ -678,37 +738,21 @@ export function PresentismoRevisionPanel({
               </div>
             )}
 
-            {/* La salida que falta se carga acá mismo. */}
-            {faltaSalida && ses && !ses.clock_out_at && (
-              <SalidaRow session={ses} defaultOut={defaultOut} date={date} editedBy={confirmedByName} onSaved={load} />
-            )}
-            {faltaSalida && !ses && isConfirmed && effectiveClockIn && (
-              <SalidaRow
-                session={{ id: null, clock_in_at: effectiveClockIn, clock_out_at: null }}
-                defaultOut={defaultOut}
-                date={date}
-                editedBy={confirmedByName}
-                onSaved={load}
-                manual={{ businessId, branchId, employeeId: row.employeeId }}
-              />
-            )}
-
             {!editingThis && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {!isConfirmed && status && (
+              <div className="mt-3 flex items-center gap-2">
+                {(status && (!isConfirmed || faltaSalida)) ? (
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() =>
-                      confirmDirect(
-                        row,
-                        status === "tarde" ? "confirm_late" : status === "ausente" ? "mark_absent" : "confirm_on_time",
-                        bloqueado ? "Día completo bloqueado en la agenda" : undefined,
-                      )
-                    }
-                    className="inline-flex h-10 min-w-[8rem] flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                    onClick={() => void confirmarUna(row, { motivo: bloqueado ? "Día completo bloqueado en la agenda" : undefined, accion: bloqueado ? "mark_absent" : undefined })}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white disabled:opacity-50"
                   >
-                    <Check className="size-4" /> {status === "ausente" ? "Confirmar ausente" : "Confirmar entrada"}
+                    <Check className="size-4" /> {status === "ausente" ? "Confirmar ausente" : isConfirmed ? "Guardar salida" : "Confirmar"}
+                  </button>
+                ) : null}
+                {!isConfirmed && !status && (
+                  <button type="button" onClick={() => startAction(row.employeeId, "correct_time")} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-semibold text-white">
+                    <Pencil className="size-4" /> Cargar entrada
                   </button>
                 )}
                 {!isConfirmed && !status && !trabajo && (
@@ -719,16 +763,6 @@ export function PresentismoRevisionPanel({
                 {bloqueado && (
                   <button type="button" onClick={() => setDesmarcadoIds((cur) => new Set(cur).add(row.employeeId))} className={textBtn}>
                     Vino igual
-                  </button>
-                )}
-                {status !== "ausente" && (
-                  <button type="button" onClick={() => startAction(row.employeeId, "correct_time")} className={textBtn}>
-                    <Pencil className="size-4" /> {shownClockIn ? "Corregir" : "Cargar entrada"}
-                  </button>
-                )}
-                {tieneFotos && (
-                  <button type="button" onClick={() => setFotosDe(f!)} className={textBtn}>
-                    <Camera className="size-4" /> Fotos
                   </button>
                 )}
               </div>
