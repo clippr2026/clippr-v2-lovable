@@ -22,7 +22,7 @@ export type PriceRow = {
 // Tarjeta grande y redondeada con luz azul→violeta, casi sin bordes: se separa por espacio, fondo y sombra.
 // Usa bg-white/… y text-white, que el modo claro ya reasigna, así que funciona en claro y oscuro.
 export const SUPERFICIE_CLIPPR_CLASE =
-  "rounded-2xl bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)]";
+  "superficie-clippr rounded-2xl bg-white/[0.04] p-4";
 export const SUPERFICIE_CLIPPR_FONDO =
   "radial-gradient(120% 100% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(139,92,246,.2), transparent 65%)";
 
@@ -60,7 +60,7 @@ export function OpcionClippr({
       onClick={() => !activa && onSelect()}
       className={cn(
         "flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors",
-        activa ? "bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "active:bg-white/[0.05]",
+        activa ? "opcion-clippr-activa bg-gradient-to-r from-sky-500/25 to-violet-500/25" : "active:bg-white/[0.05]",
       )}
     >
       <span

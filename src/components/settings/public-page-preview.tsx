@@ -245,7 +245,7 @@ export function PublicPagePreview({
   }
 
   return (
-    <div className="rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] p-3">
+    <div className="superficie-clippr rounded-2xl bg-white/[0.04] p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="text-sm font-semibold">Vista previa</div>
         <div className="flex items-center gap-2">

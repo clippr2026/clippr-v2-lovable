@@ -593,7 +593,7 @@ export function SolicitudesPendientes({ onAccept, refreshKey }: { onAccept: (req
 
   if (pending.length === 0) return null;
   return (
-    <div className="rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] px-4 pb-4" style={cardStyle}>
+    <div className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 pb-4" style={cardStyle}>
       {pending.length > 0 && (
         <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2 text-base font-semibold text-white/85">

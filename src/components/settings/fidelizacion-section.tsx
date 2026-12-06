@@ -196,7 +196,7 @@ export function FidelizacionSection() {
             onClick={() => setPestana(id)}
             className={cn(
               "flex flex-col items-center gap-1 rounded-2xl border py-2.5 text-sm font-semibold transition",
-              pestana === id ? "cj-violeta border-transparent bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "cj-tarjeta cj-suave",
+              pestana === id ? "cj-violeta border-transparent opcion-clippr-activa bg-gradient-to-r from-sky-500/25 to-violet-500/25" : "cj-tarjeta cj-suave",
             )}
           >
             <Icono className="size-[18px]" />
@@ -795,7 +795,7 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
                     type="button"
                     aria-pressed={elegido}
                     onClick={() => cambiar({ profesional_tarjeta: id })}
-                    className={cn("w-full rounded-2xl border px-3.5 py-3 text-left transition", elegido ? "border-transparent bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "border-transparent")}
+                    className={cn("w-full rounded-2xl border px-3.5 py-3 text-left transition", elegido ? "border-transparent opcion-clippr-activa bg-gradient-to-r from-sky-500/25 to-violet-500/25" : "border-transparent")}
                   >
                     <div className="text-base font-semibold">{titulo}</div>
                     <div className="text-sm leading-snug text-white/60">{detalle}</div>
@@ -815,7 +815,7 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
                   type="button"
                   aria-pressed={borrador.modalidad === m.id}
                   onClick={() => cambiar({ modalidad: m.id })}
-                  className={cn("w-full rounded-2xl border px-3.5 py-3 text-left transition", borrador.modalidad === m.id ? "border-transparent bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "border-transparent")}
+                  className={cn("w-full rounded-2xl border px-3.5 py-3 text-left transition", borrador.modalidad === m.id ? "border-transparent opcion-clippr-activa bg-gradient-to-r from-sky-500/25 to-violet-500/25" : "border-transparent")}
                 >
                   <div className="text-base font-semibold">{m.label}</div>
                   <div className="text-sm leading-snug text-white/60">{m.detalle}</div>
@@ -833,7 +833,7 @@ function AjustesFidelizacion({ businessId, guardado, negocio, onGuardado }: { bu
                   type="button"
                   aria-pressed={borrador.correo === m.id}
                   onClick={() => cambiar({ correo: m.id })}
-                  className={cn("w-full rounded-2xl border px-3.5 py-3 text-left text-base font-semibold transition", borrador.correo === m.id ? "border-transparent bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "border-transparent")}
+                  className={cn("w-full rounded-2xl border px-3.5 py-3 text-left text-base font-semibold transition", borrador.correo === m.id ? "border-transparent opcion-clippr-activa bg-gradient-to-r from-sky-500/25 to-violet-500/25" : "border-transparent")}
                 >
                   {m.label}
                 </button>
