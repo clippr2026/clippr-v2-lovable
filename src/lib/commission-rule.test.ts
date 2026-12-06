@@ -13,7 +13,7 @@ const readSrc = (rel: string) => fs.readFileSync(path.resolve(__dirname, "../../
 const comisiones = { emp: { svc: { enabled: true, mode: "percent", value: "50" } } } as never;
 const calc = (rule: CommissionRule | undefined, amount: number, discount: number) =>
   computeCommissionAmount(
-    [{ amount, qty: 1, serviceId: "svc", effectivePrice: 20000, discountAmount: discount }],
+    [{ amount, qty: 1, serviceId: "svc", effectivePrice: 20000, listPrice: 21900, discountAmount: discount }],
     "emp",
     comisiones,
     {},
@@ -63,6 +63,17 @@ describe("Cálculo de comisiones: regla configurable", () => {
       [19000, 9500],
     ]);
     expect(commissionExample({ base: "abonado", descuentos: true }).map((f) => f.comision)).toEqual([10000, 10950, 9500]);
+  });
+});
+
+describe("Cálculo de comisiones: precio de lista", () => {
+  it("siempre sobre la lista, sin importar cómo pague; el descuento la baja o no según el interruptor", () => {
+    const on: CommissionRule = { base: "lista", descuentos: true };
+    const off: CommissionRule = { base: "lista", descuentos: false };
+    expect([calc(on, 20000, 0), calc(on, 21900, 0), calc(on, 21900, 2900)]).toEqual([10950, 10950, 9500]);
+    expect(calc(off, 21900, 2900)).toBe(10950);
+    expect(commissionExample(on).map((f) => f.comision)).toEqual([10950, 10950, 9500]);
+    expect(normalizeCommissionRule({ base: "lista" }).base).toBe("lista");
   });
 });
 

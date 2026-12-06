@@ -3,10 +3,10 @@
 // pagos parciales, propinas ni liquidaciones ya hechas: solo la base del porcentaje de cada ítem.
 // Guardada en business_settings.schedule._commissionRule. Sin configurar = comportamiento de siempre.
 
-export type CommissionBase = "efectivo" | "abonado";
+export type CommissionBase = "efectivo" | "lista" | "abonado";
 
 export type CommissionRule = {
-  /** efectivo: tope = precio en efectivo del servicio. abonado: lo que pagó el cliente (efectivo o lista). */
+  /** efectivo: tope = precio en efectivo. lista: precio de lista, sin importar cómo pague. abonado: lo que pagó el cliente. */
   base: CommissionBase;
   /** true: si el cliente abona menos (descuento/promoción) la comisión baja con lo abonado. */
   descuentos: boolean;
@@ -17,7 +17,7 @@ export const DEFAULT_COMMISSION_RULE: CommissionRule = { base: "efectivo", descu
 export function normalizeCommissionRule(raw: unknown): CommissionRule {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
-    base: r.base === "abonado" ? "abonado" : "efectivo",
+    base: r.base === "abonado" ? "abonado" : r.base === "lista" ? "lista" : "efectivo",
     descuentos: r.descuentos === false ? false : true,
   };
 }
@@ -28,8 +28,13 @@ export function commissionBaseForRule(
   grossLine: number,
   discountLine: number,
   capLine: number | null,
+  listLine: number | null = null,
 ): number {
   const gross = Math.max(0, grossLine);
+  if (rule.base === "lista") {
+    const lista = listLine != null && listLine > 0 ? listLine : gross;
+    return rule.descuentos ? Math.max(0, lista - Math.max(0, discountLine)) : lista;
+  }
   const neto = Math.max(0, gross - Math.max(0, discountLine));
   const cap = capLine != null && capLine > 0 ? capLine : null;
   if (rule.base === "abonado") return rule.descuentos ? neto : gross;
@@ -43,7 +48,7 @@ export const COMMISSION_EXAMPLE = { efectivo: 20000, lista: 21900, descuento: 29
 export function commissionExample(rule: CommissionRule) {
   const { efectivo, lista, descuento, pct } = COMMISSION_EXAMPLE;
   const calc = (gross: number, disc: number) =>
-    Math.round((commissionBaseForRule(rule, gross, disc, efectivo) * pct) / 100);
+    Math.round((commissionBaseForRule(rule, gross, disc, efectivo, lista) * pct) / 100);
   return [
     { label: "Precio efectivo", precio: efectivo, comision: calc(efectivo, 0) },
     { label: "Precio lista", precio: lista, comision: calc(lista, 0) },

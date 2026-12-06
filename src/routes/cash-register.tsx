@@ -11030,6 +11030,7 @@ function DetailModal({
             qty: it.qty,
             serviceId: it.id,
             effectivePrice: it.isCatalog ? null : it.cap,
+            listPrice: it.listUnit,
             // El descuento se reparte entre las líneas según su peso.
             discountAmount: grossTotal > 0 ? (correctDiscountNum * gross) / grossTotal : 0,
             isCatalog: it.isCatalog,

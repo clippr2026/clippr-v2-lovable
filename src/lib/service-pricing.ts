@@ -245,6 +245,8 @@ export type CommissionableItem = {
   // débito/crédito/QR). null/undefined = el servicio no tiene precio
   // efectivo configurado → sin tope, se usa el neto real tal cual.
   effectivePrice?: number | null;
+  // Precio de lista unitario (solo lo usa la base «Precio de lista»). Sin dato = se usa el importe cobrado.
+  listPrice?: number | null;
   // Descuento en $ YA ATRIBUIDO a esta línea completa (qty incluido, no
   // por unidad) — quien arma la venta decide cómo repartir un descuento de
   // carrito entre sus ítems (una promo solo entre los que alcanza; un
@@ -285,7 +287,8 @@ function commissionBaseForLine(item: CommissionableItem, qty: number, rule: Comm
       : null;
   // Regla configurable (Configuración → Cálculo de comisiones). Por defecto: tope = precio
   // efectivo, reducido por descuentos — igual que siempre.
-  return commissionBaseForRule(rule, grossLine, Number(item.discountAmount ?? 0), cap);
+  const list = item.listPrice != null && Number(item.listPrice) > 0 ? Number(item.listPrice) * qty : null;
+  return commissionBaseForRule(rule, grossLine, Number(item.discountAmount ?? 0), cap, list);
 }
 
 // Comisión total de una venta con uno o más ítems. Cada ítem resuelve su

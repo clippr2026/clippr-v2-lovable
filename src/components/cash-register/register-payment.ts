@@ -381,6 +381,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
         qty: item.qty,
         serviceId: item.serviceId,
         effectivePrice: item.effectivePrice ?? null,
+        listPrice: item.listPrice ?? null,
         discountAmount: Number(item.discountAmount ?? 0),
         isCatalog: Boolean(item.isCatalog),
       })),

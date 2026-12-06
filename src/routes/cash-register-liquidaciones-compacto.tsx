@@ -3288,6 +3288,7 @@ function NuevaVentaTab({
         serviceName: svc.name,
         amount: cartUnitPrice(svc),
         effectivePrice: svc.is_catalog ? null : svc.commissionCap ?? null,
+        listPrice: svc.price,
         discountAmount: itemDiscounts[idx] ?? 0,
         isCatalog: svc.is_catalog ?? false,
         stock: svc.stock,

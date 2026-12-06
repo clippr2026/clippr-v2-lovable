@@ -75,17 +75,17 @@ export function gruposDeVentas({
       const sube = antes.price > 0 ? (antes.price + aumento) / antes.price : 1;
       // Un monto fijo se paga entero a precio de lista y en proporción cuando la venta se cobró con descuento.
       const parteDeLista = antes.price > 0 ? Math.min(1, v.cobrado / antes.price) : 1;
-      const comision = (cobrado: number, tope: number | null) => {
+      const comision = (cobrado: number, tope: number | null, lista: number) => {
         if (!id) return 0;
-        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {}, regla);
+        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope, listPrice: lista }], id, comisiones, {}, regla);
         return c.pctAmount + c.fixedAmount * parteDeLista;
       };
       return {
         ventas: v.ventas,
         precioActual: v.cobrado,
         precioNuevo: v.cobrado * sube,
-        comisionActual: comision(v.cobrado, antes.commissionCapPrice),
-        comisionNueva: comision(v.cobrado * sube, despues.commissionCapPrice),
+        comisionActual: comision(v.cobrado, antes.commissionCapPrice, antes.price),
+        comisionNueva: comision(v.cobrado * sube, despues.commissionCapPrice, despues.price),
       };
     });
 }
