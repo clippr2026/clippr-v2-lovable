@@ -93,7 +93,7 @@ export function SaldoComposicionLado({
       )}
       {(lado.comisiones ?? 0) > 0 && (
         <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">Comisiones de medios de pago</span>
+          <span className="text-muted-foreground">Costo por cobro (medios de pago)</span>
           <span className="tabular-nums text-rose-300">-{money(lado.comisiones ?? 0)}</span>
         </div>
       )}

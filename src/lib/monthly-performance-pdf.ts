@@ -82,12 +82,12 @@ export function buildMonthlyPerformanceHtml(
   <div class="muted">Ganancia del mes</div>
   <div class="big ${perf.ganancia >= 0 ? "pos" : "neg"}">${money(perf.ganancia)}</div>
   <div class="muted">${esc(deltaText(perf.ganancia, prev?.hasData ? prev.ganancia : null, vsLabel))}${perf.margen != null ? ` · Margen de ganancia ${perf.margen.toFixed(1).replace(".", ",")}%` : ""}</div>
-  <div style="margin-top:6px">Facturación cobrada ${money(perf.facturacion)}${perf.comisionesMedios > 0 ? ` − Costos financieros ${money(perf.comisionesMedios)}` : ""} − Gastos ${money(perf.gastosTotal)} − Profesionales ${money(perf.pagoProfesionales)} = <b>${money(perf.ganancia)}</b></div>
+  <div style="margin-top:6px">Facturación cobrada ${money(perf.facturacion)}${perf.comisionesMedios > 0 ? ` − Costo por cobro ${money(perf.comisionesMedios)}` : ""} − Gastos ${money(perf.gastosTotal)} − Profesionales ${money(perf.pagoProfesionales)} = <b>${money(perf.ganancia)}</b></div>
 </div>
 
 <div class="kpis">
   <div class="kpi"><div class="l">Facturación cobrada</div><div class="v">${money(perf.facturacion)}</div><div class="muted">${esc(deltaText(perf.facturacion, prev?.hasData ? prev.facturacion : null, vsLabel))}</div></div>
-  ${perf.comisionesMedios > 0 ? `<div class="kpi"><div class="l">Costos financieros</div><div class="v">${money(perf.comisionesMedios)}</div><div class="muted">Comisiones de medios de pago · Ingresos netos ${money(perf.ingresosNetos)}</div></div>` : ""}
+  ${perf.comisionesMedios > 0 ? `<div class="kpi"><div class="l">Costo por cobro</div><div class="v">${money(perf.comisionesMedios)}</div><div class="muted">Medios de pago · Ingresos netos ${money(perf.ingresosNetos)}</div></div>` : ""}
   <div class="kpi"><div class="l">Gastos</div><div class="v">${money(perf.gastosTotal)}</div></div>
   <div class="kpi"><div class="l">Comisiones</div><div class="v">${money(perf.pagoProfesionales)}</div><div class="muted">Antes de puntualidad ${money(perf.comisiones)}</div></div>
   <div class="kpi"><div class="l">Ventas</div><div class="v">${perf.ventas}</div><div class="muted">${esc(deltaText(perf.ventas, prev?.hasData ? prev.ventas : null, vsLabel))}</div></div>

@@ -58,7 +58,7 @@ export function ComisionMedioDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="cj-linea border-b px-5 py-3.5">
-          <h3 className="cj-texto text-sm font-semibold">Comisión del medio de pago</h3>
+          <h3 className="cj-texto text-sm font-semibold">Costo por cobro del medio de pago</h3>
           <p className="cj-suave mt-0.5 text-[12.5px] leading-snug">
             Revisá cuánto recibe el negocio antes de confirmar.
           </p>
@@ -77,7 +77,7 @@ export function ComisionMedioDialog({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="cj-suave">
-                    Comisión ({String(pct).replace(".", ",")}%)
+                    Costo por cobro ({String(pct).replace(".", ",")}%)
                     {l.editado ? " · ajustada" : ""}
                   </span>
                   <span className="cj-amarillo tabular-nums">−{money(l.comision)}</span>

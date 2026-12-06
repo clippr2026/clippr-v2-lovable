@@ -5,7 +5,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePaymentFees, useSavePaymentFees } from "@/hooks/use-payment-fees";
 import {
   MEDIOS_CON_COMISION,
-  MEDIO_COMISION_LABEL,
   normalizarPorcentaje,
   type MedioConComision,
 } from "@/lib/comisiones-medios";
@@ -14,6 +13,8 @@ import { SectionCard, inputCls } from "@/components/settings/shared";
 // Configuración → Medios de pago: el porcentaje que le descuentan al negocio por cobrar con tarjeta o QR.
 // Es un costo financiero del negocio: no cambia el precio del servicio, ni lo que cobra el profesional,
 // ni los cobros ya hechos (cada cobro guarda el porcentaje que tenía al momento de cobrar).
+const MEDIO_NOMBRE: Record<MedioConComision, string> = { debit: "Débito", credit: "Crédito", qr: "QR" };
+
 export function MediosPagoSection() {
   const { businessId } = useAuth();
   const { data, isLoading } = usePaymentFees(businessId);
@@ -42,51 +43,60 @@ export function MediosPagoSection() {
         qr: normalizarPorcentaje(valores.qr),
       });
       setSucio(false);
-      toast.success("Comisiones guardadas");
+      toast.success("Costos por cobro guardados");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudieron guardar las comisiones");
+      toast.error(e instanceof Error ? e.message : "No se pudieron guardar los costos por cobro");
     }
   }
 
   return (
     <div className="space-y-3">
-      <SectionCard clippr label="Comisión de cada medio de pago">
+      <SectionCard clippr label="Medios de pago">
         <p className="mb-3 text-[13px] leading-snug text-muted-foreground">
-          Porcentaje que le descuentan al negocio por cobrar con cada medio. Al cobrar, Clippr
-          calcula cuánto se recibe realmente y registra la diferencia como costo financiero.
+          Elegí los medios de pago que acepta tu negocio y configurá el porcentaje que te descuenta cada proveedor de pagos.
         </p>
         {isLoading ? (
           <div className="grid place-items-center py-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-white/10">
+            <div className="py-3">
+              <div className="text-sm font-semibold">Efectivo</div>
+              <div className="mt-1.5 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Costo por cobro</span>
+                <span className="font-medium">Sin costo</span>
+              </div>
+            </div>
+            <div className="py-3">
+              <div className="text-sm font-semibold">Transferencia</div>
+              <div className="mt-1.5 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Costo por cobro</span>
+                <span className="font-medium">Sin costo</span>
+              </div>
+            </div>
             {MEDIOS_CON_COMISION.map((m) => (
-              <label
-                key={m}
-                className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 ring-1 ring-white/10"
-              >
-                <span className="text-sm font-medium">{MEDIO_COMISION_LABEL[m]}</span>
-                <span className="flex items-center gap-1.5">
-                  <input
-                    inputMode="decimal"
-                    value={valores[m]}
-                    placeholder="0"
-                    onChange={(e) => {
-                      setSucio(true);
-                      setValores((v) => ({ ...v, [m]: e.target.value.replace(/[^0-9.,]/g, "") }));
-                    }}
-                    className={`${inputCls} w-20 text-right`}
-                    aria-label={`Porcentaje de ${MEDIO_COMISION_LABEL[m]}`}
-                  />
-                  <span className="text-sm text-muted-foreground">%</span>
-                </span>
+              <label key={m} className="block py-3">
+                <div className="text-sm font-semibold">{MEDIO_NOMBRE[m]}</div>
+                <div className="mt-1.5 flex items-center justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">Costo por cobro</span>
+                  <span className="flex items-center gap-1.5">
+                    <input
+                      inputMode="decimal"
+                      value={valores[m]}
+                      placeholder="0"
+                      onChange={(e) => {
+                        setSucio(true);
+                        setValores((v) => ({ ...v, [m]: e.target.value.replace(/[^0-9.,]/g, "") }));
+                      }}
+                      className={`${inputCls} w-20 text-right`}
+                      aria-label={`Costo por cobro de ${MEDIO_NOMBRE[m]}`}
+                    />
+                    <span className="text-muted-foreground">%</span>
+                  </span>
+                </div>
               </label>
             ))}
-            <div className="flex items-center justify-between rounded-xl px-3 py-2 text-sm ring-1 ring-white/10">
-              <span className="font-medium">Efectivo y transferencia</span>
-              <span className="text-muted-foreground">Sin descuento</span>
-            </div>
           </div>
         )}
         <button
@@ -99,7 +109,7 @@ export function MediosPagoSection() {
         </button>
       </SectionCard>
       <p className="px-1 text-[12px] leading-snug text-muted-foreground">
-        Cambiar un porcentaje solo afecta los cobros nuevos. Los anteriores conservan el que tenían.
+        Estos costos corresponden al medio de pago y no afectan la comisión del profesional. Cambiar un porcentaje solo afecta los cobros nuevos: los anteriores conservan el que tenían.
       </p>
     </div>
   );

@@ -116,7 +116,7 @@ function ComprobanteSena({ depositId }: { depositId: string }) {
   );
 }
 
-// Comisión del medio de pago (costo financiero) del cobro y corrección del importe realmente acreditado.
+// Costo por cobro del medio de pago (costo financiero) del cobro y corrección del importe realmente acreditado.
 function ComisionDelCobro({ payment }: { payment: Record<string, unknown> & { id: string } }) {
   const fee = Number(payment.fee_amount ?? 0) || 0;
   const neto = payment.net_amount == null ? null : Number(payment.net_amount);
@@ -162,7 +162,7 @@ function ComisionDelCobro({ payment }: { payment: Record<string, unknown> & { id
   return (
     <div className="border-t border-white/10 pt-3">
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-        Comisión del medio de pago
+        Costo por cobro del medio de pago
       </p>
       <div className="flex items-center justify-between py-1 text-sm">
         <span className="text-muted-foreground">Costo financiero</span>
