@@ -65,7 +65,7 @@ export function CalculoComisionesSection() {
 
   return (
     <div className="space-y-3">
-      <SectionCard clippr label="Cálculo de comisiones">
+      <SectionCard clippr label={null}>
         <p className="mb-3 text-[13px] leading-snug text-muted-foreground">Elegí sobre qué precio se calcula la comisión del profesional.</p>
         {cargando ? (
           <div className="grid place-items-center py-6">
@@ -107,7 +107,7 @@ export function CalculoComisionesSection() {
               <Toggle on={regla.descuentos} onChange={(v) => void cambiar({ ...regla, descuentos: v })} />
             </div>
             <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-              Cuando el cliente abone un importe inferior al precio correspondiente al medio de pago seleccionado, calcular la comisión sobre el importe abonado.
+              Si el cliente paga menos, la comisión se calcula sobre lo abonado.
             </p>
 
             <div className="my-4 border-t border-white/10" />
@@ -127,14 +127,11 @@ export function CalculoComisionesSection() {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
-              Para el ejemplo del descuento se utiliza el precio de lista. Los costos de los medios de pago no afectan la comisión.
-            </p>
           </>
         )}
       </SectionCard>
       <p className="px-1 text-[12px] leading-snug text-muted-foreground">
-        Solo se aplica a los cobros nuevos: las comisiones ya registradas y las liquidaciones no cambian. Los montos fijos, las propinas y los servicios sin cargo siguen igual.
+        Se aplica solo a los cobros nuevos.
       </p>
     </div>
   );

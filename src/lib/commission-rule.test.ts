@@ -66,6 +66,14 @@ describe("Cálculo de comisiones: regla configurable", () => {
   });
 });
 
+describe("Cálculo de comisiones: un descuento nunca sube la comisión", () => {
+  it("base efectivo (predeterminada), lista $21.900: abonado 21.900/21.000/20.000/19.000/17.000", () => {
+    const r = DEFAULT_COMMISSION_RULE;
+    const com = (abonado: number) => calc(r, 21900, 21900 - abonado);
+    expect([21900, 21000, 20000, 19000, 17000].map(com)).toEqual([10000, 10000, 10000, 9500, 8500]);
+  });
+});
+
 describe("Cálculo de comisiones: conexión", () => {
   it("el cobro, la corrección, la caja y el simulador usan la regla guardada", () => {
     expect(readSrc("src/components/cash-register/register-payment.ts").match(/input\.commissionRule \?\? DEFAULT_COMMISSION_RULE/g)?.length).toBe(2);
