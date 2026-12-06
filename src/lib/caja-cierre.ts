@@ -1167,6 +1167,7 @@ export async function buildCierreSnapshotForDate(
       id: c.id as string,
       monto: Number(c.amount ?? 0),
       metodo: (c.method as string | null) ?? null,
+      comision_medio: Number((c as { fee_amount?: unknown }).fee_amount ?? 0),
     })),
     gastosSnapshot,
     cantidadCobros: payments.length,
@@ -1297,7 +1298,7 @@ export function computeExpectedCashAndDigital(params: {
   // nunca la fecha de la venta). amount puede ser negativo (reversión, ver
   // reverse_payment_collection) — se suma tal cual, restando correctamente.
   // Opcional (default []) para no romper ningún caller existente.
-  collections?: Array<{ amount?: number | null; method?: string | null; payment_id?: string | null }>;
+  collections?: Array<{ amount?: number | null; fee_amount?: number | null; method?: string | null; payment_id?: string | null }>;
   // Pagos de liquidación con origen "caja": salen del efectivo o de la cuenta
   // según su medio, en el día en que se pagan. Los de origen "externo" (y los
   // históricos, sin origen) NO se pasan acá — no tocan la caja. Va separado
@@ -1318,6 +1319,11 @@ export function computeExpectedCashAndDigital(params: {
   let comisionesMedios = 0;
   const viaCobros = collectionPaymentIdSet(collections);
   for (const p of payments) {
+    // Comisión del medio de pago del cobro inicial de la venta (también en ventas pendientes/parciales,
+    // cuyo dinero se cuenta por cobros). Las comisiones de los cobros posteriores van en `collections`.
+    if (p.status !== "anulado" && p.status !== "reembolsado") {
+      comisionesMedios += Math.max(0, Number(p.fee_amount ?? p.comision_medio ?? 0)) || 0;
+    }
     if (cuentaPorCobros(p, viaCobros)) continue;
     // pendiente/parcial: cero acá — toda su plata (la cobrada al vender Y
     // cualquier cobro posterior) se cuenta vía `collections`, más abajo,
@@ -1327,7 +1333,6 @@ export function computeExpectedCashAndDigital(params: {
     if (!isCountableCajaPayment(p.status)) continue;
     const monto = Number(p.total ?? p.amount ?? 0);
     const propina = Number(p.tip_amount ?? p.tip ?? 0);
-    comisionesMedios += Math.max(0, Number(p.fee_amount ?? p.comision_medio ?? 0)) || 0;
     const dist = receivedDistribution(
       distributeCobroByMethod(monto, propina, p.method ?? p.payment_method, p.splits),
       p.method ?? p.payment_method,
@@ -1338,6 +1343,7 @@ export function computeExpectedCashAndDigital(params: {
     }
   }
   for (const c of collections) {
+    comisionesMedios += Number(c.fee_amount ?? 0) || 0;
     const amount = Number(c.amount ?? 0);
     if (normalizeCierreMethodKey(c.method) === "cash") cashPayments += amount;
     else digitalPayments += amount;
@@ -1705,7 +1711,7 @@ export async function buildSingleDayCierrePreview(
     expenses: snapshot.gastosSnapshot.map((g) => ({ amount: g.monto, payment_method: g.metodo, funds_source: g.origen })),
     advances,
     cashMovements,
-    collections: snapshot.cobranzasSnapshot.map((c) => ({ amount: c.monto, method: c.metodo })),
+    collections: snapshot.cobranzasSnapshot.map((c) => ({ amount: c.monto, method: c.metodo, fee_amount: Number((c as { comision_medio?: unknown }).comision_medio ?? 0) })),
     settlementOutflows,
   });
 

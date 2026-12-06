@@ -318,7 +318,7 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
     let collQuery = supabase
       .from("payment_collections")
       .select(
-        "id,payment_id,amount,method,branch_id,collected_at,collected_by_name,funds_source,payments(client_name,service_name,employee_id,total,amount,collected_amount,status,created_at)",
+        "id,payment_id,amount,fee_amount,method,branch_id,collected_at,collected_by_name,funds_source,payments(client_name,service_name,employee_id,total,amount,collected_amount,status,created_at)",
       )
       .eq("business_id", businessId)
       .gte("collected_at", dayStart.toISOString())
@@ -400,6 +400,7 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
         id: String(row.id),
         payment_id: String(row.payment_id),
         amount: Number(row.amount ?? 0),
+        fee_amount: Number(row.fee_amount ?? 0),
         method: (row.method as string | null) ?? null,
         branch_id: (row.branch_id as string | null) ?? null,
         collected_at: String(row.collected_at),

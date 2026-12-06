@@ -45,6 +45,7 @@ export type MonthlyCollectionRow = {
   payment_id: string | null;
   amount: number | null;
   method: string | null;
+  fee_amount?: number | null;
 };
 export type MonthlyExpenseRow = {
   id: string;
@@ -375,7 +376,13 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   const consumosProfesionales = raw.consumos.reduce((s, c) => s + Number(c.amount ?? 0), 0);
   const facturacion = entradas.total + consumosProfesionales;
   const cobrado = entradas.total;
-  const comisionesMedios = Math.round(countable.reduce((a, p) => a + Math.max(0, Number(p.fee_amount ?? 0)), 0) * 100) / 100;
+  // Comisión del cobro inicial de cada venta del mes + la de los cobros posteriores de saldos hechos en el mes.
+  const comisionesMedios =
+    Math.round(
+      (ventasMes.reduce((a, p) => a + Math.max(0, Number(p.fee_amount ?? 0)), 0) +
+        cobrosMes.reduce((a, c) => a + Number((c as { fee_amount?: unknown }).fee_amount ?? 0), 0)) *
+        100,
+    ) / 100;
   const ingresosNetos = facturacion - comisionesMedios;
   const ganancia = facturacion - comisionesMedios - gastosTotal - pagoProfesionales;
   const margen = facturacion > 0 ? (ganancia / facturacion) * 100 : null;
@@ -488,7 +495,7 @@ export async function fetchMonthlyRawData(
       let q = supabase
         .from("payment_collections")
         .select(
-          "id,payment_id,amount,method,collected_at,payments(id,status,total,amount,method,payment_method,employee_id,client_id,client_name,service_name,items,promotion_name,original_amount,discount,appointment_id,created_at)",
+          "id,payment_id,amount,fee_amount,method,collected_at,payments(id,status,total,amount,method,payment_method,employee_id,client_id,client_name,service_name,items,promotion_name,original_amount,discount,appointment_id,created_at)",
         )
         .eq("business_id", businessId)
         .gte("collected_at", startIso)

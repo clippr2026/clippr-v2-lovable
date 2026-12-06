@@ -132,3 +132,32 @@ describe("Comisión y señas", () => {
     expect(l.comision).toBe(1014);
   });
 });
+
+describe("Comisión en cobros de saldos pendientes", () => {
+  it("cada cobro posterior lleva su comisión y la reversión la cancela", () => {
+    const e = computeExpectedCashAndDigital({
+      expenses: [],
+      advances: [],
+      cashMovements: [],
+      payments: [{ id: "v1", total: 20000, method: "cash", status: "parcial", fee_amount: 0 }],
+      collections: [
+        { payment_id: "v1", amount: 5000, method: "credit", fee_amount: 300 },
+        { payment_id: "v1", amount: 15000, method: "cash", fee_amount: 0 },
+      ],
+    });
+    expect(e.comisionesMedios).toBe(300);
+    expect(e.digitalExpected).toBe(5000 - 300);
+    const rev = computeExpectedCashAndDigital({
+      expenses: [],
+      advances: [],
+      cashMovements: [],
+      payments: [{ id: "v1", total: 20000, method: "cash", status: "pendiente" }],
+      collections: [
+        { payment_id: "v1", amount: 5000, method: "credit", fee_amount: 300 },
+        { payment_id: "v1", amount: -5000, method: "credit", fee_amount: -300 },
+      ],
+    });
+    expect(rev.comisionesMedios).toBe(0);
+    expect(rev.digitalExpected).toBe(0);
+  });
+});

@@ -251,6 +251,8 @@ export type PaymentCollectionRow = {
   id: string;
   payment_id: string;
   amount: number;
+  // Comisión del medio de pago de este cobro (negativa en una reversión).
+  fee_amount?: number;
   method: string | null;
   branch_id: string | null;
   collected_at: string;

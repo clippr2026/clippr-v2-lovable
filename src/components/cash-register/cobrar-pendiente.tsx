@@ -11,6 +11,9 @@ import {
   type PayMethod,
 } from "@/components/cash-register/register-payment";
 import type { Employee } from "@/components/cash-register/use-caja-data";
+import { ComisionMedioDialog } from "@/components/cash-register/comision-medio-dialog";
+import { usePaymentFees } from "@/hooks/use-payment-fees";
+import { lineasDeCobro, resumirComision, type LineaComision } from "@/lib/comisiones-medios";
 import { medioInicial, mediosHabilitados, repartirPago, saldoAbierto } from "@/lib/cobro-deudas";
 
 // ============================================================================
@@ -192,6 +195,8 @@ export async function collectPendingPayment(input: {
   idempotencyKey?: string | null;
   // 'externo': cuenta como venta pero no suma al efectivo ni al dinero en cuenta de la caja.
   fundsSource?: "caja" | "externo";
+  // Comisión del medio de pago de ESTE cobro (débito/crédito/QR).
+  feeAmount?: number;
 }): Promise<{
   payment_collection_id: string;
   payment_id: string;
@@ -211,6 +216,7 @@ export async function collectPendingPayment(input: {
     p_collected_by_name: input.collectedByName ?? null,
     p_idempotency_key: input.idempotencyKey ?? null,
     p_funds_source: input.fundsSource ?? "caja",
+    ...(input.feeAmount && input.feeAmount > 0 ? { p_fee_amount: input.feeAmount } : {}),
   });
   if (error) throw new Error(error.message || "No se pudo registrar el cobro");
   const row = Array.isArray(data) ? data[0] : data;
@@ -478,6 +484,9 @@ export function CollectForm({
   const [observations, setObservations] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const idempotencyKeyRef = React.useRef<string>(crypto.randomUUID());
+  const { data: feePcts } = usePaymentFees(businessId);
+  const [feeDialog, setFeeDialog] = React.useState<LineaComision[] | null>(null);
+  const feeDecisionRef = React.useRef<LineaComision[] | null>(null);
 
   const amount = Number(amountStr.replace(/\D/g, "")) || 0;
   const isTotal = amount >= Math.round(saldo);
@@ -491,9 +500,22 @@ export function CollectForm({
       toast.error(`No podés cobrar más del saldo pendiente (${fmtMoney(saldo)}).`);
       return;
     }
+    // Comisión del medio de pago de este cobro: se confirma antes de registrar.
+    let feeAmount = 0;
+    if (!fueraDeCaja) {
+      const lineas = lineasDeCobro([{ method: metodo, amount }], feePcts ?? {});
+      if (lineas.length > 0) {
+        if (!feeDecisionRef.current) {
+          setFeeDialog(lineas);
+          return;
+        }
+        feeAmount = resumirComision(feeDecisionRef.current, amount).feeAmount;
+      }
+    }
     setSubmitting(true);
     try {
       const result = await collectPendingPayment({
+        feeAmount,
         businessId,
         branchId,
         paymentId: debt.id,
@@ -515,6 +537,7 @@ export function CollectForm({
     } catch (e) {
       toast.error((e as Error).message || "No se pudo registrar el cobro");
     } finally {
+      feeDecisionRef.current = null;
       setSubmitting(false);
     }
   }
@@ -564,6 +587,18 @@ export function CollectForm({
         onObservacion={setObservations}
       />
       <BotonConfirmar total={isTotal} deshabilitado={amount <= 0} enviando={submitting} onClick={handleConfirm} />
+      {feeDialog && (
+        <ComisionMedioDialog
+          lineas={feeDialog}
+          confirmando={submitting}
+          onConfirm={(lineas) => {
+            feeDecisionRef.current = lineas;
+            setFeeDialog(null);
+            void handleConfirm();
+          }}
+          onCancel={() => setFeeDialog(null)}
+        />
+      )}
     </div>
   );
 }
@@ -598,6 +633,9 @@ export function CollectManyForm({
   const [submitting, setSubmitting] = React.useState(false);
   // Una clave por deuda: un doble toque o un reintento no duplica el cobro.
   const claves = React.useRef(new Map<string, string>());
+  const { data: feePcts } = usePaymentFees(businessId);
+  const [feeDialog, setFeeDialog] = React.useState<LineaComision[] | null>(null);
+  const feeDecisionRef = React.useRef<LineaComision[] | null>(null);
 
   const amount = Number(amountStr.replace(/\D/g, "")) || 0;
   const reparto = repartirPago(debts, amount);
@@ -608,11 +646,32 @@ export function CollectManyForm({
       toast.error(excede ? `No podés cobrar más del saldo pendiente (${fmtMoney(saldo)}).` : "Ingresá un importe mayor a $0.");
       return;
     }
+    let feeTotal = 0;
+    if (!fueraDeCaja) {
+      const lineas = lineasDeCobro([{ method: metodo, amount }], feePcts ?? {});
+      if (lineas.length > 0) {
+        if (!feeDecisionRef.current) {
+          setFeeDialog(lineas);
+          return;
+        }
+        feeTotal = resumirComision(feeDecisionRef.current, amount).feeAmount;
+      }
+    }
     setSubmitting(true);
     let registrado = 0;
     let cantidad = 0;
+    let feeRepartido = 0;
+    const partes = reparto.filter((r) => r.paga > 0);
     try {
-      for (const parte of reparto.filter((r) => r.paga > 0)) {
+      for (const [i, parte] of partes.entries()) {
+        // La comisión se reparte en proporción a lo que paga cada deuda (la última lleva el resto).
+        const feeParte =
+          feeTotal > 0
+            ? i === partes.length - 1
+              ? Math.round((feeTotal - feeRepartido) * 100) / 100
+              : Math.round(((feeTotal * parte.paga) / amount) * 100) / 100
+            : 0;
+        feeRepartido += feeParte;
         const clave = claves.current.get(parte.deuda.id) ?? crypto.randomUUID();
         claves.current.set(parte.deuda.id, clave);
         await collectPendingPayment({
@@ -627,6 +686,7 @@ export function CollectManyForm({
           receiptPath: null,
           idempotencyKey: clave,
           fundsSource: fueraDeCaja ? "externo" : "caja",
+          feeAmount: feeParte,
         });
         registrado += parte.paga;
         cantidad += 1;
@@ -640,6 +700,7 @@ export function CollectManyForm({
         { duration: 12000 },
       );
     } finally {
+      feeDecisionRef.current = null;
       setSubmitting(false);
       onDone();
     }
@@ -688,6 +749,18 @@ export function CollectManyForm({
         onObservacion={setObservations}
       />
       <BotonConfirmar total={amount >= Math.round(saldo)} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={confirmar} />
+      {feeDialog && (
+        <ComisionMedioDialog
+          lineas={feeDialog}
+          confirmando={submitting}
+          onConfirm={(lineas) => {
+            feeDecisionRef.current = lineas;
+            setFeeDialog(null);
+            void confirmar();
+          }}
+          onCancel={() => setFeeDialog(null)}
+        />
+      )}
     </div>
   );
 }
