@@ -2268,3 +2268,21 @@ html.modo-claro .perfil-cabecera {
 html.modo-claro .selector-sucursal {
   box-shadow: 0 1px 2px rgba(23, 23, 43, 0.06), 0 8px 20px -12px rgba(79, 70, 229, 0.45), 0 0 16px -8px rgba(139, 92, 246, 0.28);
 }
+
+/* Modo oscuro: halo más presente detrás de cada tarjeta y de lo seleccionado (el claro conserva su versión suave). */
+.superficie-clippr {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 38px -2px rgba(79, 125, 255, 0.34), 0 16px 42px -10px rgba(139, 92, 246, 0.5);
+}
+.ajuste-tarjeta,
+.ajuste-lista {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 34px -2px rgba(79, 125, 255, 0.32), 0 14px 36px -10px rgba(139, 92, 246, 0.48);
+}
+.perfil-cabecera {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 0 42px -2px rgba(79, 125, 255, 0.4), 0 18px 46px -10px rgba(139, 92, 246, 0.55);
+}
+.selector-sucursal {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 24px -2px rgba(79, 125, 255, 0.45), 0 10px 26px -8px rgba(139, 92, 246, 0.55);
+}
+.opcion-clippr-activa {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 30px -2px rgba(79, 125, 255, 0.5), 0 10px 28px -6px rgba(139, 92, 246, 0.7);
+}
