@@ -1,5 +1,5 @@
 import * as React from "react";
-import { HelpCircle, Loader2 } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
@@ -75,10 +75,12 @@ export function CalculoComisionesSection() {
             type="button"
             disabled={cargando}
             onClick={() => setAyuda(true)}
-            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-500/20 px-3 text-[12px] disabled:opacity-40 font-semibold text-violet-200"
+            aria-label="Cómo funciona"
+            className="-my-2 -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-violet-200 disabled:opacity-40"
           >
-            <HelpCircle className="h-4 w-4" />
-            ¿Cómo funciona?
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-violet-500/20">
+              <Info className="h-4 w-4" />
+            </span>
           </button>
         </div>
         <p className="mb-3 mt-1 text-[13px] leading-snug text-muted-foreground">
