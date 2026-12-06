@@ -3451,7 +3451,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                         type="button"
                         aria-pressed={promoIds.includes(row.id)}
                         onClick={() => void togglePromo(row)}
-                        className={cn(ACCION, promoIds.includes(row.id) ? "cj-violeta" : "cj-suave")}
+                        className={cn(ACCION, promoIds.includes(row.id) ? "cj-naranja" : "cj-suave")}
                         title={promoIds.includes(row.id) ? "Quitar el distintivo Promo" : "Mostrar el distintivo Promo en la página pública"}
                       >
                         <Tag className="h-4 w-4" />
