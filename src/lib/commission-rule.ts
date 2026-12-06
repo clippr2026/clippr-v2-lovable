@@ -57,13 +57,15 @@ export function commissionExample(rule: CommissionRule) {
 }
 
 export type PasoComision = {
+  /** id del bloque de la pantalla que se resalta. */
+  objetivo: string;
   titulo: string;
   frase: string;
   filas: Array<{ medio: string; precio: number; comision: number }>;
   nota?: string;
 };
 
-/** Explicación guiada de 5 pasos: los importes salen de commissionBaseForRule, igual que el simulador. */
+/** Tour guiado de 5 pasos: los importes salen de commissionBaseForRule, igual que el simulador. */
 export function pasosExplicacionComision(): PasoComision[] {
   const { efectivo, lista, descuento, pct } = COMMISSION_EXAMPLE;
   const fila = (rule: CommissionRule, medio: string, gross: number, disc = 0) => ({
@@ -74,20 +76,16 @@ export function pasosExplicacionComision(): PasoComision[] {
   const filas = (rule: CommissionRule) => [fila(rule, "Efectivo", efectivo), fila(rule, "Transferencia", lista)];
   const r = (base: CommissionBase, descuentos = true): CommissionRule => ({ base, descuentos });
   return [
-    { titulo: "Precio en efectivo", frase: "La comisión se calcula sobre el precio efectivo, sin importar cómo pague el cliente.", filas: filas(r("efectivo")) },
-    { titulo: "Precio de lista", frase: "La comisión se calcula sobre el precio de lista, sin importar cómo pague el cliente.", filas: filas(r("lista")) },
-    { titulo: "Precio efectivo o lista", frase: "La comisión depende del medio de pago elegido.", filas: filas(r("abonado")) },
+    { objetivo: "tour-efectivo", titulo: "Precio en efectivo", frase: "La comisión se calcula sobre el precio en efectivo, sin importar cómo pague el cliente.", filas: filas(r("efectivo")) },
+    { objetivo: "tour-lista", titulo: "Precio de lista", frase: "La comisión se calcula sobre el precio de lista, sin importar cómo pague el cliente.", filas: filas(r("lista")) },
+    { objetivo: "tour-abonado", titulo: "Precio efectivo o lista", frase: "La comisión depende del medio de pago elegido.", filas: filas(r("abonado")) },
     {
+      objetivo: "tour-descuentos",
       titulo: "Descuentos activados",
-      frase: "Los descuentos pueden reducir la comisión del profesional.",
+      frase: "Si el cliente paga menos, la comisión puede bajar según el importe abonado.",
       filas: [...filas(r("efectivo")), fila(r("efectivo"), "Con descuento", lista, descuento)],
       nota: "Ejemplo con base en efectivo.",
     },
-    {
-      titulo: "Descuentos desactivados",
-      frase: "Los descuentos no reducen la comisión del profesional.",
-      filas: [...filas(r("efectivo", false)), fila(r("efectivo", false), "Con descuento", lista, descuento)],
-      nota: "Ejemplo con base en efectivo.",
-    },
+    { objetivo: "tour-ejemplo", titulo: "Vista previa", frase: "Acá se muestra cómo queda la comisión según la opción elegida.", filas: [] },
   ];
 }

@@ -105,7 +105,7 @@ describe("Explicación guiada de comisiones", () => {
     expect(c(1)).toEqual([10950, 10950]);
     expect(c(2)).toEqual([10000, 10950]);
     expect(c(3)).toEqual([10000, 10000, 9500]);
-    expect(c(4)).toEqual([10000, 10000, 10000]);
+    expect(c(4)).toEqual([]);
     expect(p[3].filas[2].precio).toBe(19000);
   });
 });

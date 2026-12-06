@@ -73,8 +73,9 @@ export function CalculoComisionesSection() {
           <div className="text-[15px] font-semibold">Base de cálculo</div>
           <button
             type="button"
+            disabled={cargando}
             onClick={() => setAyuda(true)}
-            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-500/20 px-3 text-[12px] font-semibold text-violet-200"
+            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-500/20 px-3 text-[12px] disabled:opacity-40 font-semibold text-violet-200"
           >
             <HelpCircle className="h-4 w-4" />
             ¿Cómo funciona?
@@ -94,6 +95,7 @@ export function CalculoComisionesSection() {
               return (
                 <button
                   key={o.id}
+                  id={`tour-${o.id}`}
                   type="button"
                   role="radio"
                   aria-checked={activa}
@@ -123,7 +125,7 @@ export function CalculoComisionesSection() {
 
       {!cargando && (
         <>
-          <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
+          <SectionCard clippr label={null} id="tour-descuentos" className="!bg-white/[0.07] !border-white/15">
             <div className="flex items-center justify-between gap-3">
               <span className="text-[15px] font-semibold">Descuentos y promociones</span>
               <Toggle on={regla.descuentos} onChange={(v) => void cambiar({ ...regla, descuentos: v })} />
@@ -133,7 +135,7 @@ export function CalculoComisionesSection() {
             </p>
           </SectionCard>
 
-          <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
+          <SectionCard clippr label={null} id="tour-ejemplo" className="!bg-white/[0.07] !border-white/15">
             <div className="mb-3 flex items-center justify-between gap-3">
               <span className="whitespace-nowrap text-[15px] font-semibold">Ejemplo de comisión</span>
               <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[12px] font-bold text-violet-200">
