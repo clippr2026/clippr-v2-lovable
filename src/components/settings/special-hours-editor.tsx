@@ -151,7 +151,7 @@ function SpecialDayFields({
 // Versión "tarjetas" del editor de una fecha (Agenda / Mi Panel): el horario disponible y el
 // descanso van en tarjetas separadas, con "Desde ... hasta ...".
 const CARD_GLOW =
-  "[background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]";
+  "[background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.26),transparent_60%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.2),transparent_65%)]";
 
 function SpecialDayCards({
   state,
@@ -166,7 +166,7 @@ function SpecialDayCards({
 }) {
   return (
     <>
-      <div className={"mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 " + CARD_GLOW}>
+      <div className={"mt-3 rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] p-4 " + CARD_GLOW}>
         <div className="flex items-center gap-2.5 py-0.5">
           <Toggle on={state.available} onChange={(v) => onChange({ available: v })} />
           <span className="text-sm font-semibold">{state.available ? "Horario disponible" : closedLabel}</span>
@@ -182,7 +182,7 @@ function SpecialDayCards({
       </div>
 
       {allowBreak && state.available && (
-        <div className={"mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 " + CARD_GLOW}>
+        <div className={"mt-3 rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] p-4 " + CARD_GLOW}>
           <div className="flex items-center gap-2.5 py-0.5">
             <Toggle on={state.breakEnabled} onChange={(v) => onChange({ breakEnabled: v })} />
             <span className="text-sm font-semibold">Descanso</span>
@@ -375,7 +375,7 @@ export function SpecialDayEditor({
         </p>
 
         {professionals && professionals.length > 0 && (
-          <label className="mt-4 block space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
+          <label className="mt-4 block space-y-2 rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.26),transparent_60%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.2),transparent_65%)]">
             <span className="text-sm font-semibold text-white">
               Profesional
             </span>
@@ -399,7 +399,7 @@ export function SpecialDayEditor({
 
         {/* Bloquear horas: interruptor con uno o varios tramos "desde / hasta" del mismo día. */}
         {onBlocks && (
-          <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
+          <div className="mt-3 rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.26),transparent_60%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.2),transparent_65%)]">
             <div className="flex items-center gap-2.5 py-0.5">
               <Toggle on={blockOn} onChange={toggleBlock} />
               <span className="text-sm">Bloquear horas</span>

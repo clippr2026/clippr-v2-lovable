@@ -90,7 +90,7 @@ function AcceptedReferences({ businessId, userId }: { businessId: string; userId
 
 const cardStyle: React.CSSProperties = {
   backgroundImage:
-    "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
+    "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.2), transparent 65%)",
 };
 
 function yearsSince(date: string | null): number | null {
@@ -593,7 +593,7 @@ export function SolicitudesPendientes({ onAccept, refreshKey }: { onAccept: (req
 
   if (pending.length === 0) return null;
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 pb-4" style={cardStyle}>
+    <div className="rounded-2xl bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)] px-4 pb-4" style={cardStyle}>
       {pending.length > 0 && (
         <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2 text-base font-semibold text-white/85">
