@@ -50,7 +50,6 @@ import { ACQUISITION_CHANNELS } from "@/lib/acquisition-channels";
 import { AcquisitionChannelIcon } from "@/components/acquisition-channel-icon";
 import {
   useClientsPage,
-  useClientSegmentSummary,
   useClientDetail,
   fetchAllClientRows,
   useDeleteClient,
@@ -1331,7 +1330,6 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
     isFetchingNextPage,
   } = useClientsPage(businessId, debouncedQuery, sort);
 
-  const { data: summary } = useClientSegmentSummary(businessId);
   const { data: grupos } = useClientGroups(businessId);
   const { data: barberos } = useClientBarberos(businessId);
   const { data: currentDetail, isLoading: detailLoading } = useClientDetail(businessId, selected);
@@ -1361,16 +1359,6 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
     return [...base].sort((a, b) => shown(b) - shown(a));
   }, [clients, genericos, sort, grupos]);
 
-  const counts = useMemo(
-    () => ({
-      vip: summary?.counts.vip ?? 0,
-      nuevos: summary?.counts.nuevo ?? 0,
-      activos: summary?.counts.activo ?? 0,
-      inactivos: summary?.counts.inactivo ?? 0,
-      perdidos: summary?.counts.perdido ?? 0,
-    }),
-    [summary],
-  );
 
   const current = currentDetail ?? null;
 
