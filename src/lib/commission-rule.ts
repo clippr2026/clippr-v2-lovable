@@ -86,6 +86,12 @@ export function pasosExplicacionComision(): PasoComision[] {
       filas: [...filas(r("efectivo")), fila(r("efectivo"), "Con descuento", lista, descuento)],
       nota: "Ejemplo con base en efectivo.",
     },
-    { objetivo: "tour-ejemplo", titulo: "Vista previa", frase: "Acá se muestra cómo queda la comisión según la opción elegida.", filas: [] },
+    {
+      objetivo: "tour-descuentos",
+      titulo: "Descuentos desactivados",
+      frase: "Los descuentos no reducen la comisión del profesional.",
+      filas: [...filas(r("efectivo", false)), fila(r("efectivo", false), "Con descuento", lista, descuento)],
+      nota: "Ejemplo con base en efectivo.",
+    },
   ];
 }
