@@ -20,7 +20,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const OPCIONES: Array<{ id: CommissionBase; titulo: string; detalle: string }> = [
   { id: "efectivo", titulo: "Precio en efectivo", detalle: "Sin importar cómo pague el cliente." },
   { id: "lista", titulo: "Precio de lista", detalle: "Sin importar cómo pague el cliente." },
-  { id: "abonado", titulo: "Precio abonado", detalle: "Según lo que pague el cliente." },
+  { id: "abonado", titulo: "Precio efectivo o lista", detalle: "Según el precio correspondiente al medio de pago seleccionado." },
 ];
 
 export function CalculoComisionesSection() {
@@ -132,9 +132,6 @@ export function CalculoComisionesSection() {
           </>
         )}
       </SectionCard>
-      <p className="px-1 text-[12px] leading-snug text-muted-foreground">
-        Se aplica solo a los cobros nuevos.
-      </p>
     </div>
   );
 }
