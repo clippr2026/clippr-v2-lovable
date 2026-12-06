@@ -18,8 +18,8 @@ import { SectionCard, Toggle } from "@/components/settings/shared";
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 const OPCIONES: Array<{ id: CommissionBase; titulo: string; detalle: string }> = [
-  { id: "efectivo", titulo: "Precio en efectivo", detalle: "Sin importar cómo pague el cliente." },
-  { id: "lista", titulo: "Precio de lista", detalle: "Sin importar cómo pague el cliente." },
+  { id: "efectivo", titulo: "Precio en efectivo", detalle: "Siempre sobre el precio en efectivo del servicio." },
+  { id: "lista", titulo: "Precio de lista", detalle: "Siempre sobre el precio de lista del servicio." },
   { id: "abonado", titulo: "Precio efectivo o lista", detalle: "Según el precio correspondiente al medio de pago seleccionado." },
 ];
 
@@ -65,62 +65,74 @@ export function CalculoComisionesSection() {
   const ejemplo = commissionExample(regla);
 
   return (
-    <div className="space-y-3">
-      <SectionCard clippr label={null}>
-        <p className="mb-2.5 text-[13px] leading-snug text-muted-foreground">Elegí sobre qué precio se calcula la comisión.</p>
+    <div className="space-y-5">
+      <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
+        <div className="text-[15px] font-semibold">Base de cálculo</div>
+        <p className="mb-3 mt-1 text-[13px] leading-snug text-muted-foreground">
+          Elegí sobre qué precio se calcula la comisión del profesional.
+        </p>
         {cargando ? (
           <div className="grid place-items-center py-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <>
-            <div role="radiogroup" aria-label="Base de cálculo" className="space-y-2">
-              {OPCIONES.map((o) => {
-                const activa = regla.base === o.id;
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={activa}
-                    disabled={guardando}
-                    onClick={() => !activa && void cambiar({ ...regla, base: o.id })}
-                    className="flex w-full items-start gap-3 text-left"
+          <div role="radiogroup" aria-label="Base de cálculo" className="space-y-2.5">
+            {OPCIONES.map((o) => {
+              const activa = regla.base === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={activa}
+                  disabled={guardando}
+                  onClick={() => !activa && void cambiar({ ...regla, base: o.id })}
+                  className={`flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                    activa ? "border-violet-400/70 bg-violet-500/20" : "border-white/10 bg-white/[0.03]"
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${activa ? "border-violet-300 bg-violet-500/30" : "border-white/25"}`}
                   >
-                    <span
-                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${activa ? "border-white bg-white/10" : "border-white/25"}`}
-                    >
-                      {activa && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
-                    </span>
-                    <span>
-                      <span className="block text-sm font-semibold">{o.titulo}</span>
-                      <span className="block text-[13px] leading-snug text-muted-foreground">{o.detalle}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {activa && <span className="h-2.5 w-2.5 rounded-full bg-violet-300" />}
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold">{o.titulo}</span>
+                    <span className="block text-[13px] leading-snug text-muted-foreground">{o.detalle}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </SectionCard>
 
-            <div className="my-3 border-t border-white/10" />
-
+      {!cargando && (
+        <>
+          <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold">Descuentos y promociones</span>
+              <span className="text-[15px] font-semibold">Descuentos y promociones</span>
               <Toggle on={regla.descuentos} onChange={(v) => void cambiar({ ...regla, descuentos: v })} />
             </div>
             <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-              Si el cliente paga menos, la comisión se calcula sobre lo abonado.
+              Si el cliente recibe un descuento, la comisión se ajusta al importe abonado, sin superar la base seleccionada.
             </p>
+          </SectionCard>
 
-            <div className="my-3 border-t border-white/10" />
-
-            <div className="mb-1.5 text-sm font-semibold">Ejemplo con una comisión del {COMMISSION_EXAMPLE.pct}%</div>
+          <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <span className="whitespace-nowrap text-[15px] font-semibold">Ejemplo de comisión</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[12px] font-bold text-violet-200">
+                {COMMISSION_EXAMPLE.pct}%
+              </span>
+            </div>
             <div className="divide-y divide-white/10 rounded-2xl border border-white/10">
               <div className="flex justify-between px-3 py-1.5 text-[12px] text-muted-foreground">
                 <span>Precio</span>
                 <span>Comisión</span>
               </div>
               {ejemplo.map((f) => (
-                <div key={f.label} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                <div key={f.label} className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px]">
                   <span>
                     <span className="font-semibold">{f.label}</span>
                     <span className="ml-1.5 text-muted-foreground">{pesos(f.precio)}</span>
@@ -129,9 +141,12 @@ export function CalculoComisionesSection() {
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </SectionCard>
+            <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
+              Vista previa interactiva. Podés cambiar las opciones y comprobar cómo se actualizan las comisiones. El ejemplo de descuento toma como referencia el precio de lista.
+            </p>
+          </SectionCard>
+        </>
+      )}
     </div>
   );
 }
