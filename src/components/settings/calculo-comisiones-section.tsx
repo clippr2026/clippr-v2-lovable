@@ -5,14 +5,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import {
   DEFAULT_COMMISSION_RULE,
-  COMMISSION_EXAMPLE,
-  commissionExample,
   normalizeCommissionRule,
   type CommissionBase,
   type CommissionRule,
 } from "@/lib/commission-rule";
 import { ExplicacionComisiones } from "@/components/settings/explicacion-comisiones";
-import { SectionCard, Toggle } from "@/components/settings/shared";
+import { Toggle } from "@/components/settings/shared";
 
 // Configuración → Cálculo de comisiones: sobre qué importe se calcula la comisión del profesional.
 // Solo cambia los cobros nuevos: las comisiones ya registradas y las liquidaciones no se recalculan.
@@ -64,26 +62,24 @@ export function CalculoComisionesSection() {
     }
   }
 
-  const ejemplo = commissionExample(regla);
-
   return (
-    <div className="space-y-5">
-      <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
+    <div className="space-y-4">
+      <Tarjeta>
         <div className="flex items-center justify-between gap-3">
-          <div className="text-[15px] font-semibold">Base de cálculo</div>
+          <div className="text-base font-bold text-white">Base de cálculo</div>
           <button
             type="button"
             disabled={cargando}
             onClick={() => setAyuda(true)}
             aria-label="Cómo funciona"
-            className="-my-2 -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-violet-200 disabled:opacity-40"
+            className="-my-2 -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full cj-violeta disabled:opacity-40"
           >
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-violet-500/20">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-sky-500/25 to-violet-500/25">
               <Info className="h-4 w-4" />
             </span>
           </button>
         </div>
-        <p className="mb-3 mt-1 text-[13px] leading-snug text-muted-foreground">
+        <p className="mb-3 mt-1 text-[13px] leading-snug text-white/70">
           Elegí sobre qué precio se calcula la comisión del profesional.
         </p>
         {cargando ? (
@@ -91,7 +87,7 @@ export function CalculoComisionesSection() {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div role="radiogroup" aria-label="Base de cálculo" className="space-y-2.5">
+          <div role="radiogroup" aria-label="Base de cálculo" className="-mx-1 space-y-1">
             {OPCIONES.map((o) => {
               const activa = regla.base === o.id;
               return (
@@ -103,68 +99,59 @@ export function CalculoComisionesSection() {
                   aria-checked={activa}
                   disabled={guardando}
                   onClick={() => !activa && void cambiar({ ...regla, base: o.id })}
-                  className={`flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
-                    activa ? "border-violet-400/70 bg-violet-500/20" : "border-white/10 bg-white/[0.03]"
+                  className={`flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors ${
+                    activa
+                      ? "bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]"
+                      : "active:bg-white/[0.05]"
                   }`}
                 >
                   <span
-                    className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${activa ? "border-violet-300 bg-violet-500/30" : "border-white/25"}`}
+                    className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${
+                      activa ? "bg-gradient-to-br from-sky-400 to-violet-500" : "border border-white/30"
+                    }`}
                   >
-                    {activa && <span className="h-2.5 w-2.5 rounded-full bg-violet-300" />}
+                    {activa && <span className="h-2 w-2 rounded-full bg-white" />}
                   </span>
                   <span>
-                    <span className="block text-sm font-semibold">{o.titulo}</span>
-                    <span className="block text-[13px] leading-snug text-muted-foreground">{o.detalle}</span>
+                    <span className="block text-sm font-semibold text-white">{o.titulo}</span>
+                    <span className="block text-[13px] leading-snug text-white/70">{o.detalle}</span>
                   </span>
                 </button>
               );
             })}
           </div>
         )}
-      </SectionCard>
+      </Tarjeta>
 
       {ayuda && <ExplicacionComisiones onClose={() => setAyuda(false)} />}
 
       {!cargando && (
-        <>
-          <SectionCard clippr label={null} id="tour-descuentos" className="!bg-white/[0.07] !border-white/15">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[15px] font-semibold">Descuentos y promociones</span>
-              <Toggle on={regla.descuentos} onChange={(v) => void cambiar({ ...regla, descuentos: v })} />
-            </div>
-            <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-              Si el cliente recibe un descuento, la comisión se ajusta al importe abonado, sin superar la base seleccionada.
-            </p>
-          </SectionCard>
-
-          <SectionCard clippr label={null} id="tour-ejemplo" className="!bg-white/[0.07] !border-white/15">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <span className="whitespace-nowrap text-[15px] font-semibold">Ejemplo de comisión</span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[12px] font-bold text-violet-200">
-                {COMMISSION_EXAMPLE.pct}%
-              </span>
-            </div>
-            <div className="divide-y divide-white/10 rounded-2xl border border-white/10">
-              <div className="flex justify-between px-3 py-1.5 text-[12px] text-muted-foreground">
-                <span>Precio</span>
-                <span>Comisión</span>
-              </div>
-              {ejemplo.map((f) => (
-                <div key={f.label} className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px]">
-                  <span>
-                    <span className="font-semibold">{f.label}</span>
-                    <span className="ml-1.5 text-muted-foreground">{pesos(f.precio)}</span>
-                  </span>
-                  <span className="text-base font-bold text-emerald-300">{pesos(f.comision)}</span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
-              Vista previa interactiva. Podés cambiar las opciones y comprobar cómo se actualizan las comisiones. El ejemplo de descuento toma como referencia el precio de lista.
-            </p>
-          </SectionCard>
-        </>
+        <Tarjeta id="tour-descuentos">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-base font-bold text-white">Descuentos y promociones</span>
+            <Toggle on={regla.descuentos} onChange={(v) => void cambiar({ ...regla, descuentos: v })} />
+          </div>
+          <p className="mt-1.5 text-[13px] leading-snug text-white/70">
+            Si el cliente recibe un descuento, la comisión se ajusta al importe abonado, sin superar la base seleccionada.
+          </p>
+        </Tarjeta>
       )}
+    </div>
+  );
+}
+
+// Tarjeta Clippr: tonos azulados y violetas con luz suave, sin borde (se separa por espacio, fondo y luz).
+function Tarjeta({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <div
+      id={id}
+      className="rounded-2xl bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)]"
+      style={{
+        backgroundImage:
+          "radial-gradient(120% 100% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(139,92,246,.2), transparent 65%)",
+      }}
+    >
+      {children}
     </div>
   );
 }
