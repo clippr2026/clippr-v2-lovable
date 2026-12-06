@@ -268,6 +268,13 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
             <div className="mt-1">
               <DeltaValue pct={canCompare ? variationPct(perfCmp!.ganancia, comparable!.ganancia) : null} label="vs. mes anterior" partialStart={prevIsStart} />
             </div>
+            {perf.comisionesMedios > 0 && (
+              <div className="cj-linea mt-3 space-y-1 border-t pt-3 text-sm">
+                <div className="flex items-center justify-between gap-3"><span className="cj-suave">Ventas brutas cobradas</span><b className="cj-texto tabular-nums">{money(perf.facturacion)}</b></div>
+                <div className="flex items-center justify-between gap-3"><span className="cj-suave">Costos financieros (medios de pago)</span><b className="cj-rojo tabular-nums">−{money(perf.comisionesMedios)}</b></div>
+                <div className="flex items-center justify-between gap-3"><span className="cj-suave">Ingresos netos</span><b className="cj-texto tabular-nums">{money(perf.ingresosNetos)}</b></div>
+              </div>
+            )}
             {perf.margen != null && (
               <div className="cj-linea mt-3 border-t pt-3">
                 <div className="flex items-center justify-between gap-3">

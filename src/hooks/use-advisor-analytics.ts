@@ -823,7 +823,7 @@ export function useAdvisorAnalytics(
             periodoCerrado: !isCurrentMonth,
             hayActividad: current.hasData,
             facturacion: currentPerf.facturacion,
-            gastos: currentPerf.gastosTotal,
+            gastos: currentPerf.gastosTotal + currentPerf.comisionesMedios,
             pagoProfesionales: currentPerf.pagoProfesionales,
             ganancia: currentPerf.ganancia,
             margen: currentPerf.margen,

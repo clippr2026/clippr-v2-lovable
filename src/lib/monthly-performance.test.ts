@@ -430,3 +430,22 @@ describe("Rendimiento mensual", () => {
     expect(b.facturacion).toBe(100);
   });
 });
+
+describe("Rendimiento mensual: costos financieros de los medios de pago", () => {
+  it("separa ventas brutas, costos financieros e ingresos netos, y la ganancia los resta una sola vez", () => {
+    const perf = computeMonthlyPerformance(
+      "2026-10",
+      base({
+        payments: [
+          pay({ id: "p1", total: 21900, method: "credit", fee_amount: 1314 }),
+          pay({ id: "p2", total: 20000 }),
+          pay({ id: "p3", total: 10000, method: "credit", fee_amount: 600, status: "anulado" }),
+        ],
+      }),
+    );
+    expect(perf.facturacion).toBe(41900);
+    expect(perf.comisionesMedios).toBe(1314);
+    expect(perf.ingresosNetos).toBe(41900 - 1314);
+    expect(perf.ganancia).toBe(41900 - 1314);
+  });
+});

@@ -28,6 +28,8 @@ export type MonthlyPaymentRow = {
   total: number | null;
   amount: number | null;
   tip_amount: number | null;
+  // Costo financiero del medio de pago (débito/crédito/QR) de la venta.
+  fee_amount?: number | null;
   status: string | null;
   method: string | null;
   payment_method: string | null;
@@ -114,6 +116,10 @@ export type MonthlyPerformance = {
   ticket: number;
   clientes: number;
   propinas: number;
+  // Costos financieros: lo que descuentan los medios de pago (no es un gasto cargado: sale de cada cobro).
+  comisionesMedios: number;
+  // Facturación cobrada − costos financieros.
+  ingresosNetos: number;
   gastosTotal: number;
   gastosCaja: number;
   gastosExternos: number;
@@ -369,7 +375,9 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   const consumosProfesionales = raw.consumos.reduce((s, c) => s + Number(c.amount ?? 0), 0);
   const facturacion = entradas.total + consumosProfesionales;
   const cobrado = entradas.total;
-  const ganancia = facturacion - gastosTotal - pagoProfesionales;
+  const comisionesMedios = Math.round(countable.reduce((a, p) => a + Math.max(0, Number(p.fee_amount ?? 0)), 0) * 100) / 100;
+  const ingresosNetos = facturacion - comisionesMedios;
+  const ganancia = facturacion - comisionesMedios - gastosTotal - pagoProfesionales;
   const margen = facturacion > 0 ? (ganancia / facturacion) * 100 : null;
 
   const pendienteDeCobro = sinCobrar;
@@ -386,6 +394,8 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     ticket,
     clientes: clientesSet.size,
     propinas,
+    comisionesMedios,
+    ingresosNetos,
     gastosTotal,
     gastosCaja,
     gastosExternos,
@@ -450,7 +460,7 @@ export async function fetchMonthlyRawData(
   const payments = await fetchAllRows<MonthlyPaymentRow>((from, to) => {
     let q = supabase
       .from("payments")
-      .select("id,total,amount,tip_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,payment_collections(id)")
+      .select("id,total,amount,tip_amount,fee_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,payment_collections(id)")
       .eq("business_id", businessId)
       .gte("created_at", startIso)
       .lte("created_at", endIso)
