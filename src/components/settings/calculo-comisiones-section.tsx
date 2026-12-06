@@ -19,7 +19,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 const OPCIONES: Array<{ id: CommissionBase; titulo: string; detalle: string }> = [
   { id: "efectivo", titulo: "Precio en efectivo", detalle: "Independientemente de cómo pague el cliente." },
-  { id: "lista", titulo: "Precio de lista", detalle: "Independientemente de cómo pague el cliente." },
+  { id: "lista", titulo: "Precio de lista", detalle: "Siempre sobre el precio de lista, sin importar cómo pague el cliente." },
   { id: "abonado", titulo: "Precio abonado", detalle: "Según el precio que pague el cliente, ya sea efectivo o lista." },
 ];
 
