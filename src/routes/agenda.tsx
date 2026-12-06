@@ -2675,9 +2675,26 @@ const DayView = React.memo(function DayView({
   }, []);
 
   const isClosed = !schedule?.enabled;
-  const HOUR_START = schedule ? Math.floor(parseScheduleTime(schedule.start)) : 0;
-  const HOUR_END = schedule ? Math.ceil(parseScheduleTime(schedule.end)) : 0;
-  const HOURS = !isClosed
+  // Día desactivado en Horarios pero con turnos ya cargados: se siguen viendo. La grilla abarca solo las
+  // horas de esos turnos y todas las columnas quedan bloqueadas (no se pueden crear turnos nuevos).
+  const horasTurnosDiaCerrado = React.useMemo(() => {
+    if (!isClosed) return null;
+    let desde = Infinity;
+    let hasta = -Infinity;
+    for (const a of data.appointments) {
+      if (a.status === "cancelled") continue;
+      const ini = new Date(a.starts_at);
+      if (ini.getFullYear() !== date.getFullYear() || ini.getMonth() !== date.getMonth() || ini.getDate() !== date.getDate()) continue;
+      const fin = a.ends_at ? new Date(a.ends_at) : new Date(ini.getTime() + 30 * 60_000);
+      desde = Math.min(desde, ini.getHours());
+      hasta = Math.max(hasta, fin.getHours() + (fin.getMinutes() > 0 ? 1 : 0), ini.getHours() + 1);
+    }
+    return Number.isFinite(desde) ? { desde, hasta: Math.min(24, hasta) } : null;
+  }, [isClosed, data.appointments, date]);
+  const verGrillaCerrada = isClosed && horasTurnosDiaCerrado != null;
+  const HOUR_START = !isClosed ? (schedule ? Math.floor(parseScheduleTime(schedule.start)) : 0) : horasTurnosDiaCerrado?.desde ?? 0;
+  const HOUR_END = !isClosed ? (schedule ? Math.ceil(parseScheduleTime(schedule.end)) : 0) : horasTurnosDiaCerrado?.hasta ?? 0;
+  const HOURS = !isClosed || verGrillaCerrada
     ? Array.from({ length: Math.max(0, HOUR_END - HOUR_START) }, (_, i) => HOUR_START + i)
     : [];
 
@@ -3395,7 +3412,7 @@ const DayView = React.memo(function DayView({
     </div>
   ) : null;
 
-  if (isClosed) {
+  if (isClosed && !verGrillaCerrada) {
     return (
       <>
         {closureBanner}
@@ -3414,6 +3431,11 @@ const DayView = React.memo(function DayView({
   return (
     <>
       {closureBanner}
+      {verGrillaCerrada && (
+        <div className="mb-2 rounded-2xl bg-white/[0.04] px-4 py-2.5 text-xs text-muted-foreground ring-1 ring-white/10">
+          Negocio cerrado este día: se muestran los turnos que ya estaban cargados.
+        </div>
+      )}
       <section className="agenda-grilla rounded-2xl p-2 sm:p-3 relative border border-white/10 shadow-[0_18px_60px_-34px_rgba(0,0,0,0.95)]" style={{ background: "radial-gradient(120% 55% at 100% 0%, rgba(79,125,255,0.17), transparent 62%), radial-gradient(110% 50% at 0% 100%, rgba(139,92,246,0.15), transparent 65%), #111323" }}>
       {closure && (
         <div
@@ -5276,7 +5298,6 @@ function WeekView({
             const dayAppts = appointments.filter((a) => {
               const ad = new Date(a.starts_at);
               return (
-                !isClosed &&
                 a.status !== "cancelled" &&
                 ad.getFullYear() === d.getFullYear() &&
                 ad.getMonth() === d.getMonth() &&
