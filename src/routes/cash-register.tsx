@@ -209,6 +209,9 @@ import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { fetchSettlementRunServices, fetchSettlementRunSales, resolveOperativeDates, fetchVentasAnuladas } from "@/hooks/use-professionals-data";
 import { MultiMethodPaymentSplit, type MultiSplit } from "@/components/cash-register/multi-method-payment-split";
+import { ComisionMedioDialog } from "@/components/cash-register/comision-medio-dialog";
+import { usePaymentFees } from "@/hooks/use-payment-fees";
+import { lineasDeCobro, resumirComision, type LineaComision } from "@/lib/comisiones-medios";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import {
@@ -15592,6 +15595,10 @@ export function NuevaVentaTab({
   const [overpay, setOverpay] = React.useState<{ diff: number } | null>(null);
   const overpayAsChangeRef = React.useRef(false);
   const [resubmitTick, setResubmitTick] = React.useState(0);
+  // Comisión del medio de pago (débito/crédito/QR): se confirma en una ventana antes de registrar el cobro.
+  const { data: feePcts } = usePaymentFees(data.businessId);
+  const [feeDialog, setFeeDialog] = React.useState<{ lineas: LineaComision[] } | null>(null);
+  const feeDecisionRef = React.useRef<LineaComision[] | null>(null);
   // "Sin cargo": cortesía/garantía/modelo de práctica. Se registra como una
   // venta de $0 (descuento del 100%) con el motivo en el nombre del descuento
   // — sin cobro, sin deuda y sin comisión (todo sale de total = 0). null =
@@ -15599,7 +15606,7 @@ export function NuevaVentaTab({
   const [sinCargoReason, setSinCargoReason] = React.useState<string | null>(null);
   const [showSinCargoConfirm, setShowSinCargoConfirm] = React.useState(false);
   // Las ventanas de confirmación no dejan que se mueva la pantalla de atrás.
-  useBodyScrollLock(Boolean(overpay) || showPartialConfirm || showSinCargoConfirm);
+  useBodyScrollLock(Boolean(overpay) || Boolean(feeDialog) || showPartialConfirm || showSinCargoConfirm);
   const isSinCargo = sinCargoReason !== null;
   // Pago pendiente elegido con el botón: el monto queda fijo en $0 (no se
   // puede editar), el total es el de lista y se puede aplicar descuento.
@@ -15670,7 +15677,8 @@ export function NuevaVentaTab({
   const chargeAttemptKeyRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     chargeAttemptKeyRef.current = null;
-  }, [cart, method, client, clientId, tipAmountInput, splits, employeeId, priceOverrides]);
+    feeDecisionRef.current = null;
+  }, [cart, method, client, clientId, tipAmountInput, splits, employeeId, priceOverrides, received, paymentMode]);
   const [newClientOpen, setNewClientOpen] = React.useState(false);
   const [confirmSalir, setConfirmSalir] = React.useState(false);
   // Apellido del cliente nuevo — "client" guarda el nombre (o el nombre
@@ -16595,6 +16603,33 @@ export function NuevaVentaTab({
     // register_sale/p_total — es siempre sin propina).
     const pendingCollectedAmount = pagoPendiente ? typedAmount : undefined;
 
+    // Comisión del medio de pago: con débito, crédito o QR (y porcentaje configurado) se confirma antes de
+    // registrar. En pagos múltiples se calcula solo sobre lo abonado con cada medio.
+    let feeFields: {
+      feePct?: number | null;
+      feeAmount?: number | null;
+      netAmount?: number | null;
+      settlementStatus?: "pendiente" | "acreditado" | null;
+    } = {};
+    let feeDecided: LineaComision[] | null = null;
+    if (turnoChargeMode !== "manual" && !isSinCargo) {
+      const pagosConMedio =
+        paymentMode === "multiple"
+          ? splits.filter((s) => Number(s.amount) > 0).map((s) => ({ method: s.method as string, amount: Number(s.amount) }))
+          : [{ method: method as string, amount: typedAmount }];
+      const lineas = lineasDeCobro(pagosConMedio, feePcts ?? {});
+      if (lineas.length > 0) {
+        if (!feeDecisionRef.current) {
+          setFeeDialog({ lineas });
+          return;
+        }
+        feeDecided = feeDecisionRef.current;
+        const totalCobrado = pagosConMedio.reduce((sum, p) => sum + p.amount, 0);
+        const r = resumirComision(feeDecided, totalCobrado);
+        feeFields = { feePct: r.feePct, feeAmount: r.feeAmount, netAmount: r.netAmount, settlementStatus: "pendiente" };
+      }
+    }
+
     setSubmitting(true);
     let normalSaleCompleted = false;
     try {
@@ -16644,10 +16679,19 @@ export function NuevaVentaTab({
         paymentMode === "multiple"
           ? splits
               .filter((s) => Number(s.amount) > 0)
-              .map((s) => ({
-                method: s.method as PayMethod,
-                amount: Number(s.amount),
-              }))
+              .map((s) => {
+                const linea = feeDecided?.find((l) => l.method === s.method);
+                const baseMedio = splits
+                  .filter((x) => x.method === s.method && Number(x.amount) > 0)
+                  .reduce((sum, x) => sum + Number(x.amount), 0);
+                return {
+                  method: s.method as PayMethod,
+                  amount: Number(s.amount),
+                  ...(linea && baseMedio > 0
+                    ? { fee_amount: Math.round(((linea.comision * Number(s.amount)) / baseMedio) * 100) / 100 }
+                    : {}),
+                };
+              })
           : undefined;
 
       if (pendingCharge && turnoChargeMode === "manual") {
@@ -16815,6 +16859,7 @@ export function NuevaVentaTab({
           items,
           method,
           splits: validSplits,
+          ...feeFields,
           appointmentId: null,
           sessionId: data.cashSessionId,
           chargedBy: data.profileId,
@@ -16900,6 +16945,7 @@ export function NuevaVentaTab({
           items,
           method,
           splits: validSplits,
+          ...feeFields,
           appointmentId: pendingCharge.id,
           appointmentNotes: professionalNote || null,
           sessionId: data.cashSessionId,
@@ -16994,6 +17040,7 @@ export function NuevaVentaTab({
           items,
           method,
           splits: validSplits,
+          ...feeFields,
           sessionId: data.cashSessionId,
           chargedBy: data.profileId,
           chargeOrigin: "caja",
@@ -17061,6 +17108,7 @@ export function NuevaVentaTab({
       toast.error((e as Error).message || "Error al guardar el cobro");
     } finally {
       setSubmitting(false);
+      feeDecisionRef.current = null;
     }
   }
 
@@ -18457,6 +18505,18 @@ export function NuevaVentaTab({
           handleCobrar. z-[60]: por encima del overlay z-50 que usa
           variant="modal" (Cobrar turno desde Mi Agenda) cuando este
           componente se renderiza adentro de ese modal. */}
+      {feeDialog && (
+        <ComisionMedioDialog
+          lineas={feeDialog.lineas}
+          onCancel={() => setFeeDialog(null)}
+          onConfirm={(lineas) => {
+            feeDecisionRef.current = lineas;
+            setFeeDialog(null);
+            setResubmitTick((n) => n + 1);
+          }}
+        />
+      )}
+
       {overpay && typeof document !== "undefined" && createPortal(
         <div
           className="fixed inset-0 z-[60] grid place-items-center bg-black/70 backdrop-blur-sm p-4"

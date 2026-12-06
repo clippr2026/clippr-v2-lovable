@@ -102,7 +102,13 @@ export type RegisterPaymentInput = {
   clientId?: string | null;
   items: RegisterPaymentItem[];
   method: PayMethod;
-  splits?: Array<{ method: PayMethod; amount: number }>;
+  splits?: Array<{ method: PayMethod; amount: number; fee_amount?: number }>;
+  // Comisión del medio de pago (costo financiero del negocio: tarjeta/QR). Nunca es un descuento al
+  // cliente ni una comisión del profesional. Sin esto, el cobro queda sin comisión (como siempre).
+  feePct?: number | null;
+  feeAmount?: number | null;
+  netAmount?: number | null;
+  settlementStatus?: "pendiente" | "acreditado" | null;
   commissionPct?: number | null;
   // Comisión fija en $ por venta — cuando está configurada (> 0), tiene
   // prioridad sobre commissionPct. Mismo criterio que ya usan Profesionales
@@ -501,6 +507,14 @@ export async function registerPayment(input: RegisterPaymentInput) {
     p_commission_amount_products: productCommissionAmount,
     p_commission_amount_services: commissionAmount - productCommissionAmount,
     p_product_commission_lines: productCommissionLines.length > 0 ? productCommissionLines : null,
+    ...(input.feeAmount != null && input.feeAmount > 0
+      ? {
+          p_fee_pct: input.feePct ?? null,
+          p_fee_amount: input.feeAmount,
+          p_net_amount: input.netAmount ?? null,
+          p_settlement_status: input.settlementStatus ?? "pendiente",
+        }
+      : {}),
   });
 
   if (rpcError) {

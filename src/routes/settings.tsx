@@ -59,6 +59,7 @@ import {
   CalendarCheck,
   Briefcase,
   Undo2,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -78,6 +79,7 @@ import { ReglasTardanzaSection } from "@/components/settings/reglas-tardanza-sec
 import { ServiciosSection, CatalogoSection } from "@/components/settings/price-catalog-section";
 import { PromotionsSection } from "@/components/settings/promotions-section";
 import { SenasSection } from "@/components/settings/senas-section";
+import { MediosPagoSection } from "@/components/settings/medios-pago-section";
 import { SeguridadSection } from "@/components/settings/seguridad-section";
 import { MiSuscripcionSection } from "@/components/settings/mi-suscripcion-section";
 import {
@@ -108,6 +110,7 @@ type SectionId =
   | "catalogo"
   | "promociones"
   | "senas"
+  | "mediospago"
   | "sucursales"
   | "tardanza"
   | "plan"
@@ -153,6 +156,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "servicios", label: "Servicios", icon: Zap, hue: 160 },
       { id: "catalogo", label: "Catálogo", icon: Store, hue: 60 },
+      { id: "mediospago", label: "Medios de pago", icon: Wallet, hue: 175 },
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
       { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
       { id: "tardanza", label: "Tardanzas", icon: AlarmClock, hue: 32 },
@@ -590,6 +594,7 @@ function SettingsPage() {
                 {active === "catalogo" && <CatalogoSection />}
                 {active === "promociones" && <PromotionsSection />}
                 {active === "senas" && <SenasSection />}
+                {active === "mediospago" && <MediosPagoSection />}
                 {active === "sucursales" && <SucursalesSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
