@@ -67,12 +67,39 @@ export const grupoInfo = (g: ClientGrupo | null | undefined) => GRUPOS_CLIENTE.f
 
 type GrupoRow = { client_id: string; grupo: ClientGrupo; cada_dias: number | string | null; ultima_visita: string | null; dias_visitas: number; gasto: number | string | null };
 
+type GruposGuardados = { rows: GrupoRow[]; genericos: string[]; ts: number };
+const claveGrupos = (businessId: string | null, branchId: string | null | undefined) => `clippr_grupos_${businessId}_${branchId ?? "todas"}`;
+
+function armarGrupos(rows: GrupoRow[], genericosIds: string[]) {
+  const porCliente = new Map<string, GrupoRow>();
+  const counts: Record<string, number> = {};
+  for (const r of rows) {
+    porCliente.set(r.client_id, r);
+    counts[r.grupo] = (counts[r.grupo] ?? 0) + 1;
+  }
+  return { porCliente, counts, genericos: new Set<string>(genericosIds) };
+}
+
+// Lo último que se vio se muestra al instante mientras llega lo actualizado (la base puede tardar varios segundos).
+function leerGruposGuardados(businessId: string | null, branchId: string | null | undefined) {
+  try {
+    const raw = localStorage.getItem(claveGrupos(businessId, branchId));
+    if (!raw) return undefined;
+    const g = JSON.parse(raw) as GruposGuardados;
+    if (!Array.isArray(g.rows) || Date.now() - g.ts > 7 * 24 * 3600 * 1000) return undefined;
+    return armarGrupos(g.rows, g.genericos ?? []);
+  } catch {
+    return undefined;
+  }
+}
+
 export function useClientGroups(businessId: string | null) {
   const { activeBranchId } = useAuth();
   return useQuery({
     queryKey: ["clients-grupos", businessId, activeBranchId],
     enabled: !!businessId,
     staleTime: 60_000,
+    placeholderData: () => leerGruposGuardados(businessId, activeBranchId),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: activeBranchId });
       if (error) throw new Error("Error cargando grupos de clientes: " + error.message);
@@ -83,14 +110,13 @@ export function useClientGroups(businessId: string | null) {
         .select("id")
         .eq("business_id", businessId!)
         .eq("es_generico" as never, true as never);
-      const genericos = new Set<string>(errGen ? [] : ((gen ?? []) as unknown as Array<{ id: string }>).map((g) => g.id));
-      const porCliente = new Map<string, GrupoRow>();
-      const counts: Record<string, number> = {};
-      for (const r of rows) {
-        porCliente.set(r.client_id, r);
-        counts[r.grupo] = (counts[r.grupo] ?? 0) + 1;
+      const genericosIds = errGen ? [] : ((gen ?? []) as unknown as Array<{ id: string }>).map((g) => g.id);
+      try {
+        localStorage.setItem(claveGrupos(businessId, activeBranchId), JSON.stringify({ rows, genericos: genericosIds, ts: Date.now() } satisfies GruposGuardados));
+      } catch {
+        /* sin espacio: se sigue sin guardar */
       }
-      return { porCliente, counts, genericos };
+      return armarGrupos(rows, genericosIds);
     },
   });
 }
