@@ -122,3 +122,13 @@ describe("Comisión del medio de pago en el dinero digital esperado", () => {
     expect(e.digitalExpected).toBe(0);
   });
 });
+
+describe("Comisión y señas", () => {
+  it("la comisión se calcula solo sobre lo que se paga ahora, nunca sobre la seña ya recibida", () => {
+    const caja = readSrc("src/routes/cash-register.tsx");
+    expect(caja).toContain("Math.max(0, typedAmount - depositApplied)");
+    // $21.900 con seña de $5.000 por transferencia: el 6% se aplica a $16.900
+    const [l] = lineasDeCobro([{ method: "credit", amount: 21900 - 5000 }], { credit: 6 });
+    expect(l.comision).toBe(1014);
+  });
+});
