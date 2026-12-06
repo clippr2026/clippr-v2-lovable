@@ -18,6 +18,82 @@ export type PriceRow = {
   staff_fixed_price?: number | null;
 };
 
+// ─────────── Superficies del estilo Clippr ───────────
+// Tarjeta grande y redondeada con luz azul→violeta, casi sin bordes: se separa por espacio, fondo y sombra.
+// Usa bg-white/… y text-white, que el modo claro ya reasigna, así que funciona en claro y oscuro.
+export const SUPERFICIE_CLIPPR_CLASE =
+  "rounded-2xl bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_10px_30px_-18px_rgba(79,125,255,.5)]";
+export const SUPERFICIE_CLIPPR_FONDO =
+  "radial-gradient(120% 100% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(139,92,246,.2), transparent 65%)";
+
+export function SuperficieClippr({ id, className, children }: { id?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div id={id} className={cn(SUPERFICIE_CLIPPR_CLASE, className)} style={{ backgroundImage: SUPERFICIE_CLIPPR_FONDO }}>
+      {children}
+    </div>
+  );
+}
+
+/** Opción seleccionable sin caja propia: la elegida se resalta con el degradé Clippr, suave. */
+export function OpcionClippr({
+  id,
+  activa,
+  disabled,
+  onSelect,
+  titulo,
+  detalle,
+}: {
+  id?: string;
+  activa: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+  titulo: React.ReactNode;
+  detalle?: React.ReactNode;
+}) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="radio"
+      aria-checked={activa}
+      disabled={disabled}
+      onClick={() => !activa && onSelect()}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors",
+        activa ? "bg-gradient-to-r from-sky-500/25 to-violet-500/25 shadow-[0_6px_22px_-10px_rgba(139,92,246,.7)]" : "active:bg-white/[0.05]",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full",
+          activa ? "bg-gradient-to-br from-sky-400 to-violet-500" : "border border-white/30",
+        )}
+      >
+        {activa && <span className="h-2 w-2 rounded-full bg-white" />}
+      </span>
+      <span>
+        <span className="block text-sm font-semibold text-white">{titulo}</span>
+        {detalle ? <span className="block text-[13px] leading-snug text-white/70">{detalle}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+/** Ícono de información en círculo suave (área táctil de 40 px). */
+export function ChipInfo({ onClick, disabled, label = "Cómo funciona", children }: { onClick: () => void; disabled?: boolean; label?: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={label}
+      className="cj-violeta -my-2 -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-40"
+    >
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-sky-500/25 to-violet-500/25">{children}</span>
+    </button>
+  );
+}
+
 export function SectionCard({
   label,
   headerRight,
@@ -38,29 +114,19 @@ export function SectionCard({
   id?: string;
   className?: string;
 }) {
+  // Todas las tarjetas de Configuración usan la misma superficie Clippr (la variante `clippr` solo cambia el título).
   return (
-    <div
-      id={id}
-      className={cn(clippr ? "rounded-2xl border border-white/10 bg-white/[0.03] p-4" : "glass rounded-2xl p-4 ring-1 ring-white/5", className)}
-      style={
-        clippr
-          ? {
-              backgroundImage:
-                "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
-            }
-          : undefined
-      }
-    >
+    <SuperficieClippr id={id} className={className}>
       {label ? (
         <div className={cn("flex items-center justify-between gap-3", headerRight ? "mb-3" : "mb-4")}>
-          <div className={clippr ? "text-sm font-semibold text-white" : "text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70"}>
+          <div className={clippr ? "text-base font-bold text-white" : "text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70"}>
             {label}
           </div>
           {headerRight}
         </div>
       ) : null}
       {children}
-    </div>
+    </SuperficieClippr>
   );
 }
 
