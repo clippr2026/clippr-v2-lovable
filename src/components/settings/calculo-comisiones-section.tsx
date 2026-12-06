@@ -18,9 +18,9 @@ import { SectionCard, Toggle } from "@/components/settings/shared";
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 const OPCIONES: Array<{ id: CommissionBase; titulo: string; detalle: string }> = [
-  { id: "efectivo", titulo: "Precio en efectivo", detalle: "Independientemente de cómo pague el cliente." },
-  { id: "lista", titulo: "Precio de lista", detalle: "Siempre sobre el precio de lista, sin importar cómo pague el cliente." },
-  { id: "abonado", titulo: "Precio abonado", detalle: "Según el precio que pague el cliente, ya sea efectivo o lista." },
+  { id: "efectivo", titulo: "Precio en efectivo", detalle: "Sin importar cómo pague el cliente." },
+  { id: "lista", titulo: "Precio de lista", detalle: "Sin importar cómo pague el cliente." },
+  { id: "abonado", titulo: "Precio abonado", detalle: "Según lo que pague el cliente." },
 ];
 
 export function CalculoComisionesSection() {
@@ -67,14 +67,14 @@ export function CalculoComisionesSection() {
   return (
     <div className="space-y-3">
       <SectionCard clippr label={null}>
-        <p className="mb-3 text-[13px] leading-snug text-muted-foreground">Elegí sobre qué precio se calcula la comisión del profesional.</p>
+        <p className="mb-2.5 text-[13px] leading-snug text-muted-foreground">Elegí sobre qué precio se calcula la comisión.</p>
         {cargando ? (
           <div className="grid place-items-center py-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <>
-            <div role="radiogroup" aria-label="Base de cálculo" className="space-y-3">
+            <div role="radiogroup" aria-label="Base de cálculo" className="space-y-2">
               {OPCIONES.map((o) => {
                 const activa = regla.base === o.id;
                 return (
@@ -101,7 +101,7 @@ export function CalculoComisionesSection() {
               })}
             </div>
 
-            <div className="my-4 border-t border-white/10" />
+            <div className="my-3 border-t border-white/10" />
 
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-semibold">Descuentos y promociones</span>
@@ -111,20 +111,21 @@ export function CalculoComisionesSection() {
               Si el cliente paga menos, la comisión se calcula sobre lo abonado.
             </p>
 
-            <div className="my-4 border-t border-white/10" />
+            <div className="my-3 border-t border-white/10" />
 
-            <div className="mb-2 text-sm font-semibold">Ejemplo con una comisión del {COMMISSION_EXAMPLE.pct}%</div>
-            <div className="space-y-2">
+            <div className="mb-1.5 text-sm font-semibold">Ejemplo con una comisión del {COMMISSION_EXAMPLE.pct}%</div>
+            <div className="divide-y divide-white/10 rounded-2xl border border-white/10">
+              <div className="flex justify-between px-3 py-1.5 text-[12px] text-muted-foreground">
+                <span>Precio</span>
+                <span>Comisión</span>
+              </div>
               {ejemplo.map((f) => (
-                <div key={f.label} className="rounded-2xl border border-white/10 px-3.5 py-3">
-                  <div className="flex items-center justify-between text-sm font-semibold">
-                    <span>{f.label}</span>
-                    <span>{pesos(f.precio)}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[13px]">
-                    <span className="text-muted-foreground">Comisión</span>
-                    <span className="text-base font-bold text-emerald-300">{pesos(f.comision)}</span>
-                  </div>
+                <div key={f.label} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                  <span>
+                    <span className="font-semibold">{f.label}</span>
+                    <span className="ml-1.5 text-muted-foreground">{pesos(f.precio)}</span>
+                  </span>
+                  <span className="text-base font-bold text-emerald-300">{pesos(f.comision)}</span>
                 </div>
               ))}
             </div>
