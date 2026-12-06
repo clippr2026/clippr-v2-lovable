@@ -113,7 +113,7 @@ export function ExplicacionComisiones({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="space-y-2.5 px-4 pb-3">
-          <p className="text-[13px] leading-snug text-white/80">{p.frase}</p>
+          {p.frase ? <p className="text-[13px] leading-snug text-white/80">{p.frase}</p> : null}
           {p.filas.length > 0 && (
             <>
               <div className="whitespace-nowrap text-[12px] font-semibold text-violet-200">

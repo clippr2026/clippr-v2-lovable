@@ -59,6 +59,7 @@ export function commissionExample(rule: CommissionRule) {
 export type PasoComision = {
   /** id del bloque de la pantalla que se resalta. */
   objetivo: string;
+  /** Vacíos en los pasos que la opción resaltada ya explica. */
   titulo: string;
   frase: string;
   filas: Array<{ medio: string; precio: number; comision: number }>;
@@ -76,9 +77,9 @@ export function pasosExplicacionComision(): PasoComision[] {
   const filas = (rule: CommissionRule) => [fila(rule, "Efectivo", efectivo), fila(rule, "Transferencia", lista)];
   const r = (base: CommissionBase, descuentos = true): CommissionRule => ({ base, descuentos });
   return [
-    { objetivo: "tour-efectivo", titulo: "Precio en efectivo", frase: "La comisión se calcula sobre el precio en efectivo, sin importar cómo pague el cliente.", filas: filas(r("efectivo")) },
-    { objetivo: "tour-lista", titulo: "Precio de lista", frase: "La comisión se calcula sobre el precio de lista, sin importar cómo pague el cliente.", filas: filas(r("lista")) },
-    { objetivo: "tour-abonado", titulo: "Precio efectivo o lista", frase: "La comisión depende del medio de pago elegido.", filas: filas(r("abonado")) },
+    { objetivo: "tour-efectivo", titulo: "", frase: "", filas: filas(r("efectivo")) },
+    { objetivo: "tour-lista", titulo: "", frase: "", filas: filas(r("lista")) },
+    { objetivo: "tour-abonado", titulo: "", frase: "", filas: filas(r("abonado")) },
     {
       objetivo: "tour-descuentos",
       titulo: "Descuentos activados",
