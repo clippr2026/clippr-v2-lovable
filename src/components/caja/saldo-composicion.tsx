@@ -42,6 +42,7 @@ export function expectedToLado(expected: ExpectedCashDigital, side: "cash" | "di
         ingresosManuales: expected.digitalInflows,
         gastos: expected.digitalExpenses,
         retirosManuales: expected.digitalRetirosManual,
+        comisiones: expected.comisionesMedios,
         adelantos: expected.digitalAdvancesOut,
         esperado: expected.digitalExpected,
       };
@@ -88,6 +89,12 @@ export function SaldoComposicionLado({
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted-foreground">Adelantos a profesionales</span>
           <span className="tabular-nums text-rose-300">-{money(lado.adelantos)}</span>
+        </div>
+      )}
+      {(lado.comisiones ?? 0) > 0 && (
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">Comisiones de medios de pago</span>
+          <span className="tabular-nums text-rose-300">-{money(lado.comisiones ?? 0)}</span>
         </div>
       )}
       <div className="flex items-center justify-between border-t border-white/10 pt-1.5 text-sm">

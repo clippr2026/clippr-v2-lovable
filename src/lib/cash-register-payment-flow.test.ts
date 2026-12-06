@@ -147,7 +147,7 @@ describe("Comprobantes en Pago múltiple — uno por componente no efectivo, ví
 describe("Comprobantes en Pago múltiple — visualización posterior en el detalle del cobro", () => {
   it("use-caja-data.ts: la consulta de paymentsToday trae `splits` (antes faltaba, splits.receipt_path quedaba invisible en el detalle)", () => {
     expect(useCajaDataSrc).toMatch(
-      /\.select\("id,business_id,total,amount,method,payment_method,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,charged_at,observations,discount,original_amount,tip_amount,items,receipt_path,splits,payment_collections\(id\)"\)/,
+      /\.select\("id,business_id,total,amount,method,payment_method,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,charged_at,observations,discount,original_amount,tip_amount,fee_amount,fee_pct,net_amount,settlement_status,items,receipt_path,splits,payment_collections\(id\)"\)/,
     );
   });
 

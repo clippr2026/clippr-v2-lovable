@@ -1012,6 +1012,8 @@ export async function buildCierreSnapshotForDate(
       descuento,
       promocion: p.promotion_name ?? null,
       propina: Number(p.tip_amount ?? p.tip ?? 0),
+      // Costo financiero del medio de pago (débito/crédito/QR), por cobro.
+      comision_medio: Number((p as any).fee_amount ?? 0),
       usuario: resolveUsuario(p.charged_by),
       // Desglose real de pago múltiple (payments.splits) — null/[] = pagó
       // con un solo medio (metodo de arriba alcanza). Con splits, la fila
@@ -1217,6 +1219,10 @@ export type ExpectedCashDigital = {
   digitalSettlementOut?: number;
   digitalInflows: number;
   digitalRetirosManual: number;
+  // Costo financiero de los medios de pago (débito/crédito/QR) de los cobros
+  // vigentes: lo que el negocio NO recibe. Ya está restado dentro de
+  // digitalExpected (una sola vez); se expone aparte para mostrarlo.
+  comisionesMedios: number;
 };
 
 // "Efectivo esperado en caja" / "Dinero esperado en cuenta" — una sola
@@ -1260,6 +1266,9 @@ export function computeExpectedCashAndDigital(params: {
     // una venta de otro día no desaparece de la caja del día en que
     // realmente se cobró.
     status?: string | null;
+    // Comisión del medio de pago (payments.fee_amount): costo financiero.
+    fee_amount?: number | null;
+    comision_medio?: number | null;
     // Cobros registrados de la venta (ver cuentaPorCobros).
     payment_collections?: unknown;
   }>;
@@ -1306,6 +1315,7 @@ export function computeExpectedCashAndDigital(params: {
   // distinta de sus splits reales.
   let cashPayments = 0;
   let digitalPayments = 0;
+  let comisionesMedios = 0;
   const viaCobros = collectionPaymentIdSet(collections);
   for (const p of payments) {
     if (cuentaPorCobros(p, viaCobros)) continue;
@@ -1317,6 +1327,7 @@ export function computeExpectedCashAndDigital(params: {
     if (!isCountableCajaPayment(p.status)) continue;
     const monto = Number(p.total ?? p.amount ?? 0);
     const propina = Number(p.tip_amount ?? p.tip ?? 0);
+    comisionesMedios += Math.max(0, Number(p.fee_amount ?? p.comision_medio ?? 0)) || 0;
     const dist = receivedDistribution(
       distributeCobroByMethod(monto, propina, p.method ?? p.payment_method, p.splits),
       p.method ?? p.payment_method,
@@ -1375,12 +1386,13 @@ export function computeExpectedCashAndDigital(params: {
 
   const cashOutflows = cashExpenses + cashAdvances + retirosCajaEfectivo + cashSettlement;
   const digitalOutflows = digitalExpenses + digitalAdvances + retirosCajaDigital + digitalSettlement;
+  comisionesMedios = Math.round(comisionesMedios * 100) / 100;
 
   return {
     cashExpected: cashPayments + ingresosCajaEfectivo - cashOutflows,
     cashOutflows,
     cashInflows: ingresosCajaEfectivo,
-    digitalExpected: digitalPayments + ingresosCajaDigital - digitalOutflows,
+    digitalExpected: digitalPayments + ingresosCajaDigital - digitalOutflows - comisionesMedios,
     digitalOutflows,
     cashFromPayments: cashPayments,
     cashExpenses,
@@ -1393,6 +1405,7 @@ export function computeExpectedCashAndDigital(params: {
     digitalAdvancesOut: digitalAdvances,
     digitalInflows: ingresosCajaDigital,
     digitalRetirosManual: retirosCajaDigital,
+    comisionesMedios,
   };
 }
 
@@ -1411,6 +1424,8 @@ export type ConciliacionLado = {
   gastos: number;
   retirosManuales: number;
   adelantos: number;
+  // Costo financiero de débito/crédito/QR (solo lado digital); ya restado del esperado.
+  comisiones?: number;
   esperado: number;
 };
 
@@ -1456,6 +1471,7 @@ export function buildConciliacion(
     gastos: expected[`${prefix}Expenses`],
     retirosManuales,
     adelantos: expected[`${prefix}AdvancesOut`],
+    comisiones: prefix === "digital" ? expected.comisionesMedios : 0,
     esperado: expected[`${prefix}Expected`],
   });
   return {
@@ -1683,6 +1699,7 @@ export async function buildSingleDayCierrePreview(
       total: c.monto,
       method: c.metodo,
       tip: c.propina,
+      comision_medio: Number((c as { comision_medio?: unknown }).comision_medio ?? 0),
       splits: c.splits as PaymentSplitRaw[] | null,
     })),
     expenses: snapshot.gastosSnapshot.map((g) => ({ amount: g.monto, payment_method: g.metodo, funds_source: g.origen })),

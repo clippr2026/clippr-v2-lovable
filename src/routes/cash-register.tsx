@@ -922,6 +922,7 @@ function CashRegisterPage() {
       digitalAdvancesOut: 0,
       digitalInflows: 0,
       digitalRetirosManual: 0,
+      comisionesMedios: 0,
     }),
     [summary],
   );

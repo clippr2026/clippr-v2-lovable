@@ -95,3 +95,30 @@ describe("Comisión del medio de pago: conexión con Caja y Configuración", () 
     expect(sql).toContain("add column if not exists fee_amount numeric(12, 2) not null default 0");
   });
 });
+
+import { computeExpectedCashAndDigital } from "./caja-cierre";
+
+describe("Comisión del medio de pago en el dinero digital esperado", () => {
+  const base = { expenses: [], advances: [], cashMovements: [] };
+  it("resta la comisión una sola vez y no toca el efectivo", () => {
+    const e = computeExpectedCashAndDigital({
+      ...base,
+      payments: [
+        { total: 21900, method: "credit", fee_amount: 1314 },
+        { total: 10000, method: "cash" },
+      ],
+    });
+    expect(e.digitalFromPayments).toBe(21900);
+    expect(e.comisionesMedios).toBe(1314);
+    expect(e.digitalExpected).toBe(20586);
+    expect(e.cashExpected).toBe(10000);
+  });
+  it("una venta anulada no aporta ni cobro ni comisión", () => {
+    const e = computeExpectedCashAndDigital({
+      ...base,
+      payments: [{ total: 21900, method: "credit", fee_amount: 1314, status: "anulado" }],
+    });
+    expect(e.comisionesMedios).toBe(0);
+    expect(e.digitalExpected).toBe(0);
+  });
+});
