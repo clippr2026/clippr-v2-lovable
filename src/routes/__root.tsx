@@ -61,6 +61,15 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  // Archivo de una versión anterior (se publicó una nueva con la pestaña abierta): se recarga sola una vez.
+  React.useEffect(() => {
+    const msg = String((error as { message?: string } | null)?.message ?? error ?? "");
+    if (!/dynamically imported module|Importing a module script failed|error loading dynamically|MIME type/i.test(msg)) return;
+    const ultima = Number(sessionStorage.getItem("clippr_recarga_version") ?? 0);
+    if (Date.now() - ultima < 60_000) return;
+    sessionStorage.setItem("clippr_recarga_version", String(Date.now()));
+    window.location.reload();
+  }, [error]);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
@@ -198,6 +207,37 @@ function RootComponent() {
   // procesarse, reforzando la sensación de que "no respondió" al primer toque.
   React.useEffect(() => {
     document.addEventListener("touchstart", () => {}, { passive: true });
+  }, []);
+
+  // Después de publicar una versión nueva, una pestaña abierta de antes pide
+  // pantallas con archivos que ya no existen y se queda en el logo de carga.
+  // En ese caso se recarga sola (una vez por minuto como máximo) para tomar la versión nueva.
+  React.useEffect(() => {
+    const CLAVE = "clippr_recarga_version";
+    const recargar = () => {
+      const ultima = Number(sessionStorage.getItem(CLAVE) ?? 0);
+      if (Date.now() - ultima < 60_000) return false;
+      sessionStorage.setItem(CLAVE, String(Date.now()));
+      window.location.reload();
+      return true;
+    };
+    const esArchivoViejo = (msg: string) =>
+      /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch dynamically|is not a valid JavaScript MIME type/i.test(
+        msg,
+      );
+    const onPreload = (e: Event) => {
+      if (recargar()) e.preventDefault();
+    };
+    const onRechazo = (e: PromiseRejectionEvent) => {
+      const msg = String((e.reason as { message?: string } | null)?.message ?? e.reason ?? "");
+      if (esArchivoViejo(msg)) recargar();
+    };
+    window.addEventListener("vite:preloadError", onPreload);
+    window.addEventListener("unhandledrejection", onRechazo);
+    return () => {
+      window.removeEventListener("vite:preloadError", onPreload);
+      window.removeEventListener("unhandledrejection", onRechazo);
+    };
   }, []);
 
   // Service worker de las apps instalables (PWA) y de las notificaciones push.
