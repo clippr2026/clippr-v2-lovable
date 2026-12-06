@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { DEFAULT_COMMISSION_RULE, type CommissionRule } from "@/lib/commission-rule";
 import { toast } from "sonner";
 import { avisarCobroTerminado, canjearRecompensa } from "@/lib/fidelizacion";
 import {
@@ -118,6 +119,8 @@ export type RegisterPaymentInput = {
   // prioridad sobre commissionPct/commissionFixed para el/los ítems que
   // tengan su propio override configurado. Ver computeCommissionAmount.
   employeeCommissions?: EmployeeCommissionMap | null;
+  // Cálculo de comisiones (Configuración): base efectivo/abonado y si los descuentos la reducen.
+  commissionRule?: CommissionRule | null;
   // Toggle por profesional (employees.commission_enabled, Equipo →
   // [profesional] → Comisiones) — false = este profesional NUNCA genera
   // comisión, sin importar commissionPct/commissionFixed/employeeCommissions
@@ -384,6 +387,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
       input.employeeId,
       input.employeeCommissions ?? null,
       { commissionFixed, commissionPct },
+      input.commissionRule ?? DEFAULT_COMMISSION_RULE,
     );
     // fixedAmount es un monto fijo por servicio/venta, ajeno al precio por
     // definición — nunca lleva tope de precio efectivo. Sigue
@@ -420,6 +424,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
       input.employeeId,
       input.employeeCommissions ?? null,
       { commissionFixed: 0, commissionPct: 0 },
+      input.commissionRule ?? DEFAULT_COMMISSION_RULE,
     );
     productCommissionAmount = Math.round(catalogOnly.pctAmount + catalogOnly.fixedAmount * discountRatio);
   }

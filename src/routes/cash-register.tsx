@@ -1,4 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
 import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
 import { precioDelTurno } from "@/lib/precio-turnos";
@@ -10720,6 +10721,7 @@ function DetailModal({
       isCatalog: boolean;
     }>;
     commissionsMap: EmployeeCommissionMap | null;
+    commissionRule: CommissionRule;
   } | null>(null);
   const method = (payment.method ??
     payment.payment_method ??
@@ -10946,6 +10948,7 @@ function DetailModal({
       setCorrectCtx({
         items: ctxItems,
         commissionsMap: ((settings?.schedule as Record<string, unknown> | null)?._employeeCommissions ?? null) as EmployeeCommissionMap | null,
+        commissionRule: normalizeCommissionRule((settings?.schedule as Record<string, unknown> | null)?._commissionRule),
       });
       setCorrectPrices(found > 0 ? { list: Math.round(list), cash: Math.round(cash) } : { list: null, cash: null });
     } catch {
@@ -11037,6 +11040,7 @@ function DetailModal({
           payment.employee_id as string | null,
           correctCtx.commissionsMap,
           { commissionFixed: 0, commissionPct: Number(corrEmployee?.commission_pct ?? 0) },
+          correctCtx.commissionRule,
         );
         const discountRatio = grossTotal > 0 && newTotal !== grossTotal ? newTotal / grossTotal : 1;
         newCommissionAmount = Math.round(pctAmount + fixedAmount * discountRatio);
@@ -16855,6 +16859,7 @@ export function NuevaVentaTab({
           commissionPct: selectedEmployee?.commission_pct ?? null,
           commissionFixed: selectedEmployee?.commission_fixed ?? null,
           employeeCommissions: data.employeeCommissions,
+          commissionRule: data.commissionRule,
           commissionsEnabled: selectedEmployee?.commission_enabled !== false,
           clientName: client.trim() || pendingCharge.client_name || "Cliente del mostrador",
           clientId: savedClientId?.startsWith?.("__pending_client__") ? null : savedClientId,
@@ -16938,6 +16943,7 @@ export function NuevaVentaTab({
           commissionPct: selectedEmployee?.commission_pct ?? null,
           commissionFixed: selectedEmployee?.commission_fixed ?? null,
           employeeCommissions: data.employeeCommissions,
+          commissionRule: data.commissionRule,
           commissionsEnabled: selectedEmployee?.commission_enabled !== false,
           clientName:
             client.trim() ||
@@ -17036,6 +17042,7 @@ export function NuevaVentaTab({
           commissionPct: selectedEmployee?.commission_pct ?? null,
           commissionFixed: selectedEmployee?.commission_fixed ?? null,
           employeeCommissions: data.employeeCommissions,
+          commissionRule: data.commissionRule,
           commissionsEnabled: selectedEmployee?.commission_enabled !== false,
           clientName: client.trim() || "Cliente del mostrador",
           clientId: savedClientId,

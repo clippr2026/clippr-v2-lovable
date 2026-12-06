@@ -1,4 +1,5 @@
 import * as React from "react";
+import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, Info, Minus, Plus, Scissors, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -23,6 +24,7 @@ type Base = {
   servicios: Servicio[];
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
+  regla?: CommissionRule;
   desde: Date;
   hasta: Date;
 };
@@ -81,6 +83,7 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
     })),
     overrides: (schedule._employeeServiceOverrides ?? {}) as EmployeeServiceOverrideMap,
     comisiones: (schedule._employeeCommissions ?? null) as EmployeeCommissionMap | null,
+    regla: normalizeCommissionRule(schedule._commissionRule),
     desde,
     hasta,
   };
@@ -144,7 +147,7 @@ export function Simulacion({ base }: { base: Base }) {
   const [infoCalculo, setInfoCalculo] = React.useState(false);
   const [perdidasPedidas, setPerdidas] = React.useState(0);
 
-  const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones });
+  const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones, regla: base.regla });
   const ventas = totalDe(svc);
   const perdidas = Math.min(perdidasPedidas, ventas);
   const p = proyectar(grupos, perdidas);

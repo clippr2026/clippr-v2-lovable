@@ -1,4 +1,5 @@
 import * as React from "react";
+import { DEFAULT_COMMISSION_RULE, normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { loadCajaSession } from "@/components/cash-register/session-actions";
@@ -389,6 +390,7 @@ type CajaDataCache = {
   pendingChargesPrevious: PendingCharge[];
   employeeServiceOverrides: EmployeeServiceOverrideMap;
   employeeCommissions: EmployeeCommissionMap;
+  commissionRule: CommissionRule;
   approvalMode: ApprovalMode;
   approvalModeEnabled: boolean;
   paymentMethods: PaymentMethodsConfig;
@@ -454,6 +456,7 @@ export function useCajaData() {
   // configurada por servicio nunca generaba fila en commission_records.
   const [employeeCommissions, setEmployeeCommissions] =
     React.useState<EmployeeCommissionMap>({});
+  const [commissionRule, setCommissionRule] = React.useState<CommissionRule>(DEFAULT_COMMISSION_RULE);
   // Single-flight + 1 recarga pendiente — reemplaza el viejo esquema de
   // "numerar cada load() y descartar el que llegue desordenado". Con 5
   // disparadores independientes (mount, cambio de sucursal, realtime en 2
@@ -528,6 +531,7 @@ export function useCajaData() {
         setPendingChargesPrevious(cached.pendingChargesPrevious);
         setEmployeeServiceOverrides(cached.employeeServiceOverrides);
         setEmployeeCommissions(cached.employeeCommissions);
+        setCommissionRule(cached.commissionRule ?? DEFAULT_COMMISSION_RULE);
         setApprovalModeState(cached.approvalMode);
         setApprovalModeEnabled(cached.approvalModeEnabled);
         setPaymentMethods(cached.paymentMethods);
@@ -1002,6 +1006,7 @@ export function useCajaData() {
       approvalModeEnabled: boolean;
       employeeServiceOverrides: EmployeeServiceOverrideMap;
       employeeCommissions: EmployeeCommissionMap;
+      commissionRule: CommissionRule;
       paymentMethods: PaymentMethodsConfig | null;
     } | null = null;
     if (bsRes.status === "fulfilled" && !bsRes.value.error && bsRes.value.data) {
@@ -1029,6 +1034,7 @@ export function useCajaData() {
         ),
         employeeServiceOverrides: (bsSchedule._employeeServiceOverrides as EmployeeServiceOverrideMap) ?? {},
         employeeCommissions: (bsSchedule._employeeCommissions as EmployeeCommissionMap) ?? {},
+        commissionRule: normalizeCommissionRule(bsSchedule._commissionRule),
         paymentMethods:
           caja.methods && typeof caja.methods === "object"
             ? (() => {
@@ -1077,6 +1083,7 @@ export function useCajaData() {
       setApprovalModeEnabled(settingsUpdate.approvalModeEnabled);
       setEmployeeServiceOverrides(settingsUpdate.employeeServiceOverrides);
       setEmployeeCommissions(settingsUpdate.employeeCommissions);
+      setCommissionRule(settingsUpdate.commissionRule);
       if (settingsUpdate.paymentMethods) setPaymentMethods(settingsUpdate.paymentMethods);
     }
 
@@ -1153,7 +1160,7 @@ export function useCajaData() {
       cashSessionId, cajaStatus,
       pendingCount, pendingAmount, pendingCharges,
       pendingCountPrevious, pendingAmountPrevious, pendingChargesPrevious,
-      employeeServiceOverrides, employeeCommissions,
+      employeeServiceOverrides, employeeCommissions, commissionRule,
       approvalMode, approvalModeEnabled, paymentMethods,
     };
   }, [
@@ -1161,7 +1168,7 @@ export function useCajaData() {
     cashSessionId, cajaStatus,
     pendingCount, pendingAmount, pendingCharges,
     pendingCountPrevious, pendingAmountPrevious, pendingChargesPrevious,
-    employeeServiceOverrides, employeeCommissions,
+    employeeServiceOverrides, employeeCommissions, commissionRule,
     approvalMode, approvalModeEnabled, paymentMethods,
   ]);
 
@@ -1285,6 +1292,7 @@ export function useCajaData() {
     pendingCountPrevious, pendingAmountPrevious, pendingChargesPrevious,
     employeeServiceOverrides,
     employeeCommissions,
+    commissionRule,
     refresh: (reason?: string) => requestReload(reason ?? "manual refresh() call"),
   };
 }

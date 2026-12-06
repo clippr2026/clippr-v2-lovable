@@ -80,6 +80,7 @@ import { ServiciosSection, CatalogoSection } from "@/components/settings/price-c
 import { PromotionsSection } from "@/components/settings/promotions-section";
 import { SenasSection } from "@/components/settings/senas-section";
 import { MediosPagoSection } from "@/components/settings/medios-pago-section";
+import { CalculoComisionesSection } from "@/components/settings/calculo-comisiones-section";
 import { SeguridadSection } from "@/components/settings/seguridad-section";
 import { MiSuscripcionSection } from "@/components/settings/mi-suscripcion-section";
 import {
@@ -111,6 +112,7 @@ type SectionId =
   | "promociones"
   | "senas"
   | "mediospago"
+  | "comisiones"
   | "sucursales"
   | "tardanza"
   | "plan"
@@ -157,6 +159,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "servicios", label: "Servicios", icon: Zap, hue: 160 },
       { id: "catalogo", label: "Catálogo", icon: Store, hue: 60 },
       { id: "mediospago", label: "Medios de pago", icon: Wallet, hue: 175 },
+      { id: "comisiones", label: "Cálculo de comisiones", icon: Percent, hue: 190 },
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
       { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
       { id: "tardanza", label: "Tardanzas", icon: AlarmClock, hue: 32 },
@@ -595,6 +598,7 @@ function SettingsPage() {
                 {active === "promociones" && <PromotionsSection />}
                 {active === "senas" && <SenasSection />}
                 {active === "mediospago" && <MediosPagoSection />}
+                {active === "comisiones" && <CalculoComisionesSection />}
                 {active === "sucursales" && <SucursalesSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}

@@ -17,6 +17,7 @@
 //     referencia por id. El precio final siempre se compone en ese orden:
 //     resolveServicePricing() (Servicios + Equipo) → applyPromotionDiscount()
 //     (Promociones).
+import { DEFAULT_COMMISSION_RULE, commissionBaseForRule, type CommissionRule } from "@/lib/commission-rule";
 
 import type { DayKey } from "@/lib/availability";
 
@@ -276,14 +277,15 @@ export type CommissionBreakdown = {
 // supera al efectivo, nunca más que lo que el cliente realmente pagó.
 // Único punto que aplica esta regla; todo lo demás (Caja, Agenda,
 // Liquidaciones, Historial del profesional) pasa por computeCommissionAmount.
-function commissionBaseForLine(item: CommissionableItem, qty: number): number {
+function commissionBaseForLine(item: CommissionableItem, qty: number, rule: CommissionRule): number {
   const grossLine = Number(item.amount ?? 0) * qty;
-  const netoLine = Math.max(0, grossLine - Number(item.discountAmount ?? 0));
   const cap =
     item.effectivePrice != null && Number(item.effectivePrice) > 0
       ? Number(item.effectivePrice) * qty
-      : Infinity;
-  return Math.min(cap, netoLine);
+      : null;
+  // Regla configurable (Configuración → Cálculo de comisiones). Por defecto: tope = precio
+  // efectivo, reducido por descuentos — igual que siempre.
+  return commissionBaseForRule(rule, grossLine, Number(item.discountAmount ?? 0), cap);
 }
 
 // Comisión total de una venta con uno o más ítems. Cada ítem resuelve su
@@ -314,12 +316,13 @@ export function computeCommissionAmount(
   employeeId: string | null | undefined,
   commissionsMap: EmployeeCommissionMap | null | undefined,
   fallback: { commissionFixed?: number | null; commissionPct?: number | null },
+  rule: CommissionRule = DEFAULT_COMMISSION_RULE,
 ): CommissionBreakdown {
   let pctAmount = 0;
   let fixedAmount = 0;
   for (const item of items) {
     const qty = Number(item.qty ?? 1) || 1;
-    const baseLine = commissionBaseForLine(item, qty);
+    const baseLine = commissionBaseForLine(item, qty, rule);
     const cfg = resolveServiceCommission(item.serviceId, employeeId, commissionsMap);
     // La comisión se define por servicio (y por profesional dentro del servicio). Sin comisión cargada
     // para ese servicio no hay comisión: ya no se usa el % general de la ficha de Equipo.

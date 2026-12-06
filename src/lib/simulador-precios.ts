@@ -1,5 +1,6 @@
 // Simulador de precios del Asesor IA: ingresos, comisiones y ganancia sobre una base de ventas cobradas y las comisiones
 // configuradas. El resultado y la pérdida de ventas usan la MISMA base.
+import type { CommissionRule } from "@/lib/commission-rule";
 import {
   computeCommissionAmount,
   resolveServicePricing,
@@ -49,12 +50,14 @@ export function gruposDeVentas({
   aumento,
   overrides,
   comisiones,
+  regla,
 }: {
   servicio: ResolvableService;
   ventas: VentaCobrada[];
   aumento: number;
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
+  regla?: CommissionRule;
 }): GrupoVentas[] {
   const nuevo: ResolvableService = { ...servicio, price: Number(servicio.price ?? 0) + aumento };
   return ventas
@@ -74,7 +77,7 @@ export function gruposDeVentas({
       const parteDeLista = antes.price > 0 ? Math.min(1, v.cobrado / antes.price) : 1;
       const comision = (cobrado: number, tope: number | null) => {
         if (!id) return 0;
-        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {});
+        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope }], id, comisiones, {}, regla);
         return c.pctAmount + c.fixedAmount * parteDeLista;
       };
       return {
