@@ -94,3 +94,18 @@ describe("Cálculo de comisiones: conexión", () => {
     expect(readSrc("src/lib/simulador-precios.ts")).toContain("comisiones, {}, regla");
   });
 });
+
+describe("Explicación guiada de comisiones", () => {
+  it("los 5 pasos salen de la misma lógica y dan los importes esperados", async () => {
+    const { pasosExplicacionComision } = await import("./commission-rule");
+    const p = pasosExplicacionComision();
+    expect(p).toHaveLength(5);
+    const c = (n: number) => p[n].filas.map((f) => f.comision);
+    expect(c(0)).toEqual([10000, 10000]);
+    expect(c(1)).toEqual([10950, 10950]);
+    expect(c(2)).toEqual([10000, 10950]);
+    expect(c(3)).toEqual([10000, 10000, 9500]);
+    expect(c(4)).toEqual([10000, 10000, 10000]);
+    expect(p[3].filas[2].precio).toBe(19000);
+  });
+});

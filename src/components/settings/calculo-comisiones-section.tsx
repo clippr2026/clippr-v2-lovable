@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { HelpCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
@@ -11,6 +11,7 @@ import {
   type CommissionBase,
   type CommissionRule,
 } from "@/lib/commission-rule";
+import { ExplicacionComisiones } from "@/components/settings/explicacion-comisiones";
 import { SectionCard, Toggle } from "@/components/settings/shared";
 
 // Configuración → Cálculo de comisiones: sobre qué importe se calcula la comisión del profesional.
@@ -28,6 +29,7 @@ export function CalculoComisionesSection() {
   const [regla, setRegla] = React.useState<CommissionRule>(DEFAULT_COMMISSION_RULE);
   const [cargando, setCargando] = React.useState(true);
   const [guardando, setGuardando] = React.useState(false);
+  const [ayuda, setAyuda] = React.useState(false);
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -67,7 +69,17 @@ export function CalculoComisionesSection() {
   return (
     <div className="space-y-5">
       <SectionCard clippr label={null} className="!bg-white/[0.07] !border-white/15">
-        <div className="text-[15px] font-semibold">Base de cálculo</div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-[15px] font-semibold">Base de cálculo</div>
+          <button
+            type="button"
+            onClick={() => setAyuda(true)}
+            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-500/20 px-3 text-[12px] font-semibold text-violet-200"
+          >
+            <HelpCircle className="h-4 w-4" />
+            ¿Cómo funciona?
+          </button>
+        </div>
         <p className="mb-3 mt-1 text-[13px] leading-snug text-muted-foreground">
           Elegí sobre qué precio se calcula la comisión del profesional.
         </p>
@@ -106,6 +118,8 @@ export function CalculoComisionesSection() {
           </div>
         )}
       </SectionCard>
+
+      {ayuda && <ExplicacionComisiones onClose={() => setAyuda(false)} />}
 
       {!cargando && (
         <>

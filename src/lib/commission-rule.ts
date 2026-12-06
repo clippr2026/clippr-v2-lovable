@@ -55,3 +55,39 @@ export function commissionExample(rule: CommissionRule) {
     { label: "Precio con descuento", precio: lista - descuento, comision: calc(lista, descuento) },
   ];
 }
+
+export type PasoComision = {
+  titulo: string;
+  frase: string;
+  filas: Array<{ medio: string; precio: number; comision: number }>;
+  nota?: string;
+};
+
+/** Explicación guiada de 5 pasos: los importes salen de commissionBaseForRule, igual que el simulador. */
+export function pasosExplicacionComision(): PasoComision[] {
+  const { efectivo, lista, descuento, pct } = COMMISSION_EXAMPLE;
+  const fila = (rule: CommissionRule, medio: string, gross: number, disc = 0) => ({
+    medio,
+    precio: gross - disc,
+    comision: Math.round((commissionBaseForRule(rule, gross, disc, efectivo, lista) * pct) / 100),
+  });
+  const filas = (rule: CommissionRule) => [fila(rule, "Efectivo", efectivo), fila(rule, "Transferencia", lista)];
+  const r = (base: CommissionBase, descuentos = true): CommissionRule => ({ base, descuentos });
+  return [
+    { titulo: "Precio en efectivo", frase: "La comisión se calcula sobre el precio efectivo, sin importar cómo pague el cliente.", filas: filas(r("efectivo")) },
+    { titulo: "Precio de lista", frase: "La comisión se calcula sobre el precio de lista, sin importar cómo pague el cliente.", filas: filas(r("lista")) },
+    { titulo: "Precio efectivo o lista", frase: "La comisión depende del medio de pago elegido.", filas: filas(r("abonado")) },
+    {
+      titulo: "Descuentos activados",
+      frase: "Los descuentos pueden reducir la comisión del profesional.",
+      filas: [...filas(r("efectivo")), fila(r("efectivo"), "Con descuento", lista, descuento)],
+      nota: "Ejemplo con base en efectivo.",
+    },
+    {
+      titulo: "Descuentos desactivados",
+      frase: "Los descuentos no reducen la comisión del profesional.",
+      filas: [...filas(r("efectivo", false)), fila(r("efectivo", false), "Con descuento", lista, descuento)],
+      nota: "Ejemplo con base en efectivo.",
+    },
+  ];
+}
