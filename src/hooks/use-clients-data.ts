@@ -416,16 +416,30 @@ async function loadClientsPage(
   businessId: string,
   opts: { search: string; pageParam: number; sort: ClientSort; status?: ClientStatus | null },
 ): Promise<ClientsPage> {
-  const { data, error } = await supabase.rpc("clippr_clients_list", {
-    p_business_id: businessId,
-    p_branch_id: sucursalActiva(),
-    p_search: opts.search.trim().replace(/[%\\]/g, ""),
-    p_sort: opts.sort,
-    p_status: opts.status ?? null,
-    p_limit: PAGE_SIZE,
-    p_offset: opts.pageParam * PAGE_SIZE,
-  });
-  if (error) throw new Error("Error cargando clientes: " + error.message);
+  // Si el pedido no responde en 20 s se corta y se muestra el error con «Reintentar»,
+  // en vez de dejar el logo de carga para siempre.
+  const corte = new AbortController();
+  const timer = setTimeout(() => corte.abort(), 20_000);
+  let res;
+  try {
+    res = await supabase
+      .rpc("clippr_clients_list", {
+        p_business_id: businessId,
+        p_branch_id: sucursalActiva(),
+        p_search: opts.search.trim().replace(/[%\\]/g, ""),
+        p_sort: opts.sort,
+        p_status: opts.status ?? null,
+        p_limit: PAGE_SIZE,
+        p_offset: opts.pageParam * PAGE_SIZE,
+      })
+      .abortSignal(corte.signal);
+  } catch (e) {
+    throw new Error(corte.signal.aborted ? "La conexión tardó demasiado (más de 20 segundos)." : `Error cargando clientes: ${(e as Error)?.message ?? e}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  const { data, error } = res;
+  if (error) throw new Error(corte.signal.aborted ? "La conexión tardó demasiado (más de 20 segundos)." : "Error cargando clientes: " + error.message);
   const rows = (data ?? []) as RpcClientRow[];
   const total = rows.length ? Number(rows[0].total_count) : 0;
   return { rows: rows.map(rpcToListRow), total };
@@ -447,6 +461,7 @@ export function useClientsPage(
       return loaded < lastPage.total ? pages.length : undefined;
     },
     staleTime: 30_000,
+    retry: 1,
     // Al cambiar el orden (o la búsqueda), la query key cambia entera y
     // dispara una carga "desde cero" — sin esto, la lista se vaciaba y
     // aparecía el loader de pantalla completa mientras llegaba la primera

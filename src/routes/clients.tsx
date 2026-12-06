@@ -1325,6 +1325,9 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const {
     data: pageData,
     isLoading,
+    isError: listadoConError,
+    error: listadoError,
+    refetch: reintentarListado,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -1452,6 +1455,21 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
       <AppShell>
         <div className="min-h-[60vh]" />
         {modalFicha}
+      </AppShell>
+    );
+  }
+
+  if (listadoConError && clients.length === 0) {
+    return (
+      <AppShell>
+        <div className="mx-auto flex max-w-sm flex-col items-center gap-3 px-4 py-24 text-center">
+          <UserRound className="h-8 w-8 text-muted-foreground" />
+          <div className="font-display text-lg">No se pudieron cargar los clientes</div>
+          <p className="text-sm text-muted-foreground">{(listadoError as Error | null)?.message ?? "Error desconocido"}</p>
+          <button type="button" onClick={() => void reintentarListado()} className="mt-1 h-11 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-6 text-sm font-bold text-white">
+            Reintentar
+          </button>
+        </div>
       </AppShell>
     );
   }
