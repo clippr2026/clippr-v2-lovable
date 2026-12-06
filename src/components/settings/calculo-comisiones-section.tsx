@@ -14,7 +14,6 @@ import { Toggle } from "@/components/settings/shared";
 
 // Configuración → Cálculo de comisiones: sobre qué importe se calcula la comisión del profesional.
 // Solo cambia los cobros nuevos: las comisiones ya registradas y las liquidaciones no se recalculan.
-const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 const OPCIONES: Array<{ id: CommissionBase; titulo: string; detalle: string }> = [
   { id: "efectivo", titulo: "Precio en efectivo", detalle: "Siempre sobre el precio en efectivo del servicio." },
