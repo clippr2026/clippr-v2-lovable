@@ -2310,3 +2310,59 @@ html.modo-claro .selector-sucursal {
 html.modo-claro .opcion-clippr-activa {
   box-shadow: 0 6px 22px -10px rgba(139, 92, 246, 0.7);
 }
+
+/* ───── Estilo Clippr en toda la app (fuera de Inicio, que va en su propia etapa) ─────
+   Referencias: oscuro = degradé azul/violeta con halo detrás y en lo seleccionado; claro = degradé celeste→lila
+   suave con sombra suave. Sin bordes: se separa por espacio, fondo y luz. Mismas medidas que .superficie-clippr. */
+:root {
+  --cl-degradado:
+    radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.26), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.2), transparent 65%);
+  --cl-halo-oscuro: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 38px -2px rgba(79, 125, 255, 0.34), 0 16px 42px -10px rgba(139, 92, 246, 0.5);
+  --cl-halo-sel-oscuro: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 30px -2px rgba(79, 125, 255, 0.5), 0 10px 28px -6px rgba(139, 92, 246, 0.7);
+  --cl-sombra-claro: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -18px rgba(79, 125, 255, 0.5);
+  --cl-sel-degradado: linear-gradient(90deg, rgba(14, 165, 233, 0.25), rgba(139, 92, 246, 0.25));
+}
+
+/* Oscuro */
+html:not(.modo-claro) :is(.cj-tarjeta, .cj-menu) {
+  border-color: transparent;
+  background-color: #100e24;
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-halo-oscuro);
+}
+html:not(.modo-claro) .cj-seccion { border-color: transparent; background: rgba(255, 255, 255, 0.04); }
+html:not(.modo-claro) .cj-seccion[aria-pressed="true"],
+html:not(.modo-claro) .cj-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--cl-sel-degradado);
+  box-shadow: var(--cl-halo-sel-oscuro);
+}
+html.app-oscuro.neon-skin:not(.modo-claro) :is(.glass, .glass-strong):not(.app-encabezado *):not(.app-barra):not(.app-barra *):not(.dashboard-premium-shell *) {
+  border-color: transparent;
+  background-color: #100e24;
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-halo-oscuro);
+}
+
+/* Claro */
+html.modo-claro :is(.cj-tarjeta, .cj-menu) {
+  border-color: transparent;
+  background-color: rgb(23 23 43 / 0.04);
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-sombra-claro);
+}
+html.modo-claro .cj-seccion { border-color: transparent; background: rgb(23 23 43 / 0.04); }
+html.modo-claro .cj-seccion[aria-pressed="true"],
+html.modo-claro .cj-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--cl-sel-degradado);
+  box-shadow: 0 6px 22px -10px rgba(139, 92, 246, 0.7);
+}
+html.modo-claro :is(.glass, .glass-strong):not(.dashboard-premium-shell *):not(.app-encabezado *):not(.app-barra):not(.app-barra *),
+html.modo-claro.neon-skin :is(.glass, .glass-strong):not(:hover):not(.dashboard-premium-shell *):not(.app-encabezado *):not(.app-barra):not(.app-barra *) {
+  border-color: transparent;
+  background-color: rgb(23 23 43 / 0.04);
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-sombra-claro);
+}
