@@ -1086,7 +1086,10 @@ html.modo-claro body {
 }
 
 /* La portada de la barbería (foto, logo y fondo decorativo) queda igual que en oscuro. */
-html.modo-claro .public-hero {
+html.modo-claro .public-hero,
+/* La página de reservas trae su propio tema (oscuro o claro, según lo que elija la barbería) y no debe seguir el modo del celular. */
+html.modo-claro .public-booking,
+html.modo-claro .public-landing {
   --color-white: var(--orig-white);
   --color-violet-50: var(--orig-violet-50);
   --color-violet-100: var(--orig-violet-100);
