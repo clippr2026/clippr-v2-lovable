@@ -1486,10 +1486,21 @@ html.modo-claro .fichaje-accion.fichaje-principal { background: #491a89; color: 
 
 /* Tarjetas deslizables: iguales que en oscuro (base negra con el degradé de color de cada sección y texto blanco).
    En claro solo cambia el entorno; se suma una sombra suave para que se apoyen sobre el fondo claro. */
+/* Tarjetas deslizables, estilo Clippr: degradé azul/violeta con la luz del color de cada sección.
+   Oscuro: halo detrás; claro: degradé suave con sombra suave y texto oscuro. */
+.modulo-tarjeta {
+  background-color: #100e24;
+  background-image:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--modulo) 60%, transparent), transparent 62%),
+    radial-gradient(100% 90% at 0% 100%, rgba(79, 125, 255, 0.24), transparent 65%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 30px -4px color-mix(in srgb, var(--modulo) 40%, transparent), 0 14px 34px -10px rgba(139, 92, 246, 0.5);
+}
 html.modo-claro .modulo-tarjeta {
-  --color-white: #ffffff;
-  color: #ffffff;
-  box-shadow: 0 10px 24px -16px rgb(23 23 43 / 0.45);
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--modulo) 26%, transparent), transparent 62%),
+    radial-gradient(100% 90% at 0% 100%, rgba(79, 125, 255, 0.2), transparent 65%);
+  box-shadow: 0 1px 2px rgba(23, 23, 43, 0.05), 0 10px 26px -14px color-mix(in srgb, var(--modulo) 55%, rgba(79, 70, 229, 0.4));
 }
 
 /* Próximos turnos en claro: una sola tarjeta blanca con filas separadas por líneas finas. */
