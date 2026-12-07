@@ -4001,7 +4001,7 @@ const ApptCard = React.memo(function ApptCard({
   return (
     <div
       className={cn(
-        "absolute rounded-[6px] px-2 py-0.5 group transition hover:z-10 hover:scale-[1.01] overflow-hidden",
+        "turno-tarjeta absolute rounded-[10px] py-0.5 pl-3 pr-2 group transition hover:z-10 hover:scale-[1.01] overflow-hidden",
         isMovable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
       )}
       style={{
@@ -4012,6 +4012,7 @@ const ApptCard = React.memo(function ApptCard({
         // Mismo color de letras, borde y luz que las tarjetas de estado de arriba.
         ...statusNeonStyle(meta.dot, meta.border, meta.bg),
       }}
+      data-bloqueo={a.status === "blocked" ? "true" : undefined}
       draggable={isMovable}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}

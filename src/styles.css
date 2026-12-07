@@ -2418,3 +2418,34 @@ button:is([class*="border-violet-400/4"], [class*="border-violet-400/5"], [class
 html.modo-claro button:is([class*="border-violet-400/4"], [class*="border-violet-400/5"], [class*="border-violet-400/6"], [class*="border-violet-400/7"])[class*="bg-violet-500/"]:not(.selector-sucursal) {
   box-shadow: 0 6px 22px -10px rgba(139, 92, 246, 0.7);
 }
+
+/* ───── Agenda: tarjetas de turnos con la superficie Clippr y una franja con el color del estado ─────
+   Mismo look que las tarjetas de Servicios. El color del estado (--estado) queda solo en la franja izquierda y en la hora.
+   Los bloqueos de horario van en gris, con el mismo formato. */
+.turno-tarjeta[style*="--estado:"] {
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.26), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.2), transparent 65%),
+    #100e24 !important;
+  box-shadow: inset 4px 0 0 var(--estado), 0 0 18px -4px rgba(79, 125, 255, 0.4), 0 6px 16px -6px rgba(139, 92, 246, 0.45) !important;
+}
+.turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 8px, transparent 8px 16px),
+    linear-gradient(115deg, rgba(148, 163, 184, 0.24), rgba(148, 163, 184, 0.08)),
+    #12101d !important;
+  box-shadow: inset 4px 0 0 #94a3b8, 0 6px 14px -8px rgba(0, 0, 0, 0.6) !important;
+}
+html.modo-claro .turno-tarjeta[style*="--estado:"] {
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.2), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.16), transparent 65%),
+    #ffffff !important;
+  box-shadow: inset 4px 0 0 var(--estado-fuerte), 0 1px 2px rgba(23, 23, 43, 0.05), 0 8px 18px -10px rgba(79, 70, 229, 0.4) !important;
+}
+html.modo-claro .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
+  background:
+    repeating-linear-gradient(135deg, rgb(23 23 43 / 0.05) 0 8px, transparent 8px 16px),
+    #eceaf3 !important;
+  box-shadow: inset 4px 0 0 #8a879c, 0 1px 2px rgba(23, 23, 43, 0.05) !important;
+}
