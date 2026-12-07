@@ -2625,7 +2625,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                       const monthLabel = month.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
                       const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
                       return (
-                        <div className="rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-3 sm:p-4">
+                        <div className="rounded-[1.6rem] border border-white/15 bg-white/[0.05] p-3 sm:p-4">
                           <div className="mb-3 flex items-center justify-between gap-2">
                             <button
                               type="button"
@@ -2649,7 +2649,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                           </div>
                           <div className="grid grid-cols-7 gap-y-1.5 text-center">
                             {["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"].map((d) => (
-                              <span key={d} className="pb-1 text-[11px] font-bold tracking-wider text-white/45">{d}</span>
+                              <span key={d} className="pb-1 text-[11px] font-bold tracking-wider text-white/70">{d}</span>
                             ))}
                             {cells.map((day, i) => {
                               if (day == null) return <span key={`e${i}`} />;
@@ -2665,8 +2665,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                                   onClick={() => idx != null && setSelectedDayIndex(idx)}
                                   className={cn(
                                     "mx-auto grid h-10 w-10 place-items-center rounded-full text-base transition",
-                                    available ? (active ? "font-extrabold" : "bg-white/[0.08] font-bold text-white hover:bg-white/[0.14]") : "text-white/25",
-                                    !available && key === todayKey && "ring-1 ring-white/20",
+                                    available ? (active ? "font-extrabold" : "border border-white/25 bg-white/[0.12] font-bold text-white hover:bg-white/[0.2]") : "text-white/45",
+                                    !available && key === todayKey && "ring-1 ring-white/40",
                                   )}
                                   style={active ? publicButtonStyle(accent, accentButtonText) : undefined}
                                   aria-label={`${day} de ${monthLabel}`}
