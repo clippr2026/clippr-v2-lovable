@@ -10,5 +10,7 @@ export function estiloEstado(dot: string, border: string): React.CSSProperties {
     boxShadow: `inset 0 0 0 1px ${mezcla(55)}`,
     // Modo claro: el color del estado pasa a un punto o una línea sobre fondo neutro (ver styles.css).
     ["--estado" as string]: border,
+    // Única fuente del color de la franja de un turno: el color vivo del punto de estado (igual en claro y oscuro).
+    ["--estado-franja" as string]: dot,
   } as React.CSSProperties;
 }

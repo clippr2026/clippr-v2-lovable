@@ -1726,12 +1726,12 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
                     key={t.id}
                     role="button"
                     tabIndex={0}
-                    className="absolute left-[60px] sm:left-[104px] right-3 z-[2] cursor-pointer overflow-hidden rounded-[6px] px-2 py-0.5"
+                    className="turno-tarjeta absolute left-[60px] sm:left-[104px] right-3 z-[2] cursor-pointer overflow-hidden rounded-[10px] py-0.5 pl-3 pr-2"
+                    data-bloqueo="true"
                     style={{
                       top: TIMELINE_TOP_OFFSET + getBlockTop(t.starts_at) + 6,
                       height,
                       ...estilo,
-                      background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 8px, transparent 8px, transparent 16px), ${estilo.background}`,
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1757,7 +1757,7 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
                   key={t.id}
                   role="button"
                   tabIndex={0}
-                  className="absolute left-[60px] sm:left-[104px] right-3 z-[2] cursor-pointer overflow-hidden rounded-[6px] px-2 py-0.5 transition hover:scale-[1.005]"
+                  className="turno-tarjeta absolute left-[60px] sm:left-[104px] right-3 z-[2] cursor-pointer overflow-hidden rounded-[10px] py-0.5 pl-3 pr-2 transition hover:scale-[1.005]"
                   style={{
                     top: TIMELINE_TOP_OFFSET + getBlockTop(t.starts_at) + 6,
                     height,
