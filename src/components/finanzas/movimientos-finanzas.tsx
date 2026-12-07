@@ -54,7 +54,7 @@ export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento
       </button>
       <div className="mt-2 border-t border-white/8 pt-1.5">
         {m.informativo ? (
-          <div className="text-xs text-white/50">No cambia los fondos disponibles (ya salió de la caja del día).</div>
+          <div className="text-xs text-white/50">Ya está en la caja del día: no se suma ni se resta otra vez.</div>
         ) : (
           <>
             <FilaDato etiqueta="Saldo anterior" valor={plata(m.saldoAntes)} />

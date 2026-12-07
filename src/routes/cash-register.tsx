@@ -11,6 +11,7 @@ import { CajaHoyBloque } from "@/components/caja/caja-hoy-bloque";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
 import { useFinanzasAcceso } from "@/hooks/use-finanzas";
 import { avisarRetiro } from "@/components/finanzas/finanzas-ui";
+import { MovimientosEfectivoDialog } from "@/components/caja/movimientos-efectivo";
 import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
 import { CartelAPagar, GastosAPagarLista, avisarCambioGastosAPagar } from "@/components/cash-register/gastos-a-pagar";
 import { NOMBRE_CLIENTE_GENERICO, obtenerClienteGenerico } from "@/lib/cliente-generico";
@@ -13473,6 +13474,7 @@ function FacturacionPanel({
 }) {
   const [movType, setMovType] = React.useState<"ingreso" | "retiro" | null>(null);
   const [eligiendoAdelanto, setEligiendoAdelanto] = React.useState(false);
+  const [movEfectivoAbierto, setMovEfectivoAbierto] = React.useState(false);
   // "Ingresar dinero" ahora abre una elección (Nuevo ingreso vs Cobrar
   // pendiente) en vez de ir directo al modal de movimiento — ese modal
   // (RegistrarMovimientoModal, vía movType="ingreso") sigue intacto para
@@ -13533,15 +13535,11 @@ function FacturacionPanel({
             Gasto
           </button>
         </div>
-        {/* Ingresar / retirar dinero y adelanto: secundarios, mismo ancho, ícono arriba y nombre abajo. */}
-        <div className="grid grid-cols-3 gap-3 sm:mx-auto sm:max-w-md">
-          <button type="button" onClick={() => setMovType("ingreso")} className="caja-secundaria caja-secundaria-ingreso">
-            <ArrowDownToLine className="size-5" />
-            Ingresar dinero
-          </button>
-          <button type="button" onClick={() => setMovType("retiro")} className="caja-secundaria caja-secundaria-retiro">
-            <Upload className="size-5" />
-            Retirar dinero
+        {/* Movimientos de efectivo y adelanto: secundarios, mismo tamaño, ícono arriba y nombre abajo. */}
+        <div className="grid grid-cols-2 gap-3 sm:mx-auto sm:max-w-md">
+          <button type="button" onClick={() => setMovEfectivoAbierto(true)} className="caja-secundaria caja-secundaria-movimientos">
+            <ArrowLeftRight className="size-5" />
+            Movimientos de efectivo
           </button>
           <button type="button" onClick={() => setEligiendoAdelanto(true)} className="caja-secundaria caja-secundaria-adelanto">
             <HandCoins className="size-5" />
@@ -13612,6 +13610,20 @@ function FacturacionPanel({
             cajaCerrada={cajaCerrada}
           />
         </div>
+      )}
+
+      {movEfectivoAbierto && data.businessId && (
+        <MovimientosEfectivoDialog
+          businessId={data.businessId}
+          branchId={data.activeBranchId}
+          userName={userEmail ?? "Caja"}
+          efectivo={summary.todayCashExpected}
+          onClose={() => setMovEfectivoAbierto(false)}
+          onListo={async () => {
+            await movementsData.refresh();
+            await data.refresh("movimiento de efectivo registrado");
+          }}
+        />
       )}
 
       {movType && (

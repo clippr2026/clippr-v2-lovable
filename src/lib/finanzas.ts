@@ -340,7 +340,7 @@ export function construirMovimientos(
       );
       continue;
     }
-    const informativo = r.account === "reserva" || (r.kind === "retiro_personal" && r.origin === "caja");
+    const informativo = r.account === "reserva" || ((r.kind === "retiro_personal" || r.kind === "aporte") && r.origin === "caja");
     const original = r.reverses_id ? porId.get(r.reverses_id) : null;
     const etiqueta = ETIQUETA_LIBRO[r.kind] ?? "Movimiento";
     lista.push(
