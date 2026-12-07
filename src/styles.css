@@ -2431,10 +2431,11 @@ html.modo-claro button:is([class*="border-violet-400/4"], [class*="border-violet
 }
 .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
   background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 8px, transparent 8px 16px),
-    linear-gradient(115deg, rgba(148, 163, 184, 0.24), rgba(148, 163, 184, 0.08)),
-    #12101d !important;
-  box-shadow: inset 4px 0 0 #94a3b8, 0 6px 14px -8px rgba(0, 0, 0, 0.6) !important;
+    radial-gradient(120% 100% at 100% 0%, rgba(148, 163, 184, 0.3), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(100, 116, 139, 0.28), transparent 65%),
+    #14172a !important;
+  box-shadow: inset 4px 0 0 #94a3b8, 0 0 16px -4px rgba(148, 163, 184, 0.3), 0 6px 14px -6px rgba(100, 116, 139, 0.4) !important;
+  color: #e2e8f0 !important;
 }
 html.modo-claro .turno-tarjeta[style*="--estado:"] {
   background:
@@ -2445,7 +2446,9 @@ html.modo-claro .turno-tarjeta[style*="--estado:"] {
 }
 html.modo-claro .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
   background:
-    repeating-linear-gradient(135deg, rgb(23 23 43 / 0.05) 0 8px, transparent 8px 16px),
-    #eceaf3 !important;
-  box-shadow: inset 4px 0 0 #8a879c, 0 1px 2px rgba(23, 23, 43, 0.05) !important;
+    radial-gradient(120% 100% at 100% 0%, rgba(148, 163, 184, 0.3), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(100, 116, 139, 0.16), transparent 65%),
+    #f1f2f6 !important;
+  box-shadow: inset 4px 0 0 #8a94a6, 0 1px 2px rgba(23, 23, 43, 0.05), 0 8px 18px -10px rgba(71, 85, 105, 0.4) !important;
+  color: #17172b !important;
 }
