@@ -2427,7 +2427,7 @@ html.modo-claro button:is([class*="border-violet-400/4"], [class*="border-violet
     radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.26), transparent 60%),
     radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.2), transparent 65%),
     #100e24 !important;
-  box-shadow: inset 4px 0 0 var(--estado), 0 0 18px -4px rgba(79, 125, 255, 0.4), 0 6px 16px -6px rgba(139, 92, 246, 0.45) !important;
+  box-shadow: inset 4px 0 0 var(--estado-franja, var(--estado)), 0 0 18px -4px rgba(79, 125, 255, 0.4), 0 6px 16px -6px rgba(139, 92, 246, 0.45) !important;
 }
 .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
   background:
@@ -2442,7 +2442,7 @@ html.modo-claro .turno-tarjeta[style*="--estado:"] {
     radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.2), transparent 60%),
     radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.16), transparent 65%),
     #ffffff !important;
-  box-shadow: inset 4px 0 0 var(--estado-fuerte), 0 1px 2px rgba(23, 23, 43, 0.05), 0 8px 18px -10px rgba(79, 70, 229, 0.4) !important;
+  box-shadow: inset 4px 0 0 var(--estado-franja, var(--estado)), 0 1px 2px rgba(23, 23, 43, 0.05), 0 8px 18px -10px rgba(79, 70, 229, 0.4) !important;
 }
 html.modo-claro .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
   background:

@@ -4009,6 +4009,8 @@ const ApptCard = React.memo(function ApptCard({
         width,
         // Mismo color de letras, borde y luz que las tarjetas de estado de arriba.
         ...statusNeonStyle(meta.dot, meta.border, meta.bg),
+        // Franja lateral: el mismo color vivo del punto de estado (igual que en la ventana de detalle).
+        ["--estado-franja" as string]: meta.dot,
       }}
       data-bloqueo={a.status === "blocked" ? "true" : undefined}
       draggable={isMovable}
