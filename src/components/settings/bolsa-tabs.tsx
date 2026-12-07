@@ -9,6 +9,7 @@ export function BolsaTabs({ active, onSelect, pending }: { active: BolsaTab; onS
   return (
     <div className="shrink-0 pb-1">
       <SegmentadoClippr<BolsaTab>
+        size="lg"
         valor={active}
         onChange={onSelect}
         opciones={[

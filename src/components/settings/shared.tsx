@@ -100,14 +100,18 @@ export function SegmentadoClippr<T extends string>({
   valor,
   onChange,
   className,
+  size = "md",
 }: {
   opciones: ReadonlyArray<{ id: T; label: React.ReactNode; icono?: React.ComponentType<{ className?: string }>; badge?: number }>;
   valor: T;
   onChange: (id: T) => void;
   className?: string;
+  /** md: el de Página pública. lg: más alto y con letra e ícono grandes (Bolsa de trabajo). */
+  size?: "md" | "lg";
 }) {
+  const lg = size === "lg";
   return (
-    <div className={cn("cj-menu flex gap-0.5 rounded-full p-1", className)}>
+    <div className={cn("cj-menu flex rounded-full", lg ? "gap-1 p-1.5" : "gap-0.5 p-1", className)}>
       {opciones.map((o) => {
         const Icono = o.icono;
         return (
@@ -116,9 +120,12 @@ export function SegmentadoClippr<T extends string>({
             type="button"
             aria-pressed={valor === o.id}
             onClick={() => onChange(o.id)}
-            className="cj-chip relative inline-flex h-9 min-w-0 flex-1 basis-0 items-center justify-center gap-1.5 !px-2 !text-[0.78rem]"
+            className={cn(
+              "cj-chip relative inline-flex min-w-0 flex-1 basis-0 items-center justify-center",
+              lg ? "h-12 gap-1.5 !px-1.5 !text-[1.0625rem]" : "h-9 gap-1.5 !px-2 !text-[0.78rem]",
+            )}
           >
-            {Icono ? <Icono className="h-3.5 w-3.5 shrink-0" /> : null}
+            {Icono ? <Icono className={cn("shrink-0", lg ? "h-5 w-5" : "h-3.5 w-3.5")} /> : null}
             <span className="max-w-full truncate">{o.label}</span>
             {!!o.badge && o.badge > 0 && (
               <span className="absolute -right-0.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{o.badge}</span>
