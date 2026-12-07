@@ -524,7 +524,7 @@ export function PostulacionesPanel({
                   <div className="pt-2">
                     <div className="mb-2 text-base font-semibold text-white/60">Esperando respuesta</div>
                     {invited.map((r) => (
-                      <div key={r.id} className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                      <div key={r.id} className="mb-2 flex items-center justify-between gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-3">
                         <span className="min-w-0 truncate text-base font-semibold">{r.full_name}</span>
                         <span className="shrink-0 rounded-full bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-200 ring-1 ring-amber-300/30">Enviada</span>
                       </div>
@@ -543,7 +543,7 @@ export function PostulacionesPanel({
                   <div className="pt-2">
                     <div className="mb-2 text-base font-semibold text-white/60">Bloqueados</div>
                     {blocked.map((r) => (
-                      <div key={r.id} className={cn("mb-2 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3")}>
+                      <div key={r.id} className={cn("mb-2 flex items-center justify-between gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-3")}>
                         <span className="min-w-0 truncate text-base font-semibold">{r.full_name}</span>
                         <button
                           type="button"

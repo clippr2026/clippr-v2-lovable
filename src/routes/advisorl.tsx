@@ -516,7 +516,7 @@ function AdvisorContent() {
             />
           </div>
 
-          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="mt-5 superficie-clippr rounded-2xl bg-white/[0.04] p-4">
             <div className="text-sm font-semibold">¿Qué impacta en tu puntaje?</div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <ReasonItem tone="good" text="Utilidad: +30%" />
@@ -597,7 +597,7 @@ function AdvisorContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-muted-foreground">
+          <div className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-muted-foreground">
             Próximo informe automático: <span className="font-semibold text-white">1 de julio</span>
           </div>
         </div>
@@ -709,7 +709,7 @@ function AnalysisLoader({ step }: { step: number }) {
           {steps.map((item, index) => (
             <div
               key={item}
-              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm"
+              className="flex items-center gap-3 superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3 text-sm"
             >
               {index < step ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-400" />
@@ -1018,7 +1018,7 @@ function GrowthMetric({
   onInfo?: (content: InfoModalContent) => void;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition-all duration-700 ease-out">
+    <div className="superficie-clippr rounded-2xl bg-white/[0.04] p-4 transition-all duration-700 ease-out">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>{label}</span>
         {info && onInfo ? (
@@ -1212,7 +1212,7 @@ function AchievedHistory({
           return (
             <div
               key={action.title}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+              className="flex flex-wrap items-center justify-between gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-4"
             >
               <div className="flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-2xl bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-400/20">
@@ -1272,7 +1272,7 @@ function RecommendationDetailModal({
         </div>
 
         <div className="mt-6 grid gap-3 md:grid-cols-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="superficie-clippr rounded-2xl bg-white/[0.04] p-4">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Problema detectado
             </div>
@@ -1287,7 +1287,7 @@ function RecommendationDetailModal({
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="mt-4 superficie-clippr rounded-2xl bg-white/[0.04] p-4">
           <div className="text-sm font-semibold text-white">Cómo tomar acción</div>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {action.howToAct.map((step) => (
@@ -1299,7 +1299,7 @@ function RecommendationDetailModal({
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="mt-4 superficie-clippr rounded-2xl bg-white/[0.04] p-4">
           <div className="text-sm font-semibold text-white">Mensaje sugerido editable</div>
           <p className="mt-1 text-xs text-muted-foreground">
             Adaptalo al tono de tu negocio. Sirve para WhatsApp, email o mensaje directo.
@@ -1352,7 +1352,7 @@ function InfoModal({ content, onClose }: { content: InfoModalContent; onClose: (
           {content.points.map((point) => (
             <div
               key={point}
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm text-muted-foreground"
+              className="superficie-clippr rounded-2xl bg-white/[0.04] p-3 text-sm text-muted-foreground"
             >
               {point}
             </div>
@@ -1386,7 +1386,7 @@ function ReportCard({
 
 function ReportPlaceholder({ month }: { month: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="superficie-clippr rounded-2xl bg-white/[0.04] p-4">
       <p className="text-sm font-semibold text-white">{month}</p>
       <p className="mt-1 text-xs text-muted-foreground">Sin informe guardado.</p>
       <p className="mt-4 text-xs text-muted-foreground">

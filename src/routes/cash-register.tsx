@@ -6799,7 +6799,7 @@ function ProfesionalesTab({
               </div>
 
               {(liquidarAdjustmentsSum > 0 || liquidarDeductionsSum > 0) && (
-                <div className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-base" style={{ backgroundImage: CLIPPR_CARD_GLOW }}>
+                <div className="space-y-1.5 superficie-clippr rounded-2xl bg-white/[0.04] p-4 text-base" style={{ backgroundImage: CLIPPR_CARD_GLOW }}>
                   {liquidarAdjustmentsSum > 0 && (
                     <div className="flex items-center justify-between">
                       <span className="text-white/70">Adicionales</span>
@@ -11622,7 +11622,7 @@ function FacturacionStatCard({
       </button>
     );
   }
-  return <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">{content}</div>;
+  return <div className="min-w-0 superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3.5 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">{content}</div>;
 }
 
 // Modal de "Ingresar dinero"/"Retirar dinero" — monto + motivo + medio
@@ -13771,7 +13771,7 @@ function TransferReceiptField({
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
+    <div className="flex items-center gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-2.5">
       <img
         src={previewUrl}
         alt="Comprobante"
@@ -17475,7 +17475,7 @@ export function NuevaVentaTab({
           {/* 1 + 2. Buscador + resultados — solo visible si no hay cliente seleccionado */}
           {!clientId && (
             <div
-              className="max-h-[300px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]"
+              className="max-h-[300px] overflow-y-auto superficie-clippr rounded-2xl bg-white/[0.04] p-4 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]"
               style={{ background: "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)" }}
             >
               <p className="text-sm font-semibold text-white">Buscar cliente existente</p>
@@ -17523,7 +17523,7 @@ export function NuevaVentaTab({
           {!clientId &&
             newClientOpen && (
                 <div
-                  className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]"
+                  className="max-h-[340px] overflow-y-auto superficie-clippr rounded-2xl bg-white/[0.04] p-4 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(139,92,246,0.35)_transparent]"
                   style={{ background: "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)" }}
                 >
                   <p className="text-sm font-semibold text-white">Nuevo cliente</p>

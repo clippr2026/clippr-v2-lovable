@@ -42,7 +42,7 @@ function Ficha({ f, onHecho }: { f: FichaModeracion; onHecho: () => void }) {
   }
 
   return (
-    <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+    <article className="superficie-clippr rounded-2xl bg-white/[0.04] p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex gap-0.5" aria-label={`${f.estrellas} de 5 estrellas`}>
           {[1, 2, 3, 4, 5].map((n) => (

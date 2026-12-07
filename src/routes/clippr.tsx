@@ -149,7 +149,7 @@ function Conversacion({ consulta, volver }: { consulta: ConsultaBandeja; volver:
       <button type="button" onClick={volver} className="flex items-center gap-1.5 text-sm font-semibold text-violet-300">
         <ArrowLeft className="h-4 w-4" /> Consultas
       </button>
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+      <div className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3">
         <div className="text-base font-semibold text-white">{consulta.negocio || "Local sin nombre"}</div>
         <div className="break-words text-sm text-white/60">{[consulta.usuario, consulta.email].filter(Boolean).join(" · ")}</div>
         {/* Sucursal y equipo. Las consultas más viejas guardaban la dirección de la pantalla: no se muestra. */}
@@ -202,7 +202,7 @@ function Reembolsos() {
       {dato?.length === 0 && <p className="mt-6 text-center text-sm text-white/60">Todavía no hay solicitudes.</p>}
       <div className="mt-4 space-y-2">
         {dato?.map((r) => (
-          <div key={r.referencia} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+          <div key={r.referencia} className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-base font-semibold tracking-wide text-white">{r.referencia}</span>
               <span className="text-xs text-white/50">{cuando(r.creado_en)}</span>

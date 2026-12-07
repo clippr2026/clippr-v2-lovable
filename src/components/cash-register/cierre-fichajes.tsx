@@ -28,7 +28,7 @@ export function CierreFichajes({ businessId, fecha }: { businessId: string | nul
   if (!personas || personas.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
+    <section className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(79,125,255,0.16),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.12),transparent_65%)]">
       <div className="mb-1 text-sm font-semibold text-white">Fichajes del día</div>
       <div className="divide-y divide-white/[0.07]">
         {personas.map((p) => (

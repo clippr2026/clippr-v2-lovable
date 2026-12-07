@@ -203,7 +203,7 @@ export function FichajeHoyCard({
                       ? "bg-rose-400/15 text-rose-200 ring-rose-300/30"
                       : "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30";
                   return (
-                    <div key={r.id} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                    <div key={r.id} className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3">
                       <div className="flex items-center justify-between gap-3">
                         <span className="min-w-0 truncate text-base font-semibold">{r.name}</span>
                         <span className={`shrink-0 rounded-full px-3 py-0.5 text-sm font-semibold ring-1 ${cls}`}>{estado}</span>

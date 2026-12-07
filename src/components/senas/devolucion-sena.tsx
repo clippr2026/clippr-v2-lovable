@@ -79,7 +79,7 @@ export function DevolucionSenaForm({
     }`;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-left">
+    <div className="space-y-3 superficie-clippr rounded-2xl bg-white/[0.04] p-3 text-left">
       {motivoExterno === undefined && (
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-white">Motivo de la devolución</label>

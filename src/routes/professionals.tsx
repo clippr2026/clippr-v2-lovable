@@ -2040,7 +2040,7 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
               </div>
 
               {noteText && (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                <div className="superficie-clippr rounded-2xl bg-white/[0.04] px-4 py-3">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Notas</div>
                   <div className="mt-1 whitespace-pre-wrap break-words text-sm text-white/90">{noteText}</div>
                 </div>

@@ -265,7 +265,7 @@ export function DepositPanel({
   if (!loaded) {
     // Mientras carga se reserva el lugar si se espera mostrar el panel (así lo de abajo no salta).
     const expected = !!depositStatusHint && depositStatusHint !== "none";
-    return expected ? <div className="h-16 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" aria-hidden /> : null;
+    return expected ? <div className="h-16 animate-pulse superficie-clippr rounded-2xl bg-white/[0.04]" aria-hidden /> : null;
   }
 
   // Sin seña no se muestra nada: la seña se deja al crear el turno (ver AppointmentDialog).
