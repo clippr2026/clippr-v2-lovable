@@ -13539,7 +13539,7 @@ function FacturacionPanel({
         <div className="grid grid-cols-2 gap-3 sm:mx-auto sm:max-w-md">
           <button type="button" onClick={() => setMovEfectivoAbierto(true)} className="caja-secundaria caja-secundaria-movimientos">
             <ArrowLeftRight className="size-5" />
-            Movimientos de efectivo
+            <span>Movimientos<br />de efectivo</span>
           </button>
           <button type="button" onClick={() => setEligiendoAdelanto(true)} className="caja-secundaria caja-secundaria-adelanto">
             <HandCoins className="size-5" />
