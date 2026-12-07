@@ -21,21 +21,21 @@ type Posting = {
 };
 
 
-type Period = "mes" | "semana";
+type Period = "mes" | "semana" | "dia";
 const EMPTY = { kind: "empleo" as "empleo" | "alquiler", price: "", period: "mes" as Period, title: "", schedule: "", description: "" };
 
 // El precio se guarda como texto ("$150.000 por mes"): se separa el monto del período para el formulario.
 function splitPrice(text: string | null): { price: string; period: Period } {
   const t = (text ?? "").trim();
-  const m = t.match(/^(.*?)\s*por\s+(mes|semana)$/i);
+  const m = t.match(/^(.*?)\s*por\s+(mes|semana|d[ií]a)$/i);
   const amount = (m ? m[1] : t).replace(/^\$\s*/, "");
-  return { price: amount.replace(/\D/g, ""), period: m && m[2].toLowerCase() === "semana" ? "semana" : "mes" };
+  return { price: amount.replace(/\D/g, ""), period: !m ? "mes" : /^d/i.test(m[2]) ? "dia" : m[2].toLowerCase() === "semana" ? "semana" : "mes" };
 }
 
 function joinPrice(price: string, period: Period): string | null {
   const digits = price.replace(/\D/g, "");
   if (!digits) return null;
-  return `$${Number(digits).toLocaleString("es-AR")} por ${period}`;
+  return `$${Number(digits).toLocaleString("es-AR")} por ${period === "dia" ? "día" : period}`;
 }
 
 // Avisos del negocio (personal o alquiler de puestos): crear, pausar, editar, borrar.
@@ -240,7 +240,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                           </span>
                         </label>
                         <div className="flex gap-1.5">
-                          {([["mes", "Mensual"], ["semana", "Semanal"]] as const).map(([id, label]) => (
+                          {([["dia", "Diario"], ["semana", "Semanal"], ["mes", "Mensual"]] as const).map(([id, label]) => (
                             <button
                               key={id}
                               type="button"

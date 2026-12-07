@@ -15,7 +15,7 @@ import { StartShell, startCardCls, startCardStyle } from "@/components/auth/star
 import { Badge, LocalCard, yearsOf, type Local } from "@/components/auth/local-card";
 import { PostingDetails } from "@/components/auth/posting-details";
 import { PlacePicker, loadPlace } from "@/components/auth/place-picker";
-import { FilterBar, type SortKey } from "@/components/auth/filter-bar";
+import { FilterBar, periodoDePrecio, type PeriodoKey, type SortKey } from "@/components/auth/filter-bar";
 import { AccountButton } from "@/components/auth/account-button";
 import { SegmentadoClippr } from "@/components/settings/shared";
 import { distanceKm, formatKm, geocodeCached, type Place } from "@/lib/geo";
@@ -232,6 +232,7 @@ function BolsaPublicaPage() {
   const [section, setSection] = React.useState<"locales" | "bolsa">("locales");
   const [sort, setSort] = React.useState<SortKey>("relevantes");
   const [maxKm, setMaxKm] = React.useState<number | null>(null);
+  const [periodo, setPeriodo] = React.useState<PeriodoKey | null>(null);
   const [pickSignal, setPickSignal] = React.useState(0);
   const [locales, setLocales] = React.useState<Local[] | null>(null);
   const [postings, setPostings] = React.useState<Posting[] | null>(null);
@@ -306,6 +307,7 @@ function BolsaPublicaPage() {
   };
   const localesView = withDist(locales, (r) => (r as Local).address ?? "");
   const postingsView = withDist(postings, (r) => (r as Posting).address ?? (r as Posting).zone ?? "");
+  const alquileresView = postingsView?.filter((p) => p.kind === "alquiler" && (!periodo || periodoDePrecio(p.price) === periodo));
   const prosView = withDist(pros, (r) => (r as Pro).zone ?? "");
 
   // Envía una solicitud: nunca queda "Enviando…" para siempre (15 s de tope) y siempre avisa el resultado.
@@ -392,7 +394,7 @@ function BolsaPublicaPage() {
       </div>
       )}
 
-      <FilterBar sort={sort} onSort={setSort} maxKm={maxKm} onMaxKm={setMaxKm} hasPlace={Boolean(place)} onNeedPlace={() => { toast.info("Elegí tu zona para ordenar y filtrar por distancia."); setPickSignal((n) => n + 1); }} />
+      <FilterBar sort={sort} onSort={setSort} maxKm={maxKm} onMaxKm={setMaxKm} hasPlace={Boolean(place)} onNeedPlace={() => { toast.info("Elegí tu zona para ordenar y filtrar por distancia."); setPickSignal((n) => n + 1); }} {...(section === "bolsa" && tab === "alquileres" ? { periodo, onPeriodo: setPeriodo } : {})} />
 
       <h1 className="mt-5 font-display text-3xl font-bold">
         {section === "locales" ? "Reservá tu turno" : tab === "ofertas" ? "Ofertas laborales" : tab === "alquileres" ? "Alquiler de puestos" : "Perfiles profesionales"}
@@ -453,8 +455,8 @@ function BolsaPublicaPage() {
         {tab === "alquileres" && (
           <>
             {postings === null && <div className="py-10 text-center text-white/60">Cargando…</div>}
-            {postingsView?.filter((p) => p.kind === "alquiler").length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no hay puestos para alquilar.</div>}
-            {postingsView?.filter((p) => p.kind === "alquiler").map((p) => (
+            {alquileresView?.length === 0 && <div className="py-10 text-center text-lg text-white/60">{periodo ? "No hay alquileres con ese período." : "Todavía no hay puestos para alquilar."}</div>}
+            {alquileresView?.map((p) => (
               <div key={p.id} className={`${startCardCls} overflow-hidden`} style={startCardStyle}>
                 <PostingHeader p={p} />
                 <div className="space-y-2 p-4 pt-3">

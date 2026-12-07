@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, ListFilter, MapPin } from "lucide-react";
+import { Banknote, ChevronDown, ListFilter, MapPin } from "lucide-react";
 
 export type SortKey = "relevantes" | "cercanos" | "puntuados";
 const SORTS: Array<[SortKey, string]> = [
@@ -15,6 +15,23 @@ const DISTANCES: Array<[number | null, string]> = [
   [16, "16 km"],
   [30, "30 km"],
 ];
+
+/** Período del precio de un alquiler ("$150.000 por mes"): filtro del subtab Alquileres. */
+export type PeriodoKey = "dia" | "semana" | "mes";
+const PERIODOS: Array<[PeriodoKey | null, string]> = [
+  [null, "Todos"],
+  ["dia", "Por día"],
+  ["semana", "Por semana"],
+  ["mes", "Por mes"],
+];
+
+/** Período guardado en el texto del precio; null si no lo dice. */
+export function periodoDePrecio(price: string | null | undefined): PeriodoKey | null {
+  const m = (price ?? "").trim().match(/por\s+(d[ií]a|semana|mes)$/i);
+  if (!m) return null;
+  const p = m[1].toLowerCase();
+  return p === "semana" ? "semana" : p === "mes" ? "mes" : "dia";
+}
 
 function Dropdown({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string }>; label: string; children: (close: () => void) => React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
@@ -48,7 +65,12 @@ export function FilterBar({
   onMaxKm,
   hasPlace,
   onNeedPlace,
+  periodo,
+  onPeriodo,
 }: {
+  /** Solo en Alquileres: filtro de dinero por período del precio. */
+  periodo?: PeriodoKey | null;
+  onPeriodo?: (p: PeriodoKey | null) => void;
   sort: SortKey;
   onSort: (s: SortKey) => void;
   maxKm: number | null;
@@ -57,7 +79,8 @@ export function FilterBar({
   onNeedPlace: () => void;
 }) {
   return (
-    <div className="mt-5 flex gap-2">
+    <div className="mt-5">
+    <div className="flex gap-2">
       <Dropdown icon={ListFilter} label={{ relevantes: "Relevantes", cercanos: "Cercanos", puntuados: "Puntuados" }[sort]}>
         {(close) =>
           SORTS.map(([k, l]) => (
@@ -94,6 +117,28 @@ export function FilterBar({
           ))
         }
       </Dropdown>
+    </div>
+    {onPeriodo && (
+      <div className="mt-2 flex">
+        <Dropdown icon={Banknote} label={periodo ? PERIODOS.find(([k]) => k === periodo)![1] : "Dinero"}>
+          {(close) =>
+            PERIODOS.map(([k, l]) => (
+              <button
+                key={String(k)}
+                type="button"
+                onClick={() => {
+                  onPeriodo(k);
+                  close();
+                }}
+                className={`block w-full px-4 py-3 text-left text-base font-semibold ${(periodo ?? null) === k ? "text-violet-300" : "text-white/85"}`}
+              >
+                {l}
+              </button>
+            ))
+          }
+        </Dropdown>
+      </div>
+    )}
     </div>
   );
 }
