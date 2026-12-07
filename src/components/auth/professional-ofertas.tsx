@@ -58,7 +58,7 @@ export function ProfessionalOfertas() {
               type="button"
               disabled={sent || busy === p.id}
               onClick={() => void apply(p)}
-              className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white shadow-[0_0_22px_-6px_rgba(139,92,246,0.8)] transition active:scale-[0.99] disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/40 disabled:shadow-none"
+              className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white shadow-[0_0_22px_-6px_rgba(139,92,246,0.8)] transition active:scale-[0.99] disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/40 disabled:shadow-none"
             >
               {p.request_status === "accepted" ? "Ya sos parte" : sent ? "Solicitud enviada" : busy === p.id ? "Enviando…" : "Enviar solicitud"}
             </button>

@@ -212,7 +212,7 @@ export function ProfessionalActividad() {
                       <Lock className="h-4 w-4 shrink-0" /> El WhatsApp y el Instagram se desbloquean al aceptar.
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" disabled={busy} onClick={() => setConfirm(r)} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
+                      <button type="button" disabled={busy} onClick={() => setConfirm(r)} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white disabled:opacity-60">
                         Aceptar
                       </button>
                       <button type="button" disabled={busy} onClick={() => setCancelRow({ row: r, kind: "reject" })} className="h-12 rounded-full bg-white/5 px-6 text-base font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-60">
@@ -281,12 +281,12 @@ export function ProfessionalActividad() {
               <div className="text-xl font-semibold">{cancelRow.row.name}</div>
               <p className="text-base text-white/70">{cancelRow.kind === "cancel" ? "¿Querés cancelar esta solicitud?" : "¿Qué querés hacer con esta invitación?"}</p>
               {cancelRow.kind === "cancel" ? (
-                <button type="button" disabled={busy} onClick={() => void cancel(cancelRow.row)} className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
+                <button type="button" disabled={busy} onClick={() => void cancel(cancelRow.row)} className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white disabled:opacity-60">
                   Cancelar solicitud
                 </button>
               ) : (
                 <>
-                  <button type="button" disabled={busy} onClick={() => void rejectInvite(cancelRow.row, false)} className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
+                  <button type="button" disabled={busy} onClick={() => void rejectInvite(cancelRow.row, false)} className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white disabled:opacity-60">
                     Rechazar
                   </button>
                   <button type="button" disabled={busy} onClick={() => void rejectInvite(cancelRow.row, true)} className="h-12 w-full rounded-full bg-rose-500/15 text-base font-semibold text-rose-200 ring-1 ring-rose-400/40 disabled:opacity-60">
@@ -328,7 +328,7 @@ export function ProfessionalActividad() {
               <p className="text-base text-white/80">Al aceptar, ambos podrán ver sus datos de contacto.</p>
               <p className="text-sm text-white/50">Aceptar no confirma una contratación ni un alquiler: Clippr solo facilita el contacto entre las partes.</p>
               <div className="flex gap-2">
-                <button type="button" disabled={busy} onClick={() => void respond(confirm, true)} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
+                <button type="button" disabled={busy} onClick={() => void respond(confirm, true)} className="h-12 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white disabled:opacity-60">
                   Aceptar
                 </button>
                 <button type="button" onClick={() => setConfirm(null)} className="h-12 rounded-full bg-white/5 px-6 text-base font-semibold text-white/80 ring-1 ring-white/10">

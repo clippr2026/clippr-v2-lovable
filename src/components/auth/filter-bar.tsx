@@ -24,7 +24,7 @@ function Dropdown({ icon: Icon, label, children }: { icon: React.ComponentType<{
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex h-12 w-full items-center justify-between gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 text-[15px] font-semibold text-white"
+        className="flex h-12 w-full items-center justify-between gap-2 rounded-full border border-white/15 bg-[#14122a] px-3 text-[15px] font-semibold text-white shadow-[0_0_22px_-4px_rgba(79,125,255,.45),0_8px_20px_-10px_rgba(139,92,246,.55)]"
       >
         <Icon className="h-5 w-5 shrink-0 text-violet-300" />
         <span className="min-w-0 flex-1 whitespace-nowrap text-left">{label}</span>

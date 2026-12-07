@@ -54,8 +54,11 @@ export function StartShell({
   );
 }
 
-export const startCardCls = "rounded-2xl border border-white/10 bg-white/[0.03]";
+// Tarjeta de las páginas públicas (siempre oscuras): degradé azul/violeta con halo detrás, sin borde.
+export const startCardCls = "rounded-2xl bg-[#100e24]";
 export const startCardStyle: React.CSSProperties = {
   backgroundImage:
-    "radial-gradient(110% 90% at 100% 0%, rgba(79,125,255,.16), transparent 62%), radial-gradient(90% 80% at 0% 100%, rgba(139,92,246,.12), transparent 65%)",
+    "radial-gradient(120% 100% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(139,92,246,.2), transparent 65%)",
+  boxShadow:
+    "inset 0 1px 0 rgba(255,255,255,.1), 0 0 38px -2px rgba(79,125,255,.34), 0 16px 42px -10px rgba(139,92,246,.5)",
 };

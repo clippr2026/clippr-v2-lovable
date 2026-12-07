@@ -7,7 +7,7 @@ import { formatKm } from "@/lib/geo";
 
 export function Badge({ compact }: { compact?: boolean } = {}) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1b1245] font-semibold text-white shadow-lg ring-1 ring-violet-300/60 ${compact ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm"}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1b1245] font-semibold text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,.8)] ring-1 ring-violet-300/60 ${compact ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm"}`}>
       <img src="/clippr-logo-login.webp" alt="" className={compact ? "h-3.5 w-3.5 object-contain" : "h-4 w-4 object-contain"} />
       Usa Clippr
     </span>
@@ -59,7 +59,7 @@ export function LocalCard({ l, footer }: { l: Local; footer?: React.ReactNode })
       <div className="relative">
         {l.cover_url ? <img src={l.cover_url} alt="" loading="lazy" decoding="async" className="h-32 w-full object-cover" /> : <div className="h-20 bg-gradient-to-r from-sky-500/20 to-violet-500/30" />}
         <div className="absolute left-3 top-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1245] px-3 py-1 text-sm font-semibold text-white shadow-lg ring-1 ring-violet-300/60">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1245] px-3 py-1 text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,.8)] ring-1 ring-violet-300/60">
             <Store className="h-4 w-4 text-violet-200" />
             Negocio
           </span>
@@ -105,7 +105,7 @@ export function LocalCard({ l, footer }: { l: Local; footer?: React.ReactNode })
           </div>
         ) : null}
         {footer ?? (
-          <Link to="/negocio/$slug" params={{ slug: l.slug }} className="flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white">
+          <Link to="/negocio/$slug" params={{ slug: l.slug }} className="flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white">
             Reservar
           </Link>
         )}

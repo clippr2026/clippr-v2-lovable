@@ -132,7 +132,7 @@ function PostingFooter({
   const [open, setOpen] = React.useState(false);
   const [ask, setAsk] = React.useState(false);
   const wa = (whatsapp ?? "").replace(/\D/g, "");
-  const cls = "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-base font-semibold text-white disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/40";
+  const cls = "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] px-5 text-base font-semibold text-white disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/40";
   const isLink = whatsapp !== undefined;
   return (
     <div>
@@ -178,7 +178,7 @@ function PostingFooter({
                 <button type="button" onClick={() => setAsk(false)} aria-label="Cerrar" className="-mr-2 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70">✕</button>
               </div>
               <div className="mt-5 flex flex-col gap-2">
-                <Link to="/empezar" className="inline-flex h-12 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white">Crear cuenta</Link>
+                <Link to="/empezar" className="inline-flex h-12 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white">Crear cuenta</Link>
                 <Link to="/login" search={{ volver: "/bolsa-de-trabajo" } as never} className="inline-flex h-12 items-center justify-center rounded-full bg-white/5 text-base font-semibold text-white/85 ring-1 ring-white/10">Iniciar sesión</Link>
               </div>
             </div>
@@ -373,7 +373,7 @@ function BolsaPublicaPage() {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] pb-3 transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_22px_-6px_rgba(139,92,246,0.8)]" : "border-white/10"}`}
+            className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] pb-3 transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_34px_-4px_rgba(139,92,246,0.85),0_12px_28px_-8px_rgba(79,125,255,0.6)]" : "border-white/10 shadow-[0_0_22px_-8px_rgba(79,125,255,0.4)]"}`}
           >
             <span className="grid aspect-square w-full place-items-center">
               <TabPhoto src={img} Icon={Icon} />

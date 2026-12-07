@@ -82,7 +82,7 @@ export function AccountButton() {
         aria-expanded={open}
         className="grid h-10 w-10 place-items-center rounded-xl glass glass-hover transition active:scale-[0.96]"
       >
-        <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-xs font-bold text-white">
+        <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-xs font-bold text-white">
           {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : (name[0] || "A").toUpperCase()}
         </span>
       </button>
@@ -91,7 +91,7 @@ export function AccountButton() {
           <button type="button" aria-label="Cerrar" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-14 z-50 w-72 rounded-2xl border border-white/10 bg-[#0d0b18] p-4 shadow-2xl">
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-lg font-bold text-white">
+              <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-lg font-bold text-white">
                 {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : (name[0] || "A").toUpperCase()}
               </span>
               <div className="min-w-0">
