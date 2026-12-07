@@ -2526,3 +2526,7 @@ html.modo-claro .start-card {
 html.modo-claro .bolsa-tab-foto { background: #ece9fb; }
 html.modo-claro .bolsa-tab-foto .bolsa-tab-img { display: none; }
 html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
+
+/* Bolsa de trabajo (pública): rótulo de cada subtab en franja blanca de ancho completo, igual en claro y oscuro. */
+.bolsa-tab-rotulo { background: #ffffff; color: #4b5563; }
+.bolsa-tab-rotulo[data-activa="true"] { color: #000000; font-weight: 700; }

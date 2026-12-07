@@ -381,12 +381,12 @@ function BolsaPublicaPage() {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] pb-3 transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_34px_-4px_rgba(139,92,246,0.85),0_12px_28px_-8px_rgba(79,125,255,0.6)]" : "border-white/10 shadow-[0_0_22px_-8px_rgba(79,125,255,0.4)]"}`}
+            className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_34px_-4px_rgba(139,92,246,0.85),0_12px_28px_-8px_rgba(79,125,255,0.6)]" : "border-white/10 shadow-[0_0_22px_-8px_rgba(79,125,255,0.4)]"}`}
           >
             <span className="bolsa-tab-foto grid aspect-square w-full place-items-center">
               <TabPhoto src={img} Icon={Icon} />
             </span>
-            <span className={`mt-1 max-w-full whitespace-nowrap px-1 text-[13px] font-semibold leading-tight tracking-tight ${tab === id ? "text-white" : "text-white/70"}`}>{label}</span>
+            <span data-activa={tab === id} className="bolsa-tab-rotulo w-full max-w-full whitespace-nowrap px-1 py-2 text-center text-[13px] font-semibold leading-tight tracking-tight">{label}</span>
           </button>
         ))}
       </div>
