@@ -10,14 +10,14 @@ const OPCIONES: Array<{ id: Tema; titulo: string; detalle: string; icono: typeof
 ];
 
 export function AparienciaSection() {
-  const [tema, setTemaActual] = React.useState<Tema>("oscuro");
+  const [tema, setTemaActual] = React.useState<Tema>("claro");
   React.useEffect(() => setTemaActual(readTema()), []);
 
   return (
     <div className="cj-tarjeta space-y-3 p-4">
       <div>
         <h3 className="cj-texto text-base font-bold">Tema</h3>
-        <p className="cj-suave mt-0.5 text-sm">Se aplica en este dispositivo. Tu página pública no cambia.</p>
+        <p className="cj-suave mt-0.5 text-sm">Se aplica en este dispositivo cuando tenés la sesión iniciada. Quien no inició sesión ve siempre el modo claro.</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
         {OPCIONES.map((o) => {

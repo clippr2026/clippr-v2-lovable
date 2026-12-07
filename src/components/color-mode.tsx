@@ -1,13 +1,18 @@
 import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import { applyColorMode, readLightMode, setLightMode } from "@/lib/color-mode";
 import { cn } from "@/lib/utils";
 
 /** Mantiene el modo elegido al navegar (las páginas públicas quedan sin invertir). */
 export function ColorModeFlag() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  React.useEffect(() => applyColorMode(pathname), [pathname]);
+  const { session } = useAuth();
+  const conSesion = !!session;
+  // Al navegar y al iniciar o cerrar sesión: visitante = claro; con sesión = su preferencia.
+  // Mientras carga la sesión se usa lo guardado en el dispositivo, igual que el script de arranque.
+  React.useEffect(() => applyColorMode(pathname, conSesion || undefined), [pathname, conSesion]);
   // En automático, sigue al celular cuando cambia de claro a oscuro.
   React.useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: light)");
@@ -21,7 +26,7 @@ export function ColorModeFlag() {
 
 export function ColorModeToggle({ className }: { className?: string }) {
   const [light, setLight] = React.useState(false);
-  React.useEffect(() => setLight(readLightMode()), []);
+  React.useEffect(() => setLight(readLightMode(true)), []);
   // Muestra el modo al que se pasa: en claro la luna, en oscuro el sol.
   const Icon = light ? Moon : Sun;
   return (

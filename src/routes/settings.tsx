@@ -248,8 +248,8 @@ function SaveStatusIndicator() {
 const tarjetasDe = (items: NavItem[]) => items.filter((it) => it.id !== "apariencia");
 
 function FilaModoOscuro() {
-  const [oscuro, setOscuro] = useState(true);
-  useEffect(() => setOscuro(!readLightMode()), []);
+  const [oscuro, setOscuro] = useState(false);
+  useEffect(() => setOscuro(!readLightMode(true)), []);
   const cambiar = () => {
     const siguiente = !oscuro;
     setTema(siguiente ? "oscuro" : "claro");

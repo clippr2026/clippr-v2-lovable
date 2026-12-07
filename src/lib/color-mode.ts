@@ -1,4 +1,4 @@
-import { RUTAS_APP, RUTAS_PUBLICAS } from "@/lib/enlaces-publicos";
+import { RUTAS_APP } from "@/lib/enlaces-publicos";
 // Modo claro: tema claro propio en toda la app de gestión (html.modo-claro). Ver styles.css.
 // El modo oscuro es el diseño original y no cambia.
 export const COLOR_MODE_KEY = "clippr-color-mode";
@@ -12,18 +12,20 @@ const THEME_LIGHT = "#ffffff";
 // porque los locales tienen enlace corto (myclippr.com/<local>).
 export const PUBLIC_PATHS = new RegExp(`^/(?!(?:${RUTAS_APP.join("|")})(?:/|$))`, "i");
 
-// EXPERIMENTO (reversible): las páginas públicas de reserva, perfil del negocio y bolsa de trabajo respetan el modo claro.
-// Para volver a verlas siempre oscuras: poner PUBLICAS_SOLO_OSCURAS en true (o revertir el commit del experimento).
-export const PUBLICAS_SOLO_OSCURAS = false;
-const PUBLICAS_QUE_VAN_EN_CLARO = ["bolsa-de-trabajo", "negocio", "reservar"];
-const OSCURAS_SIEMPRE = [...RUTAS_APP, ...RUTAS_PUBLICAS.filter((r) => !PUBLICAS_QUE_VAN_EN_CLARO.includes(r))];
-// Primer tramo = una de las páginas de arriba o el enlace corto de un local (cualquier otro nombre).
-export const PUBLICA_CON_MODO_CLARO = new RegExp(`^/(?!(?:${OSCURAS_SIEMPRE.join("|")})(?:/|$))[^/]+`, "i");
+// Portada y demo de la landing: tienen diseño propio oscuro y no siguen el tema.
+const SIEMPRE_OSCURAS = /^\/(?:landing-demo(?:\/|$)|$)/i;
 
-/** ¿Esta ruta se fuerza a oscuro? Las pantallas de la app nunca; las públicas, salvo las del experimento. */
-export function rutaSiempreOscura(pathname: string): boolean {
-  if (!PUBLIC_PATHS.test(pathname)) return false;
-  return PUBLICAS_SOLO_OSCURAS || !PUBLICA_CON_MODO_CLARO.test(pathname);
+/** ¿Hay una sesión iniciada en este dispositivo? (Supabase guarda "sb-<proyecto>-auth-token"). */
+export function haySesionGuardada(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && /^sb-.+-auth-token$/.test(k)) return true;
+    }
+  } catch {
+    // Sin almacenamiento: se trata como visitante.
+  }
+  return false;
 }
 
 export type Tema = "claro" | "oscuro" | "automatico";
@@ -32,27 +34,31 @@ const GUARDADO: Record<Tema, string> = { claro: "light", oscuro: "dark", automat
 // Respaldo en memoria por si localStorage no está disponible.
 let memory: Tema | null = null;
 
-/** Tema elegido: claro, oscuro o automático (sigue al celular). Por defecto, oscuro. */
+/** Tema elegido: claro, oscuro o automático (sigue al celular). Por defecto, claro. */
 export function readTema(): Tema {
   if (memory !== null) return memory;
   try {
     const v = localStorage.getItem(COLOR_MODE_KEY);
-    return v === "light" ? "claro" : v === "auto" ? "automatico" : "oscuro";
+    return v === "dark" ? "oscuro" : v === "auto" ? "automatico" : "claro";
   } catch {
-    return "oscuro";
+    return "claro";
   }
 }
 
 const sistemaClaro = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: light)").matches;
 
-/** ¿Se ve en claro ahora? (en automático depende del celular). */
-export function readLightMode(): boolean {
+/**
+ * ¿Se ve en claro ahora? Visitantes: siempre claro (no se mira el celular). Con sesión: la preferencia guardada
+ * (sin elegir = claro; automático sigue al celular).
+ */
+export function readLightMode(conSesion: boolean = haySesionGuardada()): boolean {
+  if (!conSesion) return true;
   const t = readTema();
   return t === "claro" || (t === "automatico" && sistemaClaro());
 }
 
-export function applyColorMode(pathname: string) {
-  const light = readLightMode() && !rutaSiempreOscura(pathname);
+export function applyColorMode(pathname: string, conSesion: boolean = haySesionGuardada()) {
+  const light = readLightMode(conSesion) && !SIEMPRE_OSCURAS.test(pathname);
   document.documentElement.classList.toggle(CLASS, light);
   document
     .querySelector('meta[name="theme-color"]')
@@ -66,7 +72,7 @@ export function setTema(t: Tema) {
   } catch {
     // Sin almacenamiento: la elección dura hasta recargar.
   }
-  applyColorMode(window.location.pathname);
+  applyColorMode(window.location.pathname, true);
 }
 
 export function setLightMode(light: boolean) {
@@ -74,4 +80,5 @@ export function setLightMode(light: boolean) {
 }
 
 // Va en <head> y corre antes del primer pintado, para que no parpadee al recargar.
-export const COLOR_MODE_BOOT_SCRIPT = `try{var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if((m==="light"||(m==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))&&!(${PUBLIC_PATHS}.test(location.pathname)&&(${PUBLICAS_SOLO_OSCURAS}||!${PUBLICA_CON_MODO_CLARO}.test(location.pathname))))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
+// Misma regla que applyColorMode: sin sesión, claro; con sesión, lo guardado (sin elegir = claro).
+export const COLOR_MODE_BOOT_SCRIPT = `try{var s=false;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^sb-.+-auth-token$/.test(k)){s=true;break}}var m=s?localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)}):null;var l=!s||(m!=="dark"&&(m!=="auto"||!!(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)));if(l&&!${SIEMPRE_OSCURAS}.test(location.pathname))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
