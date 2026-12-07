@@ -2408,3 +2408,13 @@ html.modo-claro .modulo-tarjeta .modulo-chip svg { color: #5b21b6 !important; }
 
 /* Las tarjetas con clase .superficie-clippr (Configuración y pantallas del panel) siempre llevan el degradé Clippr. */
 .superficie-clippr { background-image: var(--cl-degradado); }
+
+/* Botones elegidos del panel (borde violeta + fondo violeta translúcido): degradé Clippr con halo en oscuro y sombra suave en claro. */
+button:is([class*="border-violet-400/4"], [class*="border-violet-400/5"], [class*="border-violet-400/6"], [class*="border-violet-400/7"])[class*="bg-violet-500/"]:not(.selector-sucursal) {
+  border-color: transparent;
+  background-image: var(--cl-sel-degradado);
+  box-shadow: var(--cl-halo-sel-oscuro);
+}
+html.modo-claro button:is([class*="border-violet-400/4"], [class*="border-violet-400/5"], [class*="border-violet-400/6"], [class*="border-violet-400/7"])[class*="bg-violet-500/"]:not(.selector-sucursal) {
+  box-shadow: 0 6px 22px -10px rgba(139, 92, 246, 0.7);
+}
