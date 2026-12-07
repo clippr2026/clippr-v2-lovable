@@ -2377,3 +2377,19 @@ html.modo-claro.neon-skin :is(.glass, .glass-strong):not(:hover):not(.dashboard-
   background-image: var(--cl-degradado);
   box-shadow: var(--cl-sombra-claro);
 }
+
+/* ───── Inicio con el estilo Clippr (banner, Fichaje de hoy y demás tarjetas) ───── */
+html.neon-skin:not(.modo-claro) .dashboard-premium-shell .glass.glass,
+html.app-oscuro.neon-skin:not(.modo-claro) .dashboard-premium-shell :is(.glass, .glass-strong):not(.app-encabezado *):not(.app-barra):not(.app-barra *) {
+  border-color: transparent;
+  background-color: #100e24;
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-halo-oscuro);
+}
+html.modo-claro.neon-skin .dashboard-premium-shell .glass.glass,
+html.modo-claro.neon-skin .dashboard-premium-shell :is(.glass, .glass-strong):not(:hover):not(.app-encabezado *) {
+  border-color: transparent;
+  background-color: rgb(23 23 43 / 0.04);
+  background-image: var(--cl-degradado);
+  box-shadow: var(--cl-sombra-claro);
+}
