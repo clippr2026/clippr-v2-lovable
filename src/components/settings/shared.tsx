@@ -101,6 +101,7 @@ export function SegmentadoClippr<T extends string>({
   onChange,
   className,
   size = "md",
+  unaLinea = false,
 }: {
   opciones: ReadonlyArray<{ id: T; label: React.ReactNode; icono?: React.ComponentType<{ className?: string }>; badge?: number }>;
   valor: T;
@@ -108,6 +109,8 @@ export function SegmentadoClippr<T extends string>({
   className?: string;
   /** md: el de Página pública. lg: más alto y con letra e ícono grandes (Bolsa de trabajo). */
   size?: "md" | "lg";
+  /** Etiqueta siempre en una línea (texto algo más chico, ícono pegado al texto): para pantallas angostas. */
+  unaLinea?: boolean;
 }) {
   const lg = size === "lg";
   return (
@@ -122,11 +125,11 @@ export function SegmentadoClippr<T extends string>({
             onClick={() => onChange(o.id)}
             className={cn(
               "cj-chip relative inline-flex min-w-0 flex-1 basis-0 items-center justify-center",
-              lg ? "h-12 gap-1.5 !whitespace-normal !px-1.5 !text-[1.0625rem] leading-[1.1]" : "h-9 gap-1.5 !px-2 !text-[0.78rem]",
+              lg ? (unaLinea ? "h-12 gap-1 !whitespace-nowrap !px-1 !text-[0.9rem]" : "h-12 gap-1.5 !whitespace-normal !px-1.5 !text-[1.0625rem] leading-[1.1]") : "h-9 gap-1.5 !px-2 !text-[0.78rem]",
             )}
           >
-            {Icono ? <Icono className={cn("shrink-0", lg ? "h-5 w-5" : "h-3.5 w-3.5")} /> : null}
-            <span className={cn("max-w-full", lg ? "line-clamp-2 text-center" : "truncate")}>{o.label}</span>
+            {Icono ? <Icono className={cn("shrink-0", lg ? (unaLinea ? "h-4 w-4" : "h-5 w-5") : "h-3.5 w-3.5")} /> : null}
+            <span className={cn("max-w-full", lg && !unaLinea ? "line-clamp-2 text-center" : "truncate")}>{o.label}</span>
             {!!o.badge && o.badge > 0 && (
               <span className="absolute -right-0.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{o.badge}</span>
             )}

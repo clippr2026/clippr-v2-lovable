@@ -359,6 +359,7 @@ function BolsaPublicaPage() {
     >
       <SegmentadoClippr
         size="lg"
+        unaLinea
         valor={section}
         onChange={setSection}
         opciones={[
