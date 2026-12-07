@@ -162,34 +162,25 @@ export function MovimientoFondosDialog({ businessId, userName, calculo, inicial 
 }
 
 // ── Reserva ────────────────────────────────────────────────────────────────
-export function ReservaDialog({ businessId, userName, calculo, meses, reservaActual, onClose, onListo }: Base & { calculo: FinanzasCalculo; meses: number; reservaActual: number }) {
-  const [monto, setMonto] = React.useState(String(Math.round(reservaActual) || ""));
+export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: Base & { calculo: FinanzasCalculo; meses: number; reservaActual?: number }) {
   const [objetivo, setObjetivo] = React.useState(String(meses));
   const { guardando, ejecutar } = useGuardar();
 
   async function confirmar() {
-    const nuevo = aNumero(monto);
     const m = Math.round(aNumero(objetivo));
     if (m < 3 || m > 12) return toast.error("El objetivo va de 3 a 12 meses.");
-    if (nuevo > calculo.total) return toast.error("No podés separar más de lo que hay en los fondos.");
-    const ok = await ejecutar(async () => {
-      const u = await sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId);
-      if (u.error) return u;
-      return rpc("finanzas_separar_reserva_v1", { p_business: businessId, p_new_amount: nuevo, p_user_name: userName });
-    }, "Reserva actualizada");
+    const ok = await ejecutar(
+      async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId),
+      "Objetivo actualizado",
+    );
     if (ok) onListo();
   }
 
   return (
-    <VentanaClippr titulo="Reserva financiera" subtitulo="Dinero que el negocio no toca" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
+    <VentanaClippr titulo="Objetivo de reserva" subtitulo="Es una recomendación, no una condición" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
       <p className="text-sm text-white/65">
-        Separar dinero no lo saca del negocio: sigue formando parte de los fondos, pero no se tiene en cuenta para el retiro recomendado.
+        La reserva no se separa: es el dinero que queda acumulado en los fondos ({plata(calculo.disponibleRetirar)} después de cubrir las obligaciones). Acá elegís cuántos meses de gastos fijos querés tener como objetivo.
       </p>
-      <div>
-        <Etiqueta>Dinero separado como reserva</Etiqueta>
-        <Importe value={monto} onChange={setMonto} placeholder="0" />
-        <div className="mt-1 text-xs text-white/50">Fondos disponibles: {plata(calculo.total)}</div>
-      </div>
       <div>
         <Etiqueta>Objetivo (meses de gastos fijos)</Etiqueta>
         <input className={campoCls} type="number" min={3} max={12} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />

@@ -167,8 +167,8 @@ export function PantallaFinanzas({
 
         {/* 3. Reserva financiera */}
         <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
-          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva sigue siendo parte del dinero del negocio, pero no entra en el retiro recomendado. Separar dinero no lo cuenta dos veces.")}
-          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Configurar</BotonTexto>}>
+          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
+          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
           {c.faltanGastosFijos ? (
             <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
               Cargar gastos fijos para calcular cuánto dinero tener en reserva
@@ -182,7 +182,7 @@ export function PantallaFinanzas({
                 <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
                 <FilaDato etiqueta="Reserva mínima (3 meses)" valor={plata(c.reservaMinima)} />
                 <FilaDato etiqueta="Reserva ideal (6 meses)" valor={plata(c.reservaIdeal)} />
-                <FilaDato etiqueta="Reserva separada" valor={plata(c.reservaSeparada)} fuerte tono={c.reservaSeparada >= c.reservaMinima ? "pos" : "aviso"} />
+                <FilaDato etiqueta="Reserva acumulada" valor={plata(c.reservaSeparada)} fuerte tono={c.reservaSeparada >= c.reservaMinima ? "pos" : "aviso"} />
                 <FilaDato etiqueta="Meses cubiertos" valor={c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ",")} />
               </div>
               {datos.gastosFijosOrigen === "historial" && (

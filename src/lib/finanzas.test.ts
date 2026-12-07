@@ -11,10 +11,12 @@ describe("calcularFinanzas", () => {
     expect(c.retiroRecomendado).toBe(1_000_000);
     expect(c.faltanGastosFijos).toBe(true);
   });
-  it("la reserva separada no se cuenta dos veces", () => {
+  it("la reserva no se separa: es lo acumulado después de las obligaciones", () => {
     const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaSeparada: 600_000, comisionesPendientes: 400_000 });
-    expect(c.reservaRetenida).toBe(600_000);
-    expect(c.retiroExacto).toBe(1_000_000);
+    expect(c.reservaSeparada).toBe(1_600_000);
+    expect(c.reservaRetenida).toBe(300_000);
+    expect(c.mesesCubiertos).toBe(16);
+    expect(c.retiroExacto).toBe(1_300_000);
   });
   it("sin reserva separada retiene la mínima de 3 meses", () => {
     const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
@@ -32,11 +34,11 @@ describe("calcularFinanzas", () => {
     expect(calcularFinanzas({ ...base, efectivo: -5, banco: 0 }).retiroRecomendado).toBe(0);
   });
   it("simula el retiro y avisa si supera lo recomendado", () => {
-    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaSeparada: 600_000 });
-    const s = simularRetiro(c, 1_600_000);
-    expect(s.totalDespues).toBe(400_000);
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
+    const s = simularRetiro(c, 1_800_000);
+    expect(s.totalDespues).toBe(200_000);
     expect(s.superaRecomendado).toBe(true);
-    expect(s.reservaDespues).toBe(400_000);
+    expect(s.reservaDespues).toBe(200_000);
   });
 });
 

@@ -99,9 +99,10 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   const reservaMinima = fm * 3;
   const reservaIdeal = fm * 6;
   const reservaObjetivo = fm * Math.max(3, i.reservaMeses);
-  const reservaSeparada = Math.min(Math.max(i.reservaSeparada, 0), Math.max(total, 0));
-  const reservaRetenida = Math.max(reservaSeparada, reservaMinima);
+  // La reserva no se separa: es lo que queda acumulado en los fondos después de cubrir las obligaciones.
   const disponibleRetirar = Math.max(0, total - obligaciones);
+  const reservaSeparada = disponibleRetirar;
+  const reservaRetenida = reservaMinima;
   const retiroExacto = Math.max(0, total - obligaciones - reservaRetenida);
   const retiroRecomendado = retiroExacto >= 1000 ? Math.floor(retiroExacto / 1000) * 1000 : 0;
   const faltanGastosFijos = fm === 0;
@@ -113,11 +114,7 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   else {
     if (obligaciones > total) motivos.push("Las obligaciones pendientes superan los fondos disponibles.");
     else if (total - obligaciones < reservaRetenida && retiroRecomendado === 0) {
-      motivos.push(
-        reservaSeparada >= reservaMinima
-          ? "Después de pagar lo pendiente, los fondos no alcanzan para mantener la reserva separada."
-          : "Después de pagar lo pendiente, los fondos no alcanzan para la reserva mínima de 3 meses.",
-      );
+      motivos.push("Después de pagar lo pendiente, los fondos no alcanzan para la reserva mínima de 3 meses.");
     } else if (retiroRecomendado === 0) motivos.push("Lo disponible es muy poco una vez cubiertas las obligaciones y la reserva.");
   }
 
@@ -166,7 +163,7 @@ export function explicarRetiro(c: FinanzasCalculo, moneda: (n: number) => string
 /** Qué pasaría con los fondos y la reserva si se hace un retiro (para el aviso antes de confirmar). */
 export function simularRetiro(c: FinanzasCalculo, importe: number) {
   const totalDespues = c.total - importe;
-  const reservaDespues = Math.min(c.reservaSeparada, Math.max(totalDespues, 0));
+  const reservaDespues = Math.max(0, totalDespues - c.obligaciones);
   const fm = c.reservaMinima > 0 ? c.reservaMinima / 3 : 0;
   const superaRecomendado = importe > c.retiroExacto;
   const dejaSinObligaciones = totalDespues < c.obligaciones;
