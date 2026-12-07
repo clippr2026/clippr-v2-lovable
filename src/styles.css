@@ -2522,10 +2522,8 @@ html.modo-claro .start-card {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -18px rgba(79, 125, 255, 0.5) !important;
 }
 
-/* Página pública en claro: los subtabs usan la ilustración oficial con fondo pastel (sin recuadros); en oscuro, la original. */
-html.modo-claro .bolsa-tab-foto { background: #ece9fb; }
-html.modo-claro .bolsa-tab-foto .bolsa-tab-img { display: none; }
-html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
+/* Subtabs de la bolsa pública: ilustración oficial con fondo pastel, igual en claro y oscuro. */
+.bolsa-tab-foto { background: #ece9fb; }
 
 /* Bolsa de trabajo (pública): rótulo de cada subtab en franja blanca de ancho completo, igual en claro y oscuro. */
 .bolsa-tab-rotulo { background: #ffffff; color: #4b5563; }
