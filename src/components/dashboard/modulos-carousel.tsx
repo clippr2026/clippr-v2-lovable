@@ -31,6 +31,9 @@ const MODULOS: Modulo[] = [
   { id: "fichaje", nombre: "Fichaje", icono: Clock, titulo: "Asistencia del equipo", descripcion: "Registrá entradas y salidas, y consultá quién ya fichó.", color: "#0d8578" },
 ];
 
+// Ciclo de tintes por posición: dos tarjetas vecinas nunca comparten color (9 tarjetas, 5 tintes: también al dar la vuelta 9→1).
+const TINTES = ["#c0267a", "#1763c9", "#7c3aed", "#0d8578", "#b4560c"];
+
 export const EVENTO_VER_ASISTENCIA = "clippr:ver-asistencia";
 
 function Contenido({ m }: { m: Modulo }) {
@@ -96,9 +99,9 @@ export function ModulosCarousel() {
       aria-label="Qué podés hacer en Clippr"
       className="-mx-3 mb-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto px-3 py-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:-mx-6 lg:scroll-px-[max(1.5rem,calc(1.5rem_+_(100%_-_1392px)_/_2))] lg:px-[max(1.5rem,calc(1.5rem_+_(100%_-_1392px)_/_2))] [&::-webkit-scrollbar]:hidden"
     >
-      {MODULOS.map((m) => {
+      {MODULOS.map((m, idx) => {
         // El fondo (degradé Clippr con luz del color de la sección) vive en .modulo-tarjeta (styles.css).
-        const style = { ["--modulo" as string]: m.color } as React.CSSProperties;
+        const style = { ["--modulo" as string]: TINTES[idx % TINTES.length] } as React.CSSProperties;
         return (
           <div key={m.id} className="w-[86%] shrink-0 snap-start transition-[transform,opacity] duration-200 ease-out sm:w-[320px]">
             {!isOwner ? (
