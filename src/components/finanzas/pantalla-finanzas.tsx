@@ -204,20 +204,21 @@ export function PantallaFinanzas({
 
         {/* 6. Gastos fijos */}
         <Seccion titulo="Gastos fijos" accion={<span className="flex items-center gap-3"><BotonTexto onClick={() => setDialogo({ t: "importar" })}>Importar de Caja</BotonTexto><BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto></span>}>
-          <p className="mb-2 text-xs text-white/55">Desde acá podés registrar y administrar los gastos fijos de tu negocio.</p>
+          <p className="mb-2 text-xs text-white/55">Cargá cada gasto con su fecha de vencimiento. Tocá uno para editarlo (importe, fecha) o “Pagar” para registrarlo; al pagar podés cambiar el importe.</p>
           {datos.defs.filter((d) => d.active).length === 0 ? (
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
           ) : (
             <div className="space-y-2">
-              {datos.defs.filter((d) => d.active).map((d) => {
-                const pendiente = datos.fijosPendientes.some((p) => p.id === d.id);
+              {[...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)).map((d) => {
+                const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
+                const estado = dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-amber-400/15 text-amber-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: "Al día", c: "bg-emerald-400/15 text-emerald-300" };
                 return (
                   <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
                     <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
                       <div className="truncate text-sm font-bold text-white">{d.name}</div>
-                      <div className="text-xs text-white/55">{plata(d.amount)} · {d.frequency} · vence {d.next_due.split("-").reverse().slice(0, 2).join("/")}</div>
+                      <div className="text-xs text-white/55">{plata(d.amount)} · {d.frequency} · vence {d.next_due.split("-").reverse().join("/")}</div>
+                      <span className={cn("mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold", estado.c)}>{estado.t}</span>
                     </button>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", pendiente ? "bg-amber-400/15 text-amber-300" : "bg-emerald-400/15 text-emerald-300")}>{pendiente ? "Pendiente" : "Al día"}</span>
                     <button type="button" onClick={() => setDialogo({ t: "pagar", gasto: d })} className="rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-background">Pagar</button>
                   </div>
                 );
