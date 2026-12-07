@@ -2393,3 +2393,15 @@ html.modo-claro.neon-skin .dashboard-premium-shell :is(.glass, .glass-strong):no
   background-image: var(--cl-degradado);
   box-shadow: var(--cl-sombra-claro);
 }
+
+/* Carrusel de Inicio en claro: fondo suave, así que el texto va oscuro (título fuerte, descripción gris oscuro). */
+html.modo-claro .modulo-tarjeta { color: #17172b; }
+html.modo-claro .modulo-tarjeta > span:nth-of-type(2),
+html.modo-claro .modulo-tarjeta > span.block:nth-of-type(2) { color: #17172b !important; }
+html.modo-claro .modulo-tarjeta > span.block + span.block { color: #3f3d56 !important; }
+html.modo-claro .modulo-tarjeta .modulo-chip {
+  background: rgb(255 255 255 / 0.75);
+  color: #3b1a8a !important;
+  box-shadow: 0 1px 2px rgba(23, 23, 43, 0.08);
+}
+html.modo-claro .modulo-tarjeta .modulo-chip svg { color: #5b21b6 !important; }
