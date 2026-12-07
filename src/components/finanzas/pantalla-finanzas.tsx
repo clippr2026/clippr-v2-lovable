@@ -211,7 +211,7 @@ export function PantallaFinanzas({
             <div className="space-y-2">
               {[...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)).map((d) => {
                 const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
-                const estado = dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-amber-400/15 text-amber-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: "Al día", c: "bg-emerald-400/15 text-emerald-300" };
+                const estado = dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-amber-400/15 text-amber-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: `Faltan ${dias} días`, c: "bg-emerald-400/15 text-emerald-300" };
                 return (
                   <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
                     <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
