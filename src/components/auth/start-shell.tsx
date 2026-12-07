@@ -19,7 +19,7 @@ export function StartShell({
 }) {
   return (
     <div className={`relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white ${solido ? "cj-hoja cj-texto" : ""}`}>
-      <div className={solido ? "pointer-events-none absolute inset-0 in-[.modo-claro]:hidden" : "pointer-events-none absolute inset-0"}>
+      <div className="pointer-events-none absolute inset-0 in-[.modo-claro]:hidden">
         <div
           className="absolute -top-[30%] -left-[18%] h-[780px] w-[780px] rounded-full opacity-35"
           style={{ background: "radial-gradient(circle, oklch(0.52 0.22 260 / 0.58), transparent 70%)" }}
@@ -55,7 +55,7 @@ export function StartShell({
 }
 
 // Tarjeta de las páginas públicas (siempre oscuras): degradé azul/violeta con halo detrás, sin borde.
-export const startCardCls = "rounded-2xl bg-[#100e24]";
+export const startCardCls = "start-card rounded-2xl bg-[#100e24]";
 export const startCardStyle: React.CSSProperties = {
   backgroundImage:
     "radial-gradient(120% 100% at 100% 0%, rgba(79,125,255,.26), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(139,92,246,.2), transparent 65%)",

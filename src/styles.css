@@ -2511,3 +2511,13 @@ html.modo-claro .turno-lista[data-bloqueo="true"] {
 
 /* Superficies opacas: ninguna tarjeta, menú ni ventana del estilo Clippr deja ver lo que hay detrás. */
 html:not(.modo-claro) .superficie-clippr { background-color: #100e24; }
+
+/* EXPERIMENTO: páginas públicas (Servicios, Bolsa de trabajo, perfil del negocio, reserva) en modo claro.
+   Las tarjetas traen el halo oscuro en línea: acá pasan al degradé celeste→lila con sombra suave. */
+html.modo-claro .start-card {
+  background-color: #eef0f6 !important;
+  background-image:
+    radial-gradient(120% 100% at 100% 0%, rgba(79, 125, 255, 0.26), transparent 60%),
+    radial-gradient(100% 90% at 0% 100%, rgba(139, 92, 246, 0.2), transparent 65%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -18px rgba(79, 125, 255, 0.5) !important;
+}

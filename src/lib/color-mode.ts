@@ -1,4 +1,4 @@
-import { RUTAS_APP } from "@/lib/enlaces-publicos";
+import { RUTAS_APP, RUTAS_PUBLICAS } from "@/lib/enlaces-publicos";
 // Modo claro: tema claro propio en toda la app de gestión (html.modo-claro). Ver styles.css.
 // El modo oscuro es el diseño original y no cambia.
 export const COLOR_MODE_KEY = "clippr-color-mode";
@@ -11,6 +11,20 @@ const THEME_LIGHT = "#ffffff";
 // También la portada, el ingreso y la creación de cuenta. Es todo lo que no sea una pantalla de la app,
 // porque los locales tienen enlace corto (myclippr.com/<local>).
 export const PUBLIC_PATHS = new RegExp(`^/(?!(?:${RUTAS_APP.join("|")})(?:/|$))`, "i");
+
+// EXPERIMENTO (reversible): las páginas públicas de reserva, perfil del negocio y bolsa de trabajo respetan el modo claro.
+// Para volver a verlas siempre oscuras: poner PUBLICAS_SOLO_OSCURAS en true (o revertir el commit del experimento).
+export const PUBLICAS_SOLO_OSCURAS = false;
+const PUBLICAS_QUE_VAN_EN_CLARO = ["bolsa-de-trabajo", "negocio", "reservar"];
+const OSCURAS_SIEMPRE = [...RUTAS_APP, ...RUTAS_PUBLICAS.filter((r) => !PUBLICAS_QUE_VAN_EN_CLARO.includes(r))];
+// Primer tramo = una de las páginas de arriba o el enlace corto de un local (cualquier otro nombre).
+export const PUBLICA_CON_MODO_CLARO = new RegExp(`^/(?!(?:${OSCURAS_SIEMPRE.join("|")})(?:/|$))[^/]+`, "i");
+
+/** ¿Esta ruta se fuerza a oscuro? Las pantallas de la app nunca; las públicas, salvo las del experimento. */
+export function rutaSiempreOscura(pathname: string): boolean {
+  if (!PUBLIC_PATHS.test(pathname)) return false;
+  return PUBLICAS_SOLO_OSCURAS || !PUBLICA_CON_MODO_CLARO.test(pathname);
+}
 
 export type Tema = "claro" | "oscuro" | "automatico";
 const GUARDADO: Record<Tema, string> = { claro: "light", oscuro: "dark", automatico: "auto" };
@@ -38,7 +52,7 @@ export function readLightMode(): boolean {
 }
 
 export function applyColorMode(pathname: string) {
-  const light = readLightMode() && !PUBLIC_PATHS.test(pathname);
+  const light = readLightMode() && !rutaSiempreOscura(pathname);
   document.documentElement.classList.toggle(CLASS, light);
   document
     .querySelector('meta[name="theme-color"]')
@@ -60,4 +74,4 @@ export function setLightMode(light: boolean) {
 }
 
 // Va en <head> y corre antes del primer pintado, para que no parpadee al recargar.
-export const COLOR_MODE_BOOT_SCRIPT = `try{var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if((m==="light"||(m==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))&&!${PUBLIC_PATHS}.test(location.pathname))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
+export const COLOR_MODE_BOOT_SCRIPT = `try{var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if((m==="light"||(m==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))&&!(${PUBLIC_PATHS}.test(location.pathname)&&(${PUBLICAS_SOLO_OSCURAS}||!${PUBLICA_CON_MODO_CLARO}.test(location.pathname))))document.documentElement.classList.add(${JSON.stringify(CLASS)})}catch(e){}`;
