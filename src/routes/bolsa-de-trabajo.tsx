@@ -99,7 +99,7 @@ function PostingHeader({ p }: { p: Posting }) {
 function TabPhoto({ src, Icon }: { src: string; Icon: React.ComponentType<{ className?: string }> }) {
   const [failed, setFailed] = React.useState(false);
   if (failed) return <Icon className="h-10 w-10 text-violet-300" />;
-  return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />;
+  return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="bolsa-tab-img h-full w-full object-cover" />;
 }
 
 // Pie del aviso: "Ver más" a la izquierda y el botón de acción a la derecha. Con sesión envía la solicitud (o abre
@@ -144,7 +144,7 @@ function PostingFooter({
       )}
       {open && expanded && <div className="mb-3 space-y-3">{expanded}</div>}
       {open && text && (
-        <div className="mb-3 rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
+        <div className="mb-3 start-card rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
           <p className="whitespace-pre-line text-base font-semibold text-white/90">{text}</p>
         </div>
       )}
@@ -377,7 +377,7 @@ function BolsaPublicaPage() {
             onClick={() => setTab(id)}
             className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] pb-3 transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_34px_-4px_rgba(139,92,246,0.85),0_12px_28px_-8px_rgba(79,125,255,0.6)]" : "border-white/10 shadow-[0_0_22px_-8px_rgba(79,125,255,0.4)]"}`}
           >
-            <span className="grid aspect-square w-full place-items-center">
+            <span className="bolsa-tab-foto grid aspect-square w-full place-items-center">
               <TabPhoto src={img} Icon={Icon} />
             </span>
             <span className={`mt-1 max-w-full whitespace-nowrap px-1 text-[13px] font-semibold leading-tight tracking-tight ${tab === id ? "text-white" : "text-white/70"}`}>{label}</span>
@@ -541,7 +541,7 @@ function BolsaPublicaPage() {
                           {r.bio && (
                             <div>
                               <div className="mb-2"><SectionTitle kind="sobre" /></div>
-                              <div className="rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
+                              <div className="start-card rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
                                 <p className="whitespace-pre-line text-base font-semibold text-white/90">{r.bio}</p>
                               </div>
                             </div>
