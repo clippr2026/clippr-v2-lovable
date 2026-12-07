@@ -112,7 +112,7 @@ export function MovimientosPantalla({
 
   return (
     <>
-      <PantallaClientes abierta={abierta} titulo="Movimientos" detalle="Historial completo del dinero del negocio" soloVolver onClose={onClose}
+      <PantallaClientes sinBloqueo abierta={abierta} titulo="Movimientos" detalle="Historial completo del dinero del negocio" soloVolver onClose={onClose}
         fijo={
           <div className="grid grid-cols-2 gap-2">
             <select className={campoCls} value={periodo} onChange={(e) => setPeriodo(e.target.value as typeof periodo)}>

@@ -263,7 +263,7 @@ export function PantallaFinanzas({
 
   return (
     <>
-      <PantallaClientes abierta={abierta} titulo="Finanzas" detalle="Tu dinero, tus obligaciones y tus retiros" soloVolver onClose={onClose}>
+      <PantallaClientes sinBloqueo abierta={abierta} titulo="Finanzas" detalle="Tu dinero, tus obligaciones y tus retiros" soloVolver onClose={onClose}>
         {cuerpo()}
       </PantallaClientes>
 

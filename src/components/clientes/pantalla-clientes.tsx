@@ -13,6 +13,7 @@ export function PantallaClientes({
   onClose,
   onVolver,
   soloVolver,
+  sinBloqueo,
   fijo,
   children,
 }: {
@@ -23,12 +24,18 @@ export function PantallaClientes({
   onVolver?: () => void;
   /** Se cierra con la flecha para volver, arriba a la izquierda (sin X). */
   soloVolver?: boolean;
+  /** Para pantallas que abren ventanas encima (con campos para escribir): no atrapa el foco ni bloquea los toques de afuera. */
+  sinBloqueo?: boolean;
   fijo?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <Sheet open={abierta} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" hideClose className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-xl">
+    <Sheet open={abierta} modal={!sinBloqueo} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent
+        side="right"
+        hideClose
+        {...(sinBloqueo ? { onInteractOutside: (e: Event) => e.preventDefault(), onFocusOutside: (e: Event) => e.preventDefault() } : {})}
+        className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-xl">
         <div className="cj-linea shrink-0 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
           <div className="flex items-start gap-3">
             {(onVolver || soloVolver) && (

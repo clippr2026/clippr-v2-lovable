@@ -264,16 +264,43 @@ function RootComponent() {
         body.style.transform = "";
       });
     };
+    // Si estuvo un rato en segundo plano, iOS puede dejar la página "congelada" (se ve pero no responde) y ningún
+    // arreglo de adentro la despierta: se recarga sola al volver. Si la persona estaba escribiendo algo, no se toca.
+    let seFueA = 0;
+    const AUSENCIA_MS = 3 * 60_000;
+    const destrabar = () => {
+      // Un cuadro que se cerró sin soltar el bloqueo de toques dejaría la pantalla muerta.
+      const b = document.body;
+      if (b.style.pointerEvents === "none" && !document.querySelector('[role="dialog"], [data-state="open"]')) b.style.pointerEvents = "";
+    };
+    const alVolver = () => {
+      const ausente = seFueA ? Date.now() - seFueA : 0;
+      seFueA = 0;
+      destrabar();
+      const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+      const escribiendo = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && String(el.value ?? "").length > 0;
+      if (ausente > AUSENCIA_MS && !escribiendo) {
+        window.location.reload();
+        return;
+      }
+      wakeUp();
+    };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) wakeUp();
+      if (event.persisted) alVolver();
+    };
+    const onPageHide = () => {
+      seFueA = Date.now();
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") wakeUp();
+      if (document.visibilityState === "hidden") seFueA = Date.now();
+      else if (document.visibilityState === "visible") alVolver();
     };
+    window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
