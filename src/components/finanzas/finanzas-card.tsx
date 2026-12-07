@@ -36,7 +36,7 @@ export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVer
       ) : (
         <>
           <div className="mt-2">
-            <div className="text-sm text-muted-foreground">Fondos disponibles</div>
+            <div className="text-sm text-muted-foreground">Fondos del negocio</div>
             <div className="mt-0.5 font-display text-3xl font-semibold tracking-tight">{datos.loading ? "…" : m(c.total)}</div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3">

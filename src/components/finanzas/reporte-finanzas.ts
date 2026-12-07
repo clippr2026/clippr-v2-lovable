@@ -20,7 +20,7 @@ export function abrirReporteFinanzas(opts: { negocio: string; datos: FinanzasDat
 </style></head><body>
 <h1>Finanzas · ${esc(opts.negocio)}</h1>
 <div class="s">Generado el ${esc(fechaHoraCorta(new Date().toISOString()))}. Los saldos son los registrados en Clippr, no una consulta al banco. Documento confidencial.</div>
-<h2>Fondos disponibles</h2><table>${fila("Efectivo", plata(c.efectivo))}${fila("Fondos bancarios", plata(c.banco))}${fila("Total disponible", plata(c.total), true)}</table>
+<h2>Fondos del negocio</h2><table>${fila("Efectivo", plata(c.efectivo))}${fila("Fondos bancarios", plata(c.banco))}${fila("Total disponible", plata(c.total), true)}</table>
 <h2>Retiro recomendado</h2><div class="rec">${c.retiroRecomendado > 0 ? esc(plata(c.retiroRecomendado)) : "No se recomienda retirar"}</div>
 <table>${fila("Obligaciones pendientes", plata(c.obligaciones))}${fila("Reserva mínima a conservar", plata(c.reservaRetenida))}</table>
 <h2>Reserva financiera</h2><table>${fila("Gastos fijos mensuales", plata(datos.gastosFijosMes ?? 0))}${fila("Reserva mínima (3 meses)", plata(c.reservaMinima))}${fila("Reserva ideal (6 meses)", plata(c.reservaIdeal))}${fila("Reserva acumulada", plata(c.reservaSeparada))}${fila("Meses cubiertos", c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ","))}</table>

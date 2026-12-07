@@ -29,7 +29,7 @@ type Dialogo =
   | { t: "importar" }
   | { t: "socios" }
   | { t: "pin" }
-  | { t: "info"; titulo: string; texto: string }
+  | { t: "info"; titulo: string; texto: string; nota?: string }
   | null;
 
 function Seccion({ titulo, icono, accion, children, info }: { titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
@@ -110,7 +110,7 @@ export function PantallaFinanzas({
     onCajaCambio();
   };
   const base = { businessId, userName, onClose: () => setDialogo(null), onListo: listo };
-  const info = (titulo: string, texto: string) => () => setDialogo({ t: "info", titulo, texto });
+  const info = (titulo: string, texto: string, nota?: string) => () => setDialogo({ t: "info", titulo, texto, nota });
 
   const cuerpo = () => {
     if (pinEstado === "revisando" || datos.loading) {
@@ -154,9 +154,9 @@ export function PantallaFinanzas({
           <BotonPrimario onClick={() => setDialogo({ t: "retirar" })} className="w-full">Retirar dinero</BotonPrimario>
         </SuperficieClippr>
 
-        {/* 2. Fondos disponibles */}
-        <Seccion titulo="Fondos disponibles" icono={<Wallet className="size-4 text-sky-300" />}
-          info={info("Fondos disponibles", "Es el dinero acumulado en efectivo y en fondos bancarios, según lo registrado en Clippr: cierres de Caja, aportes, ajustes y pagos. No se consulta al banco, así que podés ajustarlo para igualarlo con el saldo real. Las comisiones y gastos pendientes no se restan hasta que se pagan.")}
+        {/* 2. Fondos del negocio */}
+        <Seccion titulo="Fondos del negocio" icono={<Wallet className="size-4 text-sky-300" />}
+          info={info("Fondos del negocio", "Es todo el dinero que tiene tu negocio en efectivo y cuentas bancarias, incluyendo la reserva financiera.\n\nLos gastos y las comisiones pendientes se descuentan cuando se pagan.", "Los saldos se basan en los movimientos registrados en Clippr, no en una conexión directa con tu banco.")}
           accion={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Ajustar o mover <ChevronRight className="size-3.5" /></BotonTexto>}>
           <div className="text-3xl font-extrabold tracking-tight text-white tabular-nums">{plata(c.total)}</div>
           <div className="mt-1 grid grid-cols-2 gap-3">
@@ -299,7 +299,8 @@ export function PantallaFinanzas({
       {dialogo?.t === "pin" && <PinConfigDialog businessId={businessId} tienePin={tienePin} onClose={() => setDialogo(null)} onListo={() => { setTienePin(true); setDialogo(null); desbloqueos.delete(businessId); void (supabase as any).rpc("finanzas_check_pin_v1", { p_business: businessId, p_pin: null }).then(({ data }: any) => { setTienePin(data !== "sin_pin"); if (data !== "sin_pin") desbloqueos.add(businessId); }); }} />}
       {dialogo?.t === "info" && (
         <VentanaClippr titulo={dialogo.titulo} onClose={() => setDialogo(null)} conCruz centrada ancho="max-w-sm">
-          <p className="text-sm leading-relaxed text-white/75">{dialogo.texto}</p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-white/75">{dialogo.texto}</p>
+          {dialogo.nota && <p className="mt-3 text-xs leading-relaxed text-white/50">{dialogo.nota}</p>}
         </VentanaClippr>
       )}
     </>
