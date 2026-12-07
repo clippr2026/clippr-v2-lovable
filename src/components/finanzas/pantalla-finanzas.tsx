@@ -12,7 +12,7 @@ import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, TONO_SEMAFORO, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
-  ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
+  ConfigInicialDialog, GastoFijoDialog, ImportarGastosFijosDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
 import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
@@ -26,6 +26,7 @@ type Dialogo =
   | { t: "retirar" }
   | { t: "gasto"; gasto: GastoFijoDef | null }
   | { t: "pagar"; gasto: GastoFijoDef }
+  | { t: "importar" }
   | { t: "socios" }
   | { t: "pin" }
   | { t: "info"; titulo: string; texto: string }
@@ -176,7 +177,7 @@ export function PantallaFinanzas({
                 <FilaDato etiqueta="Meses cubiertos" valor={c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ",")} />
               </div>
               {datos.gastosFijosOrigen === "historial" && (
-                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos acá para que sea exacto.</p>
+                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Usá “Importar de Caja” en Gastos fijos para que sea exacto.</p>
               )}
             </>
           )}
@@ -202,7 +203,7 @@ export function PantallaFinanzas({
         </Seccion>
 
         {/* 6. Gastos fijos */}
-        <Seccion titulo="Gastos fijos" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}>
+        <Seccion titulo="Gastos fijos" accion={<span className="flex items-center gap-3"><BotonTexto onClick={() => setDialogo({ t: "importar" })}>Importar de Caja</BotonTexto><BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto></span>}>
           <p className="mb-2 text-xs text-white/55">Desde acá podés registrar y administrar los gastos fijos de tu negocio.</p>
           {datos.defs.filter((d) => d.active).length === 0 ? (
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
@@ -280,6 +281,7 @@ export function PantallaFinanzas({
       {dialogo?.t === "fondos" && <MovimientoFondosDialog {...base} calculo={c} inicial={dialogo.modo} />}
       {dialogo?.t === "reserva" && <ReservaDialog {...base} calculo={c} meses={datos.reserveMeses} reservaActual={datos.reserveAmount} />}
       {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.socios} calculo={c} caja={caja} />}
+      {dialogo?.t === "importar" && <ImportarGastosFijosDialog {...base} existentes={datos.defs} />}
       {dialogo?.t === "gasto" && <GastoFijoDialog {...base} gasto={dialogo.gasto} />}
       {dialogo?.t === "pagar" && <PagarGastoFijoDialog {...base} gasto={dialogo.gasto} calculo={c} caja={caja} />}
       {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}

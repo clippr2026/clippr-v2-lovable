@@ -574,3 +574,81 @@ export function PinGate({ businessId, onDesbloqueado, onCancelar }: { businessId
     </VentanaClippr>
   );
 }
+
+// ── Importar los gastos fijos que ya se cargaron desde Caja ────────────────
+const normalizar = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+
+type Candidato = { clave: string; nombre: string; monto: number; fecha: string; veces: number; elegido: boolean };
+
+export function ImportarGastosFijosDialog({ businessId, userName, existentes, onClose, onListo }: { businessId: string; userName: string; existentes: GastoFijoDef[]; onClose: () => void; onListo: () => void }) {
+  const [lista, setLista] = React.useState<Candidato[] | null>(null);
+  const { guardando, ejecutar } = useGuardar();
+
+  React.useEffect(() => {
+    const hoy = new Date();
+    const desde = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - 5, 1)).toISOString().slice(0, 10);
+    sb.from("expenses").select("name,amount,date").eq("business_id", businessId).eq("type", "fijo").gte("date", desde).order("date", { ascending: false }).then(({ data }: any) => {
+      const ya = new Set(existentes.map((d) => normalizar(d.name)));
+      const mapa = new Map<string, Candidato>();
+      for (const e of (data ?? []) as { name: string; amount: number; date: string }[]) {
+        const clave = normalizar(e.name);
+        if (!clave || ya.has(clave) || e.name === "Gasto del negocio") continue;
+        const prev = mapa.get(clave);
+        if (prev) prev.veces += 1;
+        else mapa.set(clave, { clave, nombre: e.name.replace(/\s*\d{4,}\s*$/, "").trim() || e.name, monto: Number(e.amount), fecha: e.date, veces: 1, elegido: true });
+      }
+      setLista(Array.from(mapa.values()));
+    });
+  }, [businessId, existentes]);
+
+  async function importar() {
+    const elegidos = (lista ?? []).filter((c) => c.elegido);
+    if (!elegidos.length) return toast.error("Elegí al menos un gasto.");
+    const hoy = cajaDateKeyBA();
+    const filas = elegidos.map((c) => {
+      // Próximo vencimiento: un mes después del último pago; si ya pasó, el mismo día de este mes o el siguiente.
+      const d = new Date(`${c.fecha}T12:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      let vence = d.toISOString().slice(0, 10);
+      while (vence < hoy) {
+        d.setUTCMonth(d.getUTCMonth() + 1);
+        vence = d.toISOString().slice(0, 10);
+      }
+      return { business_id: businessId, name: c.nombre, amount: c.monto, frequency: "mensual", next_due: vence, created_by: userName };
+    });
+    const ok = await ejecutar(() => sb.from("fixed_expense_defs").insert(filas), `${filas.length} gastos fijos importados`);
+    if (ok) onListo();
+  }
+
+  return (
+    <VentanaClippr
+      titulo="Importar gastos fijos"
+      subtitulo="Los que ya cargaste como Fijo en Caja"
+      onClose={onClose}
+      footer={<Guardar guardando={guardando} onClick={importar} texto="Importar" disabled={!lista?.some((c) => c.elegido)} />}
+    >
+      {lista === null ? (
+        <div className="grid place-items-center py-8"><Loader2 className="size-5 animate-spin text-white/60" /></div>
+      ) : lista.length === 0 ? (
+        <p className="text-sm text-white/65">No hay gastos fijos nuevos para importar.</p>
+      ) : (
+        <>
+          <p className="text-xs text-white/55">Se toma el último importe de cada uno, como gasto mensual. Destildá los que no se repiten cada mes (después podés cambiar importe y frecuencia).</p>
+          <div className="space-y-2">
+            {lista.map((c, i) => (
+              <label key={c.clave} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                <input type="checkbox" checked={c.elegido} onChange={(e) => setLista((l) => l!.map((x, j) => (j === i ? { ...x, elegido: e.target.checked } : x)))} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-white">{c.nombre}</span>
+                  <span className="block text-xs text-white/50">{c.veces} {c.veces === 1 ? "vez" : "veces"} · último {c.fecha.split("-").reverse().join("/")}</span>
+                </span>
+                <span className="text-sm font-bold tabular-nums text-white">{plata(c.monto)}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </VentanaClippr>
+  );
+}
