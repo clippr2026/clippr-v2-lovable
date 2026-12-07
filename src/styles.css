@@ -2452,3 +2452,12 @@ html.modo-claro .turno-tarjeta[data-bloqueo="true"][style*="--estado:"] {
   box-shadow: inset 4px 0 0 #8a94a6, 0 1px 2px rgba(23, 23, 43, 0.05), 0 8px 18px -10px rgba(71, 85, 105, 0.4) !important;
   color: #17172b !important;
 }
+
+/* Agenda: horas no habilitadas (fuera del horario del profesional o del local). Rayado diagonal un poco más visible,
+   siempre detrás de los turnos y sin tapar la grilla de horas. */
+.ooh-rayado {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 7px, rgba(255, 255, 255, 0.085) 7px 14px);
+}
+html.modo-claro .ooh-rayado {
+  background: repeating-linear-gradient(135deg, rgb(23 23 43 / 0.025) 0 7px, rgb(23 23 43 / 0.09) 7px 14px);
+}

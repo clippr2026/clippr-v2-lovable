@@ -3719,12 +3719,10 @@ const DayView = React.memo(function DayView({
                   <div
                     key={`ooh-${i}`}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0"
+                    className="ooh-rayado pointer-events-none absolute inset-x-0"
                     style={{
                       top: seg.top,
                       height: seg.height,
-                      background:
-                        "repeating-linear-gradient(135deg, rgba(255,255,255,0.010) 0, rgba(255,255,255,0.010) 7px, rgba(255,255,255,0.028) 7px, rgba(255,255,255,0.028) 14px)",
                     }}
                   />
                 ))}
