@@ -2522,10 +2522,7 @@ html.modo-claro .start-card {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -18px rgba(79, 125, 255, 0.5) !important;
 }
 
-/* EXPERIMENTO (página pública en claro): el arte de los subtabs trae fondo oscuro; se muestra recortado en un círculo
-   sobre un fondo pastel celeste→lila, para que la tarjeta no se vea oscura. */
-html.modo-claro .bolsa-tab-foto {
-  background: linear-gradient(135deg, rgba(79, 125, 255, 0.22), rgba(139, 92, 246, 0.26)), #eef0f6;
-}
+/* Página pública en claro: los subtabs usan la ilustración oficial con fondo pastel (sin recuadros); en oscuro, la original. */
+html.modo-claro .bolsa-tab-foto { background: #ece9fb; }
 html.modo-claro .bolsa-tab-foto .bolsa-tab-img { display: none; }
-html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; padding: 6%; filter: drop-shadow(0 8px 10px rgba(79, 70, 229, 0.3)); }
+html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
