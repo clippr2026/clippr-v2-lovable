@@ -358,11 +358,12 @@ function BolsaPublicaPage() {
       }
     >
       <SegmentadoClippr
+        size="lg"
         valor={section}
         onChange={setSection}
         opciones={[
-          { id: "locales", label: "Servicios" },
-          { id: "bolsa", label: "Bolsa de trabajo" },
+          { id: "locales", label: "Servicios", icono: Scissors },
+          { id: "bolsa", label: "Bolsa de trabajo", icono: Briefcase },
         ]}
       />
 

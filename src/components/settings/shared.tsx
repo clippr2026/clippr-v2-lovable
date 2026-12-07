@@ -122,11 +122,11 @@ export function SegmentadoClippr<T extends string>({
             onClick={() => onChange(o.id)}
             className={cn(
               "cj-chip relative inline-flex min-w-0 flex-1 basis-0 items-center justify-center",
-              lg ? "h-12 gap-1.5 !px-1.5 !text-[1.0625rem]" : "h-9 gap-1.5 !px-2 !text-[0.78rem]",
+              lg ? "h-12 gap-1.5 !whitespace-normal !px-1.5 !text-[1.0625rem] leading-[1.1]" : "h-9 gap-1.5 !px-2 !text-[0.78rem]",
             )}
           >
             {Icono ? <Icono className={cn("shrink-0", lg ? "h-5 w-5" : "h-3.5 w-3.5")} /> : null}
-            <span className="max-w-full truncate">{o.label}</span>
+            <span className={cn("max-w-full", lg ? "line-clamp-2 text-center" : "truncate")}>{o.label}</span>
             {!!o.badge && o.badge > 0 && (
               <span className="absolute -right-0.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{o.badge}</span>
             )}
