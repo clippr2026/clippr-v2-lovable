@@ -20,7 +20,7 @@ type Modulo = {
 
 const MODULOS: Modulo[] = [
   { id: "agenda", nombre: "Agenda", icono: Calendar, titulo: "Reservas online", descripcion: "Recibí turnos desde tu página y organizá la agenda de tu equipo.", color: "#b52f7d", to: "/agenda" },
-  { id: "caja", nombre: "Caja", icono: Wallet, titulo: "Control de caja", descripcion: "Registrá ventas y gastos, y revisá tus cierres diarios.", color: "#e0345c", to: "/cash-register", search: { tab: "resumen" } },
+  { id: "caja", nombre: "Caja", icono: Wallet, titulo: "Control de caja", descripcion: "Registrá ventas y gastos, y revisá tus cierres diarios.", color: "#7c3aed", to: "/cash-register", search: { tab: "resumen" } },
   { id: "liquidaciones", nombre: "Liquidaciones", icono: HandCoins, titulo: "Pagos al equipo", descripcion: "Revisá comisiones, propinas y adelantos antes de liquidar.", color: "#1763c9", to: "/cash-register", search: { tab: "profesionales" } },
   { id: "clientes", nombre: "Clientes", icono: Users, titulo: "Hacé que vuelvan", descripcion: "Identificá a quienes dejaron de venir y contactalos.", color: "#c0267a", to: "/clients" },
   { id: "inventario", nombre: "Inventario", icono: Package, titulo: "Stock al día", descripcion: "Consultá tu stock y registrá entradas y retiros.", color: "#b4560c", to: "/cash-register", search: { tab: "inventario" } },
@@ -30,9 +30,6 @@ const MODULOS: Modulo[] = [
   // Sin destino fijo: abre el listado de asistencia del día (o la configuración de fichaje si todavía no se puede).
   { id: "fichaje", nombre: "Fichaje", icono: Clock, titulo: "Asistencia del equipo", descripcion: "Registrá entradas y salidas, y consultá quién ya fichó.", color: "#0d8578" },
 ];
-
-// Ciclo de tintes por posición: dos tarjetas vecinas nunca comparten color (9 tarjetas, 5 tintes: también al dar la vuelta 9→1).
-const TINTES = ["#c0267a", "#1763c9", "#7c3aed", "#0d8578", "#b4560c"];
 
 export const EVENTO_VER_ASISTENCIA = "clippr:ver-asistencia";
 
@@ -99,9 +96,9 @@ export function ModulosCarousel() {
       aria-label="Qué podés hacer en Clippr"
       className="-mx-3 mb-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto px-3 py-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:-mx-6 lg:scroll-px-[max(1.5rem,calc(1.5rem_+_(100%_-_1392px)_/_2))] lg:px-[max(1.5rem,calc(1.5rem_+_(100%_-_1392px)_/_2))] [&::-webkit-scrollbar]:hidden"
     >
-      {MODULOS.map((m, idx) => {
+      {MODULOS.map((m) => {
         // El fondo (degradé Clippr con luz del color de la sección) vive en .modulo-tarjeta (styles.css).
-        const style = { ["--modulo" as string]: TINTES[idx % TINTES.length] } as React.CSSProperties;
+        const style = { ["--modulo" as string]: m.color } as React.CSSProperties;
         return (
           <div key={m.id} className="w-[86%] shrink-0 snap-start transition-[transform,opacity] duration-200 ease-out sm:w-[320px]">
             {!isOwner ? (
