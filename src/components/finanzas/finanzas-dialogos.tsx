@@ -6,7 +6,7 @@ import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { simularRetiro, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
-import { BotonPrimario, avisarRetiro, campoCls, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
+import { BotonPrimario, avisarRetiro, campoCls, conPuntos, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
 import { cn } from "@/lib/utils";
 
 const sb = supabase as any;
@@ -480,7 +480,7 @@ export function SociosDialog({ businessId, socios, onClose, onListo }: { busines
             </div>
             <div>
               <div className="mb-1 text-xs text-white/55">Límite mensual (opcional)</div>
-              <input className={campoCls} inputMode="decimal" value={f.limite} onChange={(e) => setFilas((a) => a.map((x, j) => (j === i ? { ...x, limite: e.target.value.replace(/[^\d.,]/g, "") } : x)))} placeholder="Sin límite" />
+              <input className={campoCls} inputMode="decimal" value={conPuntos(f.limite)} onChange={(e) => setFilas((a) => a.map((x, j) => (j === i ? { ...x, limite: e.target.value.replace(/\./g, "").replace(/[^\d,]/g, "") } : x)))} placeholder="Sin límite" />
             </div>
           </div>
           <label className="mt-2 flex items-center gap-2 text-sm text-white/70">

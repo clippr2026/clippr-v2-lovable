@@ -12,6 +12,13 @@ export function aNumero(s: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** 984200 → 984.200 (la coma queda como separador de decimales). */
+export function conPuntos(v: string): string {
+  const [ent, dec] = v.split(",");
+  const g = (ent ?? "").replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return dec !== undefined ? `${g},${dec}` : g;
+}
+
 export const campoCls =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-violet-400/50";
 
@@ -35,11 +42,16 @@ export function Importe({
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-white/55">$</span>
       <input
         className={cn(campoCls, "pl-7")}
-        value={value}
+        value={conPuntos(value)}
         inputMode="decimal"
         autoFocus={autoFocus}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+        onChange={(e) => {
+          // Se guarda sin puntos (984200 o 984200,5) y se muestra con puntos de mil.
+          const limpio = e.target.value.replace(/\./g, "").replace(/[^\d,]/g, "");
+          const [ent, ...resto] = limpio.split(",");
+          onChange(resto.length ? `${ent},${resto.join("").slice(0, 2)}` : ent);
+        }}
       />
     </div>
   );

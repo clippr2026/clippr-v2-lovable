@@ -137,3 +137,15 @@ describe("resumirPeriodo", () => {
     expect(r).toEqual({ ingresosNetos: 100, gastosFijos: 50, gastosOperativos: 5, liquidaciones: 20, retirosPersonales: 10, aportes: 40 });
   });
 });
+
+import { conPuntos } from "@/components/finanzas/finanzas-ui";
+import { aNumero } from "@/components/finanzas/finanzas-ui";
+describe("importes con puntos de mil", () => {
+  it("muestra 900.000 y se lee como 900000", () => {
+    expect(conPuntos("900000")).toBe("900.000");
+    expect(conPuntos("1234567,5")).toBe("1.234.567,5");
+    expect(conPuntos("")).toBe("");
+    expect(aNumero("900000")).toBe(900000);
+    expect(aNumero("1234,5")).toBe(1234.5);
+  });
+});
