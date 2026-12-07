@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { calcularFinanzas, construirMovimientos, explicarRetiro, filtrarMovimientos, finDeMes, gastosFijosMensuales, gastosFijosPendientes, retirosPorSocio, simularRetiro, type LibroRow } from "./finanzas";
+
+const base = { efectivo: 500_000, banco: 1_500_000, reservaSeparada: 0, reservaMeses: 6, gastosFijosMensuales: null, comisionesPendientes: 0, fijosPendientes: 0, otrosPendientes: 0 };
+const $ = (n: number) => `$${n}`;
+
+describe("calcularFinanzas", () => {
+  it("el ejemplo del pedido: 2.000.000 con 1.000.000 de comisiones", () => {
+    const c = calcularFinanzas({ ...base, comisionesPendientes: 1_000_000, gastosFijosMensuales: 0 });
+    expect(c.total).toBe(2_000_000);
+    expect(c.retiroRecomendado).toBe(1_000_000);
+    expect(c.faltanGastosFijos).toBe(true);
+  });
+  it("la reserva separada no se cuenta dos veces", () => {
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaSeparada: 600_000, comisionesPendientes: 400_000 });
+    expect(c.reservaRetenida).toBe(600_000);
+    expect(c.retiroExacto).toBe(1_000_000);
+  });
+  it("sin reserva separada retiene la mínima de 3 meses", () => {
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
+    expect(c.reservaRetenida).toBe(300_000);
+    expect(c.retiroRecomendado).toBe(1_700_000);
+  });
+  it("no recomienda retirar si las obligaciones superan los fondos", () => {
+    const c = calcularFinanzas({ ...base, comisionesPendientes: 2_500_000 });
+    expect(c.retiroRecomendado).toBe(0);
+    expect(c.semaforo).toBe("alerta");
+    expect(explicarRetiro(c, $).titulo).toMatch(/no se recomienda/);
+  });
+  it("redondea hacia abajo a miles y nunca da negativo", () => {
+    expect(calcularFinanzas({ ...base, efectivo: 10_999, banco: 0 }).retiroRecomendado).toBe(10_000);
+    expect(calcularFinanzas({ ...base, efectivo: -5, banco: 0 }).retiroRecomendado).toBe(0);
+  });
+  it("simula el retiro y avisa si supera lo recomendado", () => {
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaSeparada: 600_000 });
+    const s = simularRetiro(c, 1_600_000);
+    expect(s.totalDespues).toBe(400_000);
+    expect(s.superaRecomendado).toBe(true);
+    expect(s.reservaDespues).toBe(400_000);
+  });
+});
+
+describe("gastos fijos", () => {
+  it("normaliza por mes", () => {
+    expect(
+      gastosFijosMensuales([
+        { amount: 100_000, frequency: "mensual", active: true },
+        { amount: 120_000, frequency: "anual", active: true },
+        { amount: 999, frequency: "mensual", active: false },
+      ]),
+    ).toBe(110_000);
+  });
+  it("pendientes: vencen este mes o antes", () => {
+    expect(finDeMes("2026-12-07")).toBe("2026-12-31");
+    const r = gastosFijosPendientes(
+      [
+        { active: true, next_due: "2026-12-20", amount: 1 },
+        { active: true, next_due: "2027-01-05", amount: 2 },
+        { active: true, next_due: "2026-11-01", amount: 3 },
+      ],
+      "2026-12-07",
+    );
+    expect(r.map((x) => x.amount)).toEqual([1, 3]);
+  });
+});
+
+describe("movimientos", () => {
+  const fila = (o: Partial<LibroRow> & Pick<LibroRow, "id" | "kind" | "account" | "delta" | "at">): LibroRow => ({
+    origin: null,
+    payment_method: null,
+    partner_id: null,
+    group_id: null,
+    reverses_id: null,
+    note: null,
+    usuario: null,
+    ...o,
+  });
+  const libro: LibroRow[] = [
+    fila({ id: "a", kind: "saldo_inicial", account: "efectivo", delta: 100, at: "2026-12-01T10:00:00Z" }),
+    fila({ id: "b", kind: "traspaso", account: "efectivo", delta: -40, group_id: "g", at: "2026-12-02T10:00:00Z" }),
+    fila({ id: "c", kind: "traspaso", account: "banco", delta: 40, group_id: "g", at: "2026-12-02T10:00:00Z" }),
+    fila({ id: "d", kind: "retiro_personal", account: "efectivo", delta: -10, origin: "caja", partner_id: "p1", at: "2026-12-03T10:00:00Z" }),
+    fila({ id: "e", kind: "retiro_personal", account: "banco", delta: -5, origin: "fondos", partner_id: "p1", at: "2026-12-04T10:00:00Z" }),
+  ];
+  const jornadas = [{ id: "j1", fecha: "2026-12-02", at: "2026-12-02T23:00:00Z", efectivo: 30, banco: 70, total_cobrado: 120, total_gastos: 20 }];
+  const salidas = [{ id: "x", tipo: "gasto" as const, at: "2026-12-05T10:00:00Z", concepto: "Alquiler", fijo: true, amount: 50, cuenta: "banco" as const }];
+
+  it("acumula día tras día y el traspaso no cambia el total", () => {
+    const m = construirMovimientos(jornadas, salidas, libro);
+    const t = m.find((x) => x.tipo === "traspaso")!;
+    expect(t.saldoAntes).toBe(t.saldoDespues);
+    const ultimo = m[m.length - 1];
+    // 100 inicial + 100 jornada − 5 retiro desde fondos − 50 alquiler (el retiro de la caja ya está en la jornada)
+    expect(ultimo.saldoDespues).toBe(145);
+    expect(ultimo.efectivoDespues).toBe(90);
+    expect(ultimo.bancoDespues).toBe(55);
+  });
+  it("el retiro desde la caja es informativo", () => {
+    const r = construirMovimientos(jornadas, salidas, libro).find((x) => x.libroId === "d")!;
+    expect(r.informativo).toBe(true);
+    expect(r.saldoAntes).toBe(r.saldoDespues);
+  });
+  it("una anulación revierte y marca el original", () => {
+    const conAnul = [...libro, fila({ id: "f", kind: "retiro_personal", account: "banco", delta: 5, origin: "fondos", partner_id: "p1", reverses_id: "e", at: "2026-12-06T10:00:00Z" })];
+    const m = construirMovimientos(jornadas, salidas, conAnul);
+    expect(m.find((x) => x.libroId === "e")!.anulado).toBe(true);
+    expect(m[m.length - 1].saldoDespues).toBe(150);
+    expect(retirosPorSocio(conAnul).get("p1")).toBe(10);
+  });
+  it("filtra por tipo, cuenta y fecha", () => {
+    const m = construirMovimientos(jornadas, salidas, libro);
+    const dia = (iso: string) => iso.slice(0, 10);
+    expect(filtrarMovimientos(m, { tipo: "retiros" }, dia).length).toBe(2);
+    expect(filtrarMovimientos(m, { cuenta: "banco", tipo: "gastos" }, dia).length).toBe(1);
+    expect(filtrarMovimientos(m, { desde: "2026-12-05" }, dia).length).toBe(1);
+  });
+});

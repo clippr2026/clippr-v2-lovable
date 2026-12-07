@@ -1,0 +1,215 @@
+import * as React from "react";
+import { toast } from "sonner";
+import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, ChevronRight, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { VentanaClippr } from "@/components/clientes/ventana-clippr";
+import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
+import { confirmarClippr } from "@/components/ui/dialogos-clippr";
+import { filtrarMovimientos, type FiltroMovimientos, type Movimiento } from "@/lib/finanzas";
+import type { Socio } from "@/hooks/use-finanzas";
+import { campoCls, diaBA, FilaDato, fechaHoraCorta, plata } from "./finanzas-ui";
+import { cn } from "@/lib/utils";
+
+const sb = supabase as any;
+
+const METODOS: Record<string, string> = { cash: "Efectivo", transfer: "Transferencia", debit: "Débito", credit: "Crédito", sena: "Seña" };
+
+function tonoMovimiento(m: Movimiento): "entrada" | "salida" | "neutro" {
+  if (m.informativo || m.tipo === "traspaso") return "neutro";
+  const d = m.dEfectivo + m.dBanco;
+  return d > 0 ? "entrada" : d < 0 ? "salida" : "neutro";
+}
+
+const ICONO = {
+  entrada: { Icono: ArrowDownLeft, fondo: "bg-emerald-400/15", color: "text-emerald-400" },
+  salida: { Icono: ArrowUpRight, fondo: "bg-rose-400/15", color: "text-rose-400" },
+  neutro: { Icono: ArrowLeftRight, fondo: "bg-violet-400/15", color: "text-violet-300" },
+} as const;
+
+export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento; socios: Socio[]; onAbrir?: () => void; onAnular?: () => void }) {
+  const tono = tonoMovimiento(m);
+  const { Icono, fondo, color } = ICONO[tono];
+  const importe = m.dEfectivo + m.dBanco;
+  const socio = m.partnerId ? socios.find((s) => s.user_id === m.partnerId) : null;
+  return (
+    <div className={cn("cj-tarjeta px-4 py-3", m.anulado && "opacity-55")}>
+      <button type="button" onClick={onAbrir} disabled={!onAbrir} className="flex w-full items-start gap-3 text-left">
+        <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", fondo)}>
+          <Icono className={cn("size-4", color)} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs text-white/50">{fechaHoraCorta(m.at)}</span>
+          <span className={cn("block text-[15px] font-bold leading-snug text-white", m.anulado && "line-through")}>{m.concepto}</span>
+          <span className="block text-xs text-white/55">
+            {[socio?.full_name, m.origen, m.usuario && `por ${m.usuario}`].filter(Boolean).join(" · ")}
+            {m.detalle && m.tipo !== "jornada" ? ` · ${m.detalle}` : ""}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          <span className={cn("text-right text-[15px] font-bold tabular-nums", tono === "entrada" ? "text-emerald-400" : tono === "salida" ? "text-rose-400" : "text-white/80")}>
+            {m.informativo ? plata(Math.abs(importe) || 0) : tono === "neutro" ? plata(Math.abs(m.dEfectivo)) : `${importe > 0 ? "+" : ""}${plata(importe)}`}
+          </span>
+          {onAbrir && <ChevronRight className="size-4 text-white/40" />}
+        </span>
+      </button>
+      <div className="mt-2 border-t border-white/8 pt-1.5">
+        {m.informativo ? (
+          <div className="text-xs text-white/50">No cambia los fondos disponibles (ya salió de la caja del día).</div>
+        ) : (
+          <>
+            <FilaDato etiqueta="Saldo anterior" valor={plata(m.saldoAntes)} />
+            <FilaDato etiqueta="Nuevo saldo" valor={plata(m.saldoDespues)} fuerte />
+          </>
+        )}
+        {m.anulado && <div className="mt-1 text-xs font-semibold text-amber-400">Anulado</div>}
+        {m.anulable && onAnular && (
+          <button type="button" onClick={onAnular} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-white/55">
+            <Undo2 className="size-3.5" /> Anular
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PERIODOS = [
+  { v: "todo", l: "Todo el historial" },
+  { v: "hoy", l: "Hoy" },
+  { v: "7", l: "Últimos 7 días" },
+  { v: "mes", l: "Este mes" },
+] as const;
+
+export function MovimientosPantalla({
+  abierta, onClose, businessId, userName, movimientos, socios, onCambio, tipoInicial = "todos",
+}: {
+  tipoInicial?: NonNullable<FiltroMovimientos["tipo"]>;
+  abierta: boolean; onClose: () => void; businessId: string; userName: string; movimientos: Movimiento[]; socios: Socio[]; onCambio: () => void;
+}) {
+  const [periodo, setPeriodo] = React.useState<(typeof PERIODOS)[number]["v"]>("todo");
+  const [tipo, setTipo] = React.useState<NonNullable<FiltroMovimientos["tipo"]>>(tipoInicial);
+  const [cuenta, setCuenta] = React.useState<"todas" | "efectivo" | "banco">("todas");
+  const [socio, setSocio] = React.useState("todos");
+  const [jornada, setJornada] = React.useState<string | null>(null);
+
+  const filtrados = React.useMemo(() => {
+    const hoy = diaBA(new Date().toISOString());
+    const f: FiltroMovimientos = { tipo, cuenta, socio };
+    if (periodo === "hoy") f.desde = hoy;
+    if (periodo === "mes") f.desde = `${hoy.slice(0, 8)}01`;
+    if (periodo === "7") f.desde = diaBA(new Date(Date.now() - 6 * 86_400_000).toISOString());
+    return filtrarMovimientos(movimientos, f, diaBA).slice().reverse();
+  }, [movimientos, periodo, tipo, cuenta, socio]);
+
+  async function anular(m: Movimiento) {
+    if (!m.libroId) return;
+    const ok = await confirmarClippr({ titulo: "¿Anular este movimiento?", texto: "Se agrega un movimiento inverso: el original queda en el historial.", confirmar: "Anular" });
+    if (!ok) return;
+    const { error } = await sb.rpc("finanzas_anular_movimiento_v1", { p_id: m.libroId, p_reason: null, p_user_name: userName });
+    if (error) return toast.error(error.message);
+    toast.success("Movimiento anulado");
+    onCambio();
+  }
+
+  return (
+    <>
+      <PantallaClientes abierta={abierta} titulo="Movimientos" detalle="Historial completo del dinero del negocio" soloVolver onClose={onClose}
+        fijo={
+          <div className="grid grid-cols-2 gap-2">
+            <select className={campoCls} value={periodo} onChange={(e) => setPeriodo(e.target.value as typeof periodo)}>
+              {PERIODOS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
+            </select>
+            <select className={campoCls} value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)}>
+              <option value="todos">Todos los tipos</option>
+              <option value="ingresos">Ingresos de jornada</option>
+              <option value="gastos">Gastos</option>
+              <option value="liquidaciones">Liquidaciones</option>
+              <option value="retiros">Retiros personales</option>
+              <option value="aportes">Aportes</option>
+              <option value="internos">Movimientos internos</option>
+              <option value="ajustes">Ajustes</option>
+            </select>
+            <select className={campoCls} value={cuenta} onChange={(e) => setCuenta(e.target.value as typeof cuenta)}>
+              <option value="todas">Efectivo y banco</option>
+              <option value="efectivo">Solo efectivo</option>
+              <option value="banco">Solo fondos bancarios</option>
+            </select>
+            <select className={campoCls} value={socio} onChange={(e) => setSocio(e.target.value)}>
+              <option value="todos">Todos los socios</option>
+              {socios.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name || "Sin nombre"}</option>)}
+            </select>
+          </div>
+        }
+      >
+        {filtrados.length === 0 ? (
+          <div className="py-10 text-center text-sm text-white/55">No hay movimientos con estos filtros.</div>
+        ) : (
+          filtrados.map((m) => (
+            <FilaMovimiento key={m.id} m={m} socios={socios}
+              onAbrir={m.tipo === "jornada" && m.jornadaFecha ? () => setJornada(m.jornadaFecha!) : undefined}
+              onAnular={m.anulable ? () => void anular(m) : undefined}
+            />
+          ))
+        )}
+      </PantallaClientes>
+      {jornada && <DetalleJornada businessId={businessId} fecha={jornada} onClose={() => setJornada(null)} />}
+    </>
+  );
+}
+
+type Detalle = {
+  fecha: string; total_cobrado: number; total_gastos: number; efectivo: number; banco: number;
+  metodos: Record<string, { ingresos?: number; gastos?: number }> | null; gastos: any[] | null; cobros: any[] | null;
+};
+
+function DetalleJornada({ businessId, fecha, onClose }: { businessId: string; fecha: string; onClose: () => void }) {
+  const [d, setD] = React.useState<Detalle | null | undefined>(undefined);
+  React.useEffect(() => {
+    sb.rpc("finanzas_detalle_jornada_v1", { p_business: businessId, p_fecha: fecha }).then(({ data }: any) => setD(data ?? null));
+  }, [businessId, fecha]);
+  const neto = d ? Number(d.efectivo) + Number(d.banco) : 0;
+  const otras = d ? Number(d.total_cobrado) - Number(d.total_gastos) - neto : 0;
+  const titulo = new Date(`${fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  return (
+    <VentanaClippr titulo="Ingresos netos del día" subtitulo={titulo} onClose={onClose} onVolver={onClose} ancho="max-w-md">
+      {d === undefined ? (
+        <div className="grid place-items-center py-8"><Loader2 className="size-5 animate-spin text-white/60" /></div>
+      ) : d === null ? (
+        <div className="text-sm text-white/60">No se encontró el cierre de ese día.</div>
+      ) : (
+        <>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+            <FilaDato etiqueta="Ingresos cobrados" valor={`+${plata(Number(d.total_cobrado))}`} tono="pos" />
+            <FilaDato etiqueta="Gastos pagados" valor={`−${plata(Number(d.total_gastos))}`} tono={Number(d.total_gastos) > 0 ? "neg" : undefined} />
+            {Math.abs(otras) >= 1 && <FilaDato etiqueta="Otras salidas y ajustes de caja" valor={`${otras > 0 ? "−" : "+"}${plata(Math.abs(otras))}`} tono={otras > 0 ? "neg" : "pos"} />}
+            <div className="my-1 border-t border-white/10" />
+            <FilaDato etiqueta="Ingreso neto del día" valor={plata(neto)} fuerte tono="pos" />
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+            <div className="mb-1 text-sm font-semibold text-white">Cómo quedó el dinero</div>
+            <FilaDato etiqueta="Efectivo contado" valor={plata(Number(d.efectivo))} />
+            <FilaDato etiqueta="Dinero en cuenta" valor={plata(Number(d.banco))} />
+          </div>
+          {d.metodos && Object.keys(d.metodos).length > 0 && (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+              <div className="mb-1 text-sm font-semibold text-white">Ingresos por medio de pago</div>
+              {Object.entries(d.metodos).map(([k, v]) => (
+                <FilaDato key={k} etiqueta={METODOS[k] ?? k} valor={`${plata(Number(v.ingresos ?? 0))}${Number(v.gastos ?? 0) > 0 ? ` · gastos ${plata(Number(v.gastos))}` : ""}`} />
+              ))}
+            </div>
+          )}
+          {(d.gastos?.length ?? 0) > 0 && (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+              <div className="mb-1 text-sm font-semibold text-white">Gastos del día</div>
+              {d.gastos!.map((g: any, i: number) => (
+                <FilaDato key={g.id ?? i} etiqueta={g.nombre ?? "Gasto"} valor={`−${plata(Number(g.monto ?? 0))}`} tono="neg" />
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 text-xs text-white/45">
+            <Sparkles className="size-3.5" /> {d.cobros?.length ?? 0} cobros en la jornada.
+          </div>
+        </>
+      )}
+    </VentanaClippr>
+  );
+}

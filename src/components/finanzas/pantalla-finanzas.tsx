@@ -1,0 +1,276 @@
+import * as React from "react";
+import { ChevronRight, Info, KeyRound, Loader2, PiggyBank, Plus, Sparkles, Users, Wallet } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
+import { SuperficieClippr } from "@/components/settings/shared";
+import { VentanaClippr } from "@/components/clientes/ventana-clippr";
+import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { explicarRetiro, retirosPorSocio, type GastoFijoDef } from "@/lib/finanzas";
+import type { FinanzasDatos } from "@/hooks/use-finanzas";
+import { cn } from "@/lib/utils";
+import { BotonPrimario, FilaDato, TONO_SEMAFORO, fechaHoraCorta, plata } from "./finanzas-ui";
+import {
+  ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
+} from "./finanzas-dialogos";
+import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
+
+const desbloqueos = new Set<string>();
+
+type Dialogo =
+  | { t: "config" }
+  | { t: "fondos"; modo: "aporte" | "ajuste" | "traspaso" }
+  | { t: "reserva" }
+  | { t: "retirar" }
+  | { t: "gasto"; gasto: GastoFijoDef | null }
+  | { t: "pagar"; gasto: GastoFijoDef }
+  | { t: "socios" }
+  | { t: "pin" }
+  | { t: "info"; titulo: string; texto: string }
+  | null;
+
+function Seccion({ titulo, icono, accion, children, info }: { titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
+  return (
+    <section className="cj-tarjeta p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[15px] font-bold text-white">
+          {icono}
+          {titulo}
+          {info && (
+            <button type="button" onClick={info} aria-label="Más información" className="grid size-7 place-items-center rounded-full text-white/50">
+              <Info className="size-4" />
+            </button>
+          )}
+        </div>
+        {accion}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const BotonTexto = ({ children, onClick }: { children: React.ReactNode; onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="inline-flex items-center gap-0.5 text-sm font-semibold text-primary">
+    {children}
+  </button>
+);
+
+export function PantallaFinanzas({
+  abierta, onClose, businessId, datos, caja, onCajaCambio,
+}: {
+  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void;
+}) {
+  const { session, profile } = useAuth();
+  const userId = session?.user?.id ?? "";
+  const userName = profile?.full_name || session?.user?.email || "Usuario";
+  const [dialogo, setDialogo] = React.useState<Dialogo>(null);
+  const [movs, setMovs] = React.useState<null | "todos" | "retiros">(null);
+  const [pinEstado, setPinEstado] = React.useState<"revisando" | "pedir" | "libre">(desbloqueos.has(businessId) ? "libre" : "revisando");
+  const [tienePin, setTienePin] = React.useState(false);
+  const [pagosAbiertos, setPagosAbiertos] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!abierta) return;
+    if (desbloqueos.has(businessId)) return setPinEstado("libre");
+    setPinEstado("revisando");
+    (supabase as any).rpc("finanzas_check_pin_v1", { p_business: businessId, p_pin: null }).then(({ data }: any) => {
+      setTienePin(data !== "sin_pin");
+      setPinEstado(data === "sin_pin" ? "libre" : "pedir");
+    });
+  }, [abierta, businessId]);
+
+  React.useEffect(() => {
+    if (abierta && pinEstado === "libre") {
+      (supabase as any).rpc("finanzas_check_pin_v1", { p_business: businessId, p_pin: null }).then(({ data }: any) => setTienePin(data !== "sin_pin"));
+    }
+  }, [abierta, pinEstado, businessId]);
+
+  const c = datos.calculo;
+  const consejo = explicarRetiro(c, plata);
+  const tono = TONO_SEMAFORO[c.semaforo];
+  const yo = datos.socios.find((s) => s.user_id === userId);
+  const esPropietario = yo?.role === "owner";
+  const hoy = cajaDateKeyBA();
+  const inicioMes = new Date(`${hoy.slice(0, 8)}01T00:00:00-03:00`).toISOString();
+  const retiros = React.useMemo(() => retirosPorSocio(datos.libro, inicioMes), [datos.libro, inicioMes]);
+  const ultimosRetiros = datos.movimientos.filter((m) => m.tipo === "retiro_personal" && !m.anulado).slice(-4).reverse();
+  const ultimos = datos.movimientos.slice(-3).reverse();
+
+  const listo = () => {
+    setDialogo(null);
+    void datos.refresh();
+    onCajaCambio();
+  };
+  const base = { businessId, userName, onClose: () => setDialogo(null), onListo: listo };
+  const info = (titulo: string, texto: string) => () => setDialogo({ t: "info", titulo, texto });
+
+  const cuerpo = () => {
+    if (pinEstado === "revisando" || datos.loading) {
+      return <div className="grid place-items-center py-16"><Loader2 className="size-6 animate-spin text-white/60" /></div>;
+    }
+    if (datos.error) {
+      return <div className="cj-tarjeta p-4 text-sm text-rose-400">No se pudo cargar Finanzas: {datos.error}</div>;
+    }
+    if (!datos.configurado) {
+      return (
+        <SuperficieClippr className="space-y-3">
+          <div className="flex items-center gap-2 text-lg font-bold text-white"><Sparkles className="size-5 text-violet-300" /> Finanzas</div>
+          <p className="text-sm text-white/70">
+            Controlá cuánto dinero tiene el negocio, cuánto tiene comprometido, cuánto conviene guardar y cuánto podés retirar. Para empezar, cargá los saldos de arranque.
+          </p>
+          <BotonPrimario onClick={() => setDialogo({ t: "config" })}>Cargar saldos iniciales</BotonPrimario>
+        </SuperficieClippr>
+      );
+    }
+    return (
+      <>
+        {/* 1. Alan IA */}
+        <SuperficieClippr className="space-y-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Sparkles className="size-4 text-violet-300" /> Alan IA · Asesor financiero</div>
+          <div>
+            <div className={cn("text-2xl font-extrabold leading-tight tracking-tight", tono.texto)}>{consejo.titulo}</div>
+            <p className="mt-1.5 text-[13.5px] leading-snug text-white/75">{consejo.texto}</p>
+            {c.faltanGastosFijos && (
+              <p className="mt-1.5 text-[13px] leading-snug text-amber-300">Cargá tus gastos fijos para que la reserva se tenga en cuenta.</p>
+            )}
+          </div>
+          <BotonPrimario onClick={() => setDialogo({ t: "retirar" })} className="w-full">Retirar dinero</BotonPrimario>
+        </SuperficieClippr>
+
+        {/* 2. Fondos disponibles */}
+        <Seccion titulo="Fondos disponibles" icono={<Wallet className="size-4 text-sky-300" />}
+          info={info("Fondos disponibles", "Es el dinero acumulado en efectivo y en fondos bancarios, según lo registrado en Clippr: cierres de Caja, aportes, ajustes y pagos. No se consulta al banco, así que podés ajustarlo para igualarlo con el saldo real. Las comisiones y gastos pendientes no se restan hasta que se pagan.")}
+          accion={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Ajustar o mover <ChevronRight className="size-3.5" /></BotonTexto>}>
+          <div className="text-3xl font-extrabold tracking-tight text-white tabular-nums">{plata(c.total)}</div>
+          <div className="mt-1 grid grid-cols-2 gap-3">
+            <div><div className="text-xs text-white/55">Efectivo</div><div className="text-base font-bold tabular-nums text-white">{plata(c.efectivo)}</div></div>
+            <div><div className="text-xs text-white/55">Fondos bancarios</div><div className="text-base font-bold tabular-nums text-white">{plata(c.banco)}</div></div>
+          </div>
+        </Seccion>
+
+        {/* 3. Reserva financiera */}
+        <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
+          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva sigue siendo parte del dinero del negocio, pero no entra en el retiro recomendado. Separar dinero no lo cuenta dos veces.")}
+          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Configurar</BotonTexto>}>
+          {c.faltanGastosFijos ? (
+            <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
+              Cargar gastos fijos para calcular cuánto dinero tener en reserva
+            </button>
+          ) : (
+            <>
+              <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+                <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
+              </div>
+              <div className="mt-2">
+                <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
+                <FilaDato etiqueta="Reserva mínima (3 meses)" valor={plata(c.reservaMinima)} />
+                <FilaDato etiqueta="Reserva ideal (6 meses)" valor={plata(c.reservaIdeal)} />
+                <FilaDato etiqueta="Reserva separada" valor={plata(c.reservaSeparada)} fuerte tono={c.reservaSeparada >= c.reservaMinima ? "pos" : "aviso"} />
+                <FilaDato etiqueta="Meses cubiertos" valor={c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ",")} />
+              </div>
+              {datos.gastosFijosOrigen === "historial" && (
+                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos acá para que sea exacto.</p>
+              )}
+            </>
+          )}
+        </Seccion>
+
+        {/* 4. Obligaciones pendientes */}
+        <Seccion titulo="Obligaciones pendientes"
+          info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
+          <FilaDato etiqueta="Comisiones de profesionales" valor={plata(datos.comisionesPendientes)} tono={datos.comisionesPendientes > 0 ? "aviso" : undefined} />
+          <FilaDato etiqueta="Gastos fijos del período" valor={datos.fijosPendientes.length ? plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0)) : "Cubiertos"} tono={datos.fijosPendientes.length ? "aviso" : "pos"} />
+          <FilaDato etiqueta="Otros gastos pendientes" valor={datos.otrosPendientes.length ? plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)) : "—"} />
+          <div className="my-1 border-t border-white/10" />
+          <FilaDato etiqueta="Total comprometido" valor={plata(c.obligaciones)} fuerte />
+        </Seccion>
+
+        {/* 5. Retiros personales */}
+        <Seccion titulo="Retiros personales" accion={<BotonTexto onClick={() => setMovs("retiros")}>Ver historial <ChevronRight className="size-3.5" /></BotonTexto>}
+          info={info("Retiros personales", "Reducen los fondos disponibles, pero no son un gasto del negocio ni afectan la rentabilidad.")}>
+          {datos.socios.length === 0 ? <div className="text-sm text-white/55">Todavía no hay propietarios ni socios.</div> : datos.socios.map((s) => (
+            <FilaDato key={s.user_id} etiqueta={<span>{s.full_name || "Sin nombre"} <span className="text-xs text-white/45">· este mes</span></span>} valor={plata(retiros.get(s.user_id) ?? 0)} />
+          ))}
+          {ultimosRetiros.length > 0 && <div className="mt-2 space-y-2">{ultimosRetiros.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
+        </Seccion>
+
+        {/* 6. Gastos fijos */}
+        <Seccion titulo="Gastos fijos" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}>
+          <p className="mb-2 text-xs text-white/55">Desde acá podés registrar y administrar los gastos fijos de tu negocio.</p>
+          {datos.defs.filter((d) => d.active).length === 0 ? (
+            <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
+          ) : (
+            <div className="space-y-2">
+              {datos.defs.filter((d) => d.active).map((d) => {
+                const pendiente = datos.fijosPendientes.some((p) => p.id === d.id);
+                return (
+                  <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+                    <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
+                      <div className="truncate text-sm font-bold text-white">{d.name}</div>
+                      <div className="text-xs text-white/55">{plata(d.amount)} · {d.frequency} · vence {d.next_due.split("-").reverse().slice(0, 2).join("/")}</div>
+                    </button>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", pendiente ? "bg-amber-400/15 text-amber-300" : "bg-emerald-400/15 text-emerald-300")}>{pendiente ? "Pendiente" : "Al día"}</span>
+                    <button type="button" onClick={() => setDialogo({ t: "pagar", gasto: d })} className="rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-background">Pagar</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {datos.pagos.length > 0 && (
+            <div className="mt-2">
+              <BotonTexto onClick={() => setPagosAbiertos((v) => !v)}>{pagosAbiertos ? "Ocultar historial" : "Historial de pagos"}</BotonTexto>
+              {pagosAbiertos && (
+                <div className="mt-1">
+                  {datos.pagos.map((p) => (
+                    <FilaDato key={p.id} etiqueta={<span>{p.name}<span className="block text-xs text-white/45">{fechaHoraCorta(p.paid_at)} · {p.payment_method} · {p.origin === "caja" ? "Caja del día" : "Fondos del negocio"}</span></span>} valor={`−${plata(p.amount)}`} tono="neg" />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </Seccion>
+
+        {/* 7. Movimientos */}
+        <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs("todos")}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
+          {ultimos.length === 0 ? <div className="text-sm text-white/55">Todavía no hay movimientos.</div> : <div className="space-y-2">{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
+        </Seccion>
+
+        <div className="flex flex-wrap gap-2 pb-2">
+          <button type="button" onClick={() => setDialogo({ t: "socios" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><Users className="size-4" /> Socios y participación</button>
+          <button type="button" onClick={() => setDialogo({ t: "pin" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><KeyRound className="size-4" /> PIN {tienePin ? "(activado)" : ""}</button>
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <PantallaClientes abierta={abierta} titulo="Finanzas" detalle="Tu dinero, tus obligaciones y tus retiros" soloVolver onClose={onClose}>
+        {cuerpo()}
+      </PantallaClientes>
+
+      {abierta && pinEstado === "pedir" && (
+        <PinGate businessId={businessId} onCancelar={onClose} onDesbloqueado={() => { desbloqueos.add(businessId); setPinEstado("libre"); }} />
+      )}
+
+      {movs && (
+        <MovimientosPantalla key={movs} abierta onClose={() => setMovs(null)} businessId={businessId} userName={userName} movimientos={datos.movimientos} socios={datos.socios}
+          tipoInicial={movs === "retiros" ? "retiros" : "todos"} onCambio={() => { void datos.refresh(); onCajaCambio(); }} />
+      )}
+
+      {dialogo?.t === "config" && <ConfigInicialDialog {...base} />}
+      {dialogo?.t === "fondos" && <MovimientoFondosDialog {...base} calculo={c} inicial={dialogo.modo} />}
+      {dialogo?.t === "reserva" && <ReservaDialog {...base} calculo={c} meses={datos.reserveMeses} reservaActual={datos.reserveAmount} />}
+      {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.socios} calculo={c} caja={caja} />}
+      {dialogo?.t === "gasto" && <GastoFijoDialog {...base} gasto={dialogo.gasto} />}
+      {dialogo?.t === "pagar" && <PagarGastoFijoDialog {...base} gasto={dialogo.gasto} calculo={c} caja={caja} />}
+      {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}
+      {dialogo?.t === "pin" && <PinConfigDialog businessId={businessId} tienePin={tienePin} onClose={() => setDialogo(null)} onListo={() => { setTienePin(true); setDialogo(null); desbloqueos.delete(businessId); void (supabase as any).rpc("finanzas_check_pin_v1", { p_business: businessId, p_pin: null }).then(({ data }: any) => { setTienePin(data !== "sin_pin"); if (data !== "sin_pin") desbloqueos.add(businessId); }); }} />}
+      {dialogo?.t === "info" && (
+        <VentanaClippr titulo={dialogo.titulo} onClose={() => setDialogo(null)} conCruz centrada ancho="max-w-sm">
+          <p className="text-sm leading-relaxed text-white/75">{dialogo.texto}</p>
+        </VentanaClippr>
+      )}
+    </>
+  );
+}

@@ -9,6 +9,7 @@ import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { SenasCajaCard } from "@/components/senas/senas-caja-card";
 import { CajaHoyBloque } from "@/components/caja/caja-hoy-bloque";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
+import { useFinanzasAcceso } from "@/hooks/use-finanzas";
 import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
 import { CartelAPagar, GastosAPagarLista, avisarCambioGastosAPagar } from "@/components/cash-register/gastos-a-pagar";
 import { NOMBRE_CLIENTE_GENERICO, obtenerClienteGenerico } from "@/lib/cliente-generico";
@@ -79,7 +80,6 @@ import {
   type AdvanceFundsSource,
 } from "@/lib/advance-origin";
 import {
-  EXPENSE_KINDS,
   expenseAffectsCaja,
   expenseKindLabel,
   expenseOriginLabel,
@@ -6986,11 +6986,10 @@ function NuevoGastoTab({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  // Orden: tipo → nombre → monto → medio de pago → «Pagar fuera de la caja del día» → nota
+  // Orden: nombre → monto → medio de pago → origen de los fondos → nota
   // (opcional). Tipo y nombre reemplazan a las categorías viejas (Alquiler,
   // Insumos…), que siguen en los gastos históricos sin tocarse.
   const [form, setForm] = React.useState<{
-    kind: ExpenseKind | "";
     name: string;
     amount: string;
     source: ExpenseFundsSource;
@@ -6999,7 +6998,9 @@ function NuevoGastoTab({
     later: boolean;
     due: string;
     supplier: string;
-  }>({ kind: "", name: "", amount: "", source: "caja", method: "", note: "", later: false, due: "", supplier: "" });
+  }>({ name: "", amount: "", source: "caja", method: "", note: "", later: false, due: "", supplier: "" });
+  // Los gastos que se cargan desde Caja son operativos (variables u ocasionales); los fijos se administran desde Finanzas.
+  const kind: ExpenseKind = "variable";
   const [saving, setSaving] = React.useState(false);
 
   async function saveGasto() {
@@ -7009,7 +7010,6 @@ function NuevoGastoTab({
     if (saving) return;
     const amount = parseFloat(form.amount);
     const name = form.name.trim();
-    if (!form.kind) return toast.error("Elegí qué tipo de gasto es.");
     if (!name) return toast.error("Escribí el nombre del gasto.");
     if (!amount || amount <= 0)
       return toast.error("El monto debe ser mayor a 0.");
@@ -7022,7 +7022,7 @@ function NuevoGastoTab({
         branch_id: data.activeBranchId,
         name,
         amount,
-        kind: form.kind,
+        kind,
         supplier: form.supplier.trim() || null,
         due_date: form.due,
         note: form.note.trim() || null,
@@ -7049,7 +7049,7 @@ function NuevoGastoTab({
       branch_id: data.activeBranchId,
       name,
       amount,
-      type: form.kind,
+      type: kind,
       payment_method: form.method,
       funds_source: form.source,
       date: cajaDateKeyBA(),
@@ -7081,7 +7081,6 @@ function NuevoGastoTab({
   const labelCls = "mb-1.5 block text-[13px] font-semibold text-white/60";
   const inputCls =
     "h-11 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-base text-white placeholder:text-white/35 outline-none focus:border-violet-400/50";
-  const kindHint = EXPENSE_KINDS.find((k) => k.value === form.kind)?.hint ?? null;
 
   return (
     <div className="mx-auto w-full max-w-2xl pb-2">
@@ -7101,29 +7100,12 @@ function NuevoGastoTab({
       <div className="fg-superficie mt-1">
         <section className="fg-seccion space-y-3">
           <h4 className={tituloCls}>Datos del gasto</h4>
-          <div>
-            <span className={labelCls}>Tipo de gasto</span>
-            <div className="grid grid-cols-3 gap-2">
-              {EXPENSE_KINDS.map((k) => (
-                <button
-                  key={k.value}
-                  type="button"
-                  onClick={() => setForm((f) => ({ ...f, kind: k.value }))}
-                  className={optionBtn(form.kind === k.value)}
-                  aria-pressed={form.kind === k.value}
-                >
-                  {k.label}
-                </button>
-              ))}
-            </div>
-            {kindHint && <p className="mt-1.5 text-[13px] text-white/55">{kindHint}</p>}
-          </div>
           <label className="block">
             <span className={labelCls}>Nombre del gasto</span>
             <input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="Ej. Alquiler, Internet, Productos"
+              placeholder="Ej. Café, limpieza, insumos"
               maxLength={120}
               className={inputCls}
             />
@@ -7199,10 +7181,29 @@ function NuevoGastoTab({
                   ))}
                 </div>
               </div>
-              <NoDescontarCaja
-                externo={form.source === "otros"}
-                onChange={(externo) => setForm((f) => ({ ...f, source: externo ? "otros" : "caja" }))}
-              />
+              <div>
+                <span className={labelCls}>Origen de los fondos</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { v: "caja", t: "Caja del día", d: "Se descuenta del saldo de la caja actual." },
+                    { v: "otros", t: "Fondos del negocio", d: "Se descuenta de los fondos acumulados, sin afectar la caja del día." },
+                  ] as const).map((o) => (
+                    <button
+                      key={o.v}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, source: o.v }))}
+                      aria-pressed={form.source === o.v}
+                      className={cn(
+                        "rounded-2xl border px-3 py-2.5 text-left transition",
+                        form.source === o.v ? "border-violet-400/60 bg-violet-500/20 text-white" : "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/[0.08]",
+                      )}
+                    >
+                      <span className="block text-sm font-semibold">{o.t}</span>
+                      <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{o.d}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </section>
@@ -11632,12 +11633,18 @@ function RegistrarMovimientoModal({
   tipo,
   onClose,
   onConfirm,
+  finanzas,
 }: {
   tipo: "ingreso" | "retiro";
   onClose: () => void;
   onConfirm: (amount: number, note: string, method: "efectivo" | "cuenta") => Promise<void>;
+  /** Para propietarios y socios: el retiro puede ser personal (se registra en Finanzas) o un movimiento interno. */
+  finanzas?: { businessId: string; userName: string; refrescar: () => Promise<void> };
 }) {
   useBodyScrollLock(true);
+  const { session: sesionFin } = useAuth();
+  const conFinanzas = useFinanzasAcceso(finanzas?.businessId ?? null) === true && tipo === "retiro";
+  const [destino, setDestino] = React.useState<"interno" | "personal">("interno");
   const [amountStr, setAmountStr] = React.useState("");
   const [note, setNote] = React.useState("");
   const [method, setMethod] = React.useState<"efectivo" | "cuenta">("efectivo");
@@ -11649,7 +11656,25 @@ function RegistrarMovimientoModal({
     if (amount <= 0 || saving) return;
     setSaving(true);
     try {
-      await onConfirm(amount, note, method);
+      if (conFinanzas && finanzas && destino === "personal") {
+        // Retiro personal: lo registra Finanzas (no es un gasto) y deja el retiro en Caja sin detalle.
+        const { error } = await (supabase as any).rpc("finanzas_retirar_v1", {
+          p_business: finanzas.businessId, p_partner: sesionFin?.user?.id, p_amount: amount,
+          p_method: method === "efectivo" ? "efectivo" : "transferencia", p_origin: "caja", p_note: note.trim() || null, p_user_name: finanzas.userName,
+        });
+        if (error) throw new Error(error.message);
+        await finanzas.refrescar();
+      } else {
+        await onConfirm(amount, note, method);
+        if (conFinanzas && finanzas) {
+          // Movimiento interno: el dinero sigue siendo del negocio, así que se suma a los fondos de Finanzas (que cuentan lo que queda en caja al cerrar).
+          const { error } = await (supabase as any).rpc("finanzas_registrar_movimiento_v1", {
+            p_business: finanzas.businessId, p_kind: "ajuste", p_account: method === "efectivo" ? "efectivo" : "banco", p_to_account: null,
+            p_amount: amount, p_note: `Movimiento interno desde Caja${note.trim() ? ` · ${note.trim()}` : ""}`, p_user_name: finanzas.userName,
+          });
+          if (error) throw new Error(`El retiro quedó en Caja, pero no se sumó a Finanzas: ${error.message}`);
+        }
+      }
       toast.success(isIngreso ? "Ingreso registrado" : "Retiro registrado");
       onClose();
     } catch (e) {
@@ -11695,6 +11720,30 @@ function RegistrarMovimientoModal({
               />
             </div>
           </div>
+          {conFinanzas && (
+            <div>
+              <label className="text-xs text-muted-foreground">¿Qué es este retiro?</label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {([
+                  { v: "interno", t: "Movimiento interno", d: "Sigue siendo del negocio (caja fuerte, banco)" },
+                  { v: "personal", t: "Retiro personal", d: "Para uso del propietario o socio" },
+                ] as const).map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => setDestino(o.v)}
+                    className={cn(
+                      "rounded-xl px-3 py-2.5 text-left ring-1 transition",
+                      destino === o.v ? "bg-white/[0.12] ring-white/25 text-white" : "bg-white/[0.02] ring-white/10 text-muted-foreground hover:bg-white/[0.05]",
+                    )}
+                  >
+                    <span className="block text-sm font-semibold">{o.t}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug opacity-70">{o.d}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="text-xs text-muted-foreground">Motivo</label>
             <input
@@ -13566,6 +13615,7 @@ function FacturacionPanel({
       {movType && (
         <RegistrarMovimientoModal
           tipo={movType}
+          finanzas={data.businessId ? { businessId: data.businessId, userName: userEmail ?? "Caja", refrescar: () => data.refresh("retiro personal") } : undefined}
           onClose={() => setMovType(null)}
           onConfirm={(amount, note, method) =>
             // El cálculo de Efectivo/Dinero esperado ya no es reactivo a

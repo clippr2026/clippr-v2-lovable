@@ -18,6 +18,7 @@ import { SenasExtensionBanner } from "@/components/senas/senas-extension";
 import { NegocioHero } from "@/components/dashboard/negocio-hero";
 import { ModulosCarousel } from "@/components/dashboard/modulos-carousel";
 import { cajaDateKeyBA, dayBoundsBA } from "@/lib/caja-cierre";
+import { FinanzasInicio } from "@/components/finanzas/finanzas-inicio";
 import { SaldoComposicionModal } from "@/components/caja/saldo-composicion";
 import {
   TrendingUp,
@@ -176,7 +177,16 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
         activeBranches={activeBranches}
         branchesLoading={branchesLoading}
       />
-      <CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />
+      {businessId ? (
+        <FinanzasInicio
+          businessId={businessId}
+          caja={cajaHoy}
+          onCajaCambio={() => void cajaHoy.refresh()}
+          alternativa={<CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />}
+        />
+      ) : (
+        <CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />
+      )}
       <SenasExtensionBanner businessId={businessId} branchId={activeBranchId} onClosed={() => void cajaHoy.refresh()} />
       <JornadaRecepcionCard businessId={businessId} branchId={fichajeBranchId} />
 

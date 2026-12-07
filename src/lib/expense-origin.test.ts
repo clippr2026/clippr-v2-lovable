@@ -95,14 +95,15 @@ describe("Gastos: tipos, etiquetas y formulario", () => {
     expect(expenseOriginLabel(null)).toBe("Descontado de caja (anterior)");
   });
 
-  it("el formulario guarda tipo, nombre, origen y medio, en el orden pedido, sin las categorías viejas", () => {
+  it("el formulario guarda nombre, origen y medio (el tipo es siempre variable; los fijos van por Finanzas), en el orden pedido, sin las categorías viejas", () => {
     const src = readSrc("src/routes/cash-register.tsx");
     const form = src.slice(src.indexOf("function NuevoGastoTab("), src.indexOf("function ApprovalMode("));
-    expect(form).toContain("type: form.kind");
+    expect(form).toContain("type: kind");
+    expect(form).not.toContain("Tipo de gasto");
     expect(form).toContain("funds_source: form.source");
     expect(form).toContain("name,");
     expect(form).not.toContain("GCATEGORIES");
-    const order = ["Datos del gasto", "Tipo de gasto", "Nombre del gasto", ">Monto<", "Estado del pago", "Medio de pago</span>", "<NoDescontarCaja", "Nota (opcional)", "Registrar gasto pendiente"].map(
+    const order = ["Datos del gasto", "Nombre del gasto", ">Monto<", "Estado del pago", "Medio de pago</span>", "Origen de los fondos", "Nota (opcional)", "Registrar gasto pendiente"].map(
       (t) => form.indexOf(t),
     );
     expect(order.every((i) => i > 0)).toBe(true);
