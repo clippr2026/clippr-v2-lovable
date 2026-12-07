@@ -99,8 +99,13 @@ function PostingHeader({ p }: { p: Posting }) {
 function TabPhoto({ src, Icon }: { src: string; Icon: React.ComponentType<{ className?: string }> }) {
   const [failed, setFailed] = React.useState(false);
   if (failed) return <Icon className="h-10 w-10 text-violet-300" />;
-  // Misma ilustración oficial (fondo pastel) en claro y en oscuro.
-  return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />;
+  // En modo claro se usa la ilustración oficial con fondo pastel; en oscuro, la original.
+  return (
+    <>
+      <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="bolsa-tab-img h-full w-full object-cover" />
+      <img src={src.replace(/\.webp$/, "-claro.webp")} alt="" loading="lazy" className="bolsa-tab-img-claro hidden h-full w-full object-cover" />
+    </>
+  );
 }
 
 // Pie del aviso: "Ver más" a la izquierda y el botón de acción a la derecha. Con sesión envía la solicitud (o abre
