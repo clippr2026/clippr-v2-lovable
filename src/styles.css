@@ -2527,9 +2527,5 @@ html.modo-claro .start-card {
 html.modo-claro .bolsa-tab-foto {
   background: linear-gradient(135deg, rgba(79, 125, 255, 0.22), rgba(139, 92, 246, 0.26)), #eef0f6;
 }
-html.modo-claro .bolsa-tab-foto .bolsa-tab-img {
-  width: 76%;
-  height: 76%;
-  border-radius: 9999px;
-  box-shadow: 0 8px 20px -8px rgba(79, 70, 229, 0.55);
-}
+html.modo-claro .bolsa-tab-foto .bolsa-tab-img { display: none; }
+html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; padding: 6%; filter: drop-shadow(0 8px 10px rgba(79, 70, 229, 0.3)); }
