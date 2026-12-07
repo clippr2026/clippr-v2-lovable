@@ -115,3 +115,25 @@ describe("movimientos", () => {
     expect(filtrarMovimientos(m, { desde: "2026-12-05" }, dia).length).toBe(1);
   });
 });
+
+import { resumirPeriodo } from "./finanzas";
+describe("resumirPeriodo", () => {
+  it("separa ingresos, gastos, liquidaciones, retiros y aportes, sin contar anulados", () => {
+    const f = (o: Partial<import("./finanzas").Movimiento> & { id: string; tipo: import("./finanzas").TipoMovimiento }) =>
+      ({ at: "2026-12-05T10:00:00Z", concepto: "x", dEfectivo: 0, dBanco: 0, informativo: false, partnerId: null, usuario: null, origen: null, anulable: false, anulado: false, saldoAntes: 0, saldoDespues: 0, efectivoDespues: 0, bancoDespues: 0, ...o }) as import("./finanzas").Movimiento;
+    const r = resumirPeriodo(
+      [
+        f({ id: "1", tipo: "jornada", dEfectivo: 30, dBanco: 70 }),
+        f({ id: "2", tipo: "gasto_fijo", dBanco: -50 }),
+        f({ id: "3", tipo: "gasto", dEfectivo: -5 }),
+        f({ id: "4", tipo: "liquidacion", dBanco: -20 }),
+        f({ id: "5", tipo: "retiro_personal", dEfectivo: -10 }),
+        f({ id: "6", tipo: "retiro_personal", dEfectivo: -99, anulado: true }),
+        f({ id: "7", tipo: "aporte", dBanco: 40 }),
+        f({ id: "8", tipo: "jornada", dEfectivo: 999, at: "2026-11-01T00:00:00Z" }),
+      ],
+      "2026-12-01T00:00:00Z",
+    );
+    expect(r).toEqual({ ingresosNetos: 100, gastosFijos: 50, gastosOperativos: 5, liquidaciones: 20, retirosPersonales: 10, aportes: 40 });
+  });
+});

@@ -128,3 +128,21 @@ export function fechaHoraCorta(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" })} · ${d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Buenos_Aires" })}`;
 }
+
+/** Avisa a los demás propietarios y socios de un retiro personal (si los avisos están activos). Nunca frena el retiro. */
+export async function avisarRetiro(movementId: unknown) {
+  try {
+    if (typeof movementId !== "string") return;
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    await fetch("/api/finanzas-aviso", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ movementId }),
+    });
+  } catch {
+    /* el aviso es un extra */
+  }
+}

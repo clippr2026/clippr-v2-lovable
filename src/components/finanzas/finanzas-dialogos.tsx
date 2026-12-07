@@ -6,7 +6,7 @@ import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { simularRetiro, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
-import { BotonPrimario, campoCls, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
+import { BotonPrimario, avisarRetiro, campoCls, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
 import { cn } from "@/lib/utils";
 
 const sb = supabase as any;
@@ -223,11 +223,16 @@ export function RetirarDialog({
     if (!socio) return toast.error("Elegí quién retira.");
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
-    const ok = await ejecutar(
-      () => rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: socio, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName }),
-      "Retiro registrado",
-    );
-    if (ok) onListo();
+    let nuevoId: unknown = null;
+    const ok = await ejecutar(async () => {
+      const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: socio, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName });
+      nuevoId = r.data;
+      return r;
+    }, "Retiro registrado");
+    if (ok) {
+      void avisarRetiro(nuevoId);
+      onListo();
+    }
   }
 
   return (

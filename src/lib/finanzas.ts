@@ -433,3 +433,30 @@ export function retirosPorSocio(libro: LibroRow[], desdeIso?: string): Map<strin
   }
   return out;
 }
+
+// ── Resumen de un período (estadísticas y reporte) ─────────────────────────
+
+export type ResumenPeriodo = {
+  ingresosNetos: number; // cierres de caja del período
+  gastosFijos: number; // gastos fijos pagados con fondos del negocio
+  gastosOperativos: number; // otros gastos pagados con fondos del negocio
+  liquidaciones: number; // liquidaciones y adelantos pagados con fondos del negocio
+  retirosPersonales: number; // no son gasto ni bajan la rentabilidad
+  aportes: number;
+};
+
+/** Suma lo que pasó desde `desdeIso` (inclusive). Los movimientos anulados y sus anulaciones no cuentan. */
+export function resumirPeriodo(lista: Movimiento[], desdeIso: string): ResumenPeriodo {
+  const r: ResumenPeriodo = { ingresosNetos: 0, gastosFijos: 0, gastosOperativos: 0, liquidaciones: 0, retirosPersonales: 0, aportes: 0 };
+  for (const m of lista) {
+    if (m.at < desdeIso || m.anulado || m.tipo === "anulacion") continue;
+    const d = m.dEfectivo + m.dBanco;
+    if (m.tipo === "jornada") r.ingresosNetos += d;
+    else if (m.tipo === "gasto_fijo") r.gastosFijos += -d;
+    else if (m.tipo === "gasto") r.gastosOperativos += -d;
+    else if (m.tipo === "liquidacion" || m.tipo === "adelanto") r.liquidaciones += -d;
+    else if (m.tipo === "retiro_personal") r.retirosPersonales += Math.abs(m.informativo ? m.dEfectivo + m.dBanco || 0 : d);
+    else if (m.tipo === "aporte") r.aportes += d;
+  }
+  return r;
+}

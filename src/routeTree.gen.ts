@@ -45,6 +45,7 @@ import { Route as UnirmeRouteImport } from './routes/unirme'
 import { Route as NegocioProfesionalRouteImport } from './routes/$negocio_.$profesional'
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
 import { Route as ApiCleanupReceiptsRouteImport } from './routes/api/cleanup-receipts'
+import { Route as ApiFinanzasAvisoRouteImport } from './routes/api/finanzas-aviso'
 import { Route as ApiIcsRouteImport } from './routes/api/ics'
 import { Route as ApiPushClienteRouteImport } from './routes/api/push-cliente'
 import { Route as ApiPushTestRouteImport } from './routes/api/push-test'
@@ -240,6 +241,11 @@ const ApiCleanupReceiptsRoute = ApiCleanupReceiptsRouteImport.update({
   path: '/api/cleanup-receipts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFinanzasAvisoRoute = ApiFinanzasAvisoRouteImport.update({
+  id: '/api/finanzas-aviso',
+  path: '/api/finanzas-aviso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIcsRoute = ApiIcsRouteImport.update({
   id: '/api/ics',
   path: '/api/ics',
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
+  '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
   '/api/push-test': typeof ApiPushTestRoute
@@ -388,6 +395,7 @@ export interface FileRoutesByTo {
   '/$negocio/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
+  '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
   '/api/push-test': typeof ApiPushTestRoute
@@ -439,6 +447,7 @@ export interface FileRoutesById {
   '/$negocio_/$profesional': typeof NegocioProfesionalRoute
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
+  '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
   '/api/push-test': typeof ApiPushTestRoute
@@ -491,6 +500,7 @@ export interface FileRouteTypes {
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
+    | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
     | '/api/push-test'
@@ -541,6 +551,7 @@ export interface FileRouteTypes {
     | '/$negocio/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
+    | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
     | '/api/push-test'
@@ -591,6 +602,7 @@ export interface FileRouteTypes {
     | '/$negocio_/$profesional'
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
+    | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
     | '/api/push-test'
@@ -642,6 +654,7 @@ export interface RootRouteChildren {
   NegocioProfesionalRoute: typeof NegocioProfesionalRoute
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
   ApiCleanupReceiptsRoute: typeof ApiCleanupReceiptsRoute
+  ApiFinanzasAvisoRoute: typeof ApiFinanzasAvisoRoute
   ApiIcsRoute: typeof ApiIcsRoute
   ApiPushClienteRoute: typeof ApiPushClienteRoute
   ApiPushTestRoute: typeof ApiPushTestRoute
@@ -910,6 +923,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCleanupReceiptsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/finanzas-aviso': {
+      id: '/api/finanzas-aviso'
+      path: '/api/finanzas-aviso'
+      fullPath: '/api/finanzas-aviso'
+      preLoaderRoute: typeof ApiFinanzasAvisoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ics': {
       id: '/api/ics'
       path: '/api/ics'
@@ -1035,6 +1055,7 @@ const rootRouteChildren: RootRouteChildren = {
   NegocioProfesionalRoute: NegocioProfesionalRoute,
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,
   ApiCleanupReceiptsRoute: ApiCleanupReceiptsRoute,
+  ApiFinanzasAvisoRoute: ApiFinanzasAvisoRoute,
   ApiIcsRoute: ApiIcsRoute,
   ApiPushClienteRoute: ApiPushClienteRoute,
   ApiPushTestRoute: ApiPushTestRoute,

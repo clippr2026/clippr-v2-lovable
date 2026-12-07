@@ -1,18 +1,20 @@
 import * as React from "react";
-import { ChevronRight, Info, KeyRound, Loader2, PiggyBank, Plus, Sparkles, Users, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { ChevronRight, FileText, Info, KeyRound, Loader2, PiggyBank, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { explicarRetiro, retirosPorSocio, type GastoFijoDef } from "@/lib/finanzas";
+import { explicarRetiro, resumirPeriodo, retirosPorSocio, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, TONO_SEMAFORO, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
   ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
+import { abrirReporteFinanzas } from "./reporte-finanzas";
 import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
 
 const desbloqueos = new Set<string>();
@@ -68,6 +70,10 @@ export function PantallaFinanzas({
   const [pinEstado, setPinEstado] = React.useState<"revisando" | "pedir" | "libre">(desbloqueos.has(businessId) ? "libre" : "revisando");
   const [tienePin, setTienePin] = React.useState(false);
   const [pagosAbiertos, setPagosAbiertos] = React.useState(false);
+  const [negocio, setNegocio] = React.useState("Mi negocio");
+  React.useEffect(() => {
+    (supabase as any).from("businesses").select("name").eq("id", businessId).maybeSingle().then(({ data }: any) => data?.name && setNegocio(data.name));
+  }, [businessId]);
 
   React.useEffect(() => {
     if (!abierta) return;
@@ -95,6 +101,7 @@ export function PantallaFinanzas({
   const retiros = React.useMemo(() => retirosPorSocio(datos.libro, inicioMes), [datos.libro, inicioMes]);
   const ultimosRetiros = datos.movimientos.filter((m) => m.tipo === "retiro_personal" && !m.anulado).slice(-4).reverse();
   const ultimos = datos.movimientos.slice(-3).reverse();
+  const mes = React.useMemo(() => resumirPeriodo(datos.movimientos, inicioMes), [datos.movimientos, inicioMes]);
 
   const listo = () => {
     setDialogo(null);
@@ -230,6 +237,16 @@ export function PantallaFinanzas({
           )}
         </Seccion>
 
+        {/* Estadísticas del mes */}
+        <Seccion titulo="Este mes" info={info("Este mes", "Resumen de lo que se movió desde el día 1. Los retiros personales y los aportes no son ingresos ni gastos del negocio: no cambian la rentabilidad.")}>
+          <FilaDato etiqueta="Ingresos netos de jornadas" valor={plata(mes.ingresosNetos)} tono="pos" />
+          <FilaDato etiqueta="Gastos fijos pagados" valor={plata(mes.gastosFijos)} />
+          <FilaDato etiqueta="Otros gastos (fondos del negocio)" valor={plata(mes.gastosOperativos)} />
+          <FilaDato etiqueta="Liquidaciones y adelantos (fondos)" valor={plata(mes.liquidaciones)} />
+          <FilaDato etiqueta="Aportes de capital" valor={plata(mes.aportes)} />
+          <FilaDato etiqueta="Retiros personales" valor={plata(mes.retirosPersonales)} />
+        </Seccion>
+
         {/* 7. Movimientos */}
         <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs("todos")}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
           {ultimos.length === 0 ? <div className="text-sm text-white/55">Todavía no hay movimientos.</div> : <div className="space-y-2">{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
@@ -237,6 +254,7 @@ export function PantallaFinanzas({
 
         <div className="flex flex-wrap gap-2 pb-2">
           <button type="button" onClick={() => setDialogo({ t: "socios" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><Users className="size-4" /> Socios y participación</button>
+          <button type="button" onClick={() => { if (!abrirReporteFinanzas({ negocio, datos, mes, retiros, socios: datos.socios })) toast.error("Permití las ventanas emergentes para ver el reporte."); }} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><FileText className="size-4" /> Reporte PDF</button>
           <button type="button" onClick={() => setDialogo({ t: "pin" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><KeyRound className="size-4" /> PIN {tienePin ? "(activado)" : ""}</button>
         </div>
       </>

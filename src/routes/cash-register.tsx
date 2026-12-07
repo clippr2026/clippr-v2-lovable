@@ -10,6 +10,7 @@ import { SenasCajaCard } from "@/components/senas/senas-caja-card";
 import { CajaHoyBloque } from "@/components/caja/caja-hoy-bloque";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
 import { useFinanzasAcceso } from "@/hooks/use-finanzas";
+import { avisarRetiro } from "@/components/finanzas/finanzas-ui";
 import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
 import { CartelAPagar, GastosAPagarLista, avisarCambioGastosAPagar } from "@/components/cash-register/gastos-a-pagar";
 import { NOMBRE_CLIENTE_GENERICO, obtenerClienteGenerico } from "@/lib/cliente-generico";
@@ -11658,11 +11659,12 @@ function RegistrarMovimientoModal({
     try {
       if (conFinanzas && finanzas && destino === "personal") {
         // Retiro personal: lo registra Finanzas (no es un gasto) y deja el retiro en Caja sin detalle.
-        const { error } = await (supabase as any).rpc("finanzas_retirar_v1", {
+        const { data: nuevoId, error } = await (supabase as any).rpc("finanzas_retirar_v1", {
           p_business: finanzas.businessId, p_partner: sesionFin?.user?.id, p_amount: amount,
           p_method: method === "efectivo" ? "efectivo" : "transferencia", p_origin: "caja", p_note: note.trim() || null, p_user_name: finanzas.userName,
         });
         if (error) throw new Error(error.message);
+        void avisarRetiro(nuevoId);
         await finanzas.refrescar();
       } else {
         await onConfirm(amount, note, method);
