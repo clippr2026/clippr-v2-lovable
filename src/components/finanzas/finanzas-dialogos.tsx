@@ -605,16 +605,11 @@ export function ImportarGastosFijosDialog({ businessId, userName, existentes, on
   async function importar() {
     const elegidos = (lista ?? []).filter((c) => c.elegido);
     if (!elegidos.length) return toast.error("Elegí al menos un gasto.");
-    const hoy = cajaDateKeyBA();
     const filas = elegidos.map((c) => {
-      // Próximo vencimiento: un mes después del último pago; si ya pasó, el mismo día de este mes o el siguiente.
+      // Próximo vencimiento: un mes después del último pago. Si ya pasó, queda vencido (hasta pagarlo).
       const d = new Date(`${c.fecha}T12:00:00Z`);
       d.setUTCMonth(d.getUTCMonth() + 1);
-      let vence = d.toISOString().slice(0, 10);
-      while (vence < hoy) {
-        d.setUTCMonth(d.getUTCMonth() + 1);
-        vence = d.toISOString().slice(0, 10);
-      }
+      const vence = d.toISOString().slice(0, 10);
       return { business_id: businessId, name: c.nombre, amount: c.monto, frequency: "mensual", next_due: vence, created_by: userName };
     });
     const ok = await ejecutar(() => sb.from("fixed_expense_defs").insert(filas), `${filas.length} gastos fijos importados`);
