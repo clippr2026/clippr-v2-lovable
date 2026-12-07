@@ -297,7 +297,7 @@ export function RetirarDialog({
           {sim.dejaSinObligaciones
             ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes. "
             : `Vas a usar ${plata(sim.excede)} que el asesor sugiere conservar como reserva${sim.mesesReservaDespues != null ? `, que quedaría en ${sim.mesesReservaDespues.toFixed(1).replace(".", ",")} meses de gastos fijos` : ""}. `}
-          La decisión es tuya: Podés hacerlo igual.
+          La decisión es tuya, podés hacerlo igual.
         </Aviso>
       )}
     </VentanaClippr>
