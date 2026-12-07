@@ -84,6 +84,7 @@ export type FinanzasCalculo = {
   reservaRetenida: number;
   mesesCubiertos: number | null;
   progresoReserva: number; // 0..1 sobre el objetivo
+  disponibleRetirar: number; // fondos menos obligaciones, sin descontar la reserva
   retiroExacto: number;
   retiroRecomendado: number; // redondeado hacia abajo a miles
   faltanGastosFijos: boolean;
@@ -100,6 +101,7 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   const reservaObjetivo = fm * Math.max(3, i.reservaMeses);
   const reservaSeparada = Math.min(Math.max(i.reservaSeparada, 0), Math.max(total, 0));
   const reservaRetenida = Math.max(reservaSeparada, reservaMinima);
+  const disponibleRetirar = Math.max(0, total - obligaciones);
   const retiroExacto = Math.max(0, total - obligaciones - reservaRetenida);
   const retiroRecomendado = retiroExacto >= 1000 ? Math.floor(retiroExacto / 1000) * 1000 : 0;
   const faltanGastosFijos = fm === 0;
@@ -135,6 +137,7 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
     reservaRetenida,
     mesesCubiertos,
     progresoReserva,
+    disponibleRetirar,
     retiroExacto,
     retiroRecomendado,
     faltanGastosFijos,

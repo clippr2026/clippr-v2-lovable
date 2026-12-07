@@ -295,9 +295,9 @@ export function RetirarDialog({
         <Aviso tono="aviso">
           Supera el retiro recomendado ({plata(calculo.retiroRecomendado)}).{" "}
           {sim.dejaSinObligaciones
-            ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes."
-            : "Vas a usar dinero de la reserva financiera."}{" "}
-          Podés hacerlo igual.
+            ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes. "
+            : `Vas a usar ${plata(sim.excede)} que el asesor sugiere conservar como reserva${sim.mesesReservaDespues != null ? `, que quedaría en ${sim.mesesReservaDespues.toFixed(1).replace(".", ",")} meses de gastos fijos` : ""}. `}
+          La decisión es tuya: Podés hacerlo igual.
         </Aviso>
       )}
     </VentanaClippr>

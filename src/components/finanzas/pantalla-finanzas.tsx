@@ -136,8 +136,17 @@ export function PantallaFinanzas({
         <SuperficieClippr className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Sparkles className="size-4 text-violet-300" /> Alan IA · Asesor financiero</div>
           <div>
-            <div className={cn("text-2xl font-extrabold leading-tight tracking-tight", tono.texto)}>{consejo.titulo}</div>
-            <p className="mt-1.5 text-[13.5px] leading-snug text-white/75">{consejo.texto}</p>
+            <div className="text-xs text-white/55">Disponible para retirar después de cubrir obligaciones</div>
+            <div className="text-2xl font-extrabold leading-tight tracking-tight text-white tabular-nums">{plata(c.disponibleRetirar)}</div>
+          </div>
+          <div className="border-t border-white/10 pt-3">
+            <div className="text-xs text-white/55">Retiro recomendado</div>
+            <div className={cn("text-2xl font-extrabold leading-tight tracking-tight tabular-nums", tono.texto)}>{plata(c.retiroRecomendado)}</div>
+            <p className="mt-1.5 text-[13.5px] leading-snug text-white/75">
+              {c.retiroRecomendado > 0
+                ? consejo.texto
+                : `${consejo.texto} La reserva es una recomendación: si decidís retirar igual, te mostramos una advertencia antes de confirmar y podés continuar.`}
+            </p>
             {c.faltanGastosFijos && (
               <p className="mt-1.5 text-[13px] leading-snug text-amber-300">Cargá tus gastos fijos para que la reserva se tenga en cuenta.</p>
             )}
