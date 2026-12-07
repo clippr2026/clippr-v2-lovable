@@ -17,6 +17,7 @@ import { PostingDetails } from "@/components/auth/posting-details";
 import { PlacePicker, loadPlace } from "@/components/auth/place-picker";
 import { FilterBar, type SortKey } from "@/components/auth/filter-bar";
 import { AccountButton } from "@/components/auth/account-button";
+import { SegmentadoClippr } from "@/components/settings/shared";
 import { distanceKm, formatKm, geocodeCached, type Place } from "@/lib/geo";
 
 export const Route = createFileRoute("/bolsa-de-trabajo")({
@@ -356,18 +357,14 @@ function BolsaPublicaPage() {
         </div>
       }
     >
-      <div className="grid grid-cols-2 gap-1.5 rounded-full bg-white/[0.06] p-1">
-        {([["locales", "Servicios"], ["bolsa", "Bolsa de trabajo"]] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSection(id)}
-            className={`h-11 rounded-full text-base font-semibold transition ${section === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "text-white/65"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentadoClippr
+        valor={section}
+        onChange={setSection}
+        opciones={[
+          { id: "locales", label: "Servicios" },
+          { id: "bolsa", label: "Bolsa de trabajo" },
+        ]}
+      />
 
       {section === "bolsa" && (
       <div className="mt-5 grid grid-cols-3 gap-3">
