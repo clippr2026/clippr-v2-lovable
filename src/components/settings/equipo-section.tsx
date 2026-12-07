@@ -4558,7 +4558,7 @@ export function EquipoSection() {
                   </svg>
                 </button>
               </div>
-              <div className="flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="cj-menu mx-4 mb-3 flex gap-0.5 rounded-full p-1">
                 {(
                   [
                     ["perfil", esMiPerfilPropietario ? "Perfil" : "Ajustes", esMiPerfilPropietario ? Pencil : Settings],
@@ -4575,13 +4575,11 @@ export function EquipoSection() {
                     type="button"
                     onClick={() => setDlgTab(id)}
                     aria-label={label}
-                    className={cn(
-                      // Las tres pestañas miden lo mismo y muestran siempre ícono y texto, esté o no elegida.
-                      "inline-flex h-11 min-w-0 flex-1 basis-0 items-center justify-center gap-2 rounded-full px-2 text-base font-semibold transition",
-                      dlgTab === id ? "bg-gradient-to-r from-sky-400 to-violet-500 text-white" : "bg-white/[0.06] text-white/65",
-                    )}
+                    aria-pressed={dlgTab === id}
+                    // Las tres pestañas miden lo mismo y muestran siempre ícono y texto, esté o no elegida (segmentado Clippr).
+                    className="cj-chip inline-flex h-9 min-w-0 flex-1 basis-0 items-center justify-center gap-1.5 !px-2 !text-[0.78rem]"
                   >
-                    <TabIcon className="h-5 w-5 shrink-0" />
+                    <TabIcon className="h-3.5 w-3.5 shrink-0" />
                     <span className="max-w-full truncate">{label}</span>
                   </button>
                 ))}

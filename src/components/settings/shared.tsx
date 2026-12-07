@@ -94,6 +94,42 @@ export function ChipInfo({ onClick, disabled, label = "Cómo funciona", children
   );
 }
 
+/** Segmentado Clippr (referencia: pestañas de Página pública): un contenedor en píldora con halo y la opción activa como píldora interna con degradé suave. */
+export function SegmentadoClippr<T extends string>({
+  opciones,
+  valor,
+  onChange,
+  className,
+}: {
+  opciones: ReadonlyArray<{ id: T; label: React.ReactNode; icono?: React.ComponentType<{ className?: string }>; badge?: number }>;
+  valor: T;
+  onChange: (id: T) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("cj-menu flex gap-0.5 rounded-full p-1", className)}>
+      {opciones.map((o) => {
+        const Icono = o.icono;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={valor === o.id}
+            onClick={() => onChange(o.id)}
+            className="cj-chip relative inline-flex h-9 min-w-0 flex-1 basis-0 items-center justify-center gap-1.5 !px-2 !text-[0.78rem]"
+          >
+            {Icono ? <Icono className="h-3.5 w-3.5 shrink-0" /> : null}
+            <span className="max-w-full truncate">{o.label}</span>
+            {!!o.badge && o.badge > 0 && (
+              <span className="absolute -right-0.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white">{o.badge}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SectionCard({
   label,
   headerRight,

@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
-import { Toggle, reportSaveStatus, processImage, FloatingSaveButton, useUnsavedGuard } from "@/components/settings/shared";
+import { SegmentadoClippr, Toggle, reportSaveStatus, processImage, FloatingSaveButton, useUnsavedGuard } from "@/components/settings/shared";
 
 export function ReservasOnlineIcon({
   className,
@@ -1486,26 +1486,16 @@ export function BrandingSection() {
 
   const formContent = (
     <div className="pr-editor space-y-4">
-      <div className="cj-menu flex justify-between gap-0.5 rounded-full p-1">
-        {(
-          [
-            ["info", "Información"],
-            ["imagenes", "Imágenes"],
-            ["colores", "Diseño"],
-            ["efectos", "Efectos"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={activeTab === id}
-            onClick={() => setActiveTab(id)}
-            className="cj-chip h-9 flex-auto !px-2 !text-[0.78rem]"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentadoClippr
+        valor={activeTab}
+        onChange={setActiveTab}
+        opciones={[
+          { id: "info", label: "Información" },
+          { id: "imagenes", label: "Imágenes" },
+          { id: "colores", label: "Diseño" },
+          { id: "efectos", label: "Efectos" },
+        ]}
+      />
 
       {activeTab === "info" && (
         <>
