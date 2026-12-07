@@ -3956,7 +3956,12 @@ const ApptCard = React.memo(function ApptCard({
   const end = getApptEnd(a);
   // Nombre del cliente: con hasta 8 profesionales visibles hay ancho de sobra,
   // se muestra completo. Con más de 8, se compacta a nombre + inicial.
+  // Bloqueo de horario: un solo título («Horario bloqueado»); si tiene motivo propio, va como subtítulo.
+  const esBloqueo = a.status === "blocked";
+  const motivoBloqueo = esBloqueo ? /^\s*Horario bloqueado:\s*(.+)/i.exec(a.notes ?? "")?.[1]?.trim() || "" : "";
+  const servicioMostrado = esBloqueo ? motivoBloqueo : a.service_name;
   const clientDisplay = (() => {
+    if (esBloqueo) return "Horario bloqueado";
     const parts = (a.client_name || "").trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "Sin nombre";
     if (parts.length === 1) return parts[0];
@@ -4028,11 +4033,11 @@ const ApptCard = React.memo(function ApptCard({
           <div className="mt-px truncate text-[15px] font-bold leading-none" style={{ color: TURNO_NAME_COLOR }}>
             {clientDisplay}
           </div>
-          {a.service_name && (
+          {servicioMostrado && (
             // PROMO va en la esquina de abajo: solo tapa el servicio si el turno es bajo (~30 min).
             <div className={cn("mt-px flex min-w-0 items-center gap-1.5 leading-none", promoLabel && height < 52 && "pr-12")}>
               <span className="truncate text-[12px]" style={{ color: TURNO_SERVICE_COLOR }}>
-                {a.service_name}
+                {servicioMostrado}
               </span>
               {appointmentProductsFromNotes(a.notes).length > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1 py-px text-[9px] font-semibold leading-none text-amber-300">
@@ -4058,10 +4063,10 @@ const ApptCard = React.memo(function ApptCard({
               {clientDisplay}
             </span>
           </div>
-          {a.service_name && (
+          {servicioMostrado && (
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5 leading-none">
               <span className="truncate text-[12px]" style={{ color: TURNO_SERVICE_COLOR }}>
-                {a.service_name}
+                {servicioMostrado}
               </span>
               {appointmentProductsFromNotes(a.notes).length > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1 py-px text-[9px] font-semibold leading-none text-amber-300">

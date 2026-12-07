@@ -133,6 +133,8 @@ export function TarjetaTurno({ a, meta, profesional, onClick }: { a: Appointment
   const ini = new Date(a.starts_at);
   const fin = a.ends_at ? new Date(a.ends_at) : new Date(ini.getTime() + (Number(a.duration_min) || 0) * 60_000);
   const minutos = Math.max(0, Math.round((fin.getTime() - ini.getTime()) / 60_000));
+  const esBloqueo = a.status === "blocked";
+  const motivoBloqueo = esBloqueo ? /^\s*Horario bloqueado:\s*(.+)/i.exec(a.notes ?? "")?.[1]?.trim() || "" : "";
   return (
     <button
       type="button"
@@ -142,13 +144,17 @@ export function TarjetaTurno({ a, meta, profesional, onClick }: { a: Appointment
       style={{ ["--c" as string]: meta.dot, ["--b" as string]: meta.border } as React.CSSProperties}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 truncate text-[15px] font-semibold text-white">{a.client_name || "Cliente"}</span>
+        <span className="min-w-0 truncate text-[15px] font-semibold text-white">{esBloqueo ? "Horario bloqueado" : a.client_name || "Cliente"}</span>
         <span className="estado-turno shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">{meta.label}</span>
       </div>
-      <div className="mt-0.5 truncate text-[13px] text-white/70">
-        {a.service_name || "Servicio"}
-        {minutos > 0 ? ` · ${minutos} min` : ""}
-      </div>
+      {esBloqueo ? (
+        motivoBloqueo ? <div className="mt-0.5 truncate text-[13px] text-white/70">{motivoBloqueo}</div> : null
+      ) : (
+        <div className="mt-0.5 truncate text-[13px] text-white/70">
+          {a.service_name || "Servicio"}
+          {minutos > 0 ? ` · ${minutos} min` : ""}
+        </div>
+      )}
       <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/55">
         <span className="tabular-nums">
           {hora(ini)} – {hora(fin)}
