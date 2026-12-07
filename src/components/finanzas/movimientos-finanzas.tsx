@@ -4,7 +4,6 @@ import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, ChevronRight, Loader2, Spa
 import { supabase } from "@/integrations/supabase/client";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
-import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { filtrarMovimientos, type FiltroMovimientos, type Movimiento } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
 import { campoCls, diaBA, FilaDato, fechaHoraCorta, plata } from "./finanzas-ui";
@@ -27,6 +26,7 @@ const ICONO = {
 } as const;
 
 export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento; socios: Socio[]; onAbrir?: () => void; onAnular?: () => void }) {
+  const [confirmando, setConfirmando] = React.useState(false);
   const tono = tonoMovimiento(m);
   const { Icono, fondo, color } = ICONO[tono];
   const importe = m.dEfectivo + m.dBanco;
@@ -63,9 +63,17 @@ export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento
         )}
         {m.anulado && <div className="mt-1 text-xs font-semibold text-amber-400">Anulado</div>}
         {m.anulable && onAnular && (
-          <button type="button" onClick={onAnular} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-white/55">
-            <Undo2 className="size-3.5" /> Anular
-          </button>
+          confirmando ? (
+            <div className="mt-2 flex items-center gap-2 text-xs">
+              <span className="text-white/65">Se agrega un movimiento inverso.</span>
+              <button type="button" onClick={() => { setConfirmando(false); onAnular(); }} className="rounded-full bg-rose-500/20 px-3 py-1.5 font-semibold text-rose-300">Confirmar anulación</button>
+              <button type="button" onClick={() => setConfirmando(false)} className="px-2 py-1.5 font-semibold text-white/55">Cancelar</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmando(true)} className="mt-1.5 inline-flex items-center gap-1 py-1 text-xs font-semibold text-white/55">
+              <Undo2 className="size-3.5" /> Anular
+            </button>
+          )
         )}
       </div>
     </div>
@@ -102,8 +110,6 @@ export function MovimientosPantalla({
 
   async function anular(m: Movimiento) {
     if (!m.libroId) return;
-    const ok = await confirmarClippr({ titulo: "¿Anular este movimiento?", texto: "Se agrega un movimiento inverso: el original queda en el historial.", confirmar: "Anular" });
-    if (!ok) return;
     const { error } = await sb.rpc("finanzas_anular_movimiento_v1", { p_id: m.libroId, p_reason: null, p_user_name: userName });
     if (error) return toast.error(error.message);
     toast.success("Movimiento anulado");
