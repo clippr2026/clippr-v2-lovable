@@ -10,7 +10,7 @@ import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { explicarRetiro, resumirPeriodo, retirosPorSocio, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
-import { BotonPrimario, FilaDato, TONO_SEMAFORO, fechaHoraCorta, plata } from "./finanzas-ui";
+import { BotonPrimario, FilaDato, TONO_SEMAFORO, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
   ConfigInicialDialog, GastoFijoDialog, ImportarGastosFijosDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
