@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, Gift, Store, UserRound, Users } from "lucide-react";
+import { ChevronRight, Gift, Store, UserRound } from "lucide-react";
 import { StartShell, startCardCls, startCardStyle } from "@/components/auth/start-shell";
 
 export const Route = createFileRoute("/empezar")({
@@ -27,12 +27,6 @@ const OPTIONS = [
     desc: "Creá tu perfil y encontrá oportunidades laborales.",
   },
   {
-    tipo: "equipo",
-    icon: Users,
-    title: "Unirme a un equipo",
-    desc: "Ingresá con un QR o código de invitación.",
-  },
-  {
     tipo: "embajador",
     icon: Gift,
     title: "Quiero ser embajador",
@@ -50,7 +44,8 @@ function EmpezarPage() {
         {OPTIONS.map((o) => (
           <Link
             key={o.tipo}
-            {...(o.tipo === "equipo" ? { to: "/unirme" } : { to: "/crear-cuenta", search: { tipo: o.tipo } })}
+            to="/crear-cuenta"
+            search={{ tipo: o.tipo }}
             className={`${startCardCls} flex items-center gap-3.5 p-3 transition active:scale-[0.99]`}
             style={startCardStyle}
           >
