@@ -8,6 +8,7 @@ import { ProfileWwwButton } from "@/components/auth/profile-www-button";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
 import { IngresarCodigo } from "@/components/equipo/ingresar-codigo";
 import { MisResenas } from "@/components/resenas/mis-resenas";
+import { AparienciaSection } from "@/components/settings/apariencia-section";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
 
 export const Route = createFileRoute("/bienvenida")({
@@ -78,7 +79,7 @@ function BienvenidaPage() {
                   setTab(id);
                 }}
                 className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border px-0.5 py-3.5 transition-colors ${
-                  tab === id ? "border-violet-400/50 bg-[#2a2145]" : "border-white/10 bg-[#121019]"
+                  tab === id ? "border-violet-400/60 bg-violet-500/20" : "border-white/10 bg-white/[0.04]"
                 }`}
               >
                 <Icon className={`h-5 w-5 ${tab === id ? tint : "text-muted-foreground"}`} />
@@ -93,6 +94,9 @@ function BienvenidaPage() {
             {tab === "unirme" && <IngresarCodigo />}
             {tab === "resenas" && <MisResenas />}
             {tab === "bolsa" && <ProfessionalActividad />}
+          </div>
+          <div className="mt-6 pb-6">
+            <AparienciaSection />
           </div>
         </>
       )}
