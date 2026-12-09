@@ -128,7 +128,7 @@ function LoginPage() {
   }
 
   return (
-    <div ref={rootRef} className="relative min-h-screen w-full overflow-hidden bg-[#05040b] text-foreground">
+    <div ref={rootRef} className="public-hero relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white">
       <style>{`
         
       `}</style>
