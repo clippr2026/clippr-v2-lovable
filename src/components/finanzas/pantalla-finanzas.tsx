@@ -7,7 +7,7 @@ import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
+import { filtrarMovimientos, resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
@@ -18,6 +18,15 @@ import { abrirReporteFinanzas } from "./reporte-finanzas";
 import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
 
 const desbloqueos = new Set<string>();
+
+type TabMov = "todos" | "retiros" | "gastos" | "liquidaciones" | "aportes";
+const TABS_MOV: Array<{ id: TabMov; l: string; tipos: Array<"retiros" | "gastos" | "liquidaciones" | "aportes" | "ajustes" | "internos"> | null }> = [
+  { id: "todos", l: "Todos", tipos: null },
+  { id: "retiros", l: "Retiros", tipos: ["retiros"] },
+  { id: "gastos", l: "Gastos", tipos: ["gastos"] },
+  { id: "liquidaciones", l: "Profesionales", tipos: ["liquidaciones"] },
+  { id: "aportes", l: "Aportes/Ajustes", tipos: ["aportes", "ajustes", "internos"] },
+];
 
 type Dialogo =
   | { t: "config" }
@@ -76,7 +85,7 @@ export function PantallaFinanzas({
   const userId = session?.user?.id ?? "";
   const userName = profile?.full_name || session?.user?.email || "Usuario";
   const [dialogo, setDialogo] = React.useState<Dialogo>(null);
-  const [movs, setMovs] = React.useState<null | "todos" | "retiros">(null);
+  const [movs, setMovs] = React.useState<null | TabMov>(null);
   const [pinEstado, setPinEstado] = React.useState<"revisando" | "pedir" | "libre">(desbloqueos.has(businessId) ? "libre" : "revisando");
   const [tienePin, setTienePin] = React.useState(false);
   const [pagosAbiertos, setPagosAbiertos] = React.useState(false);
@@ -107,8 +116,14 @@ export function PantallaFinanzas({
   const hoy = cajaDateKeyBA();
   const inicioMes = new Date(`${hoy.slice(0, 8)}01T00:00:00-03:00`).toISOString();
   const retiros = React.useMemo(() => retirosPorSocio(datos.libro, inicioMes), [datos.libro, inicioMes]);
-  const ultimosRetiros = datos.movimientos.filter((m) => m.tipo === "retiro_personal" && !m.anulado).slice(-4).reverse();
-  const ultimos = datos.movimientos.slice(-3).reverse();
+  const [tabMov, setTabMov] = React.useState<TabMov>("todos");
+  const [fijosVerTodos, setFijosVerTodos] = React.useState(false);
+  const fijosActivos = React.useMemo(() => [...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)), [datos.defs]);
+  const ultimos = React.useMemo(() => {
+    const tipos = TABS_MOV.find((t) => t.id === tabMov)?.tipos ?? null;
+    const ids = tipos ? new Set(tipos.flatMap((t) => filtrarMovimientos(datos.movimientos, { tipo: t }, diaBA).map((m) => m.id))) : null;
+    return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-3).reverse();
+  }, [datos.movimientos, tabMov]);
   const mes = React.useMemo(() => resumirPeriodo(datos.movimientos, inicioMes), [datos.movimientos, inicioMes]);
 
   const listo = () => {
@@ -164,17 +179,7 @@ export function PantallaFinanzas({
           </div>
         </Seccion>
 
-        {/* 3. Obligaciones pendientes */}
-        <Seccion titulo="Obligaciones pendientes"
-          info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
-          <FilaDato etiqueta="Comisiones de profesionales" valor={plata(datos.comisionesPendientes)} tono={datos.comisionesPendientes > 0 ? "aviso" : undefined} />
-          <FilaDato etiqueta="Gastos fijos del período" valor={datos.fijosPendientes.length ? plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0)) : "Cubiertos"} tono={datos.fijosPendientes.length ? "aviso" : "pos"} />
-          <FilaDato etiqueta="Otros gastos pendientes" valor={datos.otrosPendientes.length ? plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)) : "—"} />
-          <div className="my-1 border-t border-white/10" />
-          <FilaDato etiqueta="Total comprometido" valor={plata(c.obligaciones)} fuerte />
-        </Seccion>
-
-        {/* 4. Reserva financiera */}
+        {/* 3. Reserva financiera */}
         <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
           info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
           accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
@@ -204,23 +209,24 @@ export function PantallaFinanzas({
           )}
         </Seccion>
 
-        {/* 5. Retiros personales */}
-        <Seccion titulo="Retiros personales" accion={<BotonTexto onClick={() => setMovs("retiros")}>Ver historial <ChevronRight className="size-3.5" /></BotonTexto>}
-          info={info("Retiros personales", "Reducen los fondos disponibles, pero no son un gasto del negocio ni afectan la rentabilidad.")}>
-          {datos.socios.length === 0 ? <div className="text-sm text-white/55">Todavía no hay propietarios ni socios.</div> : datos.socios.map((s) => (
-            <FilaDato key={s.user_id} etiqueta={<span>{s.full_name || "Sin nombre"} <span className="text-xs text-white/45">· este mes</span></span>} valor={plata(retiros.get(s.user_id) ?? 0)} />
-          ))}
-          {ultimosRetiros.length > 0 && <div className="mt-2 space-y-2">{ultimosRetiros.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
-        </Seccion>
-
-        {/* 6. Gastos fijos */}
-        <Seccion titulo="Gastos fijos" accion={<span className="flex items-center gap-3"><BotonTexto onClick={() => setDialogo({ t: "importar" })}>Importar de Caja</BotonTexto><BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto></span>}>
-          <p className="mb-2 text-xs text-white/55">Cargá cada gasto con su fecha de vencimiento. Tocá uno para editarlo (importe, fecha) o “Pagar” para registrarlo; al pagar podés cambiar el importe.</p>
-          {datos.defs.filter((d) => d.active).length === 0 ? (
+        {/* 4. Gastos fijos y obligaciones pendientes */}
+        <Seccion titulo="Gastos fijos" accion={<span className="flex items-center gap-3"><BotonTexto onClick={() => setDialogo({ t: "importar" })}>Importar de Caja</BotonTexto><BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto></span>}
+          info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
+          <div className="text-xs text-white/55">Pendiente del período</div>
+          <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
+          <div className="mt-0.5 text-xs text-white/55">
+            {[
+              datos.comisionesPendientes > 0 && `Comisiones ${plata(datos.comisionesPendientes)}`,
+              datos.fijosPendientes.length > 0 && `Gastos fijos ${plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0))}`,
+              datos.otrosPendientes.length > 0 && `Otros ${plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0))}`,
+            ].filter(Boolean).join(" · ") || "Todo cubierto"}
+          </div>
+          <div className="mt-3 border-t border-white/10 pt-3">
+          {fijosActivos.length === 0 ? (
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
           ) : (
             <div className="space-y-2">
-              {[...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)).map((d) => {
+              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d) => {
                 const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
                 const pagadoEsteMes = datos.pagos.some((p) => (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7)) && d.next_due.slice(0, 7) > hoy.slice(0, 7);
                 const estado = pagadoEsteMes ? { t: "✓ Pagado", c: "bg-emerald-400/15 text-emerald-300" } : dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-rose-400/15 text-rose-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: `Faltan ${dias} días`, c: "bg-white/10 text-white/70" };
@@ -237,6 +243,9 @@ export function PantallaFinanzas({
               })}
             </div>
           )}
+          {fijosActivos.length > 3 && (
+            <div className="mt-2 flex justify-center"><BotonTexto onClick={() => setFijosVerTodos((v) => !v)}>{fijosVerTodos ? "Ver menos" : `Ver todos (${fijosActivos.length})`}</BotonTexto></div>
+          )}
           {datos.pagos.length > 0 && (
             <div className="mt-2">
               <BotonTexto onClick={() => setPagosAbiertos((v) => !v)}>{pagosAbiertos ? "Ocultar historial" : "Historial de pagos"}</BotonTexto>
@@ -249,6 +258,28 @@ export function PantallaFinanzas({
               )}
             </div>
           )}
+          </div>
+        </Seccion>
+
+        {/* 5. Movimientos (incluye retiros personales) */}
+        <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
+          <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {TABS_MOV.map((t) => (
+              <button key={t.id} type="button" onClick={() => setTabMov(t.id)}
+                className={cn("shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold ring-1 transition", tabMov === t.id ? "bg-violet-500/30 text-white ring-violet-400/50" : "bg-white/[0.04] text-white/70 ring-white/10")}>
+                {t.l}
+              </button>
+            ))}
+          </div>
+          {(tabMov === "todos" || tabMov === "retiros") && datos.socios.some((s) => (retiros.get(s.user_id) ?? 0) > 0) && (
+            <div className="mb-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 text-sm">
+              <div className="text-xs text-white/55">Retiros personales · este mes</div>
+              <div className="mt-0.5 font-semibold text-white">
+                {datos.socios.filter((s) => (retiros.get(s.user_id) ?? 0) > 0).map((s) => `${(s.full_name || "Sin nombre").split(" ")[0]}: ${plata(retiros.get(s.user_id) ?? 0)}`).join(" · ")}
+              </div>
+            </div>
+          )}
+          {ultimos.length === 0 ? <div className="text-sm text-white/55">No hay movimientos para mostrar.</div> : <div className="space-y-2">{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
         </Seccion>
 
         {/* Estadísticas del mes */}
@@ -259,11 +290,6 @@ export function PantallaFinanzas({
           <FilaDato etiqueta="Liquidaciones y adelantos (fondos)" valor={plata(mes.liquidaciones)} />
           <FilaDato etiqueta="Aportes de capital" valor={plata(mes.aportes)} />
           <FilaDato etiqueta="Retiros personales" valor={plata(mes.retirosPersonales)} />
-        </Seccion>
-
-        {/* 7. Movimientos */}
-        <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs("todos")}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
-          {ultimos.length === 0 ? <div className="text-sm text-white/55">Todavía no hay movimientos.</div> : <div className="space-y-2">{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
         </Seccion>
 
         <div className="flex flex-wrap gap-2 pb-2">
@@ -287,7 +313,7 @@ export function PantallaFinanzas({
 
       {movs && (
         <MovimientosPantalla key={movs} abierta onClose={() => setMovs(null)} businessId={businessId} userName={userName} movimientos={datos.movimientos} socios={datos.socios}
-          tipoInicial={movs === "retiros" ? "retiros" : "todos"} onCambio={() => { void datos.refresh(); onCajaCambio(); }} />
+          tipoInicial={movs} onCambio={() => { void datos.refresh(); onCajaCambio(); }} />
       )}
 
       {dialogo?.t === "config" && <ConfigInicialDialog {...base} />}

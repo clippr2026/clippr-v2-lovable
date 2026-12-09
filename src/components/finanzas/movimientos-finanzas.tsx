@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, ChevronRight, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight, Loader2, Sparkles, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
@@ -27,55 +27,58 @@ const ICONO = {
 
 export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento; socios: Socio[]; onAbrir?: () => void; onAnular?: () => void }) {
   const [confirmando, setConfirmando] = React.useState(false);
+  // En la lista solo lo esencial; saldos, nota y anulación aparecen al tocar el movimiento.
+  const [abierto, setAbierto] = React.useState(false);
   const tono = tonoMovimiento(m);
   const { Icono, fondo, color } = ICONO[tono];
   const importe = m.dEfectivo + m.dBanco;
   const socio = m.partnerId ? socios.find((s) => s.user_id === m.partnerId) : null;
   return (
     <div className={cn("cj-tarjeta px-4 py-3", m.anulado && "opacity-55")}>
-      <button type="button" onClick={onAbrir} disabled={!onAbrir} className="flex w-full items-start gap-3 text-left">
+      <button type="button" onClick={onAbrir ?? (() => setAbierto((v) => !v))} className="flex w-full items-start gap-3 text-left">
         <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", fondo)}>
           <Icono className={cn("size-4", color)} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-white/50">{fechaHoraCorta(m.at)}</span>
           <span className={cn("block text-[15px] font-bold leading-snug text-white", m.anulado && "line-through")}>{m.concepto}</span>
           <span className="block text-xs text-white/55">
-            {[socio?.full_name, m.origen, m.usuario && `por ${m.usuario}`].filter(Boolean).join(" · ")}
-            {m.detalle && m.tipo !== "jornada" ? ` · ${m.detalle}` : ""}
+            {[fechaHoraCorta(m.at), socio?.full_name, m.origen, m.usuario && `por ${m.usuario}`].filter(Boolean).join(" · ")}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <span className={cn("text-right text-[15px] font-bold tabular-nums", tono === "entrada" ? "text-emerald-400" : tono === "salida" ? "text-rose-400" : "text-white/80")}>
             {m.informativo ? plata(Math.abs(importe) || 0) : tono === "neutro" ? plata(Math.abs(m.dEfectivo)) : `${importe > 0 ? "+" : ""}${plata(importe)}`}
           </span>
-          {onAbrir && <ChevronRight className="size-4 text-white/40" />}
+          {onAbrir ? <ChevronRight className="size-4 text-white/40" /> : <ChevronDown className={cn("size-4 text-white/40 transition-transform", abierto && "rotate-180")} />}
         </span>
       </button>
-      <div className="mt-2 border-t border-white/8 pt-1.5">
-        {m.informativo ? (
-          <div className="text-xs text-white/50">Ya está en la caja del día: no se suma ni se resta otra vez.</div>
-        ) : (
-          <>
-            <FilaDato etiqueta="Saldo anterior" valor={plata(m.saldoAntes)} />
-            <FilaDato etiqueta="Nuevo saldo" valor={plata(m.saldoDespues)} fuerte />
-          </>
-        )}
-        {m.anulado && <div className="mt-1 text-xs font-semibold text-amber-400">Anulado</div>}
-        {m.anulable && onAnular && (
-          confirmando ? (
-            <div className="mt-2 flex items-center gap-2 text-xs">
-              <span className="text-white/65">Se agrega un movimiento inverso.</span>
-              <button type="button" onClick={() => { setConfirmando(false); onAnular(); }} className="rounded-full bg-rose-500/20 px-3 py-1.5 font-semibold text-rose-300">Confirmar anulación</button>
-              <button type="button" onClick={() => setConfirmando(false)} className="px-2 py-1.5 font-semibold text-white/55">Cancelar</button>
-            </div>
+      {abierto && !onAbrir && (
+        <div className="mt-2 border-t border-white/8 pt-1.5">
+          {m.detalle && m.tipo !== "jornada" && <div className="py-1 text-xs text-white/60">{m.detalle}</div>}
+          {m.informativo ? (
+            <div className="text-xs text-white/50">Ya está en la caja del día: no se suma ni se resta otra vez.</div>
           ) : (
-            <button type="button" onClick={() => setConfirmando(true)} className="mt-1.5 inline-flex items-center gap-1 py-1 text-xs font-semibold text-white/55">
-              <Undo2 className="size-3.5" /> Anular
-            </button>
-          )
-        )}
-      </div>
+            <>
+              <FilaDato etiqueta="Saldo anterior" valor={plata(m.saldoAntes)} />
+              <FilaDato etiqueta="Nuevo saldo" valor={plata(m.saldoDespues)} fuerte />
+            </>
+          )}
+          {m.anulado && <div className="mt-1 text-xs font-semibold text-amber-400">Anulado</div>}
+          {m.anulable && onAnular && (
+            confirmando ? (
+              <div className="mt-2 flex items-center gap-2 text-xs">
+                <span className="text-white/65">Se agrega un movimiento inverso.</span>
+                <button type="button" onClick={() => { setConfirmando(false); onAnular(); }} className="rounded-full bg-rose-500/20 px-3 py-1.5 font-semibold text-rose-300">Confirmar anulación</button>
+                <button type="button" onClick={() => setConfirmando(false)} className="px-2 py-1.5 font-semibold text-white/55">Cancelar</button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmando(true)} className="mt-1.5 inline-flex items-center gap-1 py-1 text-xs font-semibold text-white/55">
+                <Undo2 className="size-3.5" /> Anular
+              </button>
+            )
+          )}
+        </div>
+      )}
     </div>
   );
 }
