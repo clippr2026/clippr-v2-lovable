@@ -128,7 +128,7 @@ function LoginPage() {
   }
 
   return (
-    <div ref={rootRef} className="public-hero relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white">
+    <div ref={rootRef} style={{ backgroundColor: "#05040b" }} className="public-hero relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white">
       <style>{`
         
       `}</style>
@@ -323,7 +323,7 @@ function LoginPage() {
                 </h1>
 
                 <p
-                  className="animate-fade-up mx-auto mt-5 hidden max-w-[520px] text-[17px] leading-relaxed text-muted-foreground/90 lg:block"
+                  className="animate-fade-up mx-auto mt-5 hidden max-w-[520px] text-[17px] leading-relaxed text-white/65 lg:block"
                   style={{ animationDelay: "170ms" }}
                 >
                   Todo lo que necesitás para administrar tu barbería desde un solo lugar.
@@ -410,7 +410,7 @@ function LoginPage() {
             >
               <div className="mb-4 text-center sm:mb-6">
                 <h2 className="font-display text-2xl font-semibold tracking-tight">Bienvenido de nuevo</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">Ingresá para acceder a tu negocio.</p>
+                <p className="mt-1.5 text-sm text-white/60">Ingresá para acceder a tu negocio.</p>
               </div>
 
               <form onSubmit={onSubmit} className="space-y-3 sm:space-y-4">
@@ -427,7 +427,7 @@ function LoginPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="ejemplo@correo.com"
                       disabled={submitting}
-                      className="h-12 w-full rounded-xl bg-white/[0.035] pl-10 pr-3 text-base outline-none ring-1 ring-white/10 transition placeholder:text-muted-foreground/50 focus:bg-white/[0.05] focus:ring-2 focus:ring-primary/55"
+                      className="h-12 w-full rounded-xl bg-white/[0.035] pl-10 pr-3 text-base outline-none ring-1 ring-white/10 transition placeholder:text-white/35 focus:bg-white/[0.05] focus:ring-2 focus:ring-primary/55"
                     />
                   </div>
                 </div>
@@ -443,12 +443,12 @@ function LoginPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Ingresá tu contraseña"
                       disabled={submitting}
-                      className="h-12 w-full rounded-xl bg-white/[0.035] pl-10 pr-10 text-base outline-none ring-1 ring-white/10 transition placeholder:text-muted-foreground/50 focus:bg-white/[0.05] focus:ring-2 focus:ring-primary/55"
+                      className="h-12 w-full rounded-xl bg-white/[0.035] pl-10 pr-10 text-base outline-none ring-1 ring-white/10 transition placeholder:text-white/35 focus:bg-white/[0.05] focus:ring-2 focus:ring-primary/55"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPwd((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
                       tabIndex={-1}
                     >
                       {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -458,7 +458,7 @@ function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setForgotOpen(true)}
-                      className="text-xs text-accent/90 transition hover:text-accent hover:underline"
+                      className="text-xs text-violet-300 transition hover:text-violet-200 hover:underline"
                     >
                       ¿Olvidaste tu contraseña?
                     </button>
@@ -466,7 +466,7 @@ function LoginPage() {
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-muted-foreground">
+                  <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-white/60">
                     <input
                       type="checkbox"
                       checked={remember}
@@ -478,7 +478,7 @@ function LoginPage() {
                 </div>
 
                 {error && (
-                  <div className="animate-fade-up rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive ring-1 ring-destructive/25">
+                  <div className="animate-fade-up rounded-lg bg-red-500/10 p-2.5 text-xs text-red-300 ring-1 ring-red-400/30">
                     {error}
                   </div>
                 )}
@@ -497,9 +497,9 @@ function LoginPage() {
                   {submitting ? "Ingresando…" : "Ingresar"}
                 </button>
 
-                <div className="border-t border-white/10 pt-3 text-center text-sm text-muted-foreground sm:pt-4">
+                <div className="border-t border-white/10 pt-3 text-center text-sm text-white/60 sm:pt-4">
                   ¿No tenés cuenta aún?{" "}
-                  <button type="button" className="font-medium text-accent transition hover:underline">
+                  <button type="button" className="font-medium text-violet-300 transition hover:underline">
                     Registrate ›
                   </button>
                 </div>

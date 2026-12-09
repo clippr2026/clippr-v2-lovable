@@ -700,7 +700,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await hydrate(data.session);
     }
 
-    return { error: error?.message ?? null };
+    const msg = error?.message ?? null;
+    const traducido = !msg ? null
+      : /invalid login credentials/i.test(msg) ? "Correo o contraseña incorrectos."
+      : /email not confirmed/i.test(msg) ? "Todavía no confirmaste tu correo. Revisá tu bandeja de entrada."
+      : /too many requests|rate limit/i.test(msg) ? "Demasiados intentos. Esperá unos minutos y probá de nuevo."
+      : msg;
+    return { error: traducido };
   }, [hydrate]);
 
   const signOut = React.useCallback(async () => {
