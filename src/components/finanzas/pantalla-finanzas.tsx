@@ -71,7 +71,7 @@ const BotonTexto = ({ children, onClick }: { children: React.ReactNode; onClick:
 function textoAsesor(c: FinanzasCalculo): string {
   if (c.retiroRecomendado > 0) return "Cubre las obligaciones pendientes y la reserva mínima. Podés retirar este importe sin comprometer el negocio.";
   if (c.total <= 0) return "No hay fondos disponibles.";
-  if (c.obligaciones > c.total) return "Las obligaciones pendientes superan los fondos del negocio.";
+  if (c.obligaciones > c.total) return `Te faltan ${plata(c.obligaciones - c.total)} para cubrir todas las obligaciones pendientes. Te recomiendo priorizar esos pagos.`;
   return "Te recomiendo conservar los fondos para cubrir las obligaciones pendientes y la reserva.";
 }
 
@@ -121,7 +121,7 @@ export function PantallaFinanzas({
   const ultimos = React.useMemo(() => {
     const tipos = TABS_MOV.find((t) => t.id === tabMov)?.tipos ?? null;
     const ids = tipos ? new Set(tipos.flatMap((t) => filtrarMovimientos(datos.movimientos, { tipo: t }, diaBA).map((m) => m.id))) : null;
-    return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-6).reverse();
+    return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-3).reverse();
   }, [datos.movimientos, tabMov]);
   const mes = React.useMemo(() => resumirPeriodo(datos.movimientos, inicioMes), [datos.movimientos, inicioMes]);
 
@@ -182,19 +182,18 @@ export function PantallaFinanzas({
         <Seccion titulo="Obligaciones pendientes" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
-          <div className="mt-0.5 text-xs text-white/55">
-            {[
-              datos.comisionesPendientes > 0 && `Comisiones ${plata(datos.comisionesPendientes)}`,
-              datos.fijosPendientes.length > 0 && `Gastos fijos ${plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0))}`,
-              datos.otrosPendientes.length > 0 && `Otros ${plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0))}`,
-            ].filter(Boolean).join(" · ") || "Todo cubierto"}
+          <div className="mt-2">
+            {datos.comisionesPendientes > 0 && <FilaDato etiqueta="Comisiones de profesionales" valor={plata(datos.comisionesPendientes)} />}
+            {datos.fijosPendientes.length > 0 && <FilaDato etiqueta="Gastos fijos pendientes" valor={plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0))} />}
+            {datos.otrosPendientes.length > 0 && <FilaDato etiqueta="Otros gastos pendientes" valor={plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0))} />}
+            {c.obligaciones <= 0 && <div className="text-xs text-white/55">Todo cubierto</div>}
           </div>
           <div className="mt-3 border-t border-white/10 pt-3">
           {fijosActivos.length === 0 ? (
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
           ) : (
             <div className="space-y-2">
-              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 5)).map((d) => {
+              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d) => {
                 const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
                 const pagadoEsteMes = datos.pagos.some((p) => (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7)) && d.next_due.slice(0, 7) > hoy.slice(0, 7);
                 const estado = pagadoEsteMes ? { t: "✓ Pagado", c: "bg-emerald-400/15 text-emerald-300" } : dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-rose-400/15 text-rose-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: `Faltan ${dias} días`, c: "bg-white/10 text-white/70" };
@@ -241,7 +240,7 @@ export function PantallaFinanzas({
             </button>
           ) : (
             <>
-              <div className={cn("text-3xl font-extrabold tracking-tight tabular-nums", c.reservaSeparada >= c.reservaMinima ? "text-emerald-400" : "text-amber-400")}>{plata(c.reservaSeparada)}</div>
+              <div className="text-3xl font-extrabold tracking-tight tabular-nums text-white">{plata(c.reservaSeparada)}</div>
               <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
                 <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
               </div>
