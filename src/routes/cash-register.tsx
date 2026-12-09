@@ -16302,9 +16302,12 @@ export function NuevaVentaTab({
   // base acredita la seña (register_sale), así que el saldo también la descuenta.
   const depositCredit = useDepositCredit(pendingCharge?.id);
   const depositApplied = isManualFlow ? 0 : Math.min(depositCredit, subtotalAfterDiscount);
-  const typedAmount = received === "" ? subtotalAfterDiscount : Number(received) || 0;
+  // Con pago en varios métodos manda la suma de los renglones, no un «monto recibido» que
+  // haya quedado tipeado antes (si no, un cobro completo se registraba como parcial).
+  const receivedEfectivo = paymentMode === "multiple" ? "" : received;
+  const typedAmount = receivedEfectivo === "" ? subtotalAfterDiscount : Number(receivedEfectivo) || 0;
   const receivedAmount =
-    received === "" || depositApplied <= 0
+    receivedEfectivo === "" || depositApplied <= 0
       ? typedAmount
       : typedAmount + depositApplied >= subtotalAfterDiscount - 0.01
         ? typedAmount + depositApplied
@@ -18239,6 +18242,7 @@ export function NuevaVentaTab({
                           { method, amount: "" },
                           { method: otro, amount: "" },
                         ]);
+                        setReceived("");
                         setPaymentMode("multiple");
                       }}
                       className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-blue-300/20 bg-blue-400/10 px-3.5 text-sm font-semibold text-blue-100 transition hover:bg-blue-400/15"
