@@ -38,7 +38,7 @@ function BienvenidaPage() {
     <StartShell
       solido
       header={
-        <div className="-mx-5 -mt-6 flex items-center justify-between gap-3 border-b border-white/10 bg-black/70 px-4 py-3 backdrop-blur">
+        <div className="relative z-40 -mx-5 -mt-6 flex items-center justify-between gap-3 border-b border-white/10 bg-black/70 px-4 py-3 backdrop-blur">
           <Link to="/" aria-label="Inicio" className="flex shrink-0 items-center gap-2.5">
             <span className="grid h-10 w-10 place-items-center rounded-full ring-1 ring-white/10">
               <img src="/clippr-logo-login.webp" alt="" className="h-8 w-8 object-contain" />
