@@ -164,7 +164,17 @@ export function PantallaFinanzas({
           </div>
         </Seccion>
 
-        {/* 3. Reserva financiera */}
+        {/* 3. Obligaciones pendientes */}
+        <Seccion titulo="Obligaciones pendientes"
+          info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
+          <FilaDato etiqueta="Comisiones de profesionales" valor={plata(datos.comisionesPendientes)} tono={datos.comisionesPendientes > 0 ? "aviso" : undefined} />
+          <FilaDato etiqueta="Gastos fijos del período" valor={datos.fijosPendientes.length ? plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0)) : "Cubiertos"} tono={datos.fijosPendientes.length ? "aviso" : "pos"} />
+          <FilaDato etiqueta="Otros gastos pendientes" valor={datos.otrosPendientes.length ? plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)) : "—"} />
+          <div className="my-1 border-t border-white/10" />
+          <FilaDato etiqueta="Total comprometido" valor={plata(c.obligaciones)} fuerte />
+        </Seccion>
+
+        {/* 4. Reserva financiera */}
         <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
           info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
           accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
@@ -192,16 +202,6 @@ export function PantallaFinanzas({
               )}
             </>
           )}
-        </Seccion>
-
-        {/* 4. Obligaciones pendientes */}
-        <Seccion titulo="Obligaciones pendientes"
-          info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
-          <FilaDato etiqueta="Comisiones de profesionales" valor={plata(datos.comisionesPendientes)} tono={datos.comisionesPendientes > 0 ? "aviso" : undefined} />
-          <FilaDato etiqueta="Gastos fijos del período" valor={datos.fijosPendientes.length ? plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0)) : "Cubiertos"} tono={datos.fijosPendientes.length ? "aviso" : "pos"} />
-          <FilaDato etiqueta="Otros gastos pendientes" valor={datos.otrosPendientes.length ? plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)) : "—"} />
-          <div className="my-1 border-t border-white/10" />
-          <FilaDato etiqueta="Total comprometido" valor={plata(c.obligaciones)} fuerte />
         </Seccion>
 
         {/* 5. Retiros personales */}
