@@ -7,10 +7,10 @@ import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { explicarRetiro, resumirPeriodo, retirosPorSocio, type GastoFijoDef } from "@/lib/finanzas";
+import { resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
-import { BotonPrimario, FilaDato, TONO_SEMAFORO, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
+import { BotonPrimario, FilaDato, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
   ConfigInicialDialog, GastoFijoDialog, ImportarGastosFijosDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
@@ -32,11 +32,11 @@ type Dialogo =
   | { t: "info"; titulo: string; texto: string; nota?: string }
   | null;
 
-function Seccion({ titulo, icono, accion, children, info }: { titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
+function Seccion({ titulo, icono, accion, pie, children, info }: { titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; pie?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
   return (
     <section className="cj-tarjeta p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[15px] font-bold text-white">
+        <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[15px] font-bold text-white">
           {icono}
           {titulo}
           {info && (
@@ -48,6 +48,7 @@ function Seccion({ titulo, icono, accion, children, info }: { titulo: string; ic
         {accion}
       </div>
       {children}
+      {pie && <div className="mt-3 flex justify-center border-t border-white/10 pt-3">{pie}</div>}
     </section>
   );
 }
@@ -57,6 +58,14 @@ const BotonTexto = ({ children, onClick }: { children: React.ReactNode; onClick:
     {children}
   </button>
 );
+
+// Explicación corta del asesor según la situación; las advertencias largas solo aparecen al retirar de más.
+function textoAsesor(c: FinanzasCalculo): string {
+  if (c.retiroRecomendado > 0) return "Cubre las obligaciones pendientes y la reserva mínima. Podés retirar este importe sin comprometer el negocio.";
+  if (c.total <= 0) return "No hay fondos disponibles.";
+  if (c.obligaciones > c.total) return "Las obligaciones pendientes superan los fondos del negocio.";
+  return "Te recomiendo conservar los fondos para cubrir las obligaciones pendientes y la reserva.";
+}
 
 export function PantallaFinanzas({
   abierta, onClose, businessId, datos, caja, onCajaCambio,
@@ -93,8 +102,6 @@ export function PantallaFinanzas({
   }, [abierta, pinEstado, businessId]);
 
   const c = datos.calculo;
-  const consejo = explicarRetiro(c, plata);
-  const tono = TONO_SEMAFORO[c.semaforo];
   const yo = datos.socios.find((s) => s.user_id === userId);
   const esPropietario = yo?.role === "owner";
   const hoy = cajaDateKeyBA();
@@ -136,17 +143,9 @@ export function PantallaFinanzas({
         <SuperficieClippr className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Sparkles className="size-4 text-violet-300" /> Alan IA · Asesor financiero</div>
           <div>
-            <div className="text-xs text-white/55">Disponible para retirar después de cubrir obligaciones</div>
-            <div className="text-2xl font-extrabold leading-tight tracking-tight text-white tabular-nums">{plata(c.disponibleRetirar)}</div>
-          </div>
-          <div className="border-t border-white/10 pt-3">
-            <div className="text-xs text-white/55">Retiro recomendado</div>
-            <div className={cn("text-2xl font-extrabold leading-tight tracking-tight tabular-nums", tono.texto)}>{plata(c.retiroRecomendado)}</div>
-            <p className="mt-1.5 text-[13.5px] leading-snug text-white/75">
-              {c.retiroRecomendado > 0
-                ? consejo.texto
-                : `${consejo.texto} La reserva es una recomendación: si decidís retirar igual, te mostramos una advertencia antes de confirmar y podés continuar.`}
-            </p>
+            <div className="text-sm text-white/65">Recomendado para retirar</div>
+            <div className={cn("text-3xl font-extrabold leading-tight tracking-tight tabular-nums", c.retiroRecomendado > 0 ? "text-emerald-400" : "text-rose-500")}>{plata(c.retiroRecomendado)}</div>
+            <p className="mt-1.5 text-[13.5px] leading-snug text-white/75">{textoAsesor(c)}</p>
             {c.faltanGastosFijos && (
               <p className="mt-1.5 text-[13px] leading-snug text-amber-300">Cargá tus gastos fijos para que la reserva se tenga en cuenta.</p>
             )}
@@ -157,7 +156,7 @@ export function PantallaFinanzas({
         {/* 2. Fondos del negocio */}
         <Seccion titulo="Fondos del negocio" icono={<Wallet className="size-4 text-sky-300" />}
           info={info("Fondos del negocio", "Es todo el dinero que tiene tu negocio en efectivo y cuentas bancarias, incluyendo la reserva financiera.\n\nLos gastos y las comisiones pendientes se descuentan cuando se pagan.", "Los saldos se basan en los movimientos registrados en Clippr, no en una conexión directa con tu banco.")}
-          accion={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Ajustar o mover <ChevronRight className="size-3.5" /></BotonTexto>}>
+          pie={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Ajustar o mover fondos <ChevronRight className="size-3.5" /></BotonTexto>}>
           <div className="text-3xl font-extrabold tracking-tight text-white tabular-nums">{plata(c.total)}</div>
           <div className="mt-1 grid grid-cols-2 gap-3">
             <div><div className="text-xs text-white/55">Efectivo</div><div className="text-base font-bold tabular-nums text-white">{plata(c.efectivo)}</div></div>
@@ -175,15 +174,18 @@ export function PantallaFinanzas({
             </button>
           ) : (
             <>
-              <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+              <div className="text-xs text-white/55">Reserva acumulada</div>
+              <div className={cn("text-3xl font-extrabold tracking-tight tabular-nums", c.reservaSeparada >= c.reservaMinima ? "text-emerald-400" : "text-amber-400")}>{plata(c.reservaSeparada)}</div>
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
                 <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
               </div>
-              <div className="mt-2">
+              <div className="mt-1.5 flex items-center justify-between text-xs text-white/60">
+                <span>{Math.round(c.progresoReserva * 100)}% alcanzado</span>
+                <span>{c.mesesCubiertos == null ? "—" : Number.isInteger(c.mesesCubiertos) ? c.mesesCubiertos : c.mesesCubiertos.toFixed(1).replace(".", ",")} de {Math.max(3, datos.reserveMeses)} meses</span>
+              </div>
+              <div className="mt-3 border-t border-white/10 pt-2">
                 <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
-                <FilaDato etiqueta="Reserva mínima (3 meses)" valor={plata(c.reservaMinima)} />
-                <FilaDato etiqueta="Reserva ideal (6 meses)" valor={plata(c.reservaIdeal)} />
-                <FilaDato etiqueta="Reserva acumulada" valor={plata(c.reservaSeparada)} fuerte tono={c.reservaSeparada >= c.reservaMinima ? "pos" : "aviso"} />
-                <FilaDato etiqueta="Meses cubiertos" valor={c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ",")} />
+                <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
               </div>
               {datos.gastosFijosOrigen === "historial" && (
                 <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Usá “Importar de Caja” en Gastos fijos para que sea exacto.</p>
