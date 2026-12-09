@@ -179,7 +179,7 @@ export function PantallaFinanzas({
         </Seccion>
 
         {/* 3. Gastos fijos y obligaciones pendientes */}
-        <Seccion titulo="Gastos fijos" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
+        <Seccion titulo="Gastos pendientes del período" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
           <div className="text-xs text-white/55">Pendiente del período</div>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
@@ -203,8 +203,10 @@ export function PantallaFinanzas({
                   <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
                     <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
                       <div className="truncate text-sm font-bold text-white">{d.name}</div>
-                      <div className="text-xs text-white/55">{plata(d.amount)} · {d.frequency} · vence {d.next_due.split("-").reverse().join("/")}</div>
-                      <span className={cn("mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold", estado.c)}>{estado.t}</span>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/55">
+                        <span>{plata(d.amount)}</span>
+                        <span className={cn("inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold", estado.c)}>{estado.t}{pagadoEsteMes ? "" : ` · ${d.next_due.slice(8, 10)}/${d.next_due.slice(5, 7)}`}</span>
+                      </div>
                     </button>
                     <button type="button" onClick={() => setDialogo({ t: "pagar", gasto: d })} className="rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-background">Pagar</button>
                   </div>
@@ -254,7 +256,7 @@ export function PantallaFinanzas({
                 <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
               </div>
               {datos.gastosFijosOrigen === "historial" && (
-                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Gastos fijos para que sea exacto.</p>
+                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Gastos pendientes del período para que sea exacto.</p>
               )}
             </>
           )}
