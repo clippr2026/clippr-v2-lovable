@@ -179,7 +179,7 @@ export function PantallaFinanzas({
         </Seccion>
 
         {/* 3. Gastos fijos y obligaciones pendientes */}
-        <Seccion titulo="Gastos pendientes del período" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
+        <Seccion titulo="Obligaciones pendientes" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
           <div className="mt-0.5 text-xs text-white/55">
@@ -254,7 +254,7 @@ export function PantallaFinanzas({
                 <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
               </div>
               {datos.gastosFijosOrigen === "historial" && (
-                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Gastos pendientes del período para que sea exacto.</p>
+                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Obligaciones pendientes para que sea exacto.</p>
               )}
             </>
           )}
