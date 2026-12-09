@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, Mail, Clock, ConciergeBell, Copy, Handshake, ShieldCheck, UserRound, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Mail, Clock, ConciergeBell, Copy, Handshake, MessageCircle, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -155,13 +155,25 @@ export function InvitarPersona({
                   <h4 className="cj-texto text-xl font-extrabold">Escaneá para unirte</h4>
                   <p className="cj-suave mb-3 mt-1 text-sm">Escaneá el QR con la cámara de tu celular.</p>
                   <Qr texto={enlace} />
-                  <p className="cj-suave mb-1.5 mt-3 text-sm">Código de invitación</p>
-                  <div className="pr-campo flex h-14 items-center gap-2 rounded-2xl pl-4 pr-1.5">
-                    <span className="cj-texto min-w-0 flex-1 text-left text-xl font-extrabold tracking-[0.14em]">{mostrarCodigo(activa.code)}</span>
-                    <button type="button" onClick={() => void copiar()} aria-label="Copiar código" className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
-                      <Copy className="cj-violeta h-5 w-5" />
-                    </button>
-                  </div>
+                  {/* Solo quien se suma como profesional ingresa el código a mano; el resto entra con el QR o el enlace. */}
+                  {acceso?.rol === "profesional" ? (
+                    <>
+                      <p className="cj-suave mb-1.5 mt-3 text-sm">Código de invitación</p>
+                      <div className="pr-campo flex h-14 items-center gap-2 rounded-2xl pl-4 pr-1.5">
+                        <span className="cj-texto min-w-0 flex-1 text-left text-xl font-extrabold tracking-[0.14em]">{mostrarCodigo(activa.code)}</span>
+                        <button type="button" onClick={() => void copiar()} aria-label="Copiar código" className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
+                          <Copy className="cj-violeta h-5 w-5" />
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Te invito a sumarte al equipo en Clippr. Entrá con este enlace: ${enlace}`)}`, "_blank", "noopener")}
+                    className="pr-guardar mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-base font-bold"
+                  >
+                    <MessageCircle className="h-5 w-5" /> Enviar por WhatsApp
+                  </button>
                   <p className="cj-suave mt-3 flex items-center justify-center gap-1.5 text-sm">
                     <Clock className="h-4 w-4" />
                     <span>
