@@ -153,9 +153,15 @@ export function PantallaFinanzas({
     }
     return (
       <>
-        {/* 1. Alan IA */}
+        {/* 1. Alan (asesor) */}
         <SuperficieClippr className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Sparkles className="size-4 text-violet-300" /> Alan IA · Asesor financiero</div>
+          <div className="flex items-center gap-3">
+            <img src="/alan-asesor.jpg" alt="Alan" width={56} height={56} className="size-14 shrink-0 rounded-full object-cover ring-2 ring-violet-400/50" />
+            <div className="min-w-0">
+              <div className="text-base font-bold leading-tight text-white">Alan</div>
+              <div className="text-[13px] leading-tight text-white/60">Asesor financiero virtual</div>
+            </div>
+          </div>
           <div>
             <div className="text-sm text-white/65">Recomendado para retirar</div>
             <div className={cn("text-3xl font-extrabold leading-tight tracking-tight tabular-nums", c.retiroRecomendado > 0 ? "text-emerald-400" : "text-rose-500")}>{plata(c.retiroRecomendado)}</div>
