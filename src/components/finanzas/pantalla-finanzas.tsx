@@ -19,9 +19,10 @@ import { FilaMovimiento, ListaMovimientos, MovimientosPantalla } from "./movimie
 
 const desbloqueos = new Set<string>();
 
-type TabMov = "todos" | "retiros" | "gastos" | "liquidaciones" | "aportes";
-const TABS_MOV: Array<{ id: TabMov; l: string; tipos: Array<"retiros" | "gastos" | "liquidaciones" | "aportes" | "ajustes" | "internos"> | null }> = [
+type TabMov = "todos" | "ingresos" | "retiros" | "gastos" | "liquidaciones" | "aportes";
+const TABS_MOV: Array<{ id: TabMov; l: string; tipos: Array<"ingresos" | "retiros" | "gastos" | "liquidaciones" | "aportes" | "ajustes" | "internos"> | null }> = [
   { id: "todos", l: "Todos", tipos: null },
+  { id: "ingresos", l: "Ingresos del día", tipos: ["ingresos"] },
   { id: "retiros", l: "Retiros", tipos: ["retiros"] },
   { id: "gastos", l: "Gastos", tipos: ["gastos"] },
   { id: "liquidaciones", l: "Profesionales", tipos: ["liquidaciones"] },
