@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronRight, Eye, EyeOff, Sparkles, Wallet } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Wallet } from "lucide-react";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { MONTO_OCULTO, useMontosOcultos } from "@/hooks/use-montos-ocultos";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
@@ -8,7 +8,7 @@ import { TONO_SEMAFORO, plata } from "./finanzas-ui";
 
 /** Tarjeta de Inicio (solo propietarios y socios): reemplaza a "Caja de hoy". */
 export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVerTodo: () => void }) {
-  const [ocultos, alternar] = useMontosOcultos();
+  const [ocultos, alternar] = useMontosOcultos({ clave: "clippr_finanzas_montos_ocultos", ocultoPorDefecto: true });
   const c = datos.calculo;
   const m = (n: number) => (ocultos ? MONTO_OCULTO : plata(n));
   const tono = TONO_SEMAFORO[c.semaforo];
@@ -50,11 +50,12 @@ export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVer
             </div>
           </div>
           <button type="button" onClick={onVerTodo} className={cn("mt-3 flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left ring-1", tono.fondo, tono.anillo)}>
-            <Sparkles className={cn("size-4 shrink-0", tono.texto)} />
+            <img src="/alan-asesor.jpg" alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover ring-2 ring-violet-400/50" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs text-white/65">Retiro recomendado por IA</span>
-              <span className={cn("block text-base font-bold tabular-nums", tono.texto)}>{datos.loading ? "…" : c.retiroRecomendado > 0 ? m(c.retiroRecomendado) : "No se recomienda retirar"}</span>
+              <span className="block text-base font-bold leading-tight text-white">Alan</span>
+              <span className="block text-xs leading-tight text-white/65">Recomendado para retirar</span>
             </span>
+            <span className={cn("shrink-0 text-lg font-bold tabular-nums", tono.texto)}>{datos.loading ? "…" : m(c.retiroRecomendado)}</span>
           </button>
         </>
       )}
