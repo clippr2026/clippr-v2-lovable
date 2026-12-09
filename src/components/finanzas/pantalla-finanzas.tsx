@@ -181,7 +181,6 @@ export function PantallaFinanzas({
         {/* 3. Gastos fijos y obligaciones pendientes */}
         <Seccion titulo="Gastos pendientes del período" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
-          <div className="text-xs text-white/55">Pendiente del período</div>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
           <div className="mt-0.5 text-xs text-white/55">
             {[
