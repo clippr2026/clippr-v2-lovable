@@ -499,7 +499,7 @@ function LoginPage() {
 
                 <div className="border-t border-white/10 pt-3 text-center text-sm text-white/60 sm:pt-4">
                   ¿No tenés cuenta aún?{" "}
-                  <button type="button" className="font-medium text-violet-300 transition hover:underline">
+                  <button type="button" onClick={() => navigate({ to: "/empezar" })} className="font-medium text-violet-300 transition hover:underline">
                     Registrate ›
                   </button>
                 </div>
