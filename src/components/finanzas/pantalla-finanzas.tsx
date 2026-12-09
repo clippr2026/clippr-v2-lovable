@@ -194,7 +194,7 @@ export function PantallaFinanzas({
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
           ) : (
             <div className="space-y-2">
-              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d) => {
+              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 5)).map((d) => {
                 const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
                 const pagadoEsteMes = datos.pagos.some((p) => (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7)) && d.next_due.slice(0, 7) > hoy.slice(0, 7);
                 const estado = pagadoEsteMes ? { t: "✓ Pagado", c: "bg-emerald-400/15 text-emerald-300" } : dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-rose-400/15 text-rose-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: `Faltan ${dias} días`, c: "bg-white/10 text-white/70" };
@@ -213,7 +213,7 @@ export function PantallaFinanzas({
               })}
             </div>
           )}
-          {fijosActivos.length > 3 && (
+          {fijosActivos.length > 5 && (
             <div className="mt-2 flex justify-center"><BotonTexto onClick={() => setFijosVerTodos((v) => !v)}>{fijosVerTodos ? "Ver menos" : `Ver todos (${fijosActivos.length})`}</BotonTexto></div>
           )}
           {datos.pagos.length > 0 && (
@@ -279,11 +279,6 @@ export function PantallaFinanzas({
           {ultimos.length === 0 ? <div className="text-sm text-white/55">No hay movimientos para mostrar.</div> : <ListaMovimientos>{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</ListaMovimientos>}
         </Seccion>
 
-        <div className="flex flex-wrap gap-2 pb-2">
-          <button type="button" onClick={() => setDialogo({ t: "socios" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><Users className="size-4" /> Socios y participación</button>
-          <button type="button" onClick={() => { if (!abrirReporteFinanzas({ negocio, datos, mes, retiros, socios: datos.socios })) toast.error("Permití las ventanas emergentes para ver el reporte."); }} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><FileText className="size-4" /> Reporte PDF</button>
-          <button type="button" onClick={() => setDialogo({ t: "pin" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><KeyRound className="size-4" /> PIN {tienePin ? "(activado)" : ""}</button>
-        </div>
       </>
     );
   };
