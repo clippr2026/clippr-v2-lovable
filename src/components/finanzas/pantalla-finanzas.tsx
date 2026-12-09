@@ -12,7 +12,7 @@ import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
-  ConfigInicialDialog, GastoFijoDialog, ImportarGastosFijosDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
+  ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
 import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
@@ -35,7 +35,6 @@ type Dialogo =
   | { t: "retirar" }
   | { t: "gasto"; gasto: GastoFijoDef | null }
   | { t: "pagar"; gasto: GastoFijoDef }
-  | { t: "importar" }
   | { t: "socios" }
   | { t: "pin" }
   | { t: "info"; titulo: string; texto: string; nota?: string }
@@ -179,38 +178,8 @@ export function PantallaFinanzas({
           </div>
         </Seccion>
 
-        {/* 3. Reserva financiera */}
-        <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
-          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
-          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
-          {c.faltanGastosFijos ? (
-            <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
-              Cargar gastos fijos para calcular cuánto dinero tener en reserva
-            </button>
-          ) : (
-            <>
-              <div className="text-xs text-white/55">Reserva acumulada</div>
-              <div className={cn("text-3xl font-extrabold tracking-tight tabular-nums", c.reservaSeparada >= c.reservaMinima ? "text-emerald-400" : "text-amber-400")}>{plata(c.reservaSeparada)}</div>
-              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
-                <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between text-xs text-white/60">
-                <span>{Math.round(c.progresoReserva * 100)}% alcanzado</span>
-                <span>{c.mesesCubiertos == null ? "—" : Number.isInteger(c.mesesCubiertos) ? c.mesesCubiertos : c.mesesCubiertos.toFixed(1).replace(".", ",")} de {Math.max(3, datos.reserveMeses)} meses</span>
-              </div>
-              <div className="mt-3 border-t border-white/10 pt-2">
-                <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
-                <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
-              </div>
-              {datos.gastosFijosOrigen === "historial" && (
-                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Usá “Importar de Caja” en Gastos fijos para que sea exacto.</p>
-              )}
-            </>
-          )}
-        </Seccion>
-
-        {/* 4. Gastos fijos y obligaciones pendientes */}
-        <Seccion titulo="Gastos fijos" accion={<span className="flex items-center gap-3"><BotonTexto onClick={() => setDialogo({ t: "importar" })}>Importar de Caja</BotonTexto><BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto></span>}
+        {/* 3. Gastos fijos y obligaciones pendientes */}
+        <Seccion titulo="Gastos fijos" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
           <div className="text-xs text-white/55">Pendiente del período</div>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
@@ -259,6 +228,36 @@ export function PantallaFinanzas({
             </div>
           )}
           </div>
+        </Seccion>
+
+        {/* 4. Reserva financiera */}
+        <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
+          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
+          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
+          {c.faltanGastosFijos ? (
+            <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
+              Cargar gastos fijos para calcular cuánto dinero tener en reserva
+            </button>
+          ) : (
+            <>
+              <div className="text-xs text-white/55">Reserva acumulada</div>
+              <div className={cn("text-3xl font-extrabold tracking-tight tabular-nums", c.reservaSeparada >= c.reservaMinima ? "text-emerald-400" : "text-amber-400")}>{plata(c.reservaSeparada)}</div>
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
+                <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-xs text-white/60">
+                <span>{Math.round(c.progresoReserva * 100)}% alcanzado</span>
+                <span>{c.mesesCubiertos == null ? "—" : Number.isInteger(c.mesesCubiertos) ? c.mesesCubiertos : c.mesesCubiertos.toFixed(1).replace(".", ",")} de {Math.max(3, datos.reserveMeses)} meses</span>
+              </div>
+              <div className="mt-3 border-t border-white/10 pt-2">
+                <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
+                <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
+              </div>
+              {datos.gastosFijosOrigen === "historial" && (
+                <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Gastos fijos para que sea exacto.</p>
+              )}
+            </>
+          )}
         </Seccion>
 
         {/* 5. Movimientos (incluye retiros personales) */}
@@ -320,7 +319,6 @@ export function PantallaFinanzas({
       {dialogo?.t === "fondos" && <MovimientoFondosDialog {...base} calculo={c} inicial={dialogo.modo} />}
       {dialogo?.t === "reserva" && <ReservaDialog {...base} calculo={c} meses={datos.reserveMeses} reservaActual={datos.reserveAmount} />}
       {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.socios} calculo={c} caja={caja} />}
-      {dialogo?.t === "importar" && <ImportarGastosFijosDialog {...base} existentes={datos.defs} />}
       {dialogo?.t === "gasto" && <GastoFijoDialog {...base} gasto={dialogo.gasto} />}
       {dialogo?.t === "pagar" && <PagarGastoFijoDialog {...base} gasto={dialogo.gasto} calculo={c} caja={caja} />}
       {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}
