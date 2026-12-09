@@ -53,9 +53,12 @@ export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVer
             <img src="/alan-asesor.jpg" alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover ring-2 ring-violet-400/50" />
             <span className="min-w-0 flex-1">
               <span className="block text-base font-bold leading-tight text-white">Alan</span>
-              <span className="block text-xs leading-tight text-white/65">Recomendado para retirar</span>
+              <span className="block text-xs leading-tight text-white/65">Asesor financiero virtual</span>
             </span>
-            <span className={cn("shrink-0 text-lg font-bold tabular-nums", tono.texto)}>{datos.loading ? "…" : m(c.retiroRecomendado)}</span>
+            <span className="shrink-0 text-right">
+              <span className="block text-[11px] leading-tight text-white/60">Recomendado para retirar</span>
+              <span className={cn("block text-lg font-bold tabular-nums", tono.texto)}>{datos.loading ? "…" : m(c.retiroRecomendado)}</span>
+            </span>
           </button>
         </>
       )}
