@@ -106,7 +106,9 @@ export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento
   );
 }
 
+const DIAS_POR_TANDA = 30;
 const PERIODOS = [
+  { v: "recientes", l: "Últimos 30 días" },
   { v: "todo", l: "Todo el historial" },
   { v: "hoy", l: "Hoy" },
   { v: "7", l: "Últimos 7 días" },
@@ -119,20 +121,26 @@ export function MovimientosPantalla({
   tipoInicial?: NonNullable<FiltroMovimientos["tipo"]>;
   abierta: boolean; onClose: () => void; businessId: string; userName: string; movimientos: Movimiento[]; socios: Socio[]; onCambio: () => void;
 }) {
-  const [periodo, setPeriodo] = React.useState<(typeof PERIODOS)[number]["v"]>("todo");
+  // Ingresos y gastos se muestran por tandas de 30 días y se agregan más a pedido, para no armar toda la lista de una vez.
+  const [periodo, setPeriodo] = React.useState<(typeof PERIODOS)[number]["v"]>("recientes");
+  const [tandas, setTandas] = React.useState(1);
   const [tipo, setTipo] = React.useState<NonNullable<FiltroMovimientos["tipo"]>>(tipoInicial);
   const [cuenta, setCuenta] = React.useState<"todas" | "efectivo" | "banco">("todas");
   const [socio, setSocio] = React.useState("todos");
   const [jornada, setJornada] = React.useState<string | null>(null);
 
-  const filtrados = React.useMemo(() => {
+  const porTandas = periodo === "recientes" && (tipo === "todos" || tipo === "ingresos" || tipo === "gastos");
+  const { filtrados, hayMas } = React.useMemo(() => {
     const hoy = diaBA(new Date().toISOString());
     const f: FiltroMovimientos = { tipo, cuenta, socio };
     if (periodo === "hoy") f.desde = hoy;
     if (periodo === "mes") f.desde = `${hoy.slice(0, 8)}01`;
     if (periodo === "7") f.desde = diaBA(new Date(Date.now() - 6 * 86_400_000).toISOString());
-    return filtrarMovimientos(movimientos, f, diaBA).slice().reverse();
-  }, [movimientos, periodo, tipo, cuenta, socio]);
+    if (porTandas) f.desde = diaBA(new Date(Date.now() - (tandas * DIAS_POR_TANDA - 1) * 86_400_000).toISOString());
+    const lista = filtrarMovimientos(movimientos, f, diaBA).slice().reverse();
+    const hayMas = porTandas && filtrarMovimientos(movimientos, { tipo, cuenta, socio }, diaBA).length > lista.length;
+    return { filtrados: lista, hayMas };
+  }, [movimientos, periodo, tipo, cuenta, socio, porTandas, tandas]);
 
   async function anular(m: Movimiento) {
     if (!m.libroId) return;
@@ -147,18 +155,16 @@ export function MovimientosPantalla({
       <PantallaClientes sinBloqueo abierta={abierta} titulo="Movimientos" detalle="Historial completo del dinero del negocio" soloVolver onClose={onClose}
         fijo={
           <div className="grid grid-cols-2 gap-2">
-            <select className={campoCls} value={periodo} onChange={(e) => setPeriodo(e.target.value as typeof periodo)}>
+            <select className={campoCls} value={periodo} onChange={(e) => { setPeriodo(e.target.value as typeof periodo); setTandas(1); }}>
               {PERIODOS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
             </select>
-            <select className={campoCls} value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)}>
+            <select className={campoCls} value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setTandas(1); }}>
               <option value="todos">Todos los tipos</option>
-              <option value="ingresos">Ingresos de jornada</option>
+              <option value="ingresos">Ingresos</option>
               <option value="gastos">Gastos</option>
               <option value="liquidaciones">Liquidaciones</option>
               <option value="retiros">Retiros personales</option>
-              <option value="aportes">Aportes</option>
               <option value="internos">Movimientos internos</option>
-              <option value="ajustes">Ajustes</option>
             </select>
             <select className={campoCls} value={cuenta} onChange={(e) => setCuenta(e.target.value as typeof cuenta)}>
               <option value="todas">Efectivo y banco</option>
@@ -183,6 +189,11 @@ export function MovimientosPantalla({
               />
             ))}
           </ListaMovimientos>
+        )}
+        {hayMas && (
+          <button type="button" onClick={() => setTandas((t) => t + 1)} className="mx-auto mt-3 block rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 py-2.5 text-sm font-semibold text-background">
+            Cargar {DIAS_POR_TANDA} días más
+          </button>
         )}
       </PantallaClientes>
       {jornada && <DetalleJornada businessId={businessId} fecha={jornada} onClose={() => setJornada(null)} />}

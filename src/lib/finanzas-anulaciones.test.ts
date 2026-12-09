@@ -15,7 +15,7 @@ describe("anulaciones en su categoría", () => {
     expect(movs.find((m) => m.libroId === "a")!.anulado).toBe(true);
     const retiros = filtrarMovimientos(movs, { tipo: "retiros" }, (iso) => iso.slice(0, 10));
     expect(retiros).toHaveLength(2);
-    expect(filtrarMovimientos(movs, { tipo: "ajustes" }, (iso) => iso.slice(0, 10))).toHaveLength(0);
+    expect(filtrarMovimientos(movs, { tipo: "ingresos" }, (iso) => iso.slice(0, 10))).toHaveLength(0);
   });
 
   it("el profesional de una liquidación o adelanto viaja con el movimiento", () => {

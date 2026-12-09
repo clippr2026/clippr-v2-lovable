@@ -394,7 +394,7 @@ export function construirMovimientos(
 export type FiltroMovimientos = {
   desde?: string; // YYYY-MM-DD
   hasta?: string;
-  tipo?: "todos" | "ingresos" | "gastos" | "retiros" | "aportes" | "internos" | "ajustes" | "liquidaciones";
+  tipo?: "todos" | "ingresos" | "gastos" | "retiros" | "internos" | "liquidaciones";
   cuenta?: "todas" | Cuenta;
   socio?: string | "todos";
 };
@@ -405,13 +405,14 @@ const GRUPO: Record<TipoMovimiento, NonNullable<FiltroMovimientos["tipo"]>> = {
   gasto_fijo: "gastos",
   liquidacion: "liquidaciones",
   adelanto: "liquidaciones",
-  saldo_inicial: "ajustes",
-  ajuste: "ajustes",
-  aporte: "aportes",
+  // «Ingresos» incluye los ingresos de jornada, los aportes y los ajustes de saldo.
+  saldo_inicial: "ingresos",
+  ajuste: "ingresos",
+  aporte: "ingresos",
   traspaso: "internos",
   retiro_personal: "retiros",
   reserva: "internos",
-  anulacion: "ajustes",
+  anulacion: "internos",
 };
 
 export function filtrarMovimientos(lista: Movimiento[], f: FiltroMovimientos, diaDe: (iso: string) => string): Movimiento[] {
