@@ -10,12 +10,12 @@ import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { filtrarMovimientos, resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
-import { BotonPrimario, FilaDato, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
+import { BotonPrimario, FilaDato, campoCls, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
   ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
-import { FilaMovimiento, MovimientosPantalla } from "./movimientos-finanzas";
+import { FilaMovimiento, ListaMovimientos, MovimientosPantalla } from "./movimientos-finanzas";
 
 const desbloqueos = new Set<string>();
 
@@ -25,7 +25,7 @@ const TABS_MOV: Array<{ id: TabMov; l: string; tipos: Array<"retiros" | "gastos"
   { id: "retiros", l: "Retiros", tipos: ["retiros"] },
   { id: "gastos", l: "Gastos", tipos: ["gastos"] },
   { id: "liquidaciones", l: "Profesionales", tipos: ["liquidaciones"] },
-  { id: "aportes", l: "Aportes/Ajustes", tipos: ["aportes", "ajustes", "internos"] },
+  { id: "aportes", l: "Aportes y ajustes", tipos: ["aportes", "ajustes", "internos"] },
 ];
 
 type Dialogo =
@@ -262,23 +262,21 @@ export function PantallaFinanzas({
 
         {/* 5. Movimientos (incluye retiros personales) */}
         <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
-          <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-            {TABS_MOV.map((t) => (
-              <button key={t.id} type="button" onClick={() => setTabMov(t.id)}
-                className={cn("shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold ring-1 transition", tabMov === t.id ? "bg-violet-500/30 text-white ring-violet-400/50" : "bg-white/[0.04] text-white/70 ring-white/10")}>
-                {t.l}
-              </button>
-            ))}
-          </div>
-          {(tabMov === "todos" || tabMov === "retiros") && datos.socios.some((s) => (retiros.get(s.user_id) ?? 0) > 0) && (
-            <div className="mb-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 text-sm">
+          <select value={tabMov} onChange={(e) => setTabMov(e.target.value as TabMov)} aria-label="Filtrar movimientos" className={cn(campoCls, "mb-3")}>
+            {TABS_MOV.map((t) => <option key={t.id} value={t.id}>{t.l}</option>)}
+          </select>
+          {tabMov === "retiros" && datos.socios.some((s) => (retiros.get(s.user_id) ?? 0) > 0) && (
+            <div className="mb-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
               <div className="text-xs text-white/55">Retiros personales · este mes</div>
-              <div className="mt-0.5 font-semibold text-white">
-                {datos.socios.filter((s) => (retiros.get(s.user_id) ?? 0) > 0).map((s) => `${(s.full_name || "Sin nombre").split(" ")[0]}: ${plata(retiros.get(s.user_id) ?? 0)}`).join(" · ")}
-              </div>
+              {datos.socios.filter((s) => (retiros.get(s.user_id) ?? 0) > 0).map((s) => (
+                <div key={s.user_id} className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-semibold text-white">{(s.full_name || "Sin nombre").split(" ")[0]}</span>
+                  <span className="text-lg font-extrabold tabular-nums text-white">{plata(retiros.get(s.user_id) ?? 0)}</span>
+                </div>
+              ))}
             </div>
           )}
-          {ultimos.length === 0 ? <div className="text-sm text-white/55">No hay movimientos para mostrar.</div> : <div className="space-y-2">{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</div>}
+          {ultimos.length === 0 ? <div className="text-sm text-white/55">No hay movimientos para mostrar.</div> : <ListaMovimientos>{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</ListaMovimientos>}
         </Seccion>
 
         {/* Estadísticas del mes */}

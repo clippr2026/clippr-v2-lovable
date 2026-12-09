@@ -181,7 +181,25 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
       setPromedioFijos(prom);
       setBases({ efectivo: Number(r.efectivo_base ?? 0), banco: Number(r.banco_base ?? 0) });
       const mv = movs.data ?? {};
-      setMovData({ jornadas: (mv.jornadas ?? []) as JornadaRow[], salidas: (mv.salidas ?? []) as SalidaRow[] });
+      const salidas = (mv.salidas ?? []) as SalidaRow[];
+      // Quién recibió cada liquidación o adelanto (solo lectura, para mostrarlo en la lista).
+      try {
+        const idsLiq = salidas.filter((x) => x.tipo === "liquidacion").map((x) => x.id);
+        const idsAde = salidas.filter((x) => x.tipo === "adelanto").map((x) => x.id);
+        if (idsLiq.length + idsAde.length > 0) {
+          const [liq, ade, emp] = await Promise.all([
+            idsLiq.length ? tabla("settlement_payments").select("id,professional_id").in("id", idsLiq) : { data: [] },
+            idsAde.length ? tabla("professional_advances").select("id,professional_id").in("id", idsAde) : { data: [] },
+            tabla("employees").select("id,full_name").eq("business_id", businessId),
+          ]);
+          const nombre = new Map<string, string>(((emp.data ?? []) as any[]).map((e) => [e.id, e.full_name]));
+          const prof = new Map<string, string | undefined>([...((liq.data ?? []) as any[]), ...((ade.data ?? []) as any[])].map((x) => [x.id, nombre.get(x.professional_id)]));
+          for (const x of salidas) if (x.tipo !== "gasto") x.profesional = prof.get(x.id) ?? null;
+        }
+      } catch {
+        // Sin el nombre del profesional la lista sigue funcionando.
+      }
+      setMovData({ jornadas: (mv.jornadas ?? []) as JornadaRow[], salidas });
       setState({
         loading: false,
         error: null,

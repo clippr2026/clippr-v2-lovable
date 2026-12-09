@@ -25,36 +25,60 @@ const ICONO = {
   neutro: { Icono: ArrowLeftRight, fondo: "bg-violet-400/15", color: "text-violet-300" },
 } as const;
 
+/** Nombre de quien hizo el movimiento: una sola vez si quien lo realizó y quien lo recibió es la misma persona. */
+function quienHizo(m: Movimiento, socio?: Socio | null): string | null {
+  const nombres = [m.usuario, socio?.full_name].filter((x): x is string => !!x && !!x.trim());
+  const unicos: string[] = [];
+  for (const n of nombres) if (!unicos.some((u) => u.trim().split(" ")[0].toLowerCase() === n.trim().split(" ")[0].toLowerCase())) unicos.push(n);
+  return unicos.length ? unicos.join(" · ") : null;
+}
+
+const tituloMovimiento = (m: Movimiento) =>
+  m.profesional ? `${m.tipo === "adelanto" ? "Adelanto a" : "Liquidación a"} ${m.profesional}` : m.concepto;
+
+/** Contenedor de la lista: una sola superficie con líneas divisorias en lugar de una tarjeta por movimiento. */
+export function ListaMovimientos({ children }: { children: React.ReactNode }) {
+  return <div className="divide-y divide-white/10 overflow-hidden rounded-2xl bg-white/[0.04] px-3">{children}</div>;
+}
+
 export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento; socios: Socio[]; onAbrir?: () => void; onAnular?: () => void }) {
   const [confirmando, setConfirmando] = React.useState(false);
-  // En la lista solo lo esencial; saldos, nota y anulación aparecen al tocar el movimiento.
+  // En la lista solo lo esencial; origen, cuenta, saldos y notas aparecen al desplegar el movimiento.
   const [abierto, setAbierto] = React.useState(false);
   const tono = tonoMovimiento(m);
   const { Icono, fondo, color } = ICONO[tono];
   const importe = m.dEfectivo + m.dBanco;
   const socio = m.partnerId ? socios.find((s) => s.user_id === m.partnerId) : null;
+  const quien = quienHizo(m, socio);
+  // Anulados y anulaciones van en gris; entradas en verde, salidas en rojo, internos neutros.
+  const apagado = m.anulado || m.tipo === "anulacion";
+  const colorImporte = apagado || tono === "neutro" ? "text-white/55" : tono === "entrada" ? "text-emerald-400" : "text-rose-400";
   return (
-    <div className={cn("cj-tarjeta px-4 py-3", m.anulado && "opacity-55")}>
-      <button type="button" onClick={onAbrir ?? (() => setAbierto((v) => !v))} className="flex w-full items-start gap-3 text-left">
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", fondo)}>
-          <Icono className={cn("size-4", color)} />
+    <div className={cn("py-2.5", m.anulado && "opacity-60")}>
+      <button type="button" onClick={onAbrir ?? (() => setAbierto((v) => !v))} className="flex w-full items-center gap-2.5 text-left">
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", apagado ? "bg-white/10" : fondo)}>
+          <Icono className={cn("size-3.5", apagado ? "text-white/50" : color)} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[15px] font-bold leading-snug text-white", m.anulado && "line-through")}>{m.concepto}</span>
-          <span className="block text-xs text-white/55">
-            {[fechaHoraCorta(m.at), socio?.full_name, m.origen, m.usuario && `por ${m.usuario}`].filter(Boolean).join(" · ")}
+          <span className={cn("block text-sm font-bold leading-snug text-white", m.anulado && "text-white/60")}>
+            {tituloMovimiento(m)}
+            {m.anulado && <span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-white/60">Anulado</span>}
           </span>
+          <span className="block text-xs text-white/55">{[fechaHoraCorta(m.at), quien].filter(Boolean).join(" · ")}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className={cn("text-right text-[15px] font-bold tabular-nums", tono === "entrada" ? "text-emerald-400" : tono === "salida" ? "text-rose-400" : "text-white/80")}>
+          <span className={cn("text-right text-sm font-bold tabular-nums", colorImporte, m.anulado && "line-through")}>
             {m.informativo ? plata(Math.abs(importe) || 0) : tono === "neutro" ? plata(Math.abs(m.dEfectivo)) : `${importe > 0 ? "+" : ""}${plata(importe)}`}
           </span>
           {onAbrir ? <ChevronRight className="size-4 text-white/40" /> : <ChevronDown className={cn("size-4 text-white/40 transition-transform", abierto && "rotate-180")} />}
         </span>
       </button>
       {abierto && !onAbrir && (
-        <div className="mt-2 border-t border-white/8 pt-1.5">
-          {m.detalle && m.tipo !== "jornada" && <div className="py-1 text-xs text-white/60">{m.detalle}</div>}
+        <div className="mt-1.5 pl-[38px]">
+          {m.profesional && <FilaDato etiqueta="Profesional" valor={m.profesional} />}
+          {m.origen && <FilaDato etiqueta="Origen" valor={m.origen} />}
+          {m.detalle && m.tipo !== "jornada" && <FilaDato etiqueta="Nota" valor={m.detalle} />}
+          {m.usuario && <FilaDato etiqueta="Realizado por" valor={m.usuario} />}
           {m.informativo ? (
             <div className="text-xs text-white/50">Ya está en la caja del día: no se suma ni se resta otra vez.</div>
           ) : (
@@ -63,10 +87,9 @@ export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento
               <FilaDato etiqueta="Nuevo saldo" valor={plata(m.saldoDespues)} fuerte />
             </>
           )}
-          {m.anulado && <div className="mt-1 text-xs font-semibold text-amber-400">Anulado</div>}
           {m.anulable && onAnular && (
             confirmando ? (
-              <div className="mt-2 flex items-center gap-2 text-xs">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-white/65">Se agrega un movimiento inverso.</span>
                 <button type="button" onClick={() => { setConfirmando(false); onAnular(); }} className="rounded-full bg-rose-500/20 px-3 py-1.5 font-semibold text-rose-300">Confirmar anulación</button>
                 <button type="button" onClick={() => setConfirmando(false)} className="px-2 py-1.5 font-semibold text-white/55">Cancelar</button>
@@ -152,12 +175,14 @@ export function MovimientosPantalla({
         {filtrados.length === 0 ? (
           <div className="py-10 text-center text-sm text-white/55">No hay movimientos con estos filtros.</div>
         ) : (
-          filtrados.map((m) => (
-            <FilaMovimiento key={m.id} m={m} socios={socios}
-              onAbrir={m.tipo === "jornada" && m.jornadaFecha ? () => setJornada(m.jornadaFecha!) : undefined}
-              onAnular={m.anulable ? () => void anular(m) : undefined}
-            />
-          ))
+          <ListaMovimientos>
+            {filtrados.map((m) => (
+              <FilaMovimiento key={m.id} m={m} socios={socios}
+                onAbrir={m.tipo === "jornada" && m.jornadaFecha ? () => setJornada(m.jornadaFecha!) : undefined}
+                onAnular={m.anulable ? () => void anular(m) : undefined}
+              />
+            ))}
+          </ListaMovimientos>
         )}
       </PantallaClientes>
       {jornada && <DetalleJornada businessId={businessId} fecha={jornada} onClose={() => setJornada(null)} />}

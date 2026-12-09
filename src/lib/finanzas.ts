@@ -195,7 +195,7 @@ export type TipoMovimiento =
   | "anulacion";
 
 export type JornadaRow = { id: string; fecha: string; at: string; efectivo: number; banco: number; total_cobrado: number; total_gastos: number };
-export type SalidaRow = { id: string; tipo: "gasto" | "liquidacion" | "adelanto"; at: string; concepto: string; fijo?: boolean; amount: number; cuenta: Cuenta; usuario?: string | null };
+export type SalidaRow = { id: string; tipo: "gasto" | "liquidacion" | "adelanto"; at: string; concepto: string; fijo?: boolean; amount: number; cuenta: Cuenta; usuario?: string | null; /** Profesional que recibió el dinero (liquidaciones y adelantos). */ profesional?: string | null };
 export type LibroRow = {
   id: string;
   kind: string;
@@ -224,6 +224,10 @@ export type Movimiento = {
   partnerId: string | null;
   usuario: string | null;
   origen: string | null;
+  /** Profesional que recibió el dinero (liquidaciones y adelantos). */
+  profesional?: string | null;
+  /** En una anulación: tipo del movimiento que anula (para clasificarla en su categoría). */
+  tipoOriginal?: TipoMovimiento;
   jornadaFecha?: string;
   libroId?: string;
   anulable: boolean;
@@ -297,6 +301,7 @@ export function construirMovimientos(
         dBanco: s.cuenta === "banco" ? monto : 0,
         origen: `Fondos del negocio · ${nombreCuenta(s.cuenta)}`,
         usuario: s.usuario ?? null,
+        profesional: s.profesional ?? null,
       }),
     );
   }
@@ -333,6 +338,7 @@ export function construirMovimientos(
           dBanco: dBk,
           origen: `${desde === "efectivo" ? "Efectivo" : "Fondos bancarios"} → ${hacia === "efectivo" ? "efectivo" : "fondos bancarios"}`,
           usuario: r.usuario,
+          tipoOriginal: esAnulacion ? "traspaso" : undefined,
           libroId: r.id,
           anulable: !esAnulacion && !anulados.has(r.id),
           anulado: !esAnulacion && anulados.has(r.id),
@@ -355,6 +361,7 @@ export function construirMovimientos(
         informativo,
         partnerId: r.partner_id,
         usuario: r.usuario,
+        tipoOriginal: original ? (original.kind as TipoMovimiento) : undefined,
         origen:
           r.kind === "retiro_personal"
             ? r.origin === "caja"
@@ -412,7 +419,7 @@ export function filtrarMovimientos(lista: Movimiento[], f: FiltroMovimientos, di
     const dia = diaDe(m.at);
     if (f.desde && dia < f.desde) return false;
     if (f.hasta && dia > f.hasta) return false;
-    if (f.tipo && f.tipo !== "todos" && GRUPO[m.tipo] !== f.tipo) return false;
+    if (f.tipo && f.tipo !== "todos" && GRUPO[m.tipoOriginal ?? m.tipo] !== f.tipo) return false;
     if (f.cuenta && f.cuenta !== "todas") {
       if (f.cuenta === "efectivo" && m.dEfectivo === 0 && !m.informativo) return false;
       if (f.cuenta === "banco" && m.dBanco === 0 && !m.informativo) return false;
