@@ -121,7 +121,7 @@ export function PantallaFinanzas({
   const ultimos = React.useMemo(() => {
     const tipos = TABS_MOV.find((t) => t.id === tabMov)?.tipos ?? null;
     const ids = tipos ? new Set(tipos.flatMap((t) => filtrarMovimientos(datos.movimientos, { tipo: t }, diaBA).map((m) => m.id))) : null;
-    return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-3).reverse();
+    return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-6).reverse();
   }, [datos.movimientos, tabMov]);
   const mes = React.useMemo(() => resumirPeriodo(datos.movimientos, inicioMes), [datos.movimientos, inicioMes]);
 
