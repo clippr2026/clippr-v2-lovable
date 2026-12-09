@@ -280,16 +280,6 @@ export function PantallaFinanzas({
           {ultimos.length === 0 ? <div className="text-sm text-white/55">No hay movimientos para mostrar.</div> : <ListaMovimientos>{ultimos.map((m) => <FilaMovimiento key={m.id} m={m} socios={datos.socios} />)}</ListaMovimientos>}
         </Seccion>
 
-        {/* Estadísticas del mes */}
-        <Seccion titulo="Este mes" info={info("Este mes", "Resumen de lo que se movió desde el día 1. Los retiros personales y los aportes no son ingresos ni gastos del negocio: no cambian la rentabilidad.")}>
-          <FilaDato etiqueta="Ingresos netos de jornadas" valor={plata(mes.ingresosNetos)} tono="pos" />
-          <FilaDato etiqueta="Gastos fijos pagados" valor={plata(mes.gastosFijos)} />
-          <FilaDato etiqueta="Otros gastos (fondos del negocio)" valor={plata(mes.gastosOperativos)} />
-          <FilaDato etiqueta="Liquidaciones y adelantos (fondos)" valor={plata(mes.liquidaciones)} />
-          <FilaDato etiqueta="Aportes de capital" valor={plata(mes.aportes)} />
-          <FilaDato etiqueta="Retiros personales" valor={plata(mes.retirosPersonales)} />
-        </Seccion>
-
         <div className="flex flex-wrap gap-2 pb-2">
           <button type="button" onClick={() => setDialogo({ t: "socios" })} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><Users className="size-4" /> Socios y participación</button>
           <button type="button" onClick={() => { if (!abrirReporteFinanzas({ negocio, datos, mes, retiros, socios: datos.socios })) toast.error("Permití las ventanas emergentes para ver el reporte."); }} className="cj-tarjeta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white"><FileText className="size-4" /> Reporte PDF</button>
