@@ -232,8 +232,8 @@ export function PantallaFinanzas({
         </Seccion>
 
         {/* 4. Reserva financiera */}
-        <Seccion titulo="Reserva financiera" icono={<PiggyBank className="size-4 text-emerald-300" />}
-          info={info("Reserva financiera", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
+        <Seccion titulo="Reserva acumulada" icono={<PiggyBank className="size-4 text-emerald-300" />}
+          info={info("Reserva acumulada", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
           accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
           {c.faltanGastosFijos ? (
             <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
@@ -241,7 +241,6 @@ export function PantallaFinanzas({
             </button>
           ) : (
             <>
-              <div className="text-xs text-white/55">Reserva acumulada</div>
               <div className={cn("text-3xl font-extrabold tracking-tight tabular-nums", c.reservaSeparada >= c.reservaMinima ? "text-emerald-400" : "text-amber-400")}>{plata(c.reservaSeparada)}</div>
               <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
                 <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
