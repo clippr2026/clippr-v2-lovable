@@ -8,7 +8,6 @@ import { ProfileWwwButton } from "@/components/auth/profile-www-button";
 import { ProfessionalProfileForm } from "@/components/auth/professional-profile-form";
 import { IngresarCodigo } from "@/components/equipo/ingresar-codigo";
 import { MisResenas } from "@/components/resenas/mis-resenas";
-import { AparienciaSection } from "@/components/settings/apariencia-section";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
 
 export const Route = createFileRoute("/bienvenida")({
@@ -94,9 +93,6 @@ function BienvenidaPage() {
             {tab === "unirme" && <IngresarCodigo />}
             {tab === "resenas" && <MisResenas />}
             {tab === "bolsa" && <ProfessionalActividad />}
-          </div>
-          <div className="mt-6 pb-6">
-            <AparienciaSection />
           </div>
         </>
       )}
