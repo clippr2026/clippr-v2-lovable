@@ -46,7 +46,7 @@ export function ConfigInicialDialog({ businessId, userName, onClose, onListo }: 
 
   async function confirmar() {
     const ok = await ejecutar(async () => {
-      const ins = await sb.from("finance_settings").insert({ business_id: businessId, start_date: fecha });
+      const ins = await sb.from("finance_settings").insert({ business_id: businessId, start_date: fecha, reserve_target_months: 3 });
       if (ins.error) return ins;
       for (const [cuenta, valor] of [["efectivo", aNumero(efectivo)], ["banco", aNumero(banco)]] as const) {
         if (valor > 0) {
@@ -179,12 +179,12 @@ export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: 
   return (
     <VentanaClippr titulo="Objetivo de reserva" subtitulo="Es una recomendación, no una condición" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
       <p className="text-sm text-white/65">
-        La reserva no se separa: es el dinero que queda acumulado en los fondos ({plata(calculo.disponibleRetirar)} después de cubrir las obligaciones). Acá elegís cuántos meses de gastos fijos querés tener como objetivo.
+        Elegí cuántos meses de gastos fijos querés tener como reserva, después de cubrir las obligaciones pendientes de tu negocio.
       </p>
       <div>
         <Etiqueta>Objetivo (meses de gastos fijos)</Etiqueta>
         <input className={campoCls} type="number" min={3} max={12} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
-        <div className="mt-1 text-xs text-white/50">Mínimo recomendado: 3 meses. Ideal: 6.</div>
+        <div className="mt-1 text-xs text-white/50">Recomendado: entre 3 y 6 meses</div>
       </div>
     </VentanaClippr>
   );
