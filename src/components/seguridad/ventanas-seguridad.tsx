@@ -90,7 +90,7 @@ export function CampoClave({
 }) {
   const [ver, setVer] = useState(false);
   return (
-    <label className="block space-y-1.5">
+    <div className="block space-y-1.5">
       {etiqueta ? <span className={Icono ? "text-sm font-semibold" : "text-sm text-white/60"}>{etiqueta}</span> : null}
       <span className="relative block">
         {Icono ? <Icono className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-violet-300" /> : null}
@@ -105,11 +105,11 @@ export function CampoClave({
           placeholder={placeholder}
           className={cn(campo, Icono && "pl-10")}
         />
-        <button type="button" onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar" : "Mostrar"} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-white/55">
+        <button type="button" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => setVer((v) => !v)} aria-label={ver ? "Ocultar" : "Mostrar"} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-white/55">
           {ver ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </span>
-    </label>
+    </div>
   );
 }
 
