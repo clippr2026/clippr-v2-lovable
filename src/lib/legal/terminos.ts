@@ -56,7 +56,7 @@ export const TERMINOS: DocumentoLegal = {
     {
       titulo: "Invitaciones y desvinculaciones",
       parrafos: [
-        "Las personas se incorporan a un negocio mediante un código de invitación o un código QR generado por el negocio. Las invitaciones tienen un vencimiento y se usan una sola vez. Según el rol, la incorporación puede requerir aprobación del negocio.",
+        "Las personas se incorporan a un negocio mediante un código de invitación, un código QR o un enlace generado por el negocio. Las invitaciones tienen un vencimiento y se usan una sola vez. Según el rol, la incorporación puede requerir aprobación del negocio.",
         "Cuando una persona se desvincula del negocio, o el negocio la desvincula, pierde de inmediato el acceso a la información de ese negocio. Su cuenta no se elimina.",
         "Si tiene un perfil profesional, puede conservar su perfil independiente, sus reseñas y su portafolio según las reglas de la plataforma.",
         "Si no tiene perfil profesional ni otro negocio vinculado, necesitará una nueva invitación para acceder otra vez a un panel.",
