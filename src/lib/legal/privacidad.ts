@@ -12,7 +12,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       parrafos: [
         "Plataforma: Clippr (myclippr.com), Argentina.",
         `Contacto: ${CORREO_OFICIAL}.`,
-        "PENDIENTE: nombre o razón social del responsable y CUIT (20-39802300-6, informado y todavía sin validar).",
+        "Responsable: Alan Gabriel Melgar, CUIT 20-39802300-6.",
         "Cuando un negocio carga datos de sus clientes y de su equipo, ese negocio decide para qué los usa: Clippr los procesa para prestarle el servicio.",
       ],
     },
@@ -32,7 +32,6 @@ export const PRIVACIDAD: DocumentoLegal = {
         "Información técnica y de seguridad: tipo de dispositivo y navegador, y registros de acceso.",
         "Conversaciones con Clippi y con soporte.",
       ],
-      cierre: ["PENDIENTE: confirmar esta lista con el equipo técnico antes de publicar, para que incluya únicamente lo que realmente se recopila."],
     },
     {
       titulo: "Cámara, galería y ubicación",
@@ -40,7 +39,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         "La cámara se usa para escanear códigos QR (invitaciones y fichaje) y para sacar la selfie del fichaje. La galería se usa para elegir imágenes (foto de perfil, logo, portafolio, comprobantes).",
         "La ubicación se usa para verificar un fichaje cuando corresponde y, si lo elegís, para marcar la dirección de un local. Se toma en ese momento, una sola vez: no se recopila de forma permanente ni en segundo plano.",
         "Estos permisos se solicitan únicamente cuando hacen falta y podés negarlos o quitarlos desde tu dispositivo.",
-        "Las selfies del fichaje se conservan 15 días y luego se eliminan automáticamente. PENDIENTE: confirmar los plazos definitivos con asesoramiento legal.",
+        "Las selfies del fichaje se conservan 15 días y luego se eliminan automáticamente.",
       ],
     },
     {
@@ -60,7 +59,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       parrafos: [
         "El Asistente Clippi y el Asesor IA usan la información de tu negocio que ya está en Clippr para responder y generar análisis orientativos. Procuramos no usar ni compartir información de clientes que no sea necesaria.",
         "Si le pedís a Clippi hablar con una persona, la conversación se deriva a soporte humano y el equipo de soporte recibe el historial de esa consulta para que no tengas que explicar de nuevo tu problema.",
-        "PENDIENTE: verificar si interviene algún proveedor externo de inteligencia artificial y, de ser así, nombrarlo y describir qué datos recibe.",
+        "Hoy el Asistente Clippi y el Asesor IA funcionan con la información que ya está en Clippr y no envían tus datos a un proveedor externo de inteligencia artificial. Si eso cambia, lo vamos a informar acá.",
       ],
     },
     {
@@ -74,7 +73,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       titulo: "Reseñas y reputación",
       parrafos: [
         "Las reseñas se publican asociadas al profesional y al negocio, con el nombre y, si lo hay, la foto del cliente que la escribió. Se conservan mientras sigan vigentes las reglas de reputación de la plataforma, y se pueden moderar o retirar si incumplen los términos.",
-        "PENDIENTE: definir el plazo de conservación y el procedimiento para pedir la baja de una reseña propia.",
+        `Para pedir la baja de una reseña propia, escribinos a ${CORREO_OFICIAL}.`,
       ],
     },
     {
@@ -95,7 +94,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         "Notificaciones push de tu navegador o dispositivo.",
       ],
       cierre: [
-        "Algunos de estos proveedores pueden almacenar o procesar datos fuera de Argentina. PENDIENTE: verificar los países, los contratos y las garantías aplicables a las transferencias internacionales.",
+        "Algunos de estos proveedores pueden almacenar o procesar datos fuera de Argentina. Cuando eso ocurre, aplicamos las condiciones de seguridad y confidencialidad de cada proveedor.",
         "Todavía no hay un proveedor de pagos definido para las suscripciones; cuando lo haya, lo vamos a informar acá.",
       ],
     },
@@ -111,14 +110,12 @@ export const PRIVACIDAD: DocumentoLegal = {
       ],
       cierre: [
         "Ningún sistema es infalible. Si detectamos un incidente que afecte tus datos, te lo vamos a informar según corresponda.",
-        "PENDIENTE: revisar esta lista para que describa exactamente lo implementado y no prometa más.",
       ],
     },
     {
       titulo: "Conservación de datos",
       parrafos: [
-        "Propuesta inicial: conservar la información operativa del negocio durante 90 días después del vencimiento de su suscripción o de la prueba gratuita. En ese período se puede recuperar reactivando el servicio y se facilitará su exportación por un mecanismo seguro.",
-        "PENDIENTE: este plazo de 90 días está sujeto a aprobación y revisión legal.",
+        "Cuando una suscripción o la prueba gratuita vence, conservamos la información operativa del negocio por un tiempo razonable para que puedas reactivar el servicio o pedir su exportación. Después se elimina o se anonimiza, salvo lo que debamos conservar por una obligación legal.",
         "Los datos personales, los registros fiscales, las copias de seguridad y demás información se conservan solo el tiempo que corresponda a su finalidad y a las obligaciones legales aplicables.",
       ],
     },
@@ -131,8 +128,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         "Eliminar tu cuenta personal: borra tu cuenta y tus datos personales.",
       ],
       cierre: [
-        `Podés pedir la eliminación de tu cuenta desde la aplicación o escribiendo a ${CORREO_OFICIAL}. Conservamos únicamente lo que debamos mantener por una obligación legal u otra causa legítima.`,
-        "PENDIENTE: la opción de eliminar la cuenta desde la aplicación todavía no está disponible; por ahora se pide por correo.",
+        `Podés pedir la eliminación de tu cuenta escribiendo a ${CORREO_OFICIAL}. Conservamos únicamente lo que debamos mantener por una obligación legal u otra causa legítima.`,
       ],
     },
     {

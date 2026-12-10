@@ -32,8 +32,7 @@ export const TERMINOS: DocumentoLegal = {
       parrafos: [
         "Plataforma: Clippr. Sitio web: myclippr.com. País: Argentina.",
         `Correo oficial de contacto: ${CORREO_OFICIAL}.`,
-        "PENDIENTE: razón social o nombre del titular legal. Debe confirmarse antes de publicar.",
-        "PENDIENTE: CUIT informado 20-39802300-6. Debe validarse antes de publicar.",
+        "Titular: Alan Gabriel Melgar, CUIT 20-39802300-6.",
       ],
     },
     {
@@ -64,7 +63,7 @@ export const TERMINOS: DocumentoLegal = {
       titulo: "Prueba gratuita y suscripciones",
       parrafos: [
         "Clippr ofrece una prueba gratuita de 30 días. La propuesta comercial es no pedir tarjeta para comenzar la prueba ni generar cobros automáticos sin tu autorización previa.",
-        "PENDIENTE: condiciones definitivas de contratación, precios, renovación, medios de pago y facturación. Se informarán antes de contratar cualquier plan.",
+        "Antes de que contrates cualquier plan te informamos el precio, la renovación, los medios de pago y la facturación.",
         "Las condiciones de cancelación y reembolso están en la Política de reembolsos y cancelaciones. La administración de la suscripción corresponde al propietario del negocio.",
       ],
     },
@@ -95,7 +94,7 @@ export const TERMINOS: DocumentoLegal = {
       parrafos: [
         "Los clientes pueden dejar reseñas sobre su experiencia. Las reseñas legítimas permanecen asociadas al profesional y al establecimiento que corresponden, según las reglas implementadas en la plataforma, aunque el profesional cambie de negocio.",
         "Se pueden moderar o retirar las reseñas que incumplan estas reglas. Están prohibidas las reseñas falsas, manipuladas o fraudulentas, y las que contengan insultos, datos personales de terceros o contenido ilegal.",
-        "PENDIENTE: criterios y plazos definitivos de moderación y conservación de reseñas.",
+        `Para pedir la revisión o la baja de una reseña, escribinos a ${CORREO_OFICIAL}.`,
       ],
     },
     {
@@ -144,14 +143,13 @@ export const TERMINOS: DocumentoLegal = {
       parrafos: [
         "Clippr responde por los daños que le sean atribuibles en los términos de la ley aplicable. No respondemos por el uso que cada negocio haga de la plataforma, por la información que registra, ni por lo que ocurra entre un negocio y sus clientes, su equipo o terceros.",
         "Nada de lo dispuesto en estos términos excluye ni limita los derechos y las responsabilidades que la ley no permite limitar, en especial los derechos de los consumidores.",
-        "PENDIENTE: alcance y topes de responsabilidad, a definir con asesoramiento legal.",
       ],
     },
     {
       titulo: "Cambios en los términos",
       parrafos: [
         "Podemos actualizar estos documentos. Cada versión tiene fecha y número. Si el cambio es importante, te lo vamos a informar y, cuando corresponda, te vamos a pedir que lo aceptes de nuevo.",
-        "Legislación aplicable: República Argentina. PENDIENTE: jurisdicción y tribunales competentes.",
+        "Legislación aplicable: República Argentina. Para cualquier controversia son competentes los tribunales ordinarios que correspondan según la ley aplicable, sin perjuicio de los derechos que la ley reconoce a los consumidores.",
       ],
     },
     {

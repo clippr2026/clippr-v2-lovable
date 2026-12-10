@@ -18,7 +18,6 @@ export const REEMBOLSOS: DocumentoLegal = {
       titulo: "Prueba gratuita",
       parrafos: [
         "Clippr ofrece 30 días de prueba gratuita. La propuesta es no generar cobros automáticos al finalizar la prueba sin tu autorización.",
-        "PENDIENTE: confirmar esta condición comercial antes de publicar.",
       ],
     },
     {
@@ -42,7 +41,6 @@ export const REEMBOLSOS: DocumentoLegal = {
       ],
       cierre: [
         "Nuestras condiciones comerciales no limitan los derechos obligatorios que la ley te reconoce.",
-        "PENDIENTE: confirmar con asesoramiento legal los plazos y el procedimiento del derecho de arrepentimiento para servicios contratados a distancia.",
       ],
     },
     {
@@ -57,7 +55,7 @@ export const REEMBOLSOS: DocumentoLegal = {
       parrafos: [
         "Las devoluciones aprobadas se realizan mediante el proveedor de pagos correspondiente, preferentemente al medio de pago original. Te avisamos cuando la devolución fue iniciada.",
         "Los tiempos de acreditación dependen del proveedor de pagos y de tu entidad financiera.",
-        "PENDIENTE: todavía no hay un proveedor de pagos definido; esta sección se completa cuando lo esté.",
+        "Hoy las suscripciones todavía no tienen un medio de pago habilitado; cuando lo haya, lo vamos a informar acá.",
       ],
     },
     {
