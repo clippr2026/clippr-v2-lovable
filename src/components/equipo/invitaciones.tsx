@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Mail, Clock, ConciergeBell, Copy, Handshake, MessageCircle, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { matrizQr } from "@/lib/qr";
 import { nombreAcceso, OPCIONES_INVITACION, type OpcionInvitacion, type Puesto } from "@/lib/puestos";
@@ -85,6 +86,10 @@ export function InvitarPersona({
   const [acceso, setAcceso] = React.useState<Acceso | null>(inicial);
   const [activa, setActiva] = React.useState<Activa | null>(yaCreada ?? null);
   const [ocupado, setOcupado] = React.useState(false);
+  const { branches, activeBranchId } = useAuth();
+  const sucursales = branches.filter((b) => b.is_active);
+  // Sucursal de la invitación: una en particular o «todas» (null). Arranca en la elegida en Inicio.
+  const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? activeBranchId ?? null);
   useReloj(!!activa);
   const resta = activa ? tiempoRestante(activa.expires_at) : null;
   const enlace = activa ? enlaceInvitacion(window.location.origin, activa.code) : "";
@@ -97,8 +102,8 @@ export function InvitarPersona({
       p_business: businessId,
       p_role: pedida.rol,
       p_job_title: pedida.puesto,
-      // La sucursal es la elegida en Inicio (o la del perfil que se invita): acá no se pregunta.
-      p_branch: pedido.sucursal ?? null,
+      // Un perfil ya cargado usa su sucursal; si no, la elegida acá. Un profesional siempre tiene una.
+      p_branch: pedido.profesionalId ? (pedido.sucursal ?? null) : pedida.rol === "profesional" ? (sucursal ?? activeBranchId ?? null) : sucursal,
       // Permisos habituales de ese acceso; después se ajustan desde la ficha de la persona.
       p_permissions: permisosDe(pedida.puesto === "recepcionista" ? "recepcionista" : pedida.rol),
       p_professional: pedido.profesionalId ?? null,
@@ -207,6 +212,25 @@ export function InvitarPersona({
             </div>
           ) : (
             <>
+              {sucursales.length > 1 ? (
+                <div className="px-1">
+                  <p className="cj-suave mb-1.5 text-sm">¿En qué sucursal va a trabajar?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {[...sucursales.map((b) => ({ id: b.id as string | null, nombre: b.name.replace(/^sucursal\s+/i, "") })), { id: null, nombre: "Todas" }].map((o) => (
+                      <button
+                        key={o.id ?? "todas"}
+                        type="button"
+                        onClick={() => setSucursal(o.id)}
+                        aria-pressed={sucursal === o.id}
+                        className={cn("h-10 rounded-full px-4 text-sm font-semibold transition", sucursal === o.id ? "pr-guardar" : "cj-tarjeta cj-texto")}
+                      >
+                        {o.nombre}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="cj-suave mt-1.5 text-xs">Quien queda en una sucursal solo ve esa. «Todas» le deja elegir. Un profesional siempre trabaja en una sola.</p>
+                </div>
+              ) : null}
               <p className="cj-suave px-1 text-sm">Elegí el tipo de persona que querés sumar.</p>
               {OPCIONES_INVITACION.map((o: OpcionInvitacion) => {
                 const Icono = ICONOS[o.id];

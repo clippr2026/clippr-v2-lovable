@@ -127,6 +127,9 @@ type AuthState = {
   // vacío de forma prematura durante ese instante.
   branchesLoading: boolean;
   activeBranchId: string | null;
+  // Sucursal a la que quedó asignada la persona (socio, encargado, recepcionista): no puede cambiarla.
+  // null = puede elegir cualquiera («todas las sucursales») o es el dueño.
+  sucursalFija: string | null;
   setActiveBranchId: (id: string) => void;
   reloadBranches: () => Promise<void>;
 };
@@ -470,11 +473,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // leer, queda la sucursal por defecto, nunca una elegida a mano.
   const isProfessionalRole = profile?.role === "profesional";
 
+  const [sucursalFija, setSucursalFija] = React.useState<string | null>(null);
+  const esMiembro = teamPermissions !== null;
+  const userIdActual = session?.user?.id ?? null;
+  React.useEffect(() => {
+    if (!esMiembro || isProfessionalRole || !userIdActual || !businessId || branches.length === 0) {
+      setSucursalFija(null);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from("team_members" as any)
+      .select("branch_id,status")
+      .eq("auth_user_id", userIdActual)
+      .eq("business_id", businessId)
+      .maybeSingle()
+      .then(({ data }) => {
+        const own = (data as any)?.branch_id as string | null | undefined;
+        if (cancelled) return;
+        if (own && branches.some((b) => b.id === own)) {
+          setSucursalFija(own);
+          setActiveBranchIdState(own);
+        } else setSucursalFija(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [esMiembro, isProfessionalRole, userIdActual, businessId, branches]);
+
   const setActiveBranchId = React.useCallback((id: string) => {
-    if (isProfessionalRole) return;
+    if (isProfessionalRole || sucursalFija) return;
     setActiveBranchIdState(id);
     if (businessId) localStorage.setItem(activeBranchStorageKey(businessId), id);
-  }, [businessId, isProfessionalRole]);
+  }, [businessId, isProfessionalRole, sucursalFija]);
 
   const professionalEmployeeId = profile?.employee_id ?? null;
   React.useEffect(() => {
@@ -742,6 +773,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     branches,
     branchesLoading,
     activeBranchId,
+    sucursalFija,
     setActiveBranchId,
     reloadBranches,
   };

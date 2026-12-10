@@ -13,14 +13,16 @@ import { cn } from "@/lib/utils";
  * Sin sucursales (negocio todavía no migrado) no se muestra nada.
  */
 export function BranchSelector({ className }: { className?: string }) {
-  const { branches, activeBranchId, setActiveBranchId, profile } = useAuth();
+  const { branches, activeBranchId, setActiveBranchId, profile, sucursalFija } = useAuth();
 
   // Un profesional no elige sucursal: trabaja en la suya.
   if (profile?.role === "profesional") return null;
   if (branches.length === 0) return null;
 
-  // Una sola sucursal: solo su nombre, sin flecha.
-  if (branches.length === 1) {
+  // Una sola sucursal, o la persona quedó asignada a una: solo su nombre, sin flecha.
+  const fija = sucursalFija ? branches.find((b) => b.id === sucursalFija) : null;
+  if (branches.length === 1 || fija) {
+    const nombre = fija?.name ?? branches[0].name;
     return (
       <div
         className={cn(
@@ -29,7 +31,7 @@ export function BranchSelector({ className }: { className?: string }) {
         )}
       >
         <Store className="h-4 w-4 shrink-0 text-violet-300" />
-        <span className="truncate">{branches[0].name}</span>
+        <span className="truncate">{nombre}</span>
       </div>
     );
   }
