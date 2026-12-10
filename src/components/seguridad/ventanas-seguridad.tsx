@@ -99,6 +99,9 @@ export function CampoClave({
           value={valor}
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           placeholder={placeholder}
           className={cn(campo, Icono && "pl-10")}
         />
