@@ -3759,6 +3759,22 @@ export function EquipoSection() {
             ) : null}
           </section>
 
+          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesNegocio.filter((x) => x.is_active).length > 1 ? (
+          <section>
+            <div className={rotulo}>Sucursal</div>
+            <SelectClippr
+              ariaLabel="Sucursal de la persona"
+              opciones={[
+                ...sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name })),
+                { id: "todas", label: "Todas las sucursales" },
+              ]}
+              valor={accessForm.branch_id ?? "todas"}
+              onChange={(id) => setAccessForm((f) => ({ ...f, branch_id: id === "todas" ? null : id }))}
+            />
+            <p className="mt-1.5 px-1 text-sm text-white/55">Solo ve esa sucursal. Con «Todas» puede elegir cualquiera.</p>
+          </section>
+          ) : null}
+
           {atiendeEditado || fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) ? (
           <section>
             <div className={rotulo}>Configuración laboral</div>
