@@ -49,7 +49,7 @@ function yearsSince(raw: string | null | undefined): string {
 // nombre, estrellas, años, dibujos y colores del negocio). Además es el único lugar donde se
 // escribe el anuncio público: aparece en la página pública arriba del logo y dura 24 horas.
 export function NegocioHero({ businessId, children }: { businessId: string | null; children?: React.ReactNode }) {
-  const { profile, activeBranchId, branches } = useAuth();
+  const { profile, activeBranchId, branches, branchesLoading } = useAuth();
   const canEdit = profile?.role !== "profesional";
   // Sucursal secundaria: su identidad comercial y su propio diseño y anuncio.
   const secundaria = sucursalSecundaria(branches, activeBranchId);
@@ -59,13 +59,18 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
   const [draft, setDraft] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
+  // Si se cambia de sucursal mientras una carga sigue en curso, solo vale la última (antes una carga lenta de la
+  // sucursal principal podía pisar a la de Recoleta y mostrar la portada de Monserrat).
+  const cargaVigente = React.useRef(0);
   const load = React.useCallback(async () => {
-    if (!businessId) return;
+    // Hasta saber qué sucursal está activa no se muestra nada: antes aparecía un instante la portada de la principal.
+    if (!businessId || branchesLoading) return;
+    const miCarga = ++cargaVigente.current;
     const [bizRes, settingsRes] = await Promise.all([
       supabase.from("businesses").select("name,logo_url,avatar_url,cover_url,business_start_date").eq("id", businessId).maybeSingle(),
       leerConfig(businessId, secundaria).then((c) => ({ data: { schedule: c.schedule } })),
     ]);
-    if (!bizRes.data) return;
+    if (!bizRes.data || miCarga !== cargaVigente.current) return;
     const biz = bizRes.data as {
       name: string | null;
       logo_url: string | null;
@@ -96,7 +101,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
       years: yearsSince(secundaria ? (typeof branding.business_start_date === "string" ? branding.business_start_date : null) : biz.business_start_date),
       branding,
     });
-  }, [businessId, secundaria]);
+  }, [businessId, secundaria, branchesLoading]);
 
   React.useEffect(() => {
     void load();
