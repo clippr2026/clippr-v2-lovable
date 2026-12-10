@@ -21,6 +21,9 @@ function MiPerfilPage() {
   const [sucioPersonal, setSucioPersonal] = React.useState(false);
   const [sucioProfesional, setSucioProfesional] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
+  // Primera vez que entra a su cuenta (viene de la invitación): completa su perfil y recién después va a su pantalla de inicio.
+  const primeraVez = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("inicio") === "1";
+  const inicio = profile?.role === "profesional" ? "/professionals" : "/dashboard";
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
@@ -34,7 +37,10 @@ function MiPerfilPage() {
             aria-label="Volver"
             onClick={(e) => {
               // Vuelve a la pantalla desde la que se abrió; si se entró directo, al panel.
-              if (window.history.length > 1) {
+              if (primeraVez) {
+                e.preventDefault();
+                window.location.assign(inicio);
+              } else if (window.history.length > 1) {
                 e.preventDefault();
                 window.history.back();
               }
@@ -71,7 +77,10 @@ function MiPerfilPage() {
                 const a = await (apiPersonal.current?.guardar() ?? Promise.resolve(true));
                 const b = a ? await (apiProfesional.current?.guardar() ?? Promise.resolve(true)) : false;
                 setGuardando(false);
-                if (a && b) toast.success("Perfil guardado");
+                if (a && b) {
+                  toast.success("Perfil guardado");
+                  if (primeraVez) window.location.assign(inicio);
+                }
               }}
               className="pr-guardar mt-4 h-12 w-full rounded-full text-base font-bold disabled:opacity-50"
             >
