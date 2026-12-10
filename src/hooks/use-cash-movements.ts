@@ -103,7 +103,9 @@ export function useCashMovements(
       .from("professional_advances" as any)
       .select("*") // incluye funds_source; con select * no falla si la columna todavía no existe
       .eq("business_id", businessId)
-      .gte("advanced_at", dayStart);
+      .gte("advanced_at", dayStart)
+      // Cada sucursal ve solo sus adelantos (y no los de otra sucursal).
+      .match(branchId ? { branch_id: branchId } : {});
 
     // Pagos de liquidación de la caja: falla en silencio (queda vacío) si la
     // columna funds_source todavía no existe en esa base.
@@ -112,7 +114,8 @@ export function useCashMovements(
       .select("id,amount,payment_method,paid_at")
       .eq("business_id", businessId)
       .eq("funds_source", "caja")
-      .gte("paid_at", dayStart);
+      .gte("paid_at", dayStart)
+      .match(branchId ? { branch_id: branchId } : {});
 
     const [movRes, advRes, settleRes] = await Promise.allSettled([
       movQuery.order("created_at", { ascending: false }),

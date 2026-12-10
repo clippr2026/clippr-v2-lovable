@@ -2910,6 +2910,7 @@ function InventarioTab({
             // El producto sale del stock a cuenta del profesional: no se mueve
             // plata de la caja, así que no toca el efectivo ni el cierre.
             p_funds_source: "externo",
+            p_branch_id: data.activeBranchId ?? null,
           },
         );
         if (advanceError) throw advanceError;
@@ -3830,6 +3831,7 @@ function AdelantoModal({
   onClose: () => void;
   onRegistrado: () => void;
 }) {
+  const { activeBranchId } = useAuth();
   const money = (value: number) => `$${Math.round(value).toLocaleString("es-AR")}`;
   // source: "caja" (sale de la caja del día, por defecto) o "externo" (casilla «Pagar fuera de la caja del
   // día»; con la caja cerrada es el único posible). Ver src/lib/advance-origin.ts.
@@ -3889,6 +3891,7 @@ function AdelantoModal({
         p_registered_by: user.id,
         p_registered_by_name: chargedByName,
         p_funds_source: origen,
+        p_branch_id: activeBranchId ?? null,
       });
       if (error) throw error;
       toast.success(
@@ -5412,6 +5415,7 @@ function ProfesionalesTab({
           p_paid_by: user.id,
           p_paid_by_name: chargedByName,
           p_funds_source: liquidarFunds || "externo",
+          p_branch_id: data.activeBranchId ?? null,
         });
         if (payError) {
           toast.error(
