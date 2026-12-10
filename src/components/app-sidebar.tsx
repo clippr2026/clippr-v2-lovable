@@ -15,7 +15,7 @@ import {
   Copy,
   Share2,
   ExternalLink,
-  LogOut, UserRound, Unlink,
+  LogOut, UserRound, Unlink, Moon,
   User as UserIcon,
   ClipboardList,
 } from "lucide-react";
@@ -40,6 +40,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { readTema, setTema } from "@/lib/color-mode";
 
 const ALL_NAV: Array<{
   label: string;
@@ -245,6 +246,7 @@ function UserMenu() {
           </>
         ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
+        <ModoOscuroItem />
         {negocio?.puede_irse ? (
           <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
@@ -256,6 +258,34 @@ function UserMenu() {
       </DropdownMenuContent>
     </DropdownMenu>
     </>
+  );
+}
+
+/** Modo oscuro activado o desactivado, desde el menú de la cuenta (se guarda en este dispositivo). */
+function ModoOscuroItem() {
+  const [oscuro, setOscuro] = React.useState(false);
+  React.useEffect(() => setOscuro(readTema() === "oscuro"), []);
+  return (
+    <DropdownMenuItem
+      onSelect={(e) => {
+        e.preventDefault();
+        const nuevo = !oscuro;
+        setTema(nuevo ? "oscuro" : "claro");
+        setOscuro(nuevo);
+      }}
+      className="h-11 cursor-pointer"
+    >
+      <Moon className="h-4 w-4 mr-2" />
+      <span className="flex-1">Modo oscuro</span>
+      <span
+        role="switch"
+        aria-checked={oscuro}
+        aria-label="Modo oscuro"
+        className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors", oscuro ? "bg-violet-600" : "bg-slate-300")}
+      >
+        <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow transition-transform", oscuro ? "translate-x-5" : "translate-x-0.5")} />
+      </span>
+    </DropdownMenuItem>
   );
 }
 
