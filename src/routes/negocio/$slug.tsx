@@ -1,3 +1,4 @@
+import { acentoPublico } from "@/lib/color-acento";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
@@ -1294,7 +1295,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
 
   const cPrimary = colors.primary || colors.secondary || business?.accent_color || "#7c3aed";
   const cSecondary = colors.secondary || cPrimary;
-  const cAccent = colors.accent || business?.accent_color || "#d6b66a";
+  const cAccent = acentoPublico(colors, business?.accent_color);
   const accent = cAccent; // acciones principales: botones, estados e indicadores
   const isLight = theme === "light";
   const pubFont = getPublicFont(fontKey);

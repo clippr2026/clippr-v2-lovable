@@ -1,3 +1,4 @@
+import { acentoPublico } from "@/lib/color-acento";
 import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, Megaphone, X } from "lucide-react";
@@ -92,7 +93,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
       coverPosition: typeof branding.cover_position === "string" ? branding.cover_position : "50% 50%",
       primary,
       secondary: colors.secondary || primary,
-      accent: colors.accent || "#d6b66a",
+      accent: acentoPublico(colors),
       light: branding.theme === "light",
       decor: normalizePublicDecor(branding.decor),
       neon: normalizePublicNeon(branding.neon),

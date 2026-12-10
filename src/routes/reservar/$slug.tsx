@@ -1,3 +1,4 @@
+import { acentoPublico } from "@/lib/color-acento";
 import { buildServiceRestriction, EMPTY_SERVICE_SCHEDULE_CONFIG, normalizeServiceScheduleConfig, type ServiceScheduleConfig } from "@/lib/service-schedule";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { esAndroid } from "@/lib/es-android";
@@ -1852,7 +1853,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
 
   const cPrimary = landingColors.primary || landingColors.secondary || business?.accent_color || "#7c3aed";
   const cSecondary = cPrimary;
-  const accent = landingColors.accent || business?.accent_color || "#d6b66a";
+  const accent = acentoPublico(landingColors, business?.accent_color);
   const isLight = landingTheme === "light";
   const accentButtonText = landingColors.buttonText || "#ffffff";
 

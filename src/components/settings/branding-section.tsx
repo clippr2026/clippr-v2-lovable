@@ -307,7 +307,7 @@ function slugifyLive(value: string): string {
 const LANDING_DEFAULTS = {
   primary: "#7c3aed",
   secondary: "#d946ef",
-  accent: "#d6b66a",
+  accent: "#a78bfa",
   buttonText: "#ffffff",
 };
 const LANDING_THEME_DEFAULT = "dark" as const;
