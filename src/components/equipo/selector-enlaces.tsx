@@ -1,7 +1,6 @@
 import * as React from "react";
-import { Copy, ExternalLink, Share2 } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { SelectClippr } from "@/components/ui/select-clippr";
 
 export type EnlaceReserva = { id: string; titulo: string; descripcion: string; url: string };
 
@@ -14,6 +13,7 @@ const accion =
  */
 export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceReserva[]; inicial?: string; pie?: React.ReactNode }) {
   const [id, setId] = React.useState(inicial ?? enlaces[0]?.id ?? "");
+  const [abierto, setAbierto] = React.useState(false);
   // Si la lista cambia (carga tardía), se mantiene lo elegido o se vuelve al enlace por defecto.
   React.useEffect(() => {
     if (!enlaces.some((e) => e.id === id)) setId(inicial && enlaces.some((e) => e.id === inicial) ? inicial : (enlaces[0]?.id ?? ""));
@@ -44,7 +44,37 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
       <p className="mt-1 pl-8 text-sm text-white/60">Elegí qué enlace querés compartir.</p>
       {enlaces.length > 1 ? (
         <div className="mt-3 rounded-2xl bg-gradient-to-br from-violet-500/20 via-violet-400/10 to-sky-400/10 p-1.5 ring-1 ring-white/10">
-          <SelectClippr ariaLabel="Enlace de reservas" opciones={enlaces.map((e) => ({ id: e.id, label: e.titulo }))} valor={actual?.id ?? ""} onChange={setId} />
+          {/* Lista dentro de la misma ventana: un desplegable flotante cerraría el menú al tocarlo. */}
+          <button
+            type="button"
+            aria-expanded={abierto}
+            aria-label="Enlace de reservas"
+            onClick={() => setAbierto((v) => !v)}
+            className="flex h-12 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-base font-semibold text-white"
+          >
+            <span className="min-w-0 truncate">{actual?.titulo}</span>
+            <ChevronDown className={"h-5 w-5 shrink-0 transition " + (abierto ? "rotate-180" : "")} />
+          </button>
+          {abierto ? (
+            <div role="listbox" className="mt-1 space-y-1">
+              {enlaces.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  role="option"
+                  aria-selected={e.id === actual?.id}
+                  onClick={() => {
+                    setId(e.id);
+                    setAbierto(false);
+                  }}
+                  className={"flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-base font-semibold " + (e.id === actual?.id ? "bg-violet-500/25 text-white" : "text-white/80 hover:bg-white/[0.06]")}
+                >
+                  <Check className={"h-4 w-4 shrink-0 " + (e.id === actual?.id ? "" : "opacity-0")} />
+                  <span className="min-w-0 truncate">{e.titulo}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {actual ? (
