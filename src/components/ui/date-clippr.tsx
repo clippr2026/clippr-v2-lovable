@@ -19,6 +19,7 @@ export function DateClippr({
   placeholder = "Elegí una fecha",
   max,
   elegirAnio = false,
+  selectorAnio = true,
   conHoy = true,
   icono,
 }: {
@@ -30,6 +31,8 @@ export function DateClippr({
   max?: string;
   /** Tocar «mes año» abre la lista de años (fechas lejanas, como el nacimiento). */
   elegirAnio?: boolean;
+  /** Tocar «mes año» permite saltar de año (siempre disponible; la lista solo se abre sola con elegirAnio). */
+  selectorAnio?: boolean;
   /** Botón «Hoy» abajo (no tiene sentido para un nacimiento). */
   conHoy?: boolean;
   /** Ícono a la izquierda del texto. */
@@ -101,7 +104,7 @@ export function DateClippr({
                 <button type="button" onClick={() => mover(-1)} aria-label="Mes anterior" className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white transition active:scale-95">
                   <ChevronLeft className="size-5" />
                 </button>
-                {elegirAnio ? (
+                {elegirAnio || selectorAnio ? (
                   <button type="button" onClick={() => setViendoAnios((v) => !v)} className="rounded-full px-3 py-1.5 text-lg font-semibold text-white transition hover:bg-white/[0.06]">
                     {MESES[mes]} {anio} <span className="text-violet-300">▾</span>
                   </button>
