@@ -1525,7 +1525,8 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
             </div>
           </GlowCard>
 
-          {business ? (
+          {/* Sin reseñas y con reseñas solo por correo no hay nada que mostrar: la sección se oculta. */}
+          {business && !(emailOnly && reviews.length === 0 && reviewStats.count === 0) ? (
             <GlowCard className="overflow-hidden">
               <ReviewsStrip
                 businessId={business.id}
