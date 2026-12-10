@@ -7,6 +7,8 @@ import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { olvidarInvitacion } from "@/lib/invitaciones";
 import { rutaSinNegocio } from "@/lib/cuenta-sin-negocio";
 import { nombreAcceso } from "@/lib/puestos";
+import { useAuth } from "@/hooks/use-auth";
+import { useTienePerfilProfesional } from "@/lib/perfil-profesional";
 
 export type MiNegocio = {
   business_id: string;
@@ -60,6 +62,9 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
   const [ocupado, setOcupado] = React.useState(false);
   useBodyScrollLock(true);
   const turnos = negocio.turnos_futuros;
+  const { user } = useAuth();
+  // Solo se menciona el perfil profesional y las reseñas si la persona tiene uno.
+  const tienePerfil = useTienePerfilProfesional(user?.id ?? null);
 
   async function confirmar() {
     setOcupado(true);
@@ -79,7 +84,7 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
     <div className="fixed inset-0 z-[10060] grid place-items-center bg-black/80 p-4" onClick={ocupado ? undefined : onClose}>
       <div role="alertdialog" aria-label="Desvincularme del negocio" onClick={(e) => e.stopPropagation()} className="cj-hoja pr-editor w-full max-w-sm rounded-3xl p-5 shadow-2xl">
         <h3 className="cj-texto text-xl font-bold leading-snug">¿Querés desvincularte de {negocio.business_name}?</h3>
-        <p className="cj-suave mt-2 text-base">Dejarás de formar parte del equipo, pero conservarás tu cuenta, perfil profesional y reseñas.</p>
+        <p className="cj-suave mt-2 text-base">{tienePerfil === false ? "Dejarás de formar parte del equipo, pero conservarás tu cuenta." : "Dejarás de formar parte del equipo, pero conservarás tu cuenta, perfil profesional y reseñas."}</p>
         {turnos > 0 ? (
           <p className="cj-amarillo mt-2 text-sm font-semibold">
             Tenés {turnos} turno{turnos === 1 ? "" : "s"} futuro{turnos === 1 ? "" : "s"}. Se le avisa al negocio para que {turnos === 1 ? "lo resuelva" : "los resuelva"}.
