@@ -953,7 +953,7 @@ function PriceEditorModal({
                 type="button"
                 aria-pressed={tab === id}
                 onClick={() => {
-                  if (!esNuevo && tabApi?.dirty && id !== tab) return toast.error("Guardá o cancelá los cambios de esta pestaña antes de cambiar");
+                  if (!esNuevo && id !== tab && (tab === "datos" ? dirty : tabApi?.dirty)) return toast.error("Guardá los cambios de esta pestaña antes de cambiar");
                   setTab(id);
                   if (id !== "datos") setVisitadas((v) => (v.includes(id) ? v : [...v, id]));
                   scrollRef.current?.scrollTo(0, 0);
