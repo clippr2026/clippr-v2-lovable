@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Loader2, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { identidadSucursal } from "@/lib/config-sucursal";
 
-type Rama = { id: string; name: string; address: string | null; slug: string | null; is_principal: boolean | null; mantenimiento: boolean };
+type Rama = { id: string; name: string; address: string | null; slug: string | null; is_principal: boolean | null; mantenimiento: boolean; portada: string | null };
 type Datos = { nombre: string; logo: string | null; ramas: Rama[] };
 
 /**
@@ -20,11 +21,11 @@ export function ConElegirSucursal({ slug, children }: { slug: string; children: 
     let vigente = true;
     void (async () => {
       try {
-        const { data: neg } = await supabase.from("public_booking_businesses").select("id,name,avatar_url,logo_url").eq("slug", slug).maybeSingle();
-        const n = neg as { id?: string; name?: string | null; avatar_url?: string | null; logo_url?: string | null } | null;
+        const { data: neg } = await supabase.from("public_booking_businesses").select("id,name,avatar_url,logo_url,cover_url").eq("slug", slug).maybeSingle();
+        const n = neg as { id?: string; name?: string | null; avatar_url?: string | null; logo_url?: string | null; cover_url?: string | null } | null;
         if (!n?.id) return void (vigente && setDatos(null));
         const { data: filas } = await (supabase.from("public_booking_branches" as any) as any).select("id,name,address,slug,is_principal").eq("business_id", n.id).order("name", { ascending: true });
-        const ramas = ((filas ?? []) as Array<Omit<Rama, "mantenimiento">>).filter((b) => b.slug);
+        const ramas = ((filas ?? []) as Array<Omit<Rama, "mantenimiento" | "portada">>).filter((b) => b.slug);
         if (ramas.length < 2) return void (vigente && setDatos(null));
         const [{ data: pub }, { data: porSucursal }] = await Promise.all([
           supabase.from("public_booking_settings").select("schedule").eq("business_id", n.id).maybeSingle(),
@@ -32,12 +33,17 @@ export function ConElegirSucursal({ slug, children }: { slug: string; children: 
         ]);
         const enMant = (sch: unknown) => ((sch as { _publicSiteStatus?: { maintenance?: boolean } } | null)?._publicSiteStatus?.maintenance ?? false) === true;
         const mapa = new Map(((porSucursal ?? []) as Array<{ branch_id: string; schedule: unknown }>).map((r) => [r.branch_id, enMant(r.schedule)]));
+        const brandings = new Map(((porSucursal ?? []) as Array<{ branch_id: string; schedule: { _branding?: Record<string, unknown> } | null }>).map((r) => [r.branch_id, (r.schedule?._branding ?? null) as Record<string, unknown> | null]));
         const principalEnMant = enMant((pub as { schedule?: unknown } | null)?.schedule);
         if (!vigente) return;
         setDatos({
           nombre: n.name?.trim() || "",
           logo: n.avatar_url || n.logo_url || null,
-          ramas: ramas.map((b) => ({ ...b, mantenimiento: b.is_principal ? principalEnMant : (mapa.get(b.id) ?? false) })),
+          ramas: ramas.map((b) => ({
+            ...b,
+            mantenimiento: b.is_principal ? principalEnMant : (mapa.get(b.id) ?? false),
+            portada: identidadSucursal(n, brandings.get(b.id) ?? null, !b.is_principal).portada,
+          })),
         });
       } catch {
         if (vigente) setDatos(null);
@@ -72,18 +78,23 @@ export function ConElegirSucursal({ slug, children }: { slug: string; children: 
             <a
               key={b.id}
               href={`/${slug}/${b.slug}`}
-              className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.06] p-4 text-left ring-1 ring-white/10 transition active:scale-[0.99]"
+              className="block w-full overflow-hidden rounded-2xl bg-white/[0.06] text-left ring-1 ring-white/10 transition active:scale-[0.99]"
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-500/20 text-violet-200">
-                <MapPin className="h-5 w-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-base font-bold">{b.name.replace(/^sucursal\s+/i, "")}</span>
-                  {b.mantenimiento ? <span className="shrink-0 rounded-full bg-yellow-400/15 px-2 py-0.5 text-xs font-semibold text-yellow-300">En mantenimiento</span> : null}
+              <div className="h-28 w-full bg-gradient-to-br from-violet-500/30 via-violet-400/10 to-sky-400/20">
+                {b.portada ? <img src={b.portada} alt="" className="h-full w-full object-cover" loading="lazy" /> : null}
+              </div>
+              <div className="flex items-center gap-3 p-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-500/20 text-violet-200">
+                  <MapPin className="h-5 w-5" />
                 </span>
-                {b.address ? <span className="block text-sm text-white/60">{b.address}</span> : null}
-              </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-base font-bold">{b.name.replace(/^sucursal\s+/i, "")}</span>
+                    {b.mantenimiento ? <span className="shrink-0 rounded-full bg-yellow-400/15 px-2 py-0.5 text-xs font-semibold text-yellow-300">En mantenimiento</span> : null}
+                  </span>
+                  {b.address ? <span className="block text-sm text-white/60">{b.address}</span> : null}
+                </span>
+              </div>
             </a>
           ))}
         </div>
