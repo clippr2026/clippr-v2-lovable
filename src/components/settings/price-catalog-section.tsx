@@ -700,6 +700,7 @@ function PriceEditorModal({
   onDeleteCategory,
   serviceId = null,
   featuredOthers = 0,
+  guardados = 0,
 }: {
   open: boolean;
   mode: "new" | "edit";
@@ -718,6 +719,8 @@ function PriceEditorModal({
   // Id real del servicio que se edita (null = servicio nuevo, todavía sin guardar).
   serviceId?: string | null;
   featuredOthers?: number;
+  /** Sube cada vez que se guarda con la ventana abierta: el formulario guardado pasa a ser el punto de partida. */
+  guardados?: number;
 }) {
   const [uploadingImg, setUploadingImg] = useState(false);
   const [tab, setTab] = useState<"datos" | "profesionales" | "horarios" | "promo">("datos");
@@ -766,6 +769,10 @@ function PriceEditorModal({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  useEffect(() => {
+    if (guardados > 0) setSnapshot(JSON.stringify(form));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardados]);
   if (!open) return null;
   const dirty = snapshot !== null && JSON.stringify(form) !== snapshot;
   const esNuevo = isService && mode === "new";
@@ -2386,6 +2393,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   } | null>(null);
   const [modoPrecio, setModoPrecio] = useState<"nuevos" | "todos">("nuevos");
   const [aplicandoPrecio, setAplicandoPrecio] = useState(false);
+  const [guardados, setGuardados] = useState(0);
 
   async function saveItem(nuevoId?: string): Promise<boolean> {
     if (!(editing && isService && businessId)) return saveItemDirecto(nuevoId);
@@ -2610,7 +2618,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         },
       ]);
     }
-    setModalOpen(false);
+    // Un servicio que se edita queda abierto en su pestaña (se vuelve a tomar el estado guardado); lo demás se cierra.
+    if (editing && isService) {
+      setEditing((e) => (e ? ({ ...e, ...payload } as PriceRow) : e));
+      setGuardados((n) => n + 1);
+    } else setModalOpen(false);
     markSettingsDirty();
 
     // Persistencia inmediata: "Guardar producto" debe quedar guardado aunque el usuario recargue la página.
@@ -3477,6 +3489,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         isService={isService}
         form={form}
         setForm={setForm}
+        guardados={guardados}
         onClose={() => setModalOpen(false)}
         onSave={saveItem}
         onDelete={() => editing && requestDeleteItem(editing)}
