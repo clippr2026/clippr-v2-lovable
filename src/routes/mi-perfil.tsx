@@ -21,8 +21,8 @@ function MiPerfilPage() {
   const [sucioPersonal, setSucioPersonal] = React.useState(false);
   const [sucioProfesional, setSucioProfesional] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
-  // Primera vez que entra a su cuenta (viene de la invitación): completa su perfil y recién después va a su pantalla de inicio.
-  const primeraVez = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("inicio") === "1";
+  // Al guardar o volver, siempre va a su pantalla de inicio.
+  const primeraVez = true;
   const inicio = profile?.role === "profesional" ? "/professionals" : "/dashboard";
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
