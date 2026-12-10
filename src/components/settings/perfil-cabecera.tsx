@@ -217,7 +217,7 @@ export function PerfilCabecera() {
       <div className="flex items-center gap-3.5">
         <div className="relative h-[70px] w-[70px] shrink-0">
           <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
-            {foto ? <img src={foto} alt="" className="no-invert h-full w-full object-cover" /> : <span className="text-xl font-bold">{inicial}</span>}
+            <img src={foto || "/avatar-barbero.webp"} alt="" className="no-invert h-full w-full object-cover" onError={(e) => { if (!e.currentTarget.src.endsWith("/avatar-barbero.webp")) e.currentTarget.src = "/avatar-barbero.webp"; }} />
           </div>
           <button
             type="button"
