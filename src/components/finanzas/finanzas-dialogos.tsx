@@ -195,8 +195,33 @@ export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: 
 export function RetirarDialog({
   businessId, branchId = null, userName, userId, esPropietario, socios, calculo, caja, onClose, onListo,
 }: Base & { userId: string; esPropietario: boolean; socios: Socio[]; calculo: FinanzasCalculo; caja: { efectivo: number; banco: number } }) {
-  const elegibles = esPropietario ? socios : socios.filter((s) => s.user_id === userId);
+  // Cada socio retira en SU sucursal: quien está asignado a otra no aparece. Sin sucursal asignada = todas.
+  const [sucursalDeSocio, setSucursalDeSocio] = React.useState<Map<string, string | null> | null>(null);
+  React.useEffect(() => {
+    if (!branchId) return;
+    let vigente = true;
+    void (supabase.from("team_members" as any) as any)
+      .select("auth_user_id,branch_id")
+      .eq("business_id", businessId)
+      .eq("status", "active")
+      .then(({ data }: { data: { auth_user_id: string | null; branch_id: string | null }[] | null }) => {
+        if (vigente) setSucursalDeSocio(new Map((data ?? []).filter((m) => m.auth_user_id).map((m) => [m.auth_user_id as string, m.branch_id])));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [businessId, branchId]);
+  const delaSucursal = (s: Socio) => {
+    if (!branchId || s.role === "owner" || !sucursalDeSocio) return true;
+    const b = sucursalDeSocio.get(s.user_id);
+    return b == null || b === branchId;
+  };
+  const elegibles = (esPropietario ? socios : socios.filter((s) => s.user_id === userId)).filter(delaSucursal);
   const [socio, setSocio] = React.useState(elegibles.find((s) => s.user_id === userId)?.user_id ?? elegibles[0]?.user_id ?? "");
+  React.useEffect(() => {
+    if (elegibles.length > 0 && !elegibles.some((s) => s.user_id === socio)) setSocio(elegibles.find((s) => s.user_id === userId)?.user_id ?? elegibles[0].user_id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sucursalDeSocio]);
   const [importe, setImporte] = React.useState("");
   const [medio, setMedio] = React.useState<"efectivo" | "transferencia">("efectivo");
   const [origen, setOrigen] = React.useState<"caja" | "fondos">("fondos");
