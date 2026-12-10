@@ -331,8 +331,8 @@ const NATIONALITY_OPTIONS = [
 ];
 
 type Visibilidad = { edad: boolean; bio: boolean; especialidades: boolean; resenas: boolean; experiencia: boolean; nacionalidad: boolean; portafolio: boolean };
-// La edad arranca oculta; lo demás se muestra si está cargado.
-const VISIBILIDAD_INICIAL: Visibilidad = { edad: false, bio: true, especialidades: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
+// Todo se muestra por defecto si está cargado.
+const VISIBILIDAD_INICIAL: Visibilidad = { edad: true, bio: true, especialidades: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
 const COLUMNAS_VISIBILIDAD: Record<keyof Visibilidad, string> = {
   edad: "mostrar_edad",
   bio: "mostrar_bio",
