@@ -1,3 +1,4 @@
+import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import * as React from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
@@ -243,6 +244,7 @@ export function RetirarDialog({
     if (!quien) return toast.error("Elegí quién retira.");
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
+    if (origen === "fondos" && !(await pedirAutorizacionFondos({ businessId, concepto: "Retiro de socio", importe: monto, branchId }))) return;
     let nuevoId: unknown = null;
     const ok = await ejecutar(async () => {
       const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: quien, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName, p_branch: branchId });
@@ -408,7 +410,7 @@ export function GastoFijoDialog({ businessId, branchId = null, userName, gasto, 
   );
 }
 
-export function PagarGastoFijoDialog({ businessId: _b, userName, gasto, calculo, caja, onClose, onListo }: Base & { gasto: GastoFijoDef; calculo: FinanzasCalculo; caja: { efectivo: number; banco: number } }) {
+export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caja, onClose, onListo }: Base & { gasto: GastoFijoDef; calculo: FinanzasCalculo; caja: { efectivo: number; banco: number } }) {
   const [importe, setImporte] = React.useState(String(gasto.amount));
   const [medio, setMedio] = React.useState<"efectivo" | "transferencia">("transferencia");
   const [origen, setOrigen] = React.useState<"caja" | "fondos">("fondos");
@@ -420,6 +422,7 @@ export function PagarGastoFijoDialog({ businessId: _b, userName, gasto, calculo,
   async function confirmar() {
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (monto > disponible) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
+    if (origen === "fondos" && !(await pedirAutorizacionFondos({ businessId, concepto: `Gasto fijo: ${gasto.name ?? ""}`, importe: monto }))) return;
     const ok = await ejecutar(
       () => rpc("finanzas_pagar_gasto_fijo_v1", { p_def: gasto.id, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName }),
       "Pago registrado",

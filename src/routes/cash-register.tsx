@@ -136,6 +136,7 @@ import {
   paymentReceiptPath,
 } from "@/lib/payment-receipts";
 import { GastosTab } from "@/components/cash-register/gastos-tab";
+import { useAutorizacionActiva, pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 import {
   voidPaymentAuthorized,
@@ -3868,6 +3869,7 @@ function AdelantoModal({
         return;
       }
     }
+    if (origen === "externo" && businessId && !(await pedirAutorizacionFondos({ businessId, concepto: `Adelanto a ${row.name}`, importe: amount }))) return;
     setRegisteringAdvance(true);
     try {
       const {
@@ -5376,6 +5378,7 @@ function ProfesionalesTab({
         }
       }
     }
+    if (paymentAmount > 0 && liquidarFunds === "externo" && businessId && !(await pedirAutorizacionFondos({ businessId, concepto: `Liquidación de ${row.name}`, importe: paymentAmount, branchId: data.activeBranchId }))) return;
     setPreparingRunFor(row.id);
     try {
       const {
@@ -7038,6 +7041,7 @@ function NuevoGastoTab({
       return;
     }
     if (!form.method) return toast.error("Elegí con qué medio se pagó: efectivo o transferencia.");
+    if (form.source === "otros" && data.businessId && !(await pedirAutorizacionFondos({ businessId: data.businessId, concepto: `Gasto: ${name}`, importe: amount, branchId: data.activeBranchId }))) return;
     setSaving(true);
     // El usuario que registra el gasto se guarda internamente (user_name/
     // created_by) para historial y auditoría; la fecha es la de hoy en
@@ -10684,7 +10688,10 @@ function DetailModal({
   onDeleted: () => void;
 }) {
   // Recepción no ve comisiones de los profesionales.
-  const { profile: perfilDetalle, jobTitle: puestoDetalle } = useAuth();
+  const { profile: perfilDetalle, jobTitle: puestoDetalle, businessId: negocioDetalle } = useAuth();
+  // Si el negocio no activó la protección (Configuración → Seguridad), solo se pide el motivo.
+  const pideClaveCorregir = useAutorizacionActiva(negocioDetalle, "correction") !== false;
+  const pideClaveAnular = useAutorizacionActiva(negocioDetalle, "void") !== false;
   const ocultarComision = perfilDetalle?.role === "recepcionista" || (perfilDetalle?.role === "admin_local" && puestoDetalle === "recepcionista");
   // Mismo patrón ya probado en el resto de la app (Agenda, Clientes,
   // Asesor, Equipo, Promociones, Catálogo) — overflow:hidden solo en el
@@ -11210,6 +11217,7 @@ function DetailModal({
       <AuthorizationModal
         open={deleteAuthOpen}
         title="Eliminar cobro"
+      requierePassword={pideClaveAnular}
         tone="danger"
         confirmLabel="Confirmar eliminación"
         description={`Se borra definitivamente este retiro de ${payment.client_name ?? empName ?? "—"} por $${Math.round(Number(payment.total ?? payment.amount ?? 0)).toLocaleString("es-AR")}. No se puede deshacer.`}
@@ -11530,6 +11538,7 @@ function DetailModal({
     <AuthorizationModal
       open={correctAuthOpen}
       title="Corregir cobro"
+      requierePassword={pideClaveCorregir}
       tone="default"
       confirmLabel="Confirmar corrección"
       description={
@@ -11543,6 +11552,7 @@ function DetailModal({
     <AuthorizationModal
       open={voidAuthOpen}
       title="Anular venta"
+      requierePassword={pideClaveAnular}
       tone="danger"
       confirmLabel="Confirmar anulación"
       description={`Se anula la venta de ${payment.client_name ?? empName ?? "cliente"} por $${totalCobrado.toLocaleString("es-AR")}. No borra el registro — queda marcada como anulada, de forma auditable.`}
@@ -11552,6 +11562,7 @@ function DetailModal({
     <AuthorizationModal
       open={restoreAuthOpen}
       title="Restablecer venta"
+      requierePassword={pideClaveAnular}
       tone="default"
       confirmLabel="Confirmar restablecimiento"
       description={`Se vuelve a marcar como cobrada la venta de ${payment.client_name ?? empName ?? "cliente"} por $${totalCobrado.toLocaleString("es-AR")}. Si tenía comisión o propina y no estaban liquidadas, vuelven a quedar pendientes de cobro.`}

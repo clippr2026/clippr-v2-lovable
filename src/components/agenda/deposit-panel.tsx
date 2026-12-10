@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DevolucionSenaForm } from "@/components/senas/devolucion-sena";
 import { DestinoSena } from "@/components/senas/destino-sena";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
+import { useAutorizacionActiva, pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 import { useAuth } from "@/hooks/use-auth";
 import { leerSenasConfig } from "@/lib/config-sucursal";
@@ -162,7 +163,8 @@ export function DepositPanel({
   const [refunding, setRefunding] = React.useState(false);
   // Revertir una aprobación hecha por error: pide la contraseña de autorización (la valida la base).
   const [revirtiendo, setRevirtiendo] = React.useState(false);
-  const { profile } = useAuth();
+  const { profile, businessId: negocioActual } = useAuth();
+  const pideClaveAnular = useAutorizacionActiva(businessId ?? negocioActual, "void") !== false;
   const puedeRevertir = Boolean(profile?.role) && profile?.role !== "profesional";
   // Monto realmente recibido al aprobar (el cliente puede mandar menos o más que la seña pedida).
   const [recibido, setRecibido] = React.useState("");
@@ -463,6 +465,7 @@ export function DepositPanel({
       <AuthorizationModal
         open={revirtiendo}
         tone="danger"
+        requierePassword={pideClaveAnular}
         title="Revertir aprobación de seña"
         description="Solo para una aprobación hecha por error. La seña vuelve a quedar por revisar y su ingreso se anula en los reportes. No devuelve plata: para eso está la devolución de seña."
         confirmLabel="Revertir"
@@ -527,7 +530,9 @@ export function DepositPanel({
             <DevolucionSenaForm
               monto={dep.paid_amount}
               busy={busy}
-              onConfirm={(d) => {
+              onConfirm={async (d) => {
+                const negocio = businessId ?? negocioActual;
+                if (d.origen !== "caja" && negocio && !(await pedirAutorizacionFondos({ businessId: negocio, concepto: "Devolución de seña", importe: dep.paid_amount }))) return;
                 setRefunding(false);
                 void run(
                   "refund_deposit_v1",

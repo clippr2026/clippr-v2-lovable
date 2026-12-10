@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
  * mismo estilo que register-payment.ts.
  */
 
-export type CajaAuthorizationActionType = "correction" | "void";
+export type CajaAuthorizationActionType = "correction" | "void" | "fondos";
 
 function rpcErrorMessage(error: { message?: string } | null, fallback: string) {
   return error?.message || fallback;
@@ -25,6 +25,12 @@ export async function hasCajaAuthorizationPassword(
   });
   if (error) throw new Error(rpcErrorMessage(error, "No se pudo consultar la contraseña de autorización"));
   return Boolean(data);
+}
+
+/** Desactiva la protección (borra la contraseña). Quien lo pide ya confirmó su identidad en pantalla. */
+export async function disableCajaAuthorization(businessId: string, actionType: CajaAuthorizationActionType): Promise<void> {
+  const { error } = await supabase.rpc("disable_caja_authorization" as any, { p_business_id: businessId, p_action_type: actionType });
+  if (error) throw new Error(rpcErrorMessage(error, "No se pudo desactivar la protección"));
 }
 
 export async function setCajaAuthorizationPassword(

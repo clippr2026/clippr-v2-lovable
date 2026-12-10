@@ -29,6 +29,7 @@ export function AuthorizationModal({
   description,
   confirmLabel = "Confirmar",
   tone = "default",
+  requierePassword = true,
   onCancel,
   onSubmit,
 }: {
@@ -37,6 +38,8 @@ export function AuthorizationModal({
   description?: React.ReactNode;
   confirmLabel?: string;
   tone?: "default" | "danger";
+  /** false = la autorización está desactivada en el negocio: solo se pide el motivo. */
+  requierePassword?: boolean;
   onCancel: () => void;
   onSubmit: (
     password: string,
@@ -77,7 +80,7 @@ export function AuthorizationModal({
   if (!open || typeof document === "undefined") return null;
 
   async function handleConfirm() {
-    if (!password.trim()) {
+    if (requierePassword && !password.trim()) {
       setError("Ingresá la contraseña de autorización.");
       return;
     }
@@ -124,7 +127,7 @@ export function AuthorizationModal({
         </div>
 
         <div className="space-y-4 px-5 py-4">
-          <div>
+          {requierePassword ? <div>
             <label className="mb-1.5 block text-sm font-semibold text-white">Contraseña de autorización</label>
             <div className="relative">
               <input
@@ -147,7 +150,7 @@ export function AuthorizationModal({
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
-          </div>
+          </div> : null}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="block text-sm font-semibold text-white">Motivo</label>

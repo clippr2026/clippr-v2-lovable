@@ -1,10 +1,11 @@
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight, KeyRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import type { ApiFormulario } from "@/components/auth/professional-profile-form";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
+import { VentanaAcceso } from "@/components/seguridad/ventanas-seguridad";
 
 export const Route = createFileRoute("/mi-perfil")({
   head: () => ({ meta: [{ title: "Mi perfil · Clippr" }, { name: "robots", content: "noindex" }] }),
@@ -21,6 +22,7 @@ function MiPerfilPage() {
   const [sucioPersonal, setSucioPersonal] = React.useState(false);
   const [sucioProfesional, setSucioProfesional] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
+  const [cambiandoClave, setCambiandoClave] = React.useState(false);
   // Al guardar o volver, siempre va a su pantalla de inicio.
   const primeraVez = true;
   const inicio = profile?.role === "profesional" ? "/professionals" : "/dashboard";
@@ -87,6 +89,17 @@ function MiPerfilPage() {
             >
               {guardando ? "Guardando…" : "Guardar perfil"}
             </button>
+            {/* La contraseña de la cuenta se cambia acá (antes estaba en Configuración → Seguridad). */}
+            <button
+              type="button"
+              onClick={() => setCambiandoClave(true)}
+              className="pr-opcion cj-texto mt-3 flex h-12 w-full items-center gap-3 rounded-full px-4 text-left text-base font-semibold"
+            >
+              <KeyRound className="cj-violeta size-5 shrink-0" />
+              <span className="min-w-0 flex-1">Cambiar contraseña</span>
+              <ChevronRight className="cj-suave size-5 shrink-0" />
+            </button>
+            {cambiandoClave ? <VentanaAcceso email={user.email ?? profile?.email ?? null} onCerrar={() => setCambiandoClave(false)} /> : null}
           </>
         ) : null}
       </div>

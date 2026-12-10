@@ -1,3 +1,5 @@
+import { useAuth } from "@/hooks/use-auth";
+import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import * as React from "react";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
@@ -213,10 +215,12 @@ function PagarDialog({ gasto, userEmail, onClose, onPagado }: { gasto: GastoAPag
   const [origen, setOrigen] = React.useState<"caja" | "otros">("caja");
   const [medio, setMedio] = React.useState<"efectivo" | "transferencia" | "">("");
   const [guardando, setGuardando] = React.useState(false);
+  const { businessId: negocioId } = useAuth();
 
   async function pagar() {
     if (guardando) return;
     if (!medio) return toast.error("Elegí con qué medio pagaste: efectivo o transferencia.");
+    if (origen === "otros" && negocioId && !(await pedirAutorizacionFondos({ businessId: negocioId ?? "", concepto: `Gasto a pagar: ${gasto.name}`, importe: Number(gasto.amount) }))) return;
     setGuardando(true);
     const { error } = await sb.rpc("pay_payable_expense_v1", { p_id: gasto.id, p_funds_source: origen, p_method: medio, p_user: userEmail ?? "Caja" });
     setGuardando(false);

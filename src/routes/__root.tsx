@@ -1,3 +1,4 @@
+import { AutorizacionFondosAnfitrion } from "@/components/seguridad/autorizacion-fondos";
 import { slugDeRutaCorta } from "@/lib/enlaces-publicos";
 import * as React from "react";
 import { DialogosClippr } from "@/components/ui/dialogos-clippr";
@@ -315,6 +316,7 @@ function RootComponent() {
         <RegistroAceptacion />
         <Outlet />
         <DialogosClippr />
+        <AutorizacionFondosAnfitrion />
         <AvisoSelloFidelizacion />
         <Toaster position="top-right" visibleToasts={1} />
       </AuthProvider>

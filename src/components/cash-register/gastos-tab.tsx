@@ -1,3 +1,4 @@
+import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import * as React from "react";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
@@ -75,6 +76,7 @@ export function GastosTab({ businessId, createOnly = false, onSaved, onCancel }:
     if (!name || !amount || amount <= 0)
       return toast.error("Nombre y monto son obligatorios");
 
+    if (externo && !(await pedirAutorizacionFondos({ businessId, concepto: `Gasto: ${name}`, importe: amount, branchId: activeBranchId }))) return;
     setSaving(true);
     const { error } = await supabase.from("expenses").insert({
       business_id: businessId,
