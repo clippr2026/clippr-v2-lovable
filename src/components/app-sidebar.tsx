@@ -252,8 +252,8 @@ function UserMenu() {
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onClick={() => signOut()} className="mt-2 h-11 cursor-pointer justify-center rounded-full bg-red-800 font-bold !text-white focus:bg-red-900 data-[highlighted]:bg-red-900">
-          <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
+        <DropdownMenuItem onClick={() => signOut()} style={{ color: "#ffffff" }} className="mt-2 h-11 cursor-pointer justify-center rounded-full bg-red-800 font-bold focus:bg-red-900 data-[highlighted]:bg-red-900">
+          <LogOut className="h-4 w-4 mr-2" style={{ color: "#ffffff" }} /> <span style={{ color: "#ffffff" }}>Cerrar sesión</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
