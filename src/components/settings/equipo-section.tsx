@@ -2806,28 +2806,32 @@ export function EquipoSection() {
   // sus comisiones, adelantos, liquidaciones y propinas (y las ventas quedan sin su nombre), y la
   // base directamente impide borrar a quien tiene asistencia registrada o turnos futuros. Por eso
   // solo se deja eliminar a quien no tiene nada; en los demás casos se ofrece desactivarlo.
+  async function contarAsociados(emp: EmployeeRow) {
+    const nowIso = new Date().toISOString();
+    const count = async (table: string, col: string, extra?: (q: any) => any) => {
+      let q: any = supabase.from(table as any).select("id", { count: "exact", head: true }).eq(col, emp.id);
+      if (extra) q = extra(q);
+      const { count: c, error } = await q;
+      if (error) throw new Error(error.message);
+      return (c ?? 0) as number;
+    };
+    const [futuras, pasados, ventas, comisiones, adelantos, liquidaciones, propinas, asistencia] = await Promise.all([
+      count("appointments", "employee_id", (q) => q.gte("starts_at", nowIso).not("status", "in", "(cancelled,blocked)")),
+      count("appointments", "employee_id", (q) => q.lt("starts_at", nowIso).not("status", "in", "(cancelled,blocked)")),
+      count("payments", "employee_id"),
+      count("commission_records", "professional_id"),
+      count("professional_advances", "professional_id"),
+      count("settlement_runs", "professional_id"),
+      count("tip_records", "professional_id"),
+      count("attendance_confirmations", "employee_id"),
+    ]);
+    return { emp, futuras, pasados, ventas, comisiones, adelantos, liquidaciones, propinas, asistencia };
+  }
+
   async function startRemoveEmp(emp: EmployeeRow) {
     setCheckingRemove(true);
     try {
-      const nowIso = new Date().toISOString();
-      const count = async (table: string, col: string, extra?: (q: any) => any) => {
-        let q: any = supabase.from(table as any).select("id", { count: "exact", head: true }).eq(col, emp.id);
-        if (extra) q = extra(q);
-        const { count: c, error } = await q;
-        if (error) throw new Error(error.message);
-        return (c ?? 0) as number;
-      };
-      const [futuras, pasados, ventas, comisiones, adelantos, liquidaciones, propinas, asistencia] = await Promise.all([
-        count("appointments", "employee_id", (q) => q.gte("starts_at", nowIso).not("status", "in", "(cancelled,blocked)")),
-        count("appointments", "employee_id", (q) => q.lt("starts_at", nowIso).not("status", "in", "(cancelled,blocked)")),
-        count("payments", "employee_id"),
-        count("commission_records", "professional_id"),
-        count("professional_advances", "professional_id"),
-        count("settlement_runs", "professional_id"),
-        count("tip_records", "professional_id"),
-        count("attendance_confirmations", "employee_id"),
-      ]);
-      setRemoveInfo({ emp, futuras, pasados, ventas, comisiones, adelantos, liquidaciones, propinas, asistencia });
+      setRemoveInfo(await contarAsociados(emp));
     } catch {
       toast.error("No se pudo revisar el historial de este profesional. Probá de nuevo.");
     } finally {
@@ -3249,13 +3253,30 @@ export function EquipoSection() {
       setOpen(false);
       setEditingEmp(null);
     }
-    toast.success(
-      profileDeleted
-        ? "Perfil y acceso eliminados."
-        : removed?.employee_id
-          ? "Acceso quitado. El barbero y su historial se conservan."
-          : "Acceso quitado",
-    );
+    // Si la persona tiene ficha de profesional: sin historial se elimina sola; con turnos futuros se avisa; con historial se conserva.
+    let mensaje = profileDeleted
+      ? "Perfil y acceso eliminados."
+      : removed?.employee_id
+        ? "Acceso quitado. El barbero y su historial se conservan."
+        : "Acceso quitado";
+    let aviso = false;
+    const ficha = !profileDeleted && removed?.employee_id ? rows.find((e) => e.id === removed.employee_id) : undefined;
+    if (ficha) {
+      try {
+        const c = await contarAsociados(ficha);
+        const conHistorial = c.pasados + c.ventas + c.comisiones + c.adelantos + c.liquidaciones + c.propinas + c.asistencia > 0;
+        if (c.futuras > 0) {
+          mensaje = `Acceso quitado. El profesional tiene ${c.futuras} ${c.futuras === 1 ? "turno futuro" : "turnos futuros"}: cuando no tenga más, vas a poder eliminar su perfil.`;
+          aviso = true;
+        } else if (!conHistorial) {
+          if (await doRemoveEmp(ficha)) mensaje = "Acceso quitado y perfil eliminado.";
+        }
+      } catch {
+        /* si no se puede revisar, queda como estaba: la ficha se conserva */
+      }
+    }
+    if (aviso) toast.info(mensaje, { duration: 8000 });
+    else toast.success(mensaje);
     await loadTeamMembers();
   }
 
