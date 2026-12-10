@@ -596,6 +596,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data } = await supabase.auth.getSession();
 
       if (data.session) {
+        // La cuenta puede haberse eliminado (por ejemplo, al desvincularse sin perfil profesional) mientras la sesión
+        // seguía guardada en este dispositivo: se comprueba con el servidor y, si ya no existe, se limpia todo.
+        const { error: errCuenta } = await supabase.auth.getUser();
+        if (errCuenta && /does not exist|user_not_found|invalid jwt|403|401/i.test(`${errCuenta.message} ${(errCuenta as { status?: number }).status ?? ""} ${(errCuenta as { code?: string }).code ?? ""}`)) {
+          localStorage.removeItem("clippr_remember_login");
+          localStorage.removeItem("clippr_remember_email");
+          localStorage.removeItem("clippr_refresh_token");
+          await supabase.auth.signOut({ scope: "local" });
+          if (mounted) hydrate(null);
+          return;
+        }
         if (mounted) hydrate(data.session);
         return;
       }
