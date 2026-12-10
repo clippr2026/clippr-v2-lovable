@@ -1,14 +1,11 @@
 import * as React from "react";
-import { Copy, ExternalLink, Globe, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SelectorEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
 import { enlacePerfil } from "@/lib/enlace-perfil";
 import { enlaceCortoProfesional, enlaceNegocio, puedeEnlaceCorto } from "@/lib/enlaces-publicos";
-
-const accion =
-  "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-3 py-2.5 text-sm font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.08] disabled:opacity-45";
 
 type Datos = { slug: string; sucursal: string | null; visible: boolean; nombre: string | null; sucursales: Array<{ id: string; name: string; slug: string | null }> };
 
@@ -51,30 +48,11 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
   const miSucursal = datos?.sucursales.find((b) => b.id === datos.sucursal) ?? null;
   const urlSucursal = urlNegocio && miSucursal?.slug ? `${urlNegocio}/${miSucursal.slug}` : "";
   const variasSucursales = (datos?.sucursales.length ?? 0) > 1;
-  const enlaces: Array<{ titulo: string; url: string }> = [
-    ...(variasSucursales ? [{ titulo: "Todas las sucursales", url: urlNegocio }] : []),
-    ...(variasSucursales && urlSucursal ? [{ titulo: `Sucursal ${miSucursal!.name.replace(/^sucursal\s+/i, "")}`, url: urlSucursal }] : []),
-    { titulo: variasSucursales ? "Mi enlace personal" : "", url },
+  const enlaces: EnlaceReserva[] = [
+    { id: "personal", titulo: "Mi enlace personal", descripcion: "Quien reserve te elige a vos directamente.", url },
+    ...(variasSucursales && urlNegocio ? [{ id: "todas", titulo: "Todas las sucursales", descripcion: "Quien reserve elige la sucursal.", url: urlNegocio }] : []),
+    ...(urlSucursal ? [{ id: "sucursal", titulo: `Sucursal ${miSucursal!.name.replace(/^sucursal\s+/i, "")}`, descripcion: "Página de tu sucursal, con todos sus servicios.", url: urlSucursal }] : []),
   ];
-
-  async function copiar(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copiado");
-    } catch {
-      toast.error("No se pudo copiar el link");
-    }
-  }
-
-  async function compartir(url: string) {
-    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
-    if (typeof nav.share !== "function") return copiar(url);
-    try {
-      await nav.share({ title: "Reservá conmigo", url });
-    } catch {
-      /* canceló */
-    }
-  }
 
   return (
     <DropdownMenu>
@@ -95,32 +73,14 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
       >
         <div className="flex items-center gap-2">
           <Globe className="h-6 w-6 shrink-0 text-white/65" />
-          <div className="text-lg font-semibold leading-tight text-white">Mi enlace de reservas</div>
+          <div className="text-lg font-semibold leading-tight text-white">Enlaces de reservas</div>
         </div>
         {datos && !datos.visible ? (
           <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-200 ring-1 ring-amber-400/30">
             Tu perfil todavía no aparece en la reserva online. Pedile al negocio que lo active.
           </p>
         ) : null}
-        <div className="mt-3 space-y-4">
-          {enlaces.map((e) => (
-            <div key={e.titulo || "personal"}>
-              {e.titulo ? <div className="text-sm font-semibold text-white">{e.titulo}</div> : null}
-              <div className="mt-1 break-all text-base font-semibold text-white">{e.url ? e.url.replace(/^https?:\/\//, "") : "El negocio todavía no configuró su página."}</div>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                <button type="button" disabled={!e.url} onClick={() => void copiar(e.url)} className={accion}>
-                  <Copy className="h-4 w-4" /> Copiar
-                </button>
-                <button type="button" disabled={!e.url} onClick={() => void compartir(e.url)} className={accion}>
-                  <Share2 className="h-4 w-4" /> Compartir
-                </button>
-                <button type="button" disabled={!e.url} onClick={() => window.open(e.url, "_blank", "noopener,noreferrer")} className={accion}>
-                  <ExternalLink className="h-4 w-4" /> Abrir
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <SelectorEnlaces enlaces={enlaces} inicial="personal" />
       </DropdownMenuContent>
     </DropdownMenu>
   );

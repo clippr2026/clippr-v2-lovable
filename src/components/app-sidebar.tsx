@@ -22,6 +22,7 @@ import {
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
+import { SelectorEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { leerConfigActual } from "@/lib/config-sucursal";
@@ -290,7 +291,7 @@ function ModoOscuroItem() {
 }
 
 function PublicSiteMenu() {
-  const { businessId, activeBranchId, branches } = useAuth();
+  const { businessId, activeBranchId, branches, sucursalFija } = useAuth();
   // Sucursal secundaria: su propio estado y su propio enlace (myclippr.com/<negocio>/<sucursal>).
   const secundaria = branches.find((b) => b.id === activeBranchId && !b.is_principal) ?? null;
   const [slug, setSlug] = React.useState<string>("");
@@ -354,12 +355,16 @@ function PublicSiteMenu() {
   const urlTodas = slugNegocio ? enlaceNegocio(publicSiteOrigin, slugNegocio) : "";
   const urlSucursal = slugNegocio && slugSucursalActiva ? `${enlaceNegocio(publicSiteOrigin, slugNegocio)}/${slugSucursalActiva}` : publicUrl;
   const nombreSucursalActiva = branches.find((x) => x.id === activeBranchId)?.name.replace(/^sucursal\s+/i, "") ?? "";
-  const enlaces: Array<{ titulo: string; url: string }> = variasSucursales
+  // Solo los enlaces que le corresponden: quien está fijo en una sucursal ve únicamente la suya; el resto, todas y cada una.
+  const urlDe = (id: string) => (slugNegocio && slugsSucursal[id] ? `${enlaceNegocio(publicSiteOrigin, slugNegocio)}/${slugsSucursal[id]}` : "");
+  const enlaces: EnlaceReserva[] = variasSucursales
     ? [
-        { titulo: "Todas las sucursales", url: urlTodas },
-        { titulo: `Sucursal ${nombreSucursalActiva}`, url: urlSucursal },
+        ...(sucursalFija ? [] : [{ id: "todas", titulo: "Todas las sucursales", descripcion: "Quien reserve elige la sucursal.", url: urlTodas }]),
+        ...sucursalesActivas
+          .filter((b) => !sucursalFija || b.id === sucursalFija)
+          .map((b) => ({ id: b.id, titulo: `Sucursal ${b.name.replace(/^sucursal\s+/i, "")}`, descripcion: "Página de la sucursal, con sus servicios.", url: urlDe(b.id) })),
       ]
-    : [{ titulo: "", url: publicUrl }];
+    : [{ id: "unico", titulo: "Reservas online", descripcion: "Página pública de tu negocio.", url: publicUrl }];
 
   async function copiarEnlace(url: string) {
     try {
@@ -473,80 +478,34 @@ function PublicSiteMenu() {
             patrón que Stripe/Linear/Vercel. Fila 2: subtítulo, alineado bajo
             el título (no bajo el ícono). Sin posiciones absolutas acá, todo
             resuelto con flex para que nunca puedan invadirse. */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Globe className="h-6 w-6 shrink-0 text-white/80" />
-            <div className="min-w-0 truncate text-lg font-semibold leading-tight text-white">
-              Sitio Web Público
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={savingMaintenance || !slug}
-            onClick={() => updateMaintenance(!maintenance)}
-            className={[
-              "inline-flex shrink-0 items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",
-              maintenance
-                ? "bg-yellow-400/12 text-yellow-300 ring-yellow-400/40"
-                : "bg-emerald-500/15 text-emerald-300 ring-emerald-400/40",
-            ].join(" ")}
-            title={maintenance ? "Pasar sitio a online" : "Poner sitio en mantenimiento"}
-          >
-            <span
+        <div className="flex items-center gap-2">
+          <Globe className="h-6 w-6 shrink-0 text-white/80" />
+          <div className="min-w-0 truncate text-lg font-semibold leading-tight text-white">Enlaces de reservas</div>
+        </div>
+        <SelectorEnlaces
+          enlaces={enlaces}
+          inicial={enlaces[0]?.id}
+          pie={
+            <button
+              type="button"
+              disabled={savingMaintenance || !slug}
+              onClick={() => updateMaintenance(!maintenance)}
               className={[
-                "relative h-7 w-12 shrink-0 rounded-full ring-1 transition",
-                maintenance
-                  ? "bg-yellow-400/25 ring-yellow-300/40"
-                  : "bg-emerald-500/30 ring-emerald-400/40",
+                "mt-3 flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",
+                maintenance ? "bg-yellow-400/12 text-yellow-300 ring-yellow-400/40" : "bg-emerald-500/15 text-emerald-300 ring-emerald-400/40",
               ].join(" ")}
+              title={maintenance ? "Pasar sitio a online" : "Poner sitio en mantenimiento"}
             >
-              <span
-                className={[
-                  "absolute top-1 h-5 w-5 rounded-full shadow-lg transition-all",
-                  maintenance
-                    ? "left-1 bg-yellow-300 shadow-yellow-400/35"
-                    : "left-6 bg-emerald-400 shadow-emerald-500/40",
-                ].join(" ")}
-              />
-            </span>
-            <span className="whitespace-nowrap text-left">
-              {maintenance ? "Mantenimiento" : "Online"}
-            </span>
-          </button>
-        </div>
-        <div className="mt-0.5 pl-8 text-xs text-white/65">
-          Reservas online
-        </div>
-
-        <div className="mt-4 rounded-2xl bg-white/[0.07] p-3 text-[13px] leading-relaxed text-white/80 ring-1 ring-white/15">
-          {maintenance
-            ? `${variasSucursales ? `Sucursal ${nombreSucursalActiva}: ` : ""}en mantenimiento, no recibe reservas.`
-            : `${variasSucursales ? `Sucursal ${nombreSucursalActiva}: ` : ""}activa y permite recibir reservas.`}
-        </div>
-
-        <div className="mt-4 space-y-4">
-          {enlaces.map((e) => (
-            <div key={e.titulo || "unico"}>
-              {e.titulo ? <div className="text-sm font-semibold text-white">{e.titulo}</div> : null}
-              <div className="mt-1 break-all text-base font-medium text-white/85">{e.url ? e.url.replace(/^https?:\/\//, "") : "Configurá la URL pública"}</div>
-              <div className="mt-2 grid grid-cols-3 gap-3">
-                <button type="button" onClick={() => void copiarEnlace(e.url)} disabled={!e.url} className={actionCls}>
-                  <Copy className="h-5 w-5" />
-                  Copiar
-                </button>
-                <button type="button" onClick={() => void compartirEnlace(e.url)} disabled={!e.url} className={actionCls}>
-                  <Share2 className="h-5 w-5" />
-                  Compartir
-                </button>
-                <button type="button" onClick={() => e.url && window.open(e.url, "_blank", "noopener,noreferrer")} disabled={!e.url} className={actionCls}>
-                  <ExternalLink className="h-5 w-5" />
-                  Abrir
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+              <span className="min-w-0 truncate text-left">{variasSucursales ? `Sucursal ${nombreSucursalActiva}` : "Reservas online"}</span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="whitespace-nowrap">{maintenance ? "Mantenimiento" : "Online"}</span>
+                <span className={["relative h-6 w-11 shrink-0 rounded-full ring-1 transition", maintenance ? "bg-yellow-400/25 ring-yellow-300/40" : "bg-emerald-500/30 ring-emerald-400/40"].join(" ")}>
+                  <span className={["absolute top-0.5 h-5 w-5 rounded-full shadow-lg transition-all", maintenance ? "left-0.5 bg-yellow-300" : "left-[22px] bg-emerald-400"].join(" ")} />
+                </span>
+              </span>
+            </button>
+          }
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
