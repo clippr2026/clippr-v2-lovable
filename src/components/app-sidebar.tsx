@@ -252,7 +252,7 @@ function UserMenu() {
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onClick={() => signOut()} className="mt-2 h-11 cursor-pointer justify-center rounded-full bg-red-800 font-bold text-white focus:bg-red-900 focus:text-white data-[highlighted]:bg-red-900 data-[highlighted]:text-white">
+        <DropdownMenuItem onClick={() => signOut()} className="mt-2 h-11 cursor-pointer justify-center rounded-full bg-red-800 font-bold !text-white focus:bg-red-900 data-[highlighted]:bg-red-900">
           <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -273,7 +273,7 @@ function ModoOscuroItem() {
         setTema(nuevo ? "oscuro" : "claro");
         setOscuro(nuevo);
       }}
-      className="h-11 cursor-pointer bg-transparent focus:bg-transparent data-[highlighted]:bg-transparent"
+      className="cj-texto h-11 cursor-pointer bg-transparent focus:bg-transparent data-[highlighted]:bg-transparent"
     >
       <Moon className="h-4 w-4 mr-2" />
       <span className="flex-1">Modo oscuro</span>
