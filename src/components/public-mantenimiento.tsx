@@ -89,6 +89,8 @@ export function PantallaMantenimiento({ nombre, logo }: { nombre: string; logo: 
 export function ConMantenimiento({ slug, sucursal = null, children }: { slug: string; sucursal?: string | null; children: React.ReactNode }) {
   const esPreview = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1";
   const estado = usePublicMantenimiento(slug, sucursal);
+  // Hasta saber si está en mantenimiento no se carga la página: si no, podía redirigir (p. ej. una sucursal oculta) antes de mostrar el aviso.
+  if (!esPreview && estado.cargando) return null;
   if (!esPreview && !estado.cargando && estado.mantenimiento) {
     return <PantallaMantenimiento nombre={estado.nombre} logo={estado.logo} />;
   }
