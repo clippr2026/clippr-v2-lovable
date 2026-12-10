@@ -97,7 +97,7 @@ async function profesionalesDeSucursal(businessId: string, branchId: string | nu
 
 export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
-  const delaSucursal = await profesionalesDeSucursal(businessId, branchId);
+  const delaSucursal = soloDe != null ? null : await profesionalesDeSucursal(businessId, branchId);
   const esDeSucursal = (id: string | null | undefined) => !delaSucursal || !id || delaSucursal.has(id);
   const tareas: Array<Promise<Aviso[]>> = [];
 
@@ -404,7 +404,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
 
 export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
-  const delaSucursal = await profesionalesDeSucursal(businessId, branchId);
+  const delaSucursal = soloDe != null ? null : await profesionalesDeSucursal(businessId, branchId);
   const esDeSucursal = (id: string | null | undefined) => !delaSucursal || !id || delaSucursal.has(id);
   const tareas: Array<Promise<Aviso[]>> = [];
   const inicio = desde(DIAS_ACTIVIDAD);
