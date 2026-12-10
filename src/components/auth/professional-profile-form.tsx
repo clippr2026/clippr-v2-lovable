@@ -156,7 +156,7 @@ function BorrarFecha({ visible, onClick }: { visible: boolean; onClick: () => vo
 }
 
 // Ficha permanente del profesional: queda guardada aunque cambie de barbería.
-export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false, alCambiarFoto }: { userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: ApiFormulario) => void; simplificado?: boolean; alCambiarFoto?: (url: string) => void }) {
+export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, modo = "todo", sinBoton = false, registrar, simplificado = false, alCambiarFoto, basico = false }: { basico?: boolean; userId: string; defaultName: string; onDirtyChange?: (dirty: boolean) => void; modo?: "todo" | "personal" | "profesional"; sinBoton?: boolean; registrar?: (api: ApiFormulario) => void; simplificado?: boolean; alCambiarFoto?: (url: string) => void }) {
   // «personal»: foto, nombre y datos personales (para todas las cuentas). «profesional»: descripción, especialidades,
   // portafolio y reseñas. Cada modo guarda solo lo suyo.
   const verPersonal = modo !== "profesional";
@@ -527,7 +527,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </label>
       )}
 
-      {verPersonal && (
+      {verPersonal && !basico && (
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Fecha de nacimiento</Label>
         <span className="relative block">
@@ -553,7 +553,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </label>
       )}
 
-      {verPersonal && campoNacionalidad}
+      {verPersonal && !basico && campoNacionalidad}
 
       {verProf && (
       <>

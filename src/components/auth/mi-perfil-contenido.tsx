@@ -20,7 +20,10 @@ export function MiPerfilContenido({
   alCambiarFoto,
   filaProfesional,
   enTarjetas = false,
+  basico = false,
 }: {
+  /** Solo foto y nombre (quien recién se une como socio, encargado o recepción): sin datos personales extra ni perfil profesional. */
+  basico?: boolean;
   /** Mismo diseño que la edición de un profesional en Equipo: cada bloque en su tarjeta con encabezado. */
   enTarjetas?: boolean;
   userId: string;
@@ -45,6 +48,9 @@ export function MiPerfilContenido({
     setCreando(false);
     if (!ok) return toast.error("No se pudo crear tu perfil profesional. Probá de nuevo.");
     setVersion((n) => n + 1);
+  }
+  if (basico) {
+    return <ProfessionalProfileForm modo="personal" basico userId={userId} defaultName={defaultName} sinBoton={sinBotones} registrar={registrarPersonal} alCambiarFoto={alCambiarFoto} />;
   }
   const personal = <ProfessionalProfileForm modo="personal" userId={userId} defaultName={defaultName} sinBoton={sinBotones} simplificado={simplificado} registrar={registrarPersonal} alCambiarFoto={alCambiarFoto} />;
   const crear = (

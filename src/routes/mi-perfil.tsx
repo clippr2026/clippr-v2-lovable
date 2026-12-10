@@ -14,7 +14,7 @@ export const Route = createFileRoute("/mi-perfil")({
 // «Mi perfil»: lo tiene toda cuenta, con cualquier rol. Los datos personales (foto, nombre y datos) son de cada
 // persona; el perfil profesional (descripción, especialidades, portafolio) es opcional y no significa atender clientes.
 function MiPerfilPage() {
-  const { loading, session, user, profile } = useAuth();
+  const { loading, session, user, profile, businessId } = useAuth();
   const navigate = useNavigate();
   const apiPersonal = React.useRef<ApiFormulario | null>(null);
   const apiProfesional = React.useRef<ApiFormulario | null>(null);
@@ -59,6 +59,7 @@ function MiPerfilPage() {
               userId={user.id}
               defaultName={profile?.full_name ?? ""}
               sinBotones
+              basico={Boolean(businessId) && profile?.role !== "profesional"}
               registrarPersonal={(api) => {
                 apiPersonal.current = api;
                 setSucioPersonal(api.sucio);
