@@ -3260,6 +3260,7 @@ export function EquipoSection() {
         ? "Acceso quitado. El barbero y su historial se conservan."
         : "Acceso quitado";
     let aviso = false;
+    let eliminada = false;
     const ficha = !profileDeleted && removed?.employee_id ? rows.find((e) => e.id === removed.employee_id) : undefined;
     if (ficha) {
       try {
@@ -3269,11 +3270,16 @@ export function EquipoSection() {
           mensaje = `Acceso quitado. El profesional tiene ${c.futuras} ${c.futuras === 1 ? "turno futuro" : "turnos futuros"}: cuando no tenga más, vas a poder eliminar su perfil.`;
           aviso = true;
         } else if (!conHistorial) {
-          if (await doRemoveEmp(ficha)) mensaje = "Acceso quitado y perfil eliminado.";
+          if (await doRemoveEmp(ficha)) {
+            mensaje = "Acceso quitado y perfil eliminado.";
+            eliminada = true;
+          }
         }
       } catch {
         /* si no se puede revisar, queda como estaba: la ficha se conserva */
       }
+      // La ficha que se conserva deja de aceptar reservas en línea (igual que cuando la persona se desvincula sola).
+      if (!eliminada && ficha.is_active !== false) await toggleOnline(ficha);
     }
     if (aviso) toast.info(mensaje, { duration: 8000 });
     else toast.success(mensaje);
