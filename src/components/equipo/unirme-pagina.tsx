@@ -49,7 +49,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   const [error, setError] = React.useState<string | null>(null);
   const [aviso, setAviso] = React.useState<string | null>(null);
   const [ocupado, setOcupado] = React.useState(false);
-  const [registrando, setRegistrando] = React.useState(true);
+  const [registrando, setRegistrando] = React.useState(false);
   const [okTerminos, setOkTerminos] = React.useState(false);
   // «¿También sos profesional?» solo se pregunta a quien entra con un rol que no es Profesional.
   const [quierePerfil, setQuierePerfil] = React.useState(true);
@@ -303,8 +303,11 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
               </form>
             ) : (
               <>
-                <button type="button" onClick={iniciarSesion} className={principal}>Iniciar sesión</button>
-                <button type="button" onClick={() => setRegistrando(true)} className={botonSecundario}>Crear mi cuenta</button>
+                <button type="button" onClick={() => setRegistrando(true)} className={principal}>Crear mi cuenta</button>
+                <p className="cj-suave pt-1 text-center text-sm">
+                  ¿Ya tenés cuenta?{" "}
+                  <button type="button" onClick={iniciarSesion} className="cj-violeta font-semibold underline underline-offset-4">Iniciar sesión</button>
+                </p>
               </>
             )}
             {error && (vista.status === "pending" || vista.status === "awaiting") ? <p className="text-center text-sm font-semibold cj-rojo">{error}</p> : null}
