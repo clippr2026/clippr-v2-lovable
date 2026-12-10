@@ -37,7 +37,10 @@ export const TERMINOS: DocumentoLegal = {
     },
     {
       titulo: "Cuentas, roles y permisos",
-      parrafos: ["Cada persona usa una cuenta personal. Dentro de un negocio puede tener uno de estos roles:"],
+      parrafos: [
+        "Para crear una cuenta en Clippr tenés que ser mayor de 18 años.",
+        "Cada persona usa una cuenta personal. Dentro de un negocio puede tener uno de estos roles:",
+      ],
       lista: [
         "Propietario: administra el negocio, su equipo, sus datos y la suscripción.",
         "Socio: participa de la gestión con los permisos que le otorgue el negocio.",
