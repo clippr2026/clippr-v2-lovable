@@ -62,6 +62,12 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   const preguntaPerfil = !!vista?.role && vista.role !== "profesional";
   const [versionPerfil, setVersionPerfil] = React.useState(0);
   const tienePerfil = useTienePerfilProfesional(user?.id, versionPerfil);
+  // Si ya contestó «¿También sos profesional?» al crear la cuenta, no se vuelve a preguntar: se respeta esa respuesta.
+  const respuestaPrevia = (user?.user_metadata as { quiere_perfil?: unknown } | undefined)?.quiere_perfil;
+  const yaRespondio = typeof respuestaPrevia === "boolean";
+  React.useEffect(() => {
+    if (typeof respuestaPrevia === "boolean") setQuierePerfil(respuestaPrevia);
+  }, [respuestaPrevia]);
 
   const cargar = React.useCallback(async () => {
     if (!code) return;
@@ -280,7 +286,7 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
                 </div>
                 {/* Solo se pide el nombre si la cuenta todavía no tiene uno. */}
                 {!nombreCuenta ? <Campo icono={UserRound} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" maxLength={80} /> : null}
-                {preguntaPerfil && tienePerfil === false ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
+                {preguntaPerfil && tienePerfil === false && !yaRespondio ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
                 <button type="button" disabled={ocupado} onClick={() => void aceptar()} className={principal}>{ocupado ? "Enviando…" : "Aceptar invitación"}</button>
                 <button type="button" onClick={() => void signOut()} className="cj-violeta h-10 w-full text-sm font-semibold">Usar otra cuenta</button>
               </>
