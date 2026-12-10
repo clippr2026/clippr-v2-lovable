@@ -1,3 +1,4 @@
+import { contrastText } from "@/lib/public-button";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Crown, Info, Sparkles, Star, Tag, UserRound } from "lucide-react";
@@ -21,7 +22,6 @@ export type PublicServiceItem = {
 };
 
 const money = (n: number) => `$${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(n)}`;
-const GOLD = "#F5B301";
 
 // Precio de lista, precio en efectivo y si el precio cambia según el profesional.
 function pricingOf(service: PublicServiceItem, employeeIds: string[], overrides: EmployeeServiceOverrideMap) {
@@ -201,20 +201,21 @@ export function PublicServicesList({
             return (
               <div
                 className="relative min-w-0 rounded-3xl border p-4 sm:p-5"
+                // Con los colores del negocio (antes era siempre dorado, aunque el negocio eligiera otro color).
                 style={{
-                  borderColor: `${GOLD}cc`,
-                  boxShadow: `0 0 0 1px ${GOLD}40, 0 0 30px -8px ${GOLD}88`,
-                  background: `linear-gradient(135deg, ${GOLD}14, transparent 55%)`,
+                  borderColor: "color-mix(in oklch, var(--c-accent) 80%, transparent)",
+                  boxShadow: "0 0 0 1px color-mix(in oklch, var(--c-accent) 25%, transparent), 0 0 30px -8px color-mix(in oklch, var(--c-accent) 55%, transparent)",
+                  background: "linear-gradient(135deg, color-mix(in oklch, var(--c-accent) 8%, transparent), transparent 55%)",
                 }}
               >
                 <span
-                  className="absolute -top-3 left-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-black"
-                  style={{ background: `linear-gradient(90deg, ${GOLD}, #ffcf4d)`, WebkitTextFillColor: "#000" }}
+                  className="absolute -top-3 left-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide"
+                  style={{ background: "var(--c-accent)", color: contrastText(accent), WebkitTextFillColor: contrastText(accent) }}
                 >
                   <Star className="h-3.5 w-3.5" /> Servicio destacado
                 </span>
                 {descButton(featured, "right-14 top-3")}
-                <Crown className="absolute right-4 top-3 h-7 w-7" style={{ color: GOLD, filter: `drop-shadow(0 0 8px ${GOLD}aa)` }} />
+                <Crown className="absolute right-4 top-3 h-7 w-7" style={{ color: "var(--c-accent)", filter: "drop-shadow(0 0 8px color-mix(in oklch, var(--c-accent) 65%, transparent))" }} />
                 <div className="mt-2 flex items-start gap-4">
                   <div className="relative shrink-0">
                     <ServiceImage
