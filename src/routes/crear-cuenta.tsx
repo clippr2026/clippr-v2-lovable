@@ -29,7 +29,6 @@ function CrearCuentaPage() {
   const { tipo } = Route.useSearch();
   const navigate = useNavigate();
   const [nombre, setNombre] = React.useState("");
-  const [negocio, setNegocio] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [show, setShow] = React.useState(false);
@@ -65,7 +64,6 @@ function CrearCuentaPage() {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!nombre.trim()) return setError("Ingresá tu nombre.");
-    if (tipo === "negocio" && !negocio.trim()) return setError("Ingresá el nombre de tu barbería.");
     if (!cleanEmail) return setError("Ingresá tu correo.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     if (!okTerminos || !okPrivacidad) return setError("Para crear tu cuenta aceptá los Términos y condiciones y confirmá que leíste la Política de privacidad.");
@@ -81,7 +79,7 @@ function CrearCuentaPage() {
           account_type: tipo,
           ...metadataLegal("registro"),
           ...(tipo === "profesional" ? { quiere_perfil: true } : tipo === "negocio" ? { quiere_perfil: quierePerfil } : {}),
-          ...(tipo === "negocio" ? { business_name: negocio.trim() } : {}),
+          ...(tipo === "negocio" ? { business_name: "Mi negocio" } : {}),
           ...(tipo === "profesional" ? { role: "profesional" } : {}),
         },
       },
@@ -159,16 +157,6 @@ function CrearCuentaPage() {
             <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" placeholder="Tu nombre y apellido" className={inputCls} />
           </span>
         </label>
-
-        {tipo === "negocio" && (
-          <label className="block">
-            <span className="mb-1.5 block text-base font-semibold text-white/85">Nombre de tu barbería</span>
-            <span className="relative block">
-              <Store className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
-              <input value={negocio} onChange={(e) => setNegocio(e.target.value)} autoComplete="organization" placeholder="Ej: Barbería Central" className={inputCls} />
-            </span>
-          </label>
-        )}
 
         <label className="block">
           <span className="mb-1.5 block text-base font-semibold text-white/85">Correo</span>
