@@ -78,9 +78,11 @@ export function ConElegirSucursal({ slug, children }: { slug: string; children: 
                 <MapPin className="h-5 w-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-bold">{b.name.replace(/^sucursal\s+/i, "")}</span>
+                <span className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-base font-bold">{b.name.replace(/^sucursal\s+/i, "")}</span>
+                  {b.mantenimiento ? <span className="shrink-0 rounded-full bg-yellow-400/15 px-2 py-0.5 text-xs font-semibold text-yellow-300">En mantenimiento</span> : null}
+                </span>
                 {b.address ? <span className="block text-sm text-white/60">{b.address}</span> : null}
-                {b.mantenimiento ? <span className="mt-1 inline-block rounded-full bg-yellow-400/15 px-2 py-0.5 text-xs font-semibold text-yellow-300">En mantenimiento</span> : null}
               </span>
             </a>
           ))}
