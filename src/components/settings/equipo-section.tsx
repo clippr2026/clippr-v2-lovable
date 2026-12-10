@@ -4130,6 +4130,7 @@ export function EquipoSection() {
         {businessId ? (
           <ListaInvitaciones
             businessId={businessId}
+            sucursalId={activeBranchId}
             version={versionInvitaciones}
             onVer={(f) =>
               setInvitando({

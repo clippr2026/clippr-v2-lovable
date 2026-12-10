@@ -236,11 +236,14 @@ export function InvitarPersona({
 /** Invitaciones en curso, con aprobación. No muestra nada si no hay ninguna. */
 export function ListaInvitaciones({
   businessId,
+  sucursalId = null,
   version,
   onVer,
   onIncorporado,
 }: {
   businessId: string;
+  /** Sucursal elegida: solo se ven las invitaciones de esa sucursal. */
+  sucursalId?: string | null;
   version: number;
   onVer: (fila: { id: string; code: string; expires_at: string; role: RolInvitable; job_title: Puesto | null; professional_id: string | null }) => void;
   onIncorporado: () => void;
@@ -254,8 +257,9 @@ export function ListaInvitaciones({
 
   const cargar = React.useCallback(async () => {
     const { data, error } = await rpc("team_invitations_list", { p_business: businessId });
-    setFilas(error ? [] : ((data as Fila[] | null) ?? []));
-  }, [businessId]);
+    const todas = error ? [] : ((data as Fila[] | null) ?? []);
+    setFilas(sucursalId ? todas.filter((f) => f.branch_id === sucursalId) : todas);
+  }, [businessId, sucursalId]);
 
   const hayEnCurso = filas.some((f) => f.status === "pending" || f.status === "awaiting");
   React.useEffect(() => {
