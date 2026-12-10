@@ -3093,6 +3093,11 @@ export function EquipoSection() {
     if (password && !result.passwordApplied) {
       toast.info("Ese mail ya tenía cuenta en Clippr: sigue usando su contraseña de siempre.");
     }
+    // La sucursal de un profesional vive en su ficha: se mantiene igual que la del acceso.
+    if (accessForm.role === "profesional" && accessForm.branch_id && fichaProfesional?.id && fichaProfesional.branch_id !== accessForm.branch_id) {
+      await supabase.from("employees").update({ branch_id: accessForm.branch_id }).eq("id", fichaProfesional.id).eq("business_id", businessId!);
+      await load();
+    }
     // Jornada de la recepcionista: se enciende o apaga junto con el acceso.
     // Si cambió el mail, se baja la marca del anterior.
     try {
@@ -3759,19 +3764,19 @@ export function EquipoSection() {
             ) : null}
           </section>
 
-          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesNegocio.filter((x) => x.is_active).length > 1 ? (
+          {accessForm.role !== "admin_general" && sucursalesNegocio.filter((x) => x.is_active).length > 1 ? (
           <section>
             <div className={rotulo}>Sucursal</div>
             <SelectClippr
               ariaLabel="Sucursal de la persona"
               opciones={[
                 ...sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name })),
-                { id: "todas", label: "Todas las sucursales" },
+                ...(accessForm.role === "profesional" ? [] : [{ id: "todas", label: "Todas las sucursales" }]),
               ]}
-              valor={accessForm.branch_id ?? "todas"}
+              valor={accessForm.branch_id ?? (accessForm.role === "profesional" ? (editingEmp?.branch_id ?? activeBranchId ?? "todas") : "todas")}
               onChange={(id) => setAccessForm((f) => ({ ...f, branch_id: id === "todas" ? null : id }))}
             />
-            <p className="mt-1.5 px-1 text-sm text-white/55">Solo ve esa sucursal. Con «Todas» puede elegir cualquiera.</p>
+            <p className="mt-1.5 px-1 text-sm text-white/55">{accessForm.role === "profesional" ? "Un profesional trabaja en una sola sucursal: su agenda, caja y comisiones quedan en ella." : "Solo ve esa sucursal. Con «Todas» puede elegir cualquiera."}</p>
           </section>
           ) : null}
 
