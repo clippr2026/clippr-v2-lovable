@@ -180,6 +180,7 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
       {businessId ? (
         <FinanzasInicio
           businessId={businessId}
+          branchId={fichajeBranchId}
           caja={cajaHoy}
           onCajaCambio={() => void cajaHoy.refresh()}
           alternativa={<CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />}

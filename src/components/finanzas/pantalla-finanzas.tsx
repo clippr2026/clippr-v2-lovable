@@ -76,9 +76,9 @@ function textoAsesor(c: FinanzasCalculo): string {
 }
 
 export function PantallaFinanzas({
-  abierta, onClose, businessId, datos, caja, onCajaCambio,
+  abierta, onClose, businessId, datos, caja, onCajaCambio, sucursal = null,
 }: {
-  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void;
+  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void; sucursal?: string | null;
 }) {
   const { session, profile } = useAuth();
   const userId = session?.user?.id ?? "";
@@ -130,7 +130,7 @@ export function PantallaFinanzas({
     void datos.refresh();
     onCajaCambio();
   };
-  const base = { businessId, userName, onClose: () => setDialogo(null), onListo: listo };
+  const base = { businessId, branchId: datos.branchId, userName, onClose: () => setDialogo(null), onListo: listo };
   const info = (titulo: string, texto: string, nota?: string) => () => setDialogo({ t: "info", titulo, texto, nota });
 
   const cuerpo = () => {
@@ -290,7 +290,7 @@ export function PantallaFinanzas({
 
   return (
     <>
-      <PantallaClientes sinBloqueo abierta={abierta} titulo="Finanzas" detalle="Tu dinero, tus obligaciones y tus retiros" soloVolver onClose={onClose}>
+      <PantallaClientes sinBloqueo abierta={abierta} titulo="Finanzas" detalle={sucursal ? `${sucursal} · tu dinero, tus obligaciones y tus retiros` : "Tu dinero, tus obligaciones y tus retiros"} soloVolver onClose={onClose}>
         {cuerpo()}
       </PantallaClientes>
 

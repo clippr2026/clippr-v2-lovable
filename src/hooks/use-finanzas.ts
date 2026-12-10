@@ -67,6 +67,7 @@ export type PagoGastoFijo = {
 export type GastoPendiente = { id: string; name: string; amount: number; due_date: string };
 
 export type FinanzasDatos = {
+  branchId: string | null;
   loading: boolean;
   error: string | null;
   configurado: boolean;
@@ -87,21 +88,31 @@ export type FinanzasDatos = {
   refresh: () => Promise<void>;
 };
 
-async function comisionesPendientes(businessId: string): Promise<number> {
+async function comisionesPendientes(businessId: string, profesionales: string[] | null): Promise<number> {
   const sinFiltrar = async (tabla_: string) => {
-    const { data } = await tabla(tabla_)
-      .select("sale_id,pending_amount")
-      .eq("business_id", businessId)
+    let q = tabla(tabla_)
+      .select("sale_id,pending_amount,professional_id")
+      .eq("business_id", businessId);
+    if (profesionales) q = q.in("professional_id", profesionales);
+    const { data } = await q
       .is("settlement_run_id", null)
       .gt("pending_amount", 0);
     return (data ?? []) as { sale_id: string | null; pending_amount: number }[];
   };
+  // Cobros posteriores de ventas pendientes; con sucursal, solo los de los profesionales de esa sucursal.
+  const eventos = (tabla_: string, registro: string) => {
+    if (!profesionales) return tabla(tabla_).select("amount").eq("business_id", businessId).is("settlement_run_id", null);
+    return tabla(tabla_).select(`amount,${registro}!inner(professional_id)`).eq("business_id", businessId).is("settlement_run_id", null).in(`${registro}.professional_id`, profesionales);
+  };
   const [com, tips, runsRes, comEv, tipEv] = await Promise.all([
     sinFiltrar("commission_records"),
     sinFiltrar("tip_records"),
-    tabla("settlement_runs").select("professional_id,status,total_to_settle,amount_paid,prepared_at").eq("business_id", businessId),
-    tabla("commission_collection_events").select("amount").eq("business_id", businessId).is("settlement_run_id", null),
-    tabla("tip_collection_events").select("amount").eq("business_id", businessId).is("settlement_run_id", null),
+    (() => {
+      const q = tabla("settlement_runs").select("professional_id,status,total_to_settle,amount_paid,prepared_at").eq("business_id", businessId);
+      return profesionales ? q.in("professional_id", profesionales) : q;
+    })(),
+    eventos("commission_collection_events", "commission_records"),
+    eventos("tip_collection_events", "tip_records"),
   ]);
   // Una venta todavía sin cobrar (o cobrada en parte) no es una obligación: la plata no entró. Mismo criterio que Liquidaciones.
   const ids = Array.from(new Set([...com, ...tips].map((r) => r.sale_id).filter(Boolean))) as string[];
@@ -128,8 +139,8 @@ async function comisionesPendientes(businessId: string): Promise<number> {
   return Math.round(sumar(com) + sumar(tips) + recuperado + saldoRuns);
 }
 
-export function useFinanzas(businessId: string | null, caja: { efectivo: number; banco: number }): FinanzasDatos {
-  const [state, setState] = React.useState<Omit<FinanzasDatos, "calculo" | "refresh" | "movimientos" | "fijosPendientes" | "gastosFijosMes" | "gastosFijosOrigen">>({
+export function useFinanzas(businessId: string | null, caja: { efectivo: number; banco: number }, branchId: string | null = null): FinanzasDatos {
+  const [state, setState] = React.useState<Omit<FinanzasDatos, "branchId" | "calculo" | "refresh" | "movimientos" | "fijosPendientes" | "gastosFijosMes" | "gastosFijosOrigen">>({
     loading: true,
     error: null,
     configurado: false,
@@ -150,14 +161,21 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
   const cargar = React.useCallback(async () => {
     if (!businessId) return;
     try {
+      // Con sucursal: sus profesionales (para las comisiones) y solo lo suyo en gastos fijos y otros gastos.
+      let profesionales: string[] | null = null;
+      if (branchId) {
+        const { data: emp } = await tabla("employees").select("id").eq("business_id", businessId).eq("branch_id", branchId);
+        profesionales = ((emp ?? []) as { id: string }[]).map((e) => e.id);
+      }
+      const delaSucursal = (q: any) => (branchId ? q.eq("branch_id", branchId) : q);
       const [res, movs, sociosRes, defsRes, pagosRes, otrosRes, comisiones] = await Promise.all([
-        rpc("finanzas_resumen_v1", { p_business: businessId }),
-        rpc("finanzas_movimientos_v1", { p_business: businessId }),
+        rpc("finanzas_resumen_v1", { p_business: businessId, p_branch: branchId }),
+        rpc("finanzas_movimientos_v1", { p_business: businessId, p_branch: branchId }),
         rpc("finanzas_socios_v1", { p_business: businessId }),
-        tabla("fixed_expense_defs").select("*").eq("business_id", businessId).order("next_due"),
-        tabla("fixed_expense_payments").select("*").eq("business_id", businessId).order("paid_at", { ascending: false }).limit(200),
-        tabla("payable_expenses").select("id,name,amount,due_date").eq("business_id", businessId).eq("status", "pending").order("due_date"),
-        comisionesPendientes(businessId),
+        delaSucursal(tabla("fixed_expense_defs").select("*").eq("business_id", businessId)).order("next_due"),
+        delaSucursal(tabla("fixed_expense_payments").select("*").eq("business_id", businessId)).order("paid_at", { ascending: false }).limit(200),
+        delaSucursal(tabla("payable_expenses").select("id,name,amount,due_date").eq("business_id", businessId).eq("status", "pending")).order("due_date"),
+        profesionales && profesionales.length === 0 ? Promise.resolve(0) : comisionesPendientes(businessId, profesionales),
       ]);
       if (res.error) throw new Error(res.error.message);
       const r = res.data ?? {};
@@ -173,6 +191,7 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
           .select("amount")
           .eq("business_id", businessId)
           .eq("type", "fijo")
+          .match(branchId ? { branch_id: branchId } : {})
           .gte("date", desde)
           .lte("date", hasta);
         const total = ((fij ?? []) as any[]).reduce((s, e) => s + Number(e.amount ?? 0), 0);
@@ -217,7 +236,7 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
     } catch (e) {
       setState((s) => ({ ...s, loading: false, error: (e as Error).message }));
     }
-  }, [businessId]);
+  }, [businessId, branchId]);
 
   React.useEffect(() => {
     void cargar();
@@ -254,5 +273,5 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
     [movData, state.libro],
   );
 
-  return { ...state, gastosFijosMes, gastosFijosOrigen, fijosPendientes, calculo, movimientos, refresh: cargar };
+  return { ...state, branchId, gastosFijosMes, gastosFijosOrigen, fijosPendientes, calculo, movimientos, refresh: cargar };
 }

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { TONO_SEMAFORO, plata } from "./finanzas-ui";
 
 /** Tarjeta de Inicio (solo propietarios y socios): reemplaza a "Caja de hoy". */
-export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVerTodo: () => void }) {
+export function FinanzasCard({ datos, onVerTodo, sucursal }: { datos: FinanzasDatos; onVerTodo: () => void; sucursal?: string | null }) {
   const [ocultos, alternar] = useMontosOcultos({ clave: "clippr_finanzas_montos_ocultos", ocultoPorDefecto: true });
   const c = datos.calculo;
   const m = (n: number) => (ocultos ? MONTO_OCULTO : plata(n));
@@ -18,6 +18,7 @@ export function FinanzasCard({ datos, onVerTodo }: { datos: FinanzasDatos; onVer
         <div className="flex items-center gap-2.5 text-lg font-semibold text-white">
           <Wallet className="h-5 w-5 text-violet-300" />
           Finanzas
+          {sucursal ? <span className="text-sm font-medium text-white/55">· {sucursal}</span> : null}
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={onVerTodo} className="inline-flex items-center gap-0.5 text-sm font-semibold text-primary transition hover:text-primary/80">

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const sb = supabase as any;
 const rpc = (name: string, args: Record<string, unknown>) => sb.rpc(name, args);
 
-type Base = { businessId: string; userName: string; onClose: () => void; onListo: () => void };
+type Base = { businessId: string; branchId?: string | null; userName: string; onClose: () => void; onListo: () => void };
 
 function useGuardar() {
   const [guardando, setGuardando] = React.useState(false);
@@ -38,7 +38,7 @@ const Guardar = ({ guardando, onClick, texto, disabled }: { guardando: boolean; 
 );
 
 // ── Configuración inicial ──────────────────────────────────────────────────
-export function ConfigInicialDialog({ businessId, userName, onClose, onListo }: Base) {
+export function ConfigInicialDialog({ businessId, branchId = null, userName, onClose, onListo }: Base) {
   const [fecha, setFecha] = React.useState(cajaDateKeyBA());
   const [efectivo, setEfectivo] = React.useState("");
   const [banco, setBanco] = React.useState("");
@@ -51,7 +51,7 @@ export function ConfigInicialDialog({ businessId, userName, onClose, onListo }: 
       for (const [cuenta, valor] of [["efectivo", aNumero(efectivo)], ["banco", aNumero(banco)]] as const) {
         if (valor > 0) {
           const r = await rpc("finanzas_registrar_movimiento_v1", {
-            p_business: businessId, p_kind: "saldo_inicial", p_account: cuenta, p_to_account: null, p_amount: valor, p_note: null, p_user_name: userName,
+            p_business: businessId, p_kind: "saldo_inicial", p_account: cuenta, p_to_account: null, p_amount: valor, p_note: null, p_user_name: userName, p_branch: branchId,
           });
           if (r.error) return r;
         }
@@ -90,7 +90,7 @@ export function ConfigInicialDialog({ businessId, userName, onClose, onListo }: 
 
 // ── Aporte, ajuste y movimiento interno ────────────────────────────────────
 type ModoMov = "aporte" | "ajuste" | "traspaso";
-export function MovimientoFondosDialog({ businessId, userName, calculo, inicial = "aporte", onClose, onListo }: Base & { calculo: FinanzasCalculo; inicial?: ModoMov }) {
+export function MovimientoFondosDialog({ businessId, branchId = null, userName, calculo, inicial = "aporte", onClose, onListo }: Base & { calculo: FinanzasCalculo; inicial?: ModoMov }) {
   const [modo, setModo] = React.useState<ModoMov>(inicial);
   const [cuenta, setCuenta] = React.useState<"efectivo" | "banco">("efectivo");
   const [importe, setImporte] = React.useState("");
@@ -114,6 +114,7 @@ export function MovimientoFondosDialog({ businessId, userName, calculo, inicial 
           p_amount: monto,
           p_note: nota.trim() || null,
           p_user_name: userName,
+          p_branch: branchId,
         }),
       modo === "aporte" ? "Aporte registrado" : modo === "ajuste" ? "Saldo ajustado" : "Movimiento interno registrado",
     );
@@ -192,7 +193,7 @@ export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: 
 
 // ── Retirar dinero ─────────────────────────────────────────────────────────
 export function RetirarDialog({
-  businessId, userName, userId, esPropietario, socios, calculo, caja, onClose, onListo,
+  businessId, branchId = null, userName, userId, esPropietario, socios, calculo, caja, onClose, onListo,
 }: Base & { userId: string; esPropietario: boolean; socios: Socio[]; calculo: FinanzasCalculo; caja: { efectivo: number; banco: number } }) {
   const elegibles = esPropietario ? socios : socios.filter((s) => s.user_id === userId);
   const [socio, setSocio] = React.useState(elegibles.find((s) => s.user_id === userId)?.user_id ?? elegibles[0]?.user_id ?? "");
@@ -216,7 +217,7 @@ export function RetirarDialog({
     if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
     let nuevoId: unknown = null;
     const ok = await ejecutar(async () => {
-      const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: socio, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName });
+      const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: socio, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName, p_branch: branchId });
       nuevoId = r.data;
       return r;
     }, "Retiro registrado");
@@ -305,7 +306,7 @@ export function Aviso({ tono, children }: { tono: "aviso" | "alerta"; children: 
 }
 
 // ── Gastos fijos ───────────────────────────────────────────────────────────
-export function GastoFijoDialog({ businessId, userName, gasto, onClose, onListo }: Base & { gasto: GastoFijoDef | null }) {
+export function GastoFijoDialog({ businessId, branchId = null, userName, gasto, onClose, onListo }: Base & { gasto: GastoFijoDef | null }) {
   const [nombre, setNombre] = React.useState(gasto?.name ?? "");
   const [importe, setImporte] = React.useState(gasto ? String(gasto.amount) : "");
   const [frecuencia, setFrecuencia] = React.useState<FrecuenciaGasto>(gasto?.frequency ?? "mensual");
@@ -318,7 +319,7 @@ export function GastoFijoDialog({ businessId, userName, gasto, onClose, onListo 
     if (!(aNumero(importe) > 0)) return toast.error("Ingresá el importe.");
     const fila = { name: nombre.trim(), amount: aNumero(importe), frequency: frecuencia, next_due: vence, note: nota.trim() || null };
     const ok = await ejecutar(
-      () => (gasto ? sb.from("fixed_expense_defs").update(fila).eq("id", gasto.id) : sb.from("fixed_expense_defs").insert({ ...fila, business_id: businessId, created_by: userName })),
+      () => (gasto ? sb.from("fixed_expense_defs").update(fila).eq("id", gasto.id) : sb.from("fixed_expense_defs").insert({ ...fila, business_id: businessId, branch_id: branchId, created_by: userName })),
       gasto ? "Gasto fijo actualizado" : "Gasto fijo agregado",
     );
     if (ok) onListo();
