@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
-import { AVISO_BORRADOR, CORREO_OFICIAL, type DocumentoLegal } from "@/lib/legal/tipos";
+import { CORREO_OFICIAL, type DocumentoLegal } from "@/lib/legal/tipos";
 
 const esPendiente = (t: string) => t.startsWith("PENDIENTE:");
 
@@ -41,11 +41,9 @@ export function DocumentoLegalPagina({ doc }: { doc: DocumentoLegal }) {
           <h1 className="font-display text-3xl font-bold leading-tight">{doc.titulo}</h1>
           <p className="cj-suave mt-2 text-base">{doc.descripcion}</p>
           <p className="cj-suave mt-2 text-sm">
-            Última actualización: {doc.actualizado} · Versión {doc.version}
+            Última actualización: {doc.actualizado} · Versión {doc.version.replace("-borrador", "")}
           </p>
         </div>
-
-        <p className="cj-amarillo rounded-2xl bg-amber-400/10 px-4 py-3 text-sm font-semibold leading-relaxed">{AVISO_BORRADOR}</p>
 
         <nav aria-label="Índice" className="cj-tarjeta p-4">
           <h2 className="cj-texto mb-2 text-base font-bold">Índice</h2>
