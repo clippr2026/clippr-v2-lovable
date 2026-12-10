@@ -48,6 +48,7 @@ import {
   Handshake,
   ConciergeBell,
   Headset,
+  Store,
 } from "lucide-react";
 import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
 import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
@@ -1152,7 +1153,7 @@ function AccessPersonCard({ title, foto, access, onEdit }: { title: string; foto
 }
 
 export function EquipoSection() {
-  const { businessId, activeBranchId, user: authUser, profile: perfilAuth } = useAuth();
+  const { businessId, activeBranchId, branches: sucursalesNegocio, user: authUser, profile: perfilAuth } = useAuth();
   const esPropietarioActual = !perfilAuth?.role || perfilAuth.role === "owner" || perfilAuth.role === "admin_general";
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
@@ -2144,6 +2145,10 @@ export function EquipoSection() {
         if (empUpdateError) {
           toast.error("Error guardando profesional: " + empUpdateError.message);
           return;
+        }
+        // Si tiene acceso propio, su sucursal de acceso acompaña a la de su ficha.
+        if (form.branchId) {
+          await supabase.from("team_members").update({ branch_id: form.branchId }).eq("business_id", businessId!).eq("professional_id", editingEmp.id);
         }
 
         const { data: existingRow } = await supabase
@@ -3950,6 +3955,20 @@ export function EquipoSection() {
             </button>
           </Field>
           )}
+          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesNegocio.filter((x) => x.is_active).length > 1 && (
+            <Field label="Sucursal" icon={Store}>
+              <SelectClippr
+                ariaLabel="Sucursal de la persona"
+                opciones={[
+                  ...sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name })),
+                  { id: "todas", label: "Todas las sucursales" },
+                ]}
+                valor={accessForm.branch_id ?? "todas"}
+                onChange={(id) => setAccessForm((f) => ({ ...f, branch_id: id === "todas" ? null : id }))}
+              />
+              <div className="mt-1 text-sm text-white/60">Solo ve esa sucursal. Con «Todas» puede elegir cualquiera.</div>
+            </Field>
+          )}
           {accessForm.role !== "admin_general" && (
             <PermissionToggleRow
               icon={ShieldCheck}
@@ -4670,6 +4689,18 @@ export function EquipoSection() {
                         )}
                       </div>
                     </div>
+
+                    {sucursalesNegocio.filter((x) => x.is_active).length > 1 && (
+                      <Field label="Sucursal" icon={Store}>
+                        <SelectClippr
+                          ariaLabel="Sucursal del profesional"
+                          opciones={sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name }))}
+                          valor={form.branchId ?? activeBranchId ?? ""}
+                          onChange={(id) => setForm({ ...form, branchId: id })}
+                        />
+                        <div className="mt-1 text-sm text-white/60">Trabaja solo en esa sucursal.</div>
+                      </Field>
+                    )}
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
                       <Field label="Nombre completo *" icon={UserPlus}>
