@@ -76,7 +76,7 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
     // La cuenta queda como profesional independiente y sin invitaciones viejas pendientes.
     olvidarInvitacion();
     const conPerfil = (data as { tiene_perfil?: boolean } | null)?.tiene_perfil === true;
-    await supabase.auth.updateUser({ data: { ...(conPerfil ? { account_type: "profesional" } : {}), invitacion: null } });
+    if (conPerfil) await supabase.auth.updateUser({ data: { account_type: "profesional", invitacion: null } });
     // Sin perfil profesional no queda nada para hacer en la app: se cierra la sesión y se vuelve al ingreso.
     if (!conPerfil) {
       // El ingreso cierra la sesión (y «Recordarme») y avisa; así no se muestra una pantalla rota entre medio.
@@ -89,7 +89,7 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
     <div className="fixed inset-0 z-[10060] grid place-items-center bg-black/80 p-4" onClick={ocupado ? undefined : onClose}>
       <div role="alertdialog" aria-label="Desvincularme del negocio" onClick={(e) => e.stopPropagation()} className="cj-hoja pr-editor w-full max-w-sm rounded-3xl p-5 shadow-2xl">
         <h3 className="cj-texto text-xl font-bold leading-snug">¿Querés desvincularte de {negocio.business_name}?</h3>
-        <p className="cj-suave mt-2 text-base">{tienePerfil === false ? "Dejarás de formar parte del equipo, pero conservarás tu cuenta." : "Dejarás de formar parte del equipo, pero conservarás tu cuenta, perfil profesional y reseñas."}</p>
+        <p className="cj-suave mt-2 text-base">{tienePerfil === false ? "Dejarás de formar parte del equipo y, como no tenés perfil profesional, tu cuenta se eliminará. Esto no se puede deshacer." : "Dejarás de formar parte del equipo, pero conservarás tu cuenta, perfil profesional y reseñas."}</p>
         {turnos > 0 ? (
           <p className="cj-amarillo mt-2 text-sm font-semibold">
             Tenés {turnos} turno{turnos === 1 ? "" : "s"} futuro{turnos === 1 ? "" : "s"}. Se le avisa al negocio para que {turnos === 1 ? "lo resuelva" : "los resuelva"}.

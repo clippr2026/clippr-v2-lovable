@@ -52,7 +52,7 @@ function LoginPage() {
   // Aviso verde: «Te desvinculaste…» después de salir de un negocio sin perfil profesional.
   const [aviso, setAviso] = React.useState<string | null>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("desvinculado") === "1"
-      ? "Te desvinculaste del negocio correctamente."
+      ? "Te desvinculaste del negocio y tu cuenta se eliminó."
       : null,
   );
   const [submitting, setSubmitting] = React.useState(false);
