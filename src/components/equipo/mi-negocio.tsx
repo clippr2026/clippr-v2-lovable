@@ -62,7 +62,7 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
   const [ocupado, setOcupado] = React.useState(false);
   useBodyScrollLock(true);
   const turnos = negocio.turnos_futuros;
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   // Solo se menciona el perfil profesional y las reseñas si la persona tiene uno.
   const tienePerfil = useTienePerfilProfesional(user?.id ?? null);
 
@@ -79,7 +79,8 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
     await supabase.auth.updateUser({ data: { ...(conPerfil ? { account_type: "profesional" } : {}), invitacion: null } });
     // Sin perfil profesional no queda nada para hacer en la app: se cierra la sesión y se vuelve al ingreso.
     if (!conPerfil) {
-      await supabase.auth.signOut();
+      // signOut de la app también borra «Recordarme»; si no, el ingreso reabre la sesión solo.
+      await signOut();
       return void window.location.assign("/login");
     }
     window.location.assign(rutaSinNegocio({ tiene_perfil: conPerfil }));
