@@ -252,7 +252,7 @@ function UserMenu() {
             <Unlink className="h-4 w-4 mr-2" /> Desvincularme del negocio
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onClick={() => signOut()} className="cj-rojo h-11 cursor-pointer">
+        <DropdownMenuItem onClick={() => signOut()} className="mt-2 h-11 cursor-pointer justify-center rounded-full bg-red-600 font-bold text-white focus:bg-red-700 focus:text-white">
           <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>
