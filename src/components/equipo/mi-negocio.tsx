@@ -68,6 +68,10 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
 
   async function confirmar() {
     setOcupado(true);
+    // Si no tiene perfil, la cuenta se va a eliminar: antes se limpia la invitación guardada en ella,
+    // para que ninguna pantalla vuelva a mandarla a una invitación mientras se cierra todo.
+    olvidarInvitacion();
+    if (tienePerfil === false) await supabase.auth.updateUser({ data: { invitacion: null } });
     const { data, error } = await rpc("leave_business", { p_business: negocio.business_id });
     if (error) {
       setOcupado(false);
@@ -86,7 +90,7 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[10060] grid place-items-center bg-black/80 p-4" onClick={ocupado ? undefined : onClose}>
+    <div className={`fixed inset-0 z-[10060] grid place-items-center p-4 ${ocupado ? "bg-[#05040b]" : "bg-black/80"}`} onClick={ocupado ? undefined : onClose}>
       <div role="alertdialog" aria-label="Desvincularme del negocio" onClick={(e) => e.stopPropagation()} className="cj-hoja pr-editor w-full max-w-sm rounded-3xl p-5 shadow-2xl">
         <h3 className="cj-texto text-xl font-bold leading-snug">¿Querés desvincularte de {negocio.business_name}?</h3>
         <p className="cj-suave mt-2 text-base">{tienePerfil === false ? "Dejarás de formar parte del equipo y, como no tenés perfil profesional, tu cuenta se eliminará. Esto no se puede deshacer." : "Dejarás de formar parte del equipo, pero conservarás tu cuenta, perfil profesional y reseñas."}</p>
