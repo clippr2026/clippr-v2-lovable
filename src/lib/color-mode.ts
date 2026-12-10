@@ -12,8 +12,8 @@ const THEME_LIGHT = "#ffffff";
 // porque los locales tienen enlace corto (myclippr.com/<local>).
 export const PUBLIC_PATHS = new RegExp(`^/(?!(?:${RUTAS_APP.join("|")})(?:/|$))`, "i");
 
-// Portada y demo de la landing: tienen diseño propio oscuro y no siguen el tema.
-const SIEMPRE_OSCURAS = /^\/(?:landing-demo(?:\/|$)|$)/i;
+// Portada, demo de la landing e invitación al equipo (/unirme): tienen diseño propio oscuro y no siguen el tema.
+const SIEMPRE_OSCURAS = /^\/(?:landing-demo(?:\/|$)|unirme(?:\/|$)|$)/i;
 
 /** ¿Hay una sesión iniciada en este dispositivo? (Supabase guarda "sb-<proyecto>-auth-token"). */
 export function haySesionGuardada(): boolean {
