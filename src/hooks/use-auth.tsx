@@ -484,18 +484,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     supabase
       .from("team_members" as any)
-      .select("branch_id,status")
+      .select("branch_id,status,role")
       .eq("auth_user_id", userIdActual)
       .eq("business_id", businessId)
-      .maybeSingle()
+      .eq("status", "active")
+      .neq("role", "admin_general")
+      .neq("role", "profesional")
+      .limit(1)
       .then(({ data }) => {
-        const own = (data as any)?.branch_id as string | null | undefined;
+        const fila = ((data as any[] | null) ?? [])[0];
+        const own = fila?.branch_id as string | null | undefined;
         if (cancelled) return;
         if (own && branches.some((b) => b.id === own)) {
           setSucursalFija(own);
           setActiveBranchIdState(own);
         } else setSucursalFija(null);
-      });
+      }, () => setSucursalFija(null));
     return () => {
       cancelled = true;
     };
