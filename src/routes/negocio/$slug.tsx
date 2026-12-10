@@ -1754,7 +1754,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
                       >
                         {icon}
                       </span>
-                      <span className="text-sm font-semibold leading-tight">{label}</span>
+                      <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight [hyphens:auto]" lang="es">{label}</span>
                     </div>
                   );
                 })}
