@@ -164,7 +164,17 @@ export function resolveServicePricing(
 // otro lugar que quiera mostrar "cuánto de comisión generó esta venta".
 export type CommissionMode = "percent" | "fixed";
 // noCommission: el profesional NO genera comisión en ese servicio (se carga en Servicios > Profesionales).
-export type CommissionConfig = { enabled?: boolean; mode: CommissionMode; value: string; noCommission?: boolean };
+// previous: comisión que rigió con el precio anterior. Los turnos agendados antes de un aumento se cobran al precio
+// viejo (listPrice <= previous.listPrice) y conservan esa comisión; los que se cobran al precio nuevo usan «value».
+// Se quita cuando ya no quedan turnos con el precio viejo.
+export type CommissionPrevious = { value: string; listPrice: number };
+export type CommissionConfig = { enabled?: boolean; mode: CommissionMode; value: string; noCommission?: boolean; previous?: CommissionPrevious };
+
+/** Importe o porcentaje escrito por una persona: acepta coma o punto decimal («45,46» = 45.46). */
+export function numeroComision(v: unknown): number {
+  const n = Number(String(v ?? "").trim().replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
 export type EmployeeCommissionMap = Record<string, Record<string, CommissionConfig>>;
 
 // undefined/sin entrada = no hay override para ESE servicio puntual (cae al
@@ -210,7 +220,7 @@ export function isItemCommissionable(
 ): boolean {
   if (!item.is_catalog) return true;
   const cfg = resolveServiceCommission(item.id, employeeId, commissionsMap);
-  return !!cfg && Number(cfg.value) > 0;
+  return !!cfg && numeroComision(cfg.value) > 0;
 }
 
 // Filtra el concepto a mostrar en Liquidaciones: un producto de catálogo sin
@@ -330,7 +340,9 @@ export function computeCommissionAmount(
     // La comisión se define por servicio (y por profesional dentro del servicio). Sin comisión cargada
     // para ese servicio no hay comisión: ya no se usa el % general de la ficha de Equipo.
     if (cfg) {
-      const val = Number(cfg.value) || 0;
+      const usaPrecioViejo =
+        cfg.previous && item.listPrice != null && Number(item.listPrice) > 0 && Number(item.listPrice) <= Number(cfg.previous.listPrice) + 0.5;
+      const val = numeroComision(usaPrecioViejo ? cfg.previous!.value : cfg.value);
       if (cfg.mode === "fixed") fixedAmount += val;
       else pctAmount += baseLine * (val / 100);
     }
