@@ -40,7 +40,7 @@ export function useMiNegocio(userId: string | null) {
 }
 
 export function TarjetaNegocio({ negocio }: { negocio: MiNegocio }) {
-  const detalle = [negocio.branch_name?.replace(/^sucursal\s+/i, ""), nombreAcceso(negocio.role, negocio.job_title)].filter(Boolean).join(" · ");
+  const detalle = negocio.branch_name?.replace(/^sucursal\s+/i, "") ?? "";
   return (
     <div className="cj-tarjeta rounded-xl p-3">
       <div className="cj-suave text-xs">Negocio actual</div>
