@@ -2366,7 +2366,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                       var(--text)/var(--muted), que en tema claro son casi
                       negros) y quedaban ilegibles sobre este fondo. */}
                   <div
-                    className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950"
+                    className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-white/10"
+                    style={{ background: "#09090b" }}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex items-start justify-between gap-3 p-5">
