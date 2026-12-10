@@ -2405,7 +2405,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     if (!cambio) return saveItemDirecto(nuevoId);
     let turnos: TurnoAfectado[] = [];
     try {
-      turnos = await turnosFuturosDelServicio(businessId, { id: editing.id, name: editing.name, branch_id: (editing as { branch_id?: string | null }).branch_id ?? null });
+      turnos = await turnosFuturosDelServicio(businessId, { id: editing.id, name: editing.name, branch_id: (editing as { branch_id?: string | null }).branch_id ?? activeBranchId ?? null });
     } catch {
       turnos = [];
     }
