@@ -97,7 +97,6 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
           <Globe className="h-6 w-6 shrink-0 text-white/65" />
           <div className="text-lg font-semibold leading-tight text-white">Mi enlace de reservas</div>
         </div>
-        <p className="mt-1 pl-8 text-sm text-white/55">Quien reserve ve tu perfil y elige los servicios.</p>
         {datos && !datos.visible ? (
           <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-200 ring-1 ring-amber-400/30">
             Tu perfil todavía no aparece en la reserva online. Pedile al negocio que lo active.
