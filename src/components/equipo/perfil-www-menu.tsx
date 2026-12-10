@@ -1,28 +1,21 @@
 import * as React from "react";
-import { Copy, ExternalLink, Globe, Pencil, Share2 } from "lucide-react";
+import { Copy, ExternalLink, Globe, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { enlacePerfil } from "@/lib/enlace-perfil";
-import { enlaceCortoProfesional, limpiarNombreDeEnlace, nombreDeEnlaceValido, puedeEnlaceCorto } from "@/lib/enlaces-publicos";
+import { enlaceCortoProfesional, puedeEnlaceCorto } from "@/lib/enlaces-publicos";
 
 const accion =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-3 py-2.5 text-sm font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.08] disabled:opacity-45";
 
 type Datos = { slug: string; sucursal: string | null; visible: boolean; nombre: string | null };
 
-const MOTIVOS: Record<string, string> = {
-  enlace_ocupado: "Ese nombre ya lo usa otra persona del local.",
-  enlace_invalido: "Usá entre 2 y 30 letras, números o guiones.",
-};
-
 /** Globo de la cabecera de cada profesional: su enlace de reservas. */
 export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
   const { businessId } = useAuth();
   const [datos, setDatos] = React.useState<Datos | null>(null);
-  const [editando, setEditando] = React.useState<string | null>(null);
-  const [guardando, setGuardando] = React.useState(false);
 
   React.useEffect(() => {
     let vigente = true;
@@ -71,23 +64,8 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
     }
   }
 
-  async function guardar() {
-    const nombre = (editando ?? "").replace(/-+$/, "");
-    if (!nombreDeEnlaceValido(nombre)) return void toast.error(MOTIVOS.enlace_invalido);
-    setGuardando(true);
-    const { error } = await (supabase as unknown as { rpc: (n: string, a: unknown) => PromiseLike<{ error: { message: string } | null }> }).rpc("cambiar_enlace", {
-      p_professional: employeeId,
-      p_slug: nombre,
-    });
-    setGuardando(false);
-    if (error) return void toast.error(MOTIVOS[error.message] ?? "No se pudo cambiar el enlace.");
-    setDatos((d) => (d ? { ...d, nombre } : d));
-    setEditando(null);
-    toast.success("Enlace actualizado. El anterior sigue funcionando.");
-  }
-
   return (
-    <DropdownMenu onOpenChange={(v) => !v && setEditando(null)}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           aria-label="Mi enlace de reservas"
@@ -95,6 +73,7 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
           className="boton-cabecera relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/85 transition hover:bg-white/[0.1] active:scale-95"
         >
           <Globe className="h-4 w-4" />
+          {datos && !datos.visible ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -113,26 +92,6 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
           </p>
         ) : null}
         <div className="mt-3 break-all text-base font-semibold text-white">{url ? url.replace(/^https?:\/\//, "") : "El negocio todavía no configuró su página."}</div>
-        {corto ? (
-          editando == null ? (
-            <button type="button" onClick={() => setEditando(datos!.nombre)} className="mt-2 inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-violet-300">
-              <Pencil className="h-4 w-4" /> Cambiar el nombre del enlace
-            </button>
-          ) : (
-            <div className="mt-2 flex gap-2" onKeyDown={(e) => e.stopPropagation()}>
-              <input
-                value={editando}
-                onChange={(e) => setEditando(limpiarNombreDeEnlace(e.target.value))}
-                aria-label="Nombre del enlace"
-                autoCapitalize="none"
-                className="pr-campo h-11 min-w-0 flex-1 rounded-xl px-3 text-base outline-none"
-              />
-              <button type="button" disabled={guardando} onClick={() => void guardar()} className="pr-guardar h-11 shrink-0 rounded-full px-4 text-sm font-bold disabled:opacity-50">
-                {guardando ? "Guardando…" : "Guardar"}
-              </button>
-            </div>
-          )
-        ) : null}
         <div className="mt-4 grid grid-cols-3 gap-2">
           <button type="button" disabled={!url} onClick={() => void copiar()} className={accion}>
             <Copy className="h-4 w-4" /> Copiar
