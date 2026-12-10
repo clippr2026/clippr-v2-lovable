@@ -22,13 +22,19 @@ export type TurnoAfectado = {
 
 const ACTIVOS = ["pending", "confirmed"];
 
-export async function turnosFuturosDelServicio(businessId: string, servicio: { id: string; name: string }): Promise<TurnoAfectado[]> {
-  const { data, error } = await (supabase.from("appointments") as any)
+export async function turnosFuturosDelServicio(
+  businessId: string,
+  servicio: { id: string; name: string; branch_id?: string | null },
+): Promise<TurnoAfectado[]> {
+  // Cada sucursal tiene su propio precio: solo cuentan los turnos de la sucursal del servicio.
+  let q = (supabase.from("appointments") as any)
     .select("id,employee_id,service_price,service_cash_price,promotion_id,deposit_paid,precio_historial,service_id,service_name,payment_status")
     .eq("business_id", businessId)
     .gte("starts_at", new Date().toISOString())
     .in("status", ACTIVOS)
     .or(`service_id.eq.${servicio.id},and(service_id.is.null,service_name.eq.${JSON.stringify(servicio.name)})`);
+  if (servicio.branch_id) q = q.eq("branch_id", servicio.branch_id);
+  const { data, error } = await q;
   if (error) throw error;
   return ((data ?? []) as (TurnoAfectado & { payment_status?: string | null })[]).filter(
     (t) => (t.payment_status ?? "") !== "paid",
