@@ -104,10 +104,11 @@ export function UnirmePagina({ codigo }: { codigo?: string }) {
   }
 
   // Recarga completa para tomar el rol y los permisos recién asignados.
-  const entrar = React.useCallback(() => window.location.assign("/login"), []);
+  // Va directo al panel (sin pasar por el ingreso): la sesión ya está abierta.
+  const entrar = React.useCallback(() => window.location.assign("/dashboard"), []);
   React.useEffect(() => {
     if (vista?.status !== "accepted" || !session) return;
-    const id = window.setTimeout(entrar, 2500);
+    const id = window.setTimeout(entrar, 1500);
     return () => window.clearTimeout(id);
   }, [vista?.status, session, entrar]);
 
