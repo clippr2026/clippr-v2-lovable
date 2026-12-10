@@ -1466,25 +1466,6 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         .public-landing[data-theme="light"] [class*="border-white"] { border-color: var(--border) !important; }
         .public-landing[data-theme="light"] [class*="bg-white/"] { background-color: rgba(255,255,255,0.72) !important; }
       `}</style>
-      {branches.length > 1 && business.slug ? (
-        // Arriba de la portada: desplegable de sucursales; cada una es su propia página (myclippr.com/<negocio>/<sucursal>).
-        <div className="relative z-30 mx-auto flex max-w-6xl justify-center px-4 pt-4">
-          <SelectorSucursales
-            sucursales={branches}
-            actual={selectedBranchId}
-            negocioSlug={business.slug}
-            light={isLight}
-            acento={cAccent}
-            onElegir={(id) => {
-              try {
-                window.localStorage.setItem(`${PUBLIC_BRANCH_STORAGE_PREFIX}${slug}`, id);
-              } catch {
-                /* ignore */
-              }
-            }}
-          />
-        </div>
-      ) : null}
       <PublicHero
         name={business.name}
         coverUrl={business.cover_url ?? null}
