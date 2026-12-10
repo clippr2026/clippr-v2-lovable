@@ -822,8 +822,8 @@ const CONFIG_PERMISSION_ITEMS: {
   },
   {
     key: "catalogo",
-    label: "Catálogo",
-    desc: "Productos, stock y categorías.",
+    label: "Productos",
+    desc: "Productos, bebidas, stock y categorías.",
   },
   { key: "caja", label: "Caja", desc: "Métodos de pago y reglas de cobro." },
   { key: "senas", label: "Señas", desc: "Reglas de señas para reservas." },

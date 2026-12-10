@@ -2252,7 +2252,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             toast.success(
               isService
                 ? "Servicios guardados correctamente"
-                : "Catálogo guardado correctamente",
+                : "Productos guardados correctamente",
             );
           } else {
             reportSaveStatus("saved");
@@ -3227,7 +3227,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-3">
         <div>
           <h2 className="text-xl font-display font-semibold">
-            {isService ? "Servicios" : "Catálogo"}
+            {isService ? "Servicios" : "Productos"}
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
             {isService ? "Servicios que ofrecés." : "Productos para la venta."}

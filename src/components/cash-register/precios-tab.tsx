@@ -107,7 +107,7 @@ export function PreciosTab({ businessId }: { businessId: string | null }) {
   if (rows.length === 0) {
     return (
       <div className="rounded-2xl border border-white/[0.085] bg-white/[0.028] cash-panel-glow px-5 py-12 text-center text-sm text-muted-foreground">
-        Sin precios cargados. Agregá servicios en <strong>Configuración → Servicios</strong> y productos en <strong>Configuración → Catálogo</strong>.
+        Sin precios cargados. Agregá servicios en <strong>Configuración → Servicios</strong> y productos en <strong>Configuración → Productos</strong>.
       </div>
     );
   }
@@ -174,7 +174,7 @@ export function PreciosTab({ businessId }: { businessId: string | null }) {
       {/* ── COLUMNA CATÁLOGO ── */}
       <div className="space-y-3">
         <div className="text-[10px] uppercase tracking-[0.18em] font-semibold text-muted-foreground/70 px-1">
-          Catálogo
+          Productos
         </div>
         {finalCatalogCats.map((catName) => {
           const items = catalogRows.filter((r) => (r.category || "Productos") === catName);
@@ -226,7 +226,7 @@ export function PreciosTab({ businessId }: { businessId: string | null }) {
         })}
         {catalogRows.length === 0 && (
           <div className="rounded-2xl border border-white/[0.085] bg-white/[0.028] cash-panel-glow px-4 py-10 text-center text-sm text-muted-foreground">
-            Sin productos. Cargalos en Configuración → Catálogo.
+            Sin productos. Cargalos en Configuración → Productos.
           </div>
         )}
       </div>

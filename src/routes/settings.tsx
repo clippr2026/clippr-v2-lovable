@@ -40,7 +40,7 @@ import {
   LogOut,
   ChevronLeft,
   User as UserIcon,
-  Store,
+  Package,
   Cloud,
   RefreshCw,
   Headphones,
@@ -157,7 +157,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Operaciones",
     items: [
       { id: "servicios", label: "Servicios", icon: Zap, hue: 160 },
-      { id: "catalogo", label: "Catálogo", icon: Store, hue: 60 },
+      { id: "catalogo", label: "Productos", icon: Package, hue: 60 },
       { id: "mediospago", label: "Medios de pago", icon: Wallet, hue: 175 },
       { id: "comisiones", label: "Cálculo de comisiones", icon: Percent, hue: 190 },
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },

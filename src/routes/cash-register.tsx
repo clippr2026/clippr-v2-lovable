@@ -2091,7 +2091,7 @@ function PreciosTab({
         {(
           [
             ["servicios", "Servicios", <Scissors key="i" className="size-5" />],
-            ["catalogo", "Catálogo", <Package key="i" className="size-5" />],
+            ["catalogo", "Productos", <Package key="i" className="size-5" />],
           ] as const
         ).map(([id, label, icon]) => (
           <button
