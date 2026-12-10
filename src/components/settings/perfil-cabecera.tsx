@@ -209,7 +209,11 @@ export function PerfilCabecera() {
             (mantenimiento ? "perfil-estado-mantenimiento" : "perfil-estado-online")
           }
         >
-          {guardandoEstado ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className="h-2 w-2 rounded-full bg-current shadow-[0_0_8px_currentColor]" />}
+          <span className={"relative h-5 w-9 shrink-0 rounded-full ring-1 transition " + (mantenimiento ? "bg-yellow-400/30 ring-yellow-300/50" : "bg-emerald-500/35 ring-emerald-400/50")}>
+            <span className={"absolute top-0.5 grid h-4 w-4 place-items-center rounded-full shadow transition-all " + (mantenimiento ? "left-0.5 bg-yellow-300" : "left-[18px] bg-emerald-400")}>
+              {guardandoEstado ? <Loader2 className="h-3 w-3 animate-spin text-black/60" /> : null}
+            </span>
+          </span>
           {mantenimiento ? "Mantenimiento" : "Online"}
         </button>
       ) : null}

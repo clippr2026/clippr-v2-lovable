@@ -297,16 +297,21 @@ function PublicSiteMenu() {
   const [maintenance, setMaintenance] = React.useState(false);
   const [savingMaintenance, setSavingMaintenance] = React.useState(false);
 
+  const [slugNegocio, setSlugNegocio] = React.useState("");
+  const [slugsSucursal, setSlugsSucursal] = React.useState<Record<string, string>>({});
   const loadSiteState = React.useCallback(() => {
     if (!businessId) return;
 
     void Promise.all([
       supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
       secundaria ? (supabase.from("branches" as any) as any).select("slug").eq("id", secundaria.id).maybeSingle() : Promise.resolve({ data: null }),
-    ]).then(([neg, suc]: any[]) => {
+      (supabase.from("branches" as any) as any).select("id,slug").eq("business_id", businessId),
+    ]).then(([neg, suc, todas]: any[]) => {
       const base = ((neg.data?.slug as string) || "").trim();
       const rama = ((suc?.data?.slug as string) || "").trim();
       setSlug(secundaria ? (base && rama ? `${base}/${rama}` : "") : base);
+      setSlugNegocio(base);
+      setSlugsSucursal(Object.fromEntries(((todas.data ?? []) as Array<{ id: string; slug: string | null }>).filter((b) => b.slug).map((b) => [b.id, b.slug as string])));
     });
 
     leerConfigActual(businessId)
@@ -343,6 +348,39 @@ function PublicSiteMenu() {
       : enlaceNegocio(publicSiteOrigin, slug)
     : "";
   const publicUrlShort = slug ? publicUrl.replace(/^https?:\/\//, "") : "Configurá la URL pública";
+  const sucursalesActivas = branches.filter((x) => x.is_active);
+  const variasSucursales = sucursalesActivas.length > 1;
+  const slugSucursalActiva = activeBranchId ? slugsSucursal[activeBranchId] : "";
+  const urlTodas = slugNegocio ? enlaceNegocio(publicSiteOrigin, slugNegocio) : "";
+  const urlSucursal = slugNegocio && slugSucursalActiva ? `${enlaceNegocio(publicSiteOrigin, slugNegocio)}/${slugSucursalActiva}` : publicUrl;
+  const nombreSucursalActiva = branches.find((x) => x.id === activeBranchId)?.name.replace(/^sucursal\s+/i, "") ?? "";
+  const enlaces: Array<{ titulo: string; url: string }> = variasSucursales
+    ? [
+        { titulo: "Todas las sucursales", url: urlTodas },
+        { titulo: `Sucursal ${nombreSucursalActiva}`, url: urlSucursal },
+      ]
+    : [{ titulo: "", url: publicUrl }];
+
+  async function copiarEnlace(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copiado");
+    } catch {
+      toast.error("No se pudo copiar el link");
+    }
+  }
+  async function compartirEnlace(url: string) {
+    const nav = navigator as Navigator & { share?: (data: { title?: string; url?: string }) => Promise<void> };
+    if (typeof nav.share === "function") {
+      try {
+        await nav.share({ title: "Reservá tu turno", url });
+      } catch {
+        // El usuario canceló el menú de compartir.
+      }
+      return;
+    }
+    return copiarEnlace(url);
+  }
 
   async function updateMaintenance(nextMaintenance: boolean) {
     if (!businessId) return toast.error("No se encontró el negocio");
@@ -481,31 +519,33 @@ function PublicSiteMenu() {
           Reservas online
         </div>
 
-        <div className="mt-3 break-all text-base font-medium text-white/85">
-          {publicUrlShort}
-        </div>
-
         <div className="mt-4 rounded-2xl bg-white/[0.07] p-3 text-[13px] leading-relaxed text-white/80 ring-1 ring-white/15">
           {maintenance
-            ? "La página pública está en mantenimiento y no recibe reservas."
-            : "La página pública está activa y permite recibir reservas."}
+            ? `${variasSucursales ? `Sucursal ${nombreSucursalActiva}: ` : ""}en mantenimiento, no recibe reservas.`
+            : `${variasSucursales ? `Sucursal ${nombreSucursalActiva}: ` : ""}activa y permite recibir reservas.`}
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-3">
-          <button type="button" onClick={copyLink} disabled={!slug} className={actionCls}>
-            <Copy className="h-5 w-5" />
-            Copiar
-          </button>
-
-          <button type="button" onClick={share} disabled={!slug} className={actionCls}>
-            <Share2 className="h-5 w-5" />
-            Compartir
-          </button>
-
-          <button type="button" onClick={openSite} disabled={!slug} className={actionCls}>
-            <ExternalLink className="h-5 w-5" />
-            Abrir
-          </button>
+        <div className="mt-4 space-y-4">
+          {enlaces.map((e) => (
+            <div key={e.titulo || "unico"}>
+              {e.titulo ? <div className="text-sm font-semibold text-white">{e.titulo}</div> : null}
+              <div className="mt-1 break-all text-base font-medium text-white/85">{e.url ? e.url.replace(/^https?:\/\//, "") : "Configurá la URL pública"}</div>
+              <div className="mt-2 grid grid-cols-3 gap-3">
+                <button type="button" onClick={() => void copiarEnlace(e.url)} disabled={!e.url} className={actionCls}>
+                  <Copy className="h-5 w-5" />
+                  Copiar
+                </button>
+                <button type="button" onClick={() => void compartirEnlace(e.url)} disabled={!e.url} className={actionCls}>
+                  <Share2 className="h-5 w-5" />
+                  Compartir
+                </button>
+                <button type="button" onClick={() => e.url && window.open(e.url, "_blank", "noopener,noreferrer")} disabled={!e.url} className={actionCls}>
+                  <ExternalLink className="h-5 w-5" />
+                  Abrir
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
