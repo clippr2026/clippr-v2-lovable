@@ -19,7 +19,7 @@ export interface ServiceImageProps {
   src?: string | null;
   /** Texto alternativo (nombre del servicio/producto). */
   alt: string;
-  /** Compatibilidad: se acepta, pero ya no se usa. Siempre se centra la imagen. */
+  /** Encuadre elegido al acomodar la foto ("X% Y%"). Sin uno válido se centra. */
   position?: string | null;
   /** Clases del contenedor: tamaño, fondo, ring, sombra, etc. */
   className?: string;
@@ -36,6 +36,7 @@ export function ServiceImage({
   className,
   imgClassName,
   fallback = null,
+  position,
   loading = "lazy",
 }: ServiceImageProps) {
   return (
@@ -53,7 +54,7 @@ export function ServiceImage({
           decoding="async"
           draggable={false}
           className={cn("h-full w-full object-cover object-center", imgClassName)}
-          style={{ objectPosition: "center center" }}
+          style={{ objectPosition: /^\s*-?\d+(\.\d+)?%\s+-?\d+(\.\d+)?%\s*$/.test(position ?? "") ? position! : "center center" }}
         />
       ) : (
         fallback
