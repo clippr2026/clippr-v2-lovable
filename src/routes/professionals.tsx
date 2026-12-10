@@ -237,6 +237,7 @@ const COLORS = [
 ];
 
 function ProfessionalsPage() {
+  const irAMiPerfil = useNavigate();
   const { businessId, profile, permissions, activeBranchId } = useAuth();
   const { data: professionals = [], isLoading } = useProfessionals(businessId, activeBranchId);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -598,16 +599,17 @@ function ProfessionalsPage() {
           { key: "historial-pagos",    label: "Movimientos",           Icon: HandCoins,     tint: "text-amber-300" },
           { key: "resenas",            label: "Mis reseñas",           Icon: Star,          tint: "text-violet-300" },
           { key: "estadisticas",       label: "Estadísticas",          Icon: ChartColumnIncreasing, tint: "text-emerald-300" },
+          ...(isProfessional ? ([{ key: "mi-perfil", label: "Mi perfil", Icon: UserRound, tint: "text-pink-300" }] as const) : []),
         ] as const).map(({ key, label, Icon, tint }, i) => {
           const isActive = tab === key;
           return (
             <button
               key={key}
-              onClick={() => setTab(key)}
+              onClick={() => (key === "mi-perfil" ? void irAMiPerfil({ to: "/mi-perfil" }) : setTab(key as typeof tab))}
               data-activo={isActive || undefined}
               className={cn(
                 "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all col-span-2 sm:col-span-1",
-                i === 3 && "col-start-2 sm:col-start-auto",
+                i === 3 && !isProfessional && "col-start-2 sm:col-start-auto",
                 isActive
                   ? "ring-1 ring-primary/40 shadow-[0_0_30px_-10px_var(--neon-blue)] bg-white/[0.04]"
                   : "hover:bg-white/[0.04]"
