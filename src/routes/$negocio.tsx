@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PaginaNegocio } from "@/routes/negocio/$slug";
+import { ConElegirSucursal } from "@/components/public-sucursales";
 
 // Enlace corto de un local: myclippr.com/<local>
 export const Route = createFileRoute("/$negocio")({
@@ -11,6 +12,11 @@ export const Route = createFileRoute("/$negocio")({
   }),
   component: () => {
     const { negocio } = Route.useParams();
-    return <PaginaNegocio slug={negocio.toLowerCase()} />;
+    const slug = negocio.toLowerCase();
+    return (
+      <ConElegirSucursal slug={slug}>
+        <PaginaNegocio slug={slug} />
+      </ConElegirSucursal>
+    );
   },
 });
