@@ -3196,6 +3196,11 @@ export function EquipoSection() {
   }
 
   function editAccessUser(user: AccessUser) {
+    // Un socio no edita a ningún socio (ni a sí mismo): solo el propietario. Sí puede editar encargados, recepción y profesionales.
+    if (user.role === "socio" && !esPropietarioActual) {
+      toast.info("Solo el propietario puede modificar a un socio.");
+      return;
+    }
     loadAccessRecordIntoForm(user);
     setSelectedAccessUserId(user.id);
     setAccessTouched(false);
