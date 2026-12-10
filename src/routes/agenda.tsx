@@ -1,3 +1,4 @@
+import { precioDelTurno } from "@/lib/precio-turnos";
 import { mensajeErrorBloqueo } from "@/lib/bloqueo-horario";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, type OcupacionLocal } from "@/lib/ocupacion";
@@ -4642,8 +4643,15 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
           employeeServiceOverrides,
         )
       : null;
-  const listPrice = liveResolved ? liveResolved.price : serviceTotal;
-  const cashPrice = liveResolved ? liveResolved.effectivePrice : null;
+  // Igual que Caja: un turno agendado antes de un cambio de precio conserva el precio que tenía.
+  const delTurno = liveResolved
+    ? precioDelTurno(appointment, {
+        price: Number(liveResolved.priceOverridden ? liveResolved.price : matchedCatalogService?.price) || 0,
+        cashPrice: liveResolved.effectivePrice,
+      })
+    : null;
+  const listPrice = delTurno ? delTurno.price : liveResolved ? liveResolved.price : serviceTotal;
+  const cashPrice = delTurno ? delTurno.cashPrice : liveResolved ? liveResolved.effectivePrice : null;
   // Promoción PREVISTA guardada en el turno (snapshot, no se recalcula acá) —
   // se muestra solo como referencia; el cobro definitivo se decide en Caja.
   // El snapshot solo guarda {name, discountType, discountValue}, que es

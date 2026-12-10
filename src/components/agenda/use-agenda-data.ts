@@ -79,6 +79,8 @@ export type Appointment = {
   client_name: string | null;
   service_name: string | null;
   service_price: number | null;
+  /** Precio en efectivo guardado en el turno cuando el precio cambió después de agendarlo. */
+  service_cash_price?: number | null;
   starts_at: string;
   ends_at: string | null;
   duration_min: number | null;
@@ -404,7 +406,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     let apptQuery = supabase
       .from("appointments")
       .select(
-        "id,business_id,client_id,client_name,service_name,service_price,starts_at,ends_at,duration_min,status,employee_id,notes,created_by_name,created_by_role,created_at,updated_at,promotion_id,promotion_snapshot,recurring_series_id,deposit_status,deposit_amount,cancel_reason",
+        "id,business_id,client_id,client_name,service_name,service_price,starts_at,ends_at,duration_min,status,employee_id,notes,created_by_name,created_by_role,created_at,updated_at,promotion_id,promotion_snapshot,recurring_series_id,deposit_status,deposit_amount,cancel_reason,service_cash_price",
       )
       .eq("business_id", businessId)
       .gte("starts_at", startIso)
