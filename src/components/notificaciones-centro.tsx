@@ -80,9 +80,13 @@ function useImportantes() {
   const [cargando, setCargando] = React.useState(true);
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
 
+  // Si la sucursal cambia mientras una carga está en curso (p. ej. se fija la sucursal del socio), la respuesta vieja se descarta.
+  const pedido = React.useRef(0);
   const cargar = React.useCallback(async () => {
     if (!businessId) return;
+    const mio = ++pedido.current;
     const lista = await cargarImportantes({ businessId, branchId, puede, esDueno, soloDe });
+    if (mio !== pedido.current) return;
     setAvisos(lista);
     setLeidas(leerLeidas(businessId));
     setCargando(false);
