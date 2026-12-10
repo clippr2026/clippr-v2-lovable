@@ -87,8 +87,18 @@ function porSucursal<Q extends { or: (f: string) => Q }>(q: Q, branchId: string 
   return branchId ? q.or(`branch_id.eq.${branchId},branch_id.is.null`) : q;
 }
 
+/** Profesionales de la sucursal activa (null = sin filtro, se ven todos). */
+async function profesionalesDeSucursal(businessId: string, branchId: string | null): Promise<Set<string> | null> {
+  if (!branchId) return null;
+  const { data, error } = await supabase.from("employees").select("id").eq("business_id", businessId).eq("branch_id", branchId);
+  if (error) return null;
+  return new Set(((data ?? []) as { id: string }[]).map((e) => e.id));
+}
+
 export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
+  const delaSucursal = await profesionalesDeSucursal(businessId, branchId);
+  const esDeSucursal = (id: string | null | undefined) => !delaSucursal || !id || delaSucursal.has(id);
   const tareas: Array<Promise<Aviso[]>> = [];
 
   // Un profesional tiene una sola lista con todo lo suyo, de lo más nuevo a lo más viejo.
@@ -157,14 +167,14 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
     tareas.push(
       seguro(async () => {
         const { data, error } = await (supabase.from("clippr_avisos" as any) as any)
-          .select("id,datos,created_at")
+          .select("id,datos,created_at,professional_id")
           .eq("business_id", businessId)
           .eq("tipo", "desvinculacion")
           .gte("created_at", desde(30))
           .order("created_at", { ascending: false })
           .limit(LIMITE);
         if (error) throw error;
-        return ((data ?? []) as any[]).map((a) => {
+        return ((data ?? []) as any[]).filter((a) => esDeSucursal(a.professional_id)).map((a) => {
           const turnos = Number(a.datos?.turnos_futuros) || 0;
           return {
             id: `aviso-${a.id}`,
@@ -188,7 +198,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
         esDueno || puede("configuracion")
           ? seguro<ResenaNueva>(async () => {
               const { data, error } = await (supabase.from("reviews" as any) as any)
-                .select("id,client_name,rating,comment,created_at")
+                .select("id,client_name,rating,comment,created_at,branch_id")
                 .eq("business_id", businessId)
                 .in("status", ["published", "pending"])
                 .eq("source", "page")
@@ -196,7 +206,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
                 .order("created_at", { ascending: false })
                 .limit(LIMITE);
               if (error) throw error;
-              return (data ?? []) as ResenaNueva[];
+              return ((data ?? []) as (ResenaNueva & { branch_id?: string | null })[]).filter((r) => !branchId || !r.branch_id || r.branch_id === branchId);
             })
           : Promise.resolve([] as ResenaNueva[]),
         seguro<ResenaNueva>(async () => {
@@ -276,14 +286,14 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
     tareas.push(
       seguro(async () => {
         const { data, error } = await (supabase.from("settlement_runs" as any) as any)
-          .select("id,professional_name,total_to_settle,status,prepared_at")
+          .select("id,professional_id,professional_name,total_to_settle,status,prepared_at")
           .eq("business_id", businessId)
           .gte("prepared_at", desde(45))
           .order("prepared_at", { ascending: false })
           .limit(LIMITE);
         if (error) throw error;
         return ((data ?? []) as any[])
-          .filter((r) => !["pagada", "anulada", "cancelada"].includes(String(r.status)))
+          .filter((r) => !["pagada", "anulada", "cancelada"].includes(String(r.status)) && esDeSucursal(r.professional_id))
           .map((r) => ({
             id: `liq-${r.id}`,
             tipo: "liquidacion" as const,
@@ -394,6 +404,8 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
 
 export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
   const { businessId, branchId, puede, esDueno, soloDe } = ctx;
+  const delaSucursal = await profesionalesDeSucursal(businessId, branchId);
+  const esDeSucursal = (id: string | null | undefined) => !delaSucursal || !id || delaSucursal.has(id);
   const tareas: Array<Promise<Aviso[]>> = [];
   const inicio = desde(DIAS_ACTIVIDAD);
   const propio = soloDe != null;
@@ -573,13 +585,13 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
     tareas.push(
       seguro(async () => {
         const { data, error } = await (supabase.from("settlement_runs" as any) as any)
-          .select("id,professional_name,total_to_settle,prepared_at")
+          .select("id,professional_id,professional_name,total_to_settle,prepared_at")
           .eq("business_id", businessId)
           .gte("prepared_at", inicio)
           .order("prepared_at", { ascending: false })
           .limit(LIMITE);
         if (error) throw error;
-        return ((data ?? []) as any[]).map((r) => ({
+        return ((data ?? []) as any[]).filter((r) => esDeSucursal(r.professional_id)).map((r) => ({
           id: `act-liq-${r.id}`,
           tipo: "liquidacion" as const,
           titulo: "Liquidación realizada",
