@@ -237,12 +237,15 @@ export function RetirarDialog({
   const totalAntes = calculo.total;
 
   async function confirmar() {
-    if (!socio) return toast.error("Elegí quién retira.");
+    // En iPhone un teclado que queda abierto deja la pantalla desplazada y el botón sin responder: se suelta el foco primero.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const quien = elegibles.some((e) => e.user_id === socio) ? socio : (elegibles.find((e) => e.user_id === userId)?.user_id ?? elegibles[0]?.user_id ?? "");
+    if (!quien) return toast.error("Elegí quién retira.");
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
     let nuevoId: unknown = null;
     const ok = await ejecutar(async () => {
-      const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: socio, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName, p_branch: branchId });
+      const r = await rpc("finanzas_retirar_v1", { p_business: businessId, p_partner: quien, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName, p_branch: branchId });
       nuevoId = r.data;
       return r;
     }, "Retiro registrado");
