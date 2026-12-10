@@ -1,7 +1,6 @@
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { guardarConfig, guardarFicha, leerConfig, leerFicha, sucursalSecundaria } from "@/lib/config-sucursal";
 import { SucursalUbicacion } from "@/components/settings/sucursal-ubicacion-card";
-import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-branches";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { DateClippr } from "@/components/ui/date-clippr";
@@ -1499,10 +1498,6 @@ export function BrandingSection() {
 
       {activeTab === "info" && (
         <>
-          {branches.length > 1 && activeBranchId ? (
-            // Con varias sucursales: si la sucursal elegida aparece o no para quienes sacan turno.
-            <MostrarEnPagina businessId={businessId} branchId={activeBranchId} />
-          ) : null}
           <Tarjeta titulo="Información del negocio">
             <div className="space-y-3">
               {infoRows.map((f) => {
@@ -2082,34 +2077,3 @@ function CoverAdjuster({
   );
 }
 
-/** «Mostrar en la página pública» de la sucursal elegida (si no, sigue activa en la app pero no aparece). */
-function MostrarEnPagina({ businessId, branchId }: { businessId: string | null; branchId: string }) {
-  const [visible, setVisible] = React.useState<boolean | null>(null);
-  React.useEffect(() => {
-    if (!businessId) return;
-    let vigente = true;
-    void getHiddenPublicBranchIds(businessId).then((ocultas) => vigente && setVisible(!ocultas.includes(branchId)));
-    return () => {
-      vigente = false;
-    };
-  }, [businessId, branchId]);
-  if (visible === null || !businessId) return null;
-  return (
-    <div className="cj-tarjeta flex items-center justify-between gap-3 px-4 py-3">
-      <span className="cj-texto text-sm font-semibold">Mostrar en la página pública</span>
-      <Toggle
-        on={visible}
-        onChange={async (v) => {
-          setVisible(v);
-          try {
-            await setBranchPublicVisible(businessId, branchId, v);
-            toast.success(v ? "Se muestra en la página pública" : "Se oculta de la página pública");
-          } catch {
-            setVisible(!v);
-            toast.error("No se pudo guardar. Probá de nuevo.");
-          }
-        }}
-      />
-    </div>
-  );
-}

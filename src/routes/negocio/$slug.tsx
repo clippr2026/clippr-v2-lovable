@@ -27,7 +27,6 @@ import { AnnouncementBubble, PublicHero } from "@/components/public-hero";
 import { activeAnnouncement } from "@/lib/announcement";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { normalizePublicBg, pageBackground, type PublicBgKey } from "@/lib/public-theme";
-import { hiddenPublicBranchIds } from "@/lib/public-branches";
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -974,7 +973,8 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
           .select("schedule")
           .eq("business_id", businessId)
           .maybeSingle();
-        const hiddenBranchIds = hiddenPublicBranchIds((publicSettingsRow as { schedule?: unknown } | null)?.schedule);
+        // Ya no hay sucursales «ocultas»: se muestran todas; una cerrada se marca con el modo mantenimiento.
+        const hiddenBranchIds: string[] = [];
         const { data: branchRows } = await supabase
           .from("public_booking_branches" as any)
           .select("id,name,address,slug,is_principal")

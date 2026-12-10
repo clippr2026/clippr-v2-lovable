@@ -4,7 +4,6 @@ import { esAndroid } from "@/lib/es-android";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
 import { fusionarConfigSucursal, identidadSucursal } from "@/lib/config-sucursal";
-import { hiddenPublicBranchIds } from "@/lib/public-branches";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { EntrySplash, normalizeEntryEffect, type EntryEffectKey } from "@/components/entry-effects";
 import { neonPalette } from "@/components/neon-frame";
@@ -978,7 +977,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           .select("schedule")
           .eq("business_id", businessId)
           .maybeSingle();
-        const hiddenBranchIds = hiddenPublicBranchIds((publicSettingsRow as { schedule?: unknown } | null)?.schedule);
+        // Ya no hay sucursales «ocultas»: se muestran todas; una cerrada se marca con el modo mantenimiento.
+        const hiddenBranchIds: string[] = [];
         const { data: branchRows } = await supabase
           .from("public_booking_branches" as any)
           .select("id,name,address,is_principal")

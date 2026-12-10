@@ -13,18 +13,12 @@ describe("Sucursales ocultas en la página pública", () => {
     expect(hiddenPublicBranchIds(null)).toEqual([]);
   });
 
-  it("las dos páginas públicas filtran las ocultas (y nunca quedan sin sucursales)", () => {
+  it("ya no hay interruptor de sucursal oculta: una sucursal cerrada se marca con el modo mantenimiento", () => {
+    expect(readSrc("src/components/settings/branding-section.tsx")).not.toContain("MostrarEnPagina");
     for (const f of ["src/routes/negocio/$slug.tsx", "src/routes/reservar/$slug.tsx"]) {
       const src = readSrc(f);
-      expect(src).toContain("hiddenPublicBranchIds");
+      expect(src).not.toContain("hiddenPublicBranchIds");
       expect(src).toContain("visibleBranches.length > 0 ? visibleBranches : allBranches");
     }
-  });
-
-  it("'Mostrar en la página pública' está en Configuración → Página pública, para la sucursal elegida", () => {
-    const pagina = readSrc("src/components/settings/branding-section.tsx");
-    expect(pagina).toContain("Mostrar en la página pública");
-    expect(pagina).toContain("<MostrarEnPagina businessId={businessId} branchId={activeBranchId} />");
-    expect(readSrc("src/components/settings/sucursales-section.tsx")).not.toContain("Mostrar en la página pública");
   });
 });
