@@ -77,6 +77,11 @@ export function ConfirmarDesvinculacion({ negocio, onClose }: { negocio: MiNegoc
     olvidarInvitacion();
     const conPerfil = (data as { tiene_perfil?: boolean } | null)?.tiene_perfil === true;
     await supabase.auth.updateUser({ data: { ...(conPerfil ? { account_type: "profesional" } : {}), invitacion: null } });
+    // Sin perfil profesional no queda nada para hacer en la app: se cierra la sesión y se vuelve al ingreso.
+    if (!conPerfil) {
+      await supabase.auth.signOut();
+      return void window.location.assign("/login");
+    }
     window.location.assign(rutaSinNegocio({ tiene_perfil: conPerfil }));
   }
 
