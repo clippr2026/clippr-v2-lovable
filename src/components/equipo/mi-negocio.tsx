@@ -52,7 +52,6 @@ export function TarjetaNegocio({ negocio }: { negocio: MiNegocio }) {
           <span className="cj-texto block truncate text-sm font-bold">{negocio.business_name}</span>
           <span className="cj-suave block text-xs leading-snug">{detalle}</span>
         </span>
-        <span className="cj-verde text-xs font-semibold">Activo</span>
       </div>
     </div>
   );
