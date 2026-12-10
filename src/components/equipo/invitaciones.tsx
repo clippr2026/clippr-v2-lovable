@@ -94,7 +94,7 @@ export function InvitarPersona({
   const resta = activa ? tiempoRestante(activa.expires_at) : null;
   const enlace = activa ? enlaceInvitacion(window.location.origin, activa.code) : "";
 
-  async function generar(pedida: Acceso) {
+  async function generar(pedida: Acceso, suc: string | null = sucursal) {
     setAcceso(pedida);
     setOcupado(true);
     if (activa) await rpc("cancel_team_invitation", { p_id: activa.id });
@@ -103,7 +103,7 @@ export function InvitarPersona({
       p_role: pedida.rol,
       p_job_title: pedida.puesto,
       // Un perfil ya cargado usa su sucursal; si no, la elegida acá. Un profesional siempre tiene una.
-      p_branch: pedido.profesionalId ? (pedido.sucursal ?? null) : pedida.rol === "profesional" ? (sucursal ?? activeBranchId ?? null) : sucursal,
+      p_branch: pedido.profesionalId ? (pedido.sucursal ?? null) : pedida.rol === "profesional" ? (suc ?? activeBranchId ?? null) : suc,
       // Permisos habituales de ese acceso; después se ajustan desde la ficha de la persona.
       p_permissions: permisosDe(pedida.puesto === "recepcionista" ? "recepcionista" : pedida.rol),
       p_professional: pedido.profesionalId ?? null,
@@ -121,6 +121,32 @@ export function InvitarPersona({
     pedidoAlAbrir.current = true;
     void generar(inicial);
   }, []);
+
+  const selectorSucursal =
+    sucursales.length > 1 && !pedido.profesionalId ? (
+      <div className="px-1">
+        <p className="cj-suave mb-1.5 text-sm">¿En qué sucursal va a trabajar?</p>
+        <div className="flex flex-wrap gap-2">
+          {[...sucursales.map((b) => ({ id: b.id as string | null, nombre: b.name.replace(/^sucursal\s+/i, "") })), { id: null, nombre: "Todas" }].map((o) => (
+            <button
+              key={o.id ?? "todas"}
+              type="button"
+              disabled={ocupado}
+              onClick={() => {
+                setSucursal(o.id);
+                // Con un código ya generado, se genera uno nuevo para la sucursal elegida (el anterior se cancela).
+                if (activa && acceso) void generar(acceso, o.id);
+              }}
+              aria-pressed={sucursal === o.id}
+              className={cn("h-10 rounded-full px-4 text-sm font-semibold transition disabled:opacity-50", sucursal === o.id ? "pr-guardar" : "cj-tarjeta cj-texto")}
+            >
+              {o.nombre}
+            </button>
+          ))}
+        </div>
+        <p className="cj-suave mt-1.5 text-xs">Quien queda en una sucursal solo ve esa. «Todas» le deja elegir. Un profesional siempre trabaja en una sola.</p>
+      </div>
+    ) : null;
 
   async function cancelar() {
     if (!activa) return;
@@ -154,6 +180,8 @@ export function InvitarPersona({
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3">
           {activa ? (
+            <>
+            {selectorSucursal}
             <div className="cj-tarjeta p-4 text-center">
               {resta ? (
                 <>
@@ -200,6 +228,7 @@ export function InvitarPersona({
                 ) : null}
               </div>
             </div>
+            </>
           ) : inicial ? (
             <div className="cj-tarjeta p-4 text-center">
               {ocupado ? (
@@ -212,25 +241,7 @@ export function InvitarPersona({
             </div>
           ) : (
             <>
-              {sucursales.length > 1 ? (
-                <div className="px-1">
-                  <p className="cj-suave mb-1.5 text-sm">¿En qué sucursal va a trabajar?</p>
-                  <div className="flex flex-wrap gap-2">
-                    {[...sucursales.map((b) => ({ id: b.id as string | null, nombre: b.name.replace(/^sucursal\s+/i, "") })), { id: null, nombre: "Todas" }].map((o) => (
-                      <button
-                        key={o.id ?? "todas"}
-                        type="button"
-                        onClick={() => setSucursal(o.id)}
-                        aria-pressed={sucursal === o.id}
-                        className={cn("h-10 rounded-full px-4 text-sm font-semibold transition", sucursal === o.id ? "pr-guardar" : "cj-tarjeta cj-texto")}
-                      >
-                        {o.nombre}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="cj-suave mt-1.5 text-xs">Quien queda en una sucursal solo ve esa. «Todas» le deja elegir. Un profesional siempre trabaja en una sola.</p>
-                </div>
-              ) : null}
+              {selectorSucursal}
               <p className="cj-suave px-1 text-sm">Elegí el tipo de persona que querés sumar.</p>
               {OPCIONES_INVITACION.map((o: OpcionInvitacion) => {
                 const Icono = ICONOS[o.id];
