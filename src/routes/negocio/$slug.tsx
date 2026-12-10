@@ -42,7 +42,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Sparkles,
   Star,
   X,
   ChevronDown,
@@ -1501,9 +1500,6 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
           <GlowCard>
             <div className="p-5 sm:p-6">
               <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/5" style={{ color: cAccent }}>
-                  <Sparkles className="h-5 w-5" />
-                </span>
                 <h2 className="text-2xl font-semibold">Servicios disponibles</h2>
               </div>
               {services.length === 0 ? (
