@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/use-auth";
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -29,6 +30,8 @@ export function useReembolsosPorRevisar(businessId: string | null | undefined) {
 }
 
 function useSenasPorEstado(businessId: string | null | undefined, estado: "review" | "to_decide") {
+  // Cada sucursal ve solo las señas de sus turnos.
+  const { activeBranchId } = useAuth();
   const [items, setItems] = React.useState<SenaPendiente[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -43,6 +46,7 @@ function useSenasPorEstado(businessId: string | null | undefined, estado: "revie
       .eq("business_id", businessId)
       .eq("status", estado)
       .order("proof_uploaded_at", { ascending: true });
+    if (activeBranchId) q = q.eq("branch_id", activeBranchId);
     if (estado === "to_decide") q = q.eq("suggested_action", "refund");
     const { data, error } = await q;
     if (!error) {
@@ -60,7 +64,7 @@ function useSenasPorEstado(businessId: string | null | undefined, estado: "revie
       );
     }
     setLoading(false);
-  }, [businessId, estado]);
+  }, [businessId, estado, activeBranchId]);
 
   React.useEffect(() => {
     void refresh();
