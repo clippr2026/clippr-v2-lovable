@@ -139,7 +139,7 @@ export function IngresarCodigo() {
   );
 }
 
-type Solicitud = { code: string; status: EstadoInvitacion; business_name: string; logo_url: string | null; branch_name: string | null; role: string };
+type Solicitud = { code: string; status: EstadoInvitacion; business_name: string; logo_url: string | null; branch_name: string | null; role: string; acceso?: "left" | "removed" | null };
 
 /** Estado de las solicitudes propias. No muestra nada si no hay ninguna. */
 function MisSolicitudes() {
@@ -153,7 +153,7 @@ function MisSolicitudes() {
   if (filas.length === 0) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-lg font-semibold cj-texto">Tus solicitudes</h3>
+      <h3 className="text-lg font-semibold cj-texto">Movimientos</h3>
       {filas.map((f) => (
         <button key={f.code} type="button" onClick={() => irA(f.code)} className={`${tarjetaSolida} flex w-full items-center gap-3 p-3.5 text-left cj-texto`}>
           <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl pr-campo cj-violeta">
@@ -162,7 +162,9 @@ function MisSolicitudes() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold">{f.business_name}</span>
             <span className="block truncate text-sm cj-suave">{[NOMBRE_ROL[f.role], f.branch_name].filter(Boolean).join(" · ")}</span>
-            <span className="block text-sm font-semibold cj-amarillo">{ESTADO_INVITACION[f.status] ?? f.status}</span>
+            <span className={`block text-sm font-semibold ${f.acceso ? "cj-rojo" : "cj-amarillo"}`}>
+              {f.acceso === "left" ? "Te desvinculaste" : f.acceso === "removed" ? "Te desvincularon" : (ESTADO_INVITACION[f.status] ?? f.status)}
+            </span>
           </span>
         </button>
       ))}
