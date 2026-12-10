@@ -4,6 +4,7 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import * as React from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { avisarPerfilActualizado } from "@/lib/perfil-profesional";
 import { Briefcase, Building2, Pencil, Cake, Camera, Star, Flag, Image as ImageIcon, Instagram, MapPin, MessageCircle, Plus, Tag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -161,7 +162,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
   const verPersonal = modo !== "profesional";
   const verProf = modo !== "personal";
   // Perfil del propietario dentro de Equipo: sin WhatsApp, valoración, zona, referencias ni Instagram (los datos guardados no se tocan).
-  const verExtras = !simplificado;
+  // Con una cuenta en un negocio tampoco se piden zona, referencias laborales ni Instagram: eso es para quien busca trabajo.
+  const { businessId: negocioDeLaCuenta } = useAuth();
+  const verExtras = !simplificado && !negocioDeLaCuenta;
   const [existe, setExiste] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -348,10 +351,9 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         specialties: f.specialties,
         bio: f.bio.trim() || null,
         instagram: f.instagram.trim().replace(/^@/, "") || null,
-        ...(simplificado ? {} : { nationality: f.nationality || null }),
         photos: f.photos,
       };
-      const camposPersonales = { full_name: f.name.trim(), avatar_url: f.avatar || null, ...(simplificado ? { nationality: f.nationality || null } : {}) };
+      const camposPersonales = { full_name: f.name.trim(), avatar_url: f.avatar || null, nationality: f.nationality || null };
       const [a, b] = await Promise.all([
         modo === "profesional"
           ? // Solo lo profesional: nombre y foto los guarda la parte personal (así no se pisan).
@@ -551,12 +553,10 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
       </label>
       )}
 
-      {simplificado && verPersonal && campoNacionalidad}
+      {verPersonal && campoNacionalidad}
 
       {verProf && (
       <>
-      {!simplificado && campoNacionalidad}
-
       <hr className="cj-linea" />
 
       <label className="block">
