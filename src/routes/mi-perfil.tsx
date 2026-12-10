@@ -2,6 +2,8 @@ import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { toast } from "sonner";
+import type { ApiFormulario } from "@/components/auth/professional-profile-form";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 
 export const Route = createFileRoute("/mi-perfil")({
@@ -14,6 +16,11 @@ export const Route = createFileRoute("/mi-perfil")({
 function MiPerfilPage() {
   const { loading, session, user, profile } = useAuth();
   const navigate = useNavigate();
+  const apiPersonal = React.useRef<ApiFormulario | null>(null);
+  const apiProfesional = React.useRef<ApiFormulario | null>(null);
+  const [sucioPersonal, setSucioPersonal] = React.useState(false);
+  const [sucioProfesional, setSucioProfesional] = React.useState(false);
+  const [guardando, setGuardando] = React.useState(false);
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
@@ -40,7 +47,38 @@ function MiPerfilPage() {
         </div>
       </div>
       <div className="mx-auto max-w-md px-4 py-4">
-        {user ? <MiPerfilContenido userId={user.id} defaultName={profile?.full_name ?? ""} /> : null}
+        {user ? (
+          <>
+            <MiPerfilContenido
+              userId={user.id}
+              defaultName={profile?.full_name ?? ""}
+              sinBotones
+              registrarPersonal={(api) => {
+                apiPersonal.current = api;
+                setSucioPersonal(api.sucio);
+              }}
+              registrarProfesional={(api) => {
+                apiProfesional.current = api;
+                setSucioProfesional(api.sucio);
+              }}
+            />
+            {/* Un solo botón para todo lo de la pantalla. */}
+            <button
+              type="button"
+              disabled={guardando || !(sucioPersonal || sucioProfesional)}
+              onClick={async () => {
+                setGuardando(true);
+                const a = await (apiPersonal.current?.guardar() ?? Promise.resolve(true));
+                const b = a ? await (apiProfesional.current?.guardar() ?? Promise.resolve(true)) : false;
+                setGuardando(false);
+                if (a && b) toast.success("Perfil guardado");
+              }}
+              className="pr-guardar mt-4 h-12 w-full rounded-full text-base font-bold disabled:opacity-50"
+            >
+              {guardando ? "Guardando…" : "Guardar perfil"}
+            </button>
+          </>
+        ) : null}
       </div>
     </div>
   );
