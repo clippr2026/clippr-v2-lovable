@@ -40,7 +40,7 @@ function colorWithAlpha(color: string, alpha: number) {
 }
 
 function LoginPage() {
-  const { signIn, session, loading, businessId, user, profile } = useAuth();
+  const { signIn, signOut, session, loading, businessId, user, profile } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -49,6 +49,12 @@ function LoginPage() {
     typeof window !== "undefined" && localStorage.getItem("clippr_remember_login") === "1",
   );
   const [error, setError] = React.useState<string | null>(null);
+  // Aviso verde: «Te desvinculaste…» después de salir de un negocio sin perfil profesional.
+  const [aviso, setAviso] = React.useState<string | null>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("desvinculado") === "1"
+      ? "Te desvinculaste del negocio correctamente."
+      : null,
+  );
   const [submitting, setSubmitting] = React.useState(false);
   const [forgotOpen, setForgotOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -93,6 +99,11 @@ function LoginPage() {
 
   React.useEffect(() => {
     if (loading || !session) return;
+    // Recién desvinculada: se cierra la sesión (y «Recordarme») y se queda en el ingreso.
+    if (new URLSearchParams(window.location.search).get("desvinculado") === "1") {
+      void signOut();
+      return;
+    }
     const tipo = (user?.user_metadata as { account_type?: string } | undefined)?.account_type;
     // Si venía de una invitación al equipo, vuelve a ella antes que nada.
     const invitacion = new URLSearchParams(window.location.search).get("volver");
@@ -104,7 +115,15 @@ function LoginPage() {
     else if (!businessId && tipo === "embajador") navigate({ to: "/bienvenida", replace: true });
     else if (!businessId) {
       // Sin negocio: a su panel profesional si tiene perfil; si no, «Sin acceso a un negocio» (nunca al panel de un negocio).
-      void estadoDeCuenta().then((estado) => navigate({ to: rutaSinNegocio(estado), replace: true }));
+      void estadoDeCuenta().then(async (estado) => {
+        // Sin negocio y sin perfil profesional no hay nada para hacer acá: no se deja entrar.
+        if (estado && !estado.tiene_perfil) {
+          await signOut();
+          setError("Tu cuenta no pertenece a ningún negocio. Pedile una invitación al negocio para sumarte.");
+          return;
+        }
+        navigate({ to: rutaSinNegocio(estado), replace: true });
+      });
     }
     else {
       // Si llegó desde otra pantalla (ej. la bolsa de trabajo) vuelve ahí; solo rutas internas.
@@ -112,7 +131,7 @@ function LoginPage() {
       if (volver && volver.startsWith("/") && !volver.startsWith("//")) window.location.replace(volver);
       else navigate({ to: "/dashboard", replace: true });
     }
-  }, [loading, session, businessId, user, profile, navigate]);
+  }, [loading, session, businessId, user, profile, navigate, signOut]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -477,6 +496,11 @@ function LoginPage() {
                   </label>
                 </div>
 
+                {aviso && !error && (
+                  <div className="animate-fade-up rounded-lg bg-emerald-500/10 p-2.5 text-xs text-emerald-300 ring-1 ring-emerald-400/30">
+                    {aviso}
+                  </div>
+                )}
                 {error && (
                   <div className="animate-fade-up rounded-lg bg-red-500/10 p-2.5 text-xs text-red-300 ring-1 ring-red-400/30">
                     {error}
