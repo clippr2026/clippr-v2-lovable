@@ -32,4 +32,10 @@ describe("importe no comisionable", () => {
     expect(computeCommissionAmount([viejo], "e1", m, {}).pctAmount).toBe(8100);
     expect(computeCommissionAmount([nuevo], "e1", m, {}).pctAmount).toBe(10000);
   });
+  it("con promo: primero la base con el descuento, después el importe no comisionable", () => {
+    const m: EmployeeCommissionMap = { "*": { s1: { enabled: true, mode: "percent", value: "50", noComisionable: 2000 } } };
+    // Lista 23.900, efectivo 22.000, el cliente paga 21.000 con la promo (descuento 2.900 sobre la lista).
+    const promo = { amount: 23900, qty: 1, serviceId: "s1", effectivePrice: 22000, listPrice: 23900, discountAmount: 2900 };
+    expect(computeCommissionAmount([promo], "e1", m, {}).pctAmount).toBe(9500);
+  });
 });
