@@ -1758,18 +1758,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
                         {icon}
                       </span>
                       <span className="min-w-0 max-w-full flex-1 break-words text-[13px] font-semibold leading-tight sm:text-sm">
-                        {label.split(" ").map((palabra, i) =>
-                          palabra.length >= 14 ? (
-                            <React.Fragment key={i}>
-                              {i > 0 ? " " : ""}
-                              {/* Palabra muy larga: en el celular se parte con guion en medio. */}
-                              <span className="sm:hidden">{palabra.slice(0, 9)}-<br />{palabra.slice(9)}</span>
-                              <span className="hidden sm:inline">{palabra}</span>
-                            </React.Fragment>
-                          ) : (
-                            <React.Fragment key={i}>{i > 0 ? " " : ""}{palabra}</React.Fragment>
-                          ),
-                        )}
+                        {label}
                       </span>
                     </div>
                   );
