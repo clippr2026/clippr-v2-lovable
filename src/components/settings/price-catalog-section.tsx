@@ -998,7 +998,7 @@ function PriceEditorModal({
                           serviceId={servicio}
                           listPrice={Number(form.price) || 0}
                           cashPrice={Number(form.cashPriceInput) || 0}
-                          comisionNueva={esNuevo ? { mode: form.commissionMode, value: form.commissionValue } : undefined}
+                          comisionNueva={{ mode: form.commissionMode, value: form.commissionValue }}
                           onRegister={registrar.profesionales}
                         />
                       ) : id === "horarios" ? (

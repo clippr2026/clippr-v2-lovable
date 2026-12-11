@@ -196,7 +196,7 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
   serviceId: string;
   listPrice: number;
   cashPrice: number;
-  /** Servicio nuevo: la comisión escrita en Datos, que todavía no está en la base. */
+  /** La comisión escrita en Datos (puede no estar guardada todavía): manda sobre la guardada, así se ve al instante. */
   comisionNueva?: { mode: "percent" | "fixed"; value: string };
   onRegister?: (api: TabSaveApi | null) => void;
 }) {
