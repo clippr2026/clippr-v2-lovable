@@ -35,9 +35,13 @@ export function SelectClippr({
   const actual = opciones.find((o) => o.id === valor) ?? opciones[0];
   const activoRef = React.useRef<HTMLButtonElement>(null);
   // Listas largas (horas): abre mostrando la opción elegida.
+  const listaRef = React.useRef<HTMLUListElement>(null);
   React.useEffect(() => {
-    if (abierto) activoRef.current?.scrollIntoView({ block: "center" });
-  }, [abierto]);
+    // Centra la opción elegida moviendo SOLO la lista (scrollIntoView movía la ventana de atrás y la cerraba).
+    const lista = listaRef.current;
+    const activo = activoRef.current;
+    if (abierto && lista && activo) lista.scrollTop = activo.offsetTop - lista.clientHeight / 2 + activo.clientHeight / 2;
+  }, [abierto, pos]);
 
   // La lista va en un portal con posición fija: dentro de una ventana con scroll se cortaba.
   const abrir = () => {
@@ -54,7 +58,13 @@ export function SelectClippr({
   };
   React.useEffect(() => {
     if (!abierto) return;
-    const cerrar = () => setAbierto(false);
+    const desde = Date.now();
+    const cerrar = (e?: Event) => {
+      // Ignora el scroll de la propia lista y los que ocurren justo al abrir (el celular reacomoda la pantalla).
+      if (e?.target instanceof Node && listaRef.current?.contains(e.target)) return;
+      if (e?.type === "scroll" && Date.now() - desde < 400) return;
+      setAbierto(false);
+    };
     window.addEventListener("scroll", cerrar, true);
     window.addEventListener("resize", cerrar);
     return () => {
@@ -93,6 +103,7 @@ export function SelectClippr({
           <>
             <div className="fixed inset-0 z-[10040]" aria-hidden onClick={() => setAbierto(false)} />
             <ul
+              ref={listaRef}
               role="listbox"
               style={{ left: pos.left, minWidth: Math.max(pos.width, 200), top: pos.top, bottom: pos.bottom }}
               className="fixed z-[10050] max-h-72 overflow-y-auto rounded-2xl border border-violet-400/45 bg-[#08070f] p-1.5 shadow-[0_0_0_1px_rgba(139,92,246,0.3),0_24px_60px_-12px_rgba(0,0,0,0.9),0_0_40px_-14px_rgba(139,92,246,0.6)] [background-image:radial-gradient(120%_60%_at_85%_0%,rgba(79,125,255,0.18),transparent_60%),radial-gradient(110%_60%_at_0%_100%,rgba(139,92,246,0.2),transparent_62%)]"
