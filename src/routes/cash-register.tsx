@@ -12437,6 +12437,58 @@ function useSenaProfesional(item: UnifiedMov, employees: ReturnType<typeof useCa
   return name;
 }
 
+function MovimientoDetalleModal({
+  item,
+  employees,
+  onClose,
+}: {
+  item: UnifiedMov;
+  employees: ReturnType<typeof useCajaData>["employees"];
+  onClose: () => void;
+}) {
+  const senaProf = useSenaProfesional(item, employees);
+  const base = unifiedMovView(item, employees);
+  const view = senaProf && base.profesional === "—" ? { ...base, profesional: senaProf } : base;
+  const filas: Array<[string, string]> = [
+    ["Tipo", view.typeLabel],
+    ["Cliente / concepto", view.clienteOConcepto],
+    ["Servicio", view.servicio],
+    ["Profesional", view.profesional],
+    ["Medio de pago", view.metodoLabel],
+    ["Fecha", `${view.fecha} · ${view.hora}`],
+    ["Registró", view.quien],
+  ].filter(([, v]) => v && v !== "—") as Array<[string, string]>;
+  const signo = item.color === "rojo" ? "-" : "+";
+  return (
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div
+        className="w-full max-w-md overflow-hidden rounded-2xl bg-[oklch(0.11_0.04_275)] shadow-2xl ring-1 ring-white/10"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <h3 className="text-sm font-semibold">{view.typeLabel}</h3>
+          <button type="button" onClick={onClose} className="rounded-lg bg-white/5 px-3 py-1.5 text-xs transition hover:bg-white/10">
+            Cerrar
+          </button>
+        </div>
+        <div className="space-y-3 p-5">
+          <div className="text-3xl font-extrabold tabular-nums text-white">
+            {signo}${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(Math.abs(item.amount))}
+          </div>
+          <dl className="space-y-2">
+            {filas.map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 text-sm">
+                <dt className="text-white/50">{k}</dt>
+                <dd className="text-right font-medium text-white">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function UnifiedMovCardMobile({
   item,
   employees,
@@ -12892,6 +12944,8 @@ function MovimientosUnificados({
   // de un cobro de un día anterior — ver buildUnifiedMovements) para abrir
   // el mismo DetailModal que cualquier otro pago, con permiso de eliminar.
   const [loadingVentaDetailId, setLoadingVentaDetailId] = React.useState<string | null>(null);
+  // Ventana con los datos de una seña / ingreso / retiro manual (antes tocarlos no hacía nada).
+  const [movDetail, setMovDetail] = React.useState<UnifiedMov | null>(null);
   async function openVentaPendienteDetail(paymentId: string) {
     setLoadingVentaDetailId(paymentId);
     try {
@@ -12913,6 +12967,7 @@ function MovimientosUnificados({
   function handleRowClick(item: UnifiedMov) {
     if (item.kind === "pago" && item.payment) setDetailPayment(item.payment);
     else if (item.kind === "venta_pendiente" && item.venta) openVentaPendienteDetail(item.venta.paymentId);
+    else if (item.kind === "movimiento" && item.movement) setMovDetail(item);
   }
 
   function closeAllModal() {
@@ -13146,7 +13201,7 @@ function MovimientosUnificados({
                     item={item}
                     employees={data.employees}
                     businessId={data.businessId}
-                    onClick={item.kind === "pago" || item.kind === "venta_pendiente" ? () => handleRowClick(item) : undefined}
+                    onClick={item.kind === "pago" || item.kind === "venta_pendiente" || item.kind === "movimiento" ? () => handleRowClick(item) : undefined}
                     onShowNote={showNote}
                     loading={item.kind === "venta_pendiente" && item.venta?.paymentId === loadingVentaDetailId}
                   />
@@ -13171,7 +13226,7 @@ function MovimientosUnificados({
                   item={item}
                   employees={data.employees}
                   businessId={data.businessId}
-                  onClick={item.kind === "pago" || item.kind === "venta_pendiente" ? () => handleRowClick(item) : undefined}
+                  onClick={item.kind === "pago" || item.kind === "venta_pendiente" || item.kind === "movimiento" ? () => handleRowClick(item) : undefined}
                   onShowNote={showNote}
                   loading={item.kind === "venta_pendiente" && item.venta?.paymentId === loadingVentaDetailId}
                 />
@@ -13349,7 +13404,7 @@ function MovimientosUnificados({
                       item={item}
                       employees={data.employees}
                       businessId={data.businessId}
-                      onClick={item.kind === "pago" || item.kind === "venta_pendiente" ? () => handleRowClick(item) : undefined}
+                      onClick={item.kind === "pago" || item.kind === "venta_pendiente" || item.kind === "movimiento" ? () => handleRowClick(item) : undefined}
                       onShowNote={showNote}
                       loading={item.kind === "venta_pendiente" && item.venta?.paymentId === loadingVentaDetailId}
                     />
@@ -13369,7 +13424,7 @@ function MovimientosUnificados({
                         item={item}
                         employees={data.employees}
                         businessId={data.businessId}
-                        onClick={item.kind === "pago" || item.kind === "venta_pendiente" ? () => handleRowClick(item) : undefined}
+                        onClick={item.kind === "pago" || item.kind === "venta_pendiente" || item.kind === "movimiento" ? () => handleRowClick(item) : undefined}
                         onShowNote={showNote}
                         loading={item.kind === "venta_pendiente" && item.venta?.paymentId === loadingVentaDetailId}
                       />
@@ -13394,6 +13449,11 @@ function MovimientosUnificados({
             data.refresh();
           }}
         />
+      )}
+
+      {movDetail && typeof document !== "undefined" && createPortal(
+        <MovimientoDetalleModal item={movDetail} employees={data.employees} onClose={() => setMovDetail(null)} />,
+        document.body,
       )}
 
       {noteModal && typeof document !== "undefined" && createPortal(
