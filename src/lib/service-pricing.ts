@@ -168,7 +168,9 @@ export type CommissionMode = "percent" | "fixed";
 // viejo (listPrice <= previous.listPrice) y conservan esa comisión; los que se cobran al precio nuevo usan «value».
 // Se quita cuando ya no quedan turnos con el precio viejo.
 export type CommissionPrevious = { value: string; listPrice: number };
-export type CommissionConfig = { enabled?: boolean; mode: CommissionMode; value: string; noCommission?: boolean; previous?: CommissionPrevious };
+// noComisionable: importe fijo en $ que se resta de la base de comisión de ese servicio (solo en la entrada "*" del
+// servicio, vale para todos los profesionales). No cambia el precio del cliente ni afecta montos fijos ni propinas.
+export type CommissionConfig = { enabled?: boolean; mode: CommissionMode; value: string; noCommission?: boolean; previous?: CommissionPrevious; noComisionable?: number };
 
 /** Importe o porcentaje escrito por una persona: acepta coma o punto decimal («45,46» = 45.46). */
 export function numeroComision(v: unknown): number {
@@ -198,7 +200,24 @@ export function resolveServiceCommission(
   // que no tengan una propia en ese servicio.
   const forService = commissionsMap?.[SERVICE_COMMISSION_KEY]?.[serviceId];
   if (!forService || forService.enabled === false) return null;
+  // Entrada guardada solo por el importe no comisionable (sin comisión escrita): no es una comisión del servicio.
+  if (String(forService.value ?? "").trim() === "") return null;
   return forService;
+}
+
+/** Importe no comisionable de un servicio ($ por unidad, 0 si no tiene). Se lee siempre de la entrada del servicio. */
+export function importeNoComisionable(
+  serviceId: string | null | undefined,
+  commissionsMap: EmployeeCommissionMap | null | undefined,
+): number {
+  if (!serviceId) return 0;
+  const n = Number(commissionsMap?.[SERVICE_COMMISSION_KEY]?.[serviceId]?.noComisionable ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Base de comisión después de restar el importe no comisionable (nunca negativa). */
+export function baseConNoComisionable(base: number, noComisionable: number, qty: number): number {
+  return Math.max(0, base - Math.max(0, noComisionable) * (qty > 0 ? qty : 1));
 }
 
 // ────────────────── Concepto visible en Liquidaciones (varios ítems) ───────
@@ -344,7 +363,7 @@ export function computeCommissionAmount(
         cfg.previous && item.listPrice != null && Number(item.listPrice) > 0 && Number(item.listPrice) <= Number(cfg.previous.listPrice) + 0.5;
       const val = numeroComision(usaPrecioViejo ? cfg.previous!.value : cfg.value);
       if (cfg.mode === "fixed") fixedAmount += val;
-      else pctAmount += baseLine * (val / 100);
+      else pctAmount += baseConNoComisionable(baseLine, importeNoComisionable(item.serviceId, commissionsMap), qty) * (val / 100);
     }
   }
   return { pctAmount: Math.round(pctAmount), fixedAmount: Math.round(fixedAmount) };

@@ -3,7 +3,7 @@ import { aplicarCambioDePrecio, cargarOverrides, turnosFuturosDelServicio, type 
 import { createPortal } from "react-dom";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { SelectClippr } from "@/components/ui/select-clippr";
-import { SERVICE_COMMISSION_KEY } from "@/lib/service-pricing";
+import { SERVICE_COMMISSION_KEY, numeroComision } from "@/lib/service-pricing";
 import { ServiceProfessionalsTab, ServiceScheduleTab, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,6 +97,8 @@ type PriceForm = {
   // Comisión de este servicio (vacío = cada profesional usa su comisión general).
   commissionMode: "percent" | "fixed";
   commissionValue: string;
+  // Importe no comisionable ($ por servicio, vale para todos los profesionales). "" = apagado.
+  noComisionable: string;
   // Productos: "Genera comisión" (rige para todos los profesionales).
   commissionOn: boolean;
 };
@@ -124,6 +126,7 @@ const emptyPriceForm = (
   imagePosition: "50% 50%",
   commissionMode: "percent",
   commissionValue: "",
+  noComisionable: "",
   commissionOn: false,
 });
 
@@ -216,6 +219,7 @@ function rowToForm(row: PriceRow, isService: boolean): PriceForm {
     image: "",
     commissionMode: "percent",
     commissionValue: "",
+    noComisionable: "",
     commissionOn: false,
     imagePosition: "50% 50%",
   };
@@ -1082,6 +1086,60 @@ function PriceEditorModal({
                     className={campoCls}
                   />
                 </div>
+                {(() => {
+                  const lista = Number(form.price) || 0;
+                  const efectivo = Number(form.cashPriceInput) > 0 ? Number(form.cashPriceInput) : lista;
+                  const nc = Number(form.noComisionable) || 0;
+                  const activo = form.noComisionable !== "";
+                  const pct = form.commissionMode === "percent" ? numeroComision(form.commissionValue) : 0;
+                  const base = Math.max(0, efectivo - nc);
+                  const comision = Math.round((base * pct) / 100);
+                  const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-AR");
+                  return (
+                    <div className="mt-3 border-t border-white/[0.06] pt-3">
+                      <label className="flex cursor-pointer items-center justify-between gap-4">
+                        <div className="cj-texto text-base font-semibold">Importe no comisionable</div>
+                        <Toggle on={activo} onChange={(v) => setForm({ ...form, noComisionable: v ? "0" : "" })} />
+                      </label>
+                      {activo && (
+                        <div className="mt-3 space-y-2.5">
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base cj-suave">$</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={nc > 0 ? formatThousands(form.noComisionable) : ""}
+                              onChange={(e) => setForm({ ...form, noComisionable: e.target.value.replace(/\D/g, "") || "0" })}
+                              className={cn(campoCls, "pl-7")}
+                              placeholder="0"
+                            />
+                          </div>
+                          <p className="text-[13px] leading-snug cj-suave">
+                            Importe que se excluye del cálculo de la comisión de todos los profesionales. Ej.: para cubrir una bebida de cortesía.
+                            No cambia lo que paga el cliente.
+                          </p>
+                          <div className="space-y-1 rounded-xl bg-white/[0.04] px-3 py-2.5 text-[13px]">
+                            {[
+                              ["Precio de lista", $(lista)],
+                              ["Precio en efectivo", $(efectivo)],
+                              ["Importe no comisionable", "− " + $(nc)],
+                              ["Base de comisión", $(base)],
+                            ].map(([k, v]) => (
+                              <div key={k} className="flex justify-between cj-suave"><span>{k}</span><span className="tabular-nums">{v}</span></div>
+                            ))}
+                            <div className="flex justify-between border-t border-white/[0.06] pt-1.5 font-semibold cj-texto">
+                              <span>{pct > 0 ? `Comisión (${pct}%)` : "Comisión"}</span>
+                              <span className="tabular-nums">{pct > 0 ? $(comision) : "—"}</span>
+                            </div>
+                          </div>
+                          {form.commissionMode === "fixed" && form.commissionValue.trim() && (
+                            <p className="text-[12px] cj-suave">Las comisiones de monto fijo no se ven afectadas.</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </Bloque>
 
               <Bloque titulo="Imagen del servicio">
@@ -1387,7 +1445,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   // Descripción de cada servicio (se guarda en business_settings.schedule._serviceDescriptions).
   const [descriptionMap, setDescriptionMap] = useState<Record<string, string>>({});
   // Comisión de cada servicio (se guarda en _employeeCommissions["*"], ver SERVICE_COMMISSION_KEY).
-  const [serviceCommissionMap, setServiceCommissionMap] = useState<Record<string, { mode: "percent" | "fixed"; value: string }>>({});
+  const [serviceCommissionMap, setServiceCommissionMap] = useState<Record<string, { mode: "percent" | "fixed"; value: string; noComisionable?: number }>>({});
   // `ready` se setea UNA sola vez, con el primer (y único) fetch combinado de
   // items + categorías. A diferencia del esquema anterior (loading +
   // categoriesLoading + initialCategoryReady derivados en cada render), acá
@@ -1585,10 +1643,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       }
 
       const commStar = ((schedule._employeeCommissions ?? {}) as Record<string, any>)[SERVICE_COMMISSION_KEY] ?? {};
-      const commLoaded: Record<string, { mode: "percent" | "fixed"; value: string }> = {};
+      const commLoaded: Record<string, { mode: "percent" | "fixed"; value: string; noComisionable?: number }> = {};
       for (const [pid, c] of Object.entries(commStar as Record<string, any>)) {
-        if (pid.trim() && c && c.enabled !== false && String(c.value ?? "").trim() !== "")
-          commLoaded[pid] = { mode: c.mode === "fixed" ? "fixed" : "percent", value: String(c.value) };
+        const nc = Number(c?.noComisionable ?? 0);
+        if (pid.trim() && c && c.enabled !== false && (String(c.value ?? "").trim() !== "" || nc > 0))
+          commLoaded[pid] = { mode: c.mode === "fixed" ? "fixed" : "percent", value: String(c.value ?? ""), ...(nc > 0 ? { noComisionable: nc } : {}) };
       }
 
       let nextBookingConfig = bookingConfig;
@@ -2048,7 +2107,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
           const star = { ...(all[SERVICE_COMMISSION_KEY] ?? {}) };
           for (const id of ownImageIds()) {
             const c = nextCommissionMap[id];
-            if (c && c.value.trim()) star[id] = { enabled: true, mode: c.mode, value: c.value.trim() };
+            const nc = Number(c?.noComisionable ?? 0);
+            if (c && (c.value.trim() || nc > 0)) star[id] = { enabled: true, mode: c.mode, value: c.value.trim(), ...(nc > 0 ? { noComisionable: nc } : {}) };
             else delete star[id];
           }
           all[SERVICE_COMMISSION_KEY] = star;
@@ -2379,6 +2439,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       description: isService ? descriptionMap[row.id] ?? "" : "",
       commissionMode: serviceCommissionMap[row.id]?.mode ?? "percent",
       commissionValue: serviceCommissionMap[row.id]?.value ?? "",
+      noComisionable: serviceCommissionMap[row.id]?.noComisionable ? String(serviceCommissionMap[row.id]?.noComisionable) : "",
       commissionOn: Boolean(serviceCommissionMap[row.id]),
     });
     setModalOpen(true);
@@ -2552,7 +2613,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         });
         setServiceCommissionMap((current) => {
           const next = { ...current };
-          if (form.commissionValue.trim()) next[editing.id] = { mode: form.commissionMode, value: form.commissionValue.trim() };
+          const nc = Number(form.noComisionable) || 0;
+          if (form.commissionValue.trim() || nc > 0) next[editing.id] = { mode: form.commissionMode, value: form.commissionValue.trim(), ...(nc > 0 ? { noComisionable: nc } : {}) };
           else delete next[editing.id];
           return next;
         });
@@ -2597,8 +2659,9 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       if (isService && form.description.trim()) {
         setDescriptionMap((current) => ({ ...current, [tempId]: form.description.trim() }));
       }
-      if ((isService || form.commissionOn) && form.commissionValue.trim()) {
-        setServiceCommissionMap((current) => ({ ...current, [tempId]: { mode: form.commissionMode, value: form.commissionValue.trim() } }));
+      if (((isService || form.commissionOn) && form.commissionValue.trim()) || (isService && Number(form.noComisionable) > 0)) {
+        const nc = isService ? Number(form.noComisionable) || 0 : 0;
+        setServiceCommissionMap((current) => ({ ...current, [tempId]: { mode: form.commissionMode, value: form.commissionValue.trim(), ...(nc > 0 ? { noComisionable: nc } : {}) } }));
       }
       if (form.image) {
         setImageMap((current) => ({ ...current, [tempId]: form.image }));
