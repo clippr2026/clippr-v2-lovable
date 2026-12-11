@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, Minus, Plus, History, X, Package } from "lucide-react";
@@ -87,11 +88,7 @@ export function InventarioTab({
         .eq("business_id", businessId)
         .order("created_at", { ascending: false })
         .limit(50),
-      supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle(),
+      leerConfigActual(businessId),
     ]);
 
     if (itemsError) toast.error("Error cargando catálogo: " + itemsError.message);

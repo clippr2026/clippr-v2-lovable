@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,11 +56,7 @@ export function PreciosTab({ businessId }: { businessId: string | null }) {
 
     const [rowsRes, scheduleRes] = await Promise.all([
       rowsQuery.order("category").order("name"),
-      supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle(),
+      leerConfigActual(businessId),
     ]);
 
     // Exact same category loading as PriceCatalogSection

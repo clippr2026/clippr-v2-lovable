@@ -1,3 +1,4 @@
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 import * as React from "react";
 import { DEFAULT_COMMISSION_RULE, normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { supabase } from "@/integrations/supabase/client";
@@ -771,10 +772,17 @@ export function useCajaData() {
         ...applyCatalogOrder(products, catalogOrder, "Productos"),
       ];
     })();
+    // Fotos y posiciones: de la sucursal secundaria si es la activa (ahí se guardan al cargarlas en Catálogo); si no, del negocio.
+    const scheduleFotos: Record<string, unknown> = (() => {
+      if (sucursalSecundariaActiva() && brsRes.status === "fulfilled" && !(brsRes.value as any).error && (brsRes.value as any).data) {
+        return (((brsRes.value as any).data.schedule ?? {}) as Record<string, unknown>);
+      }
+      const bsData = bsRes.status === "fulfilled" && !bsRes.value.error ? bsRes.value.data : null;
+      return (bsData?.schedule ?? {}) as Record<string, unknown>;
+    })();
     // Imagen del ítem (servicios y catálogo comparten el mismo mapa) desde business_settings.schedule._catalogImages
     const catalogImages: Record<string, string> = (() => {
-      const bsData = bsRes.status === "fulfilled" && !bsRes.value.error ? bsRes.value.data : null;
-      const schedule = (bsData?.schedule ?? {}) as Record<string, unknown>;
+      const schedule = scheduleFotos;
       const imgs = (schedule._catalogImages ?? {}) as Record<string, unknown>;
       const map: Record<string, string> = {};
       for (const [k, v] of Object.entries(imgs)) {
@@ -784,8 +792,7 @@ export function useCajaData() {
     })();
     // Posición de recorte guardada para cada imagen (servicios y catálogo comparten el mismo mapa)
     const catalogImagePositions: Record<string, string> = (() => {
-      const bsData = bsRes.status === "fulfilled" && !bsRes.value.error ? bsRes.value.data : null;
-      const schedule = (bsData?.schedule ?? {}) as Record<string, unknown>;
+      const schedule = scheduleFotos;
       const positions = (schedule._catalogImagePositions ?? {}) as Record<string, unknown>;
       const map: Record<string, string> = {};
       for (const [k, v] of Object.entries(positions)) {
