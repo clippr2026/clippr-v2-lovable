@@ -63,6 +63,8 @@ export type RegisterPaymentItem = {
   qty?: number;
   serviceId?: string | null;
   isCatalog?: boolean;
+  // Producto entregado como cortesía: $0, descuenta stock (lo hace la base al registrar el cobro).
+  cortesia?: boolean;
   // Precio de lista real (precio_catalog.price resuelto, SIN precio en
   // efectivo) al momento de esta venta puntual — null/undefined = no se
   // pudo resolver, cae a `amount` (sin diferencia visual). Se usa para
@@ -284,6 +286,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
       amount: Number(item.amount ?? 0) * (Number.isFinite(qty) && qty > 0 ? qty : 1),
       qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
       is_catalog: Boolean(item.isCatalog),
+      ...(item.cortesia ? { cortesia: true } : {}),
     };
   });
 

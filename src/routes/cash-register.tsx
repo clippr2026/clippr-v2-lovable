@@ -2533,6 +2533,8 @@ function InventarioTab({
     withdrawnKind?: "pagado" | "adelanto" | "cortesia" | "ajuste" | null;
     withdrawnMethod?: "cash" | "transfer" | null;
     unitPrice?: number | null;
+    // Cobro que originó el movimiento (venta, cortesía o devolución por anulación).
+    paymentId?: string | null;
   };
 
   // Historial que quedó guardado solo en este navegador (antes de que los movimientos fueran a la base).
@@ -2564,9 +2566,18 @@ function InventarioTab({
       stockFrom: r.stock_before ?? null,
       stockTo: r.stock_after ?? null,
       note: r.note ?? null,
-      user: (d.user as string | undefined) ?? r.user_email ?? null,
+      user:
+        (d.user as string | undefined) ??
+        r.user_email ??
+        (d.payment_id
+          ? (() => {
+              const pago: any = (data.paymentsToday ?? []).find((x: any) => x.id === d.payment_id);
+              return pago ? getChargedByLabel(pago, data.employees.find((e) => e.id === pago.employee_id)?.name ?? null, getChargeType(pago)) : "Caja";
+            })()
+          : null),
+      paymentId: d.payment_id ?? null,
       withdrawnBy: d.withdrawnBy ?? null,
-      withdrawnKind: d.withdrawnKind ?? null,
+      withdrawnKind: d.withdrawnKind ?? (d.kind === "cortesia" ? "cortesia" : null),
       withdrawnMethod: d.withdrawnMethod ?? null,
       unitPrice: d.unitPrice ?? null,
     };
@@ -2962,9 +2973,12 @@ function InventarioTab({
         .map((item: any) => String(item.name ?? "").toLowerCase())
         .filter(Boolean),
     );
+    const conMovimiento = new Set(dbMovements.map((m) => m.paymentId).filter(Boolean) as string[]);
     return (data.paymentsToday ?? [])
       .filter(
         (payment: any) =>
+          // Ventas nuevas: ya tienen su propio movimiento con stock (se muestra desde la base).
+          !conMovimiento.has(payment.id) &&
           // Excluye los pagos que ya vienen del flujo "Retirar stock →
           // Pagar ahora" (ver STOCK_WITHDRAWAL_NOTE_MARKER) — esos ya se
           // guardan como movimiento propio, con todo el detalle
@@ -3008,7 +3022,7 @@ function InventarioTab({
           user: getChargedByLabel(payment, empName, getChargeType(payment)),
         };
       });
-  }, [data.paymentsToday, catalogItems, userEmail]);
+  }, [data.paymentsToday, catalogItems, userEmail, dbMovements]);
 
   const inventoryMovements = React.useMemo(() => {
     return [...localMovements, ...salesMovements].sort((a, b) =>
@@ -15829,6 +15843,8 @@ export function NuevaVentaTab({
   // la comisión mantiene su tope.
   const canEditPrice = turnoChargeMode !== "manual";
   const [priceOverrides, setPriceOverrides] = React.useState<Record<string, number>>({});
+  // Productos/bebidas entregados como cortesía en este cobro: $0, descuentan stock, sin comisión ni ingreso.
+  const [cortesiaIds, setCortesiaIds] = React.useState<Record<string, boolean>>({});
   // Lápiz del precio: el precio final que se puso para cada servicio (por unidad). Funciona como descuento y
   // no cambia al cambiar el método de pago: el descuento se recalcula para que quede ese precio.
   const [priceDiscounts, setPriceDiscounts] = React.useState<Record<string, number>>({});
@@ -16135,6 +16151,7 @@ export function NuevaVentaTab({
       if (!svc) return null;
       const changed = priceOverrides[id];
       // Con el precio cambiado manda ese precio (sin precio en efectivo); commissionCap queda igual.
+      if (svc.is_catalog && cortesiaIds[id]) return { svc: { ...svc, price: 0, cashPrice: null, cortesia: true } as typeof svc, qty };
       return { svc: changed != null && !svc.is_catalog ? ({ ...svc, price: changed, cashPrice: null } as typeof svc) : svc, qty };
     })
     .filter(
@@ -16150,6 +16167,10 @@ export function NuevaVentaTab({
   // Pago pendiente (nada abonado) y Sin cargo no tienen medio de pago: ahí
   // rige el precio de LISTA, nunca el precio en efectivo.
   React.useEffect(() => {
+    setCortesiaIds((prev) => {
+      const keep = Object.fromEntries(Object.entries(prev).filter(([id]) => id in cart));
+      return Object.keys(keep).length === Object.keys(prev).length ? prev : keep;
+    });
     setPriceOverrides((prev) => {
       const keep = Object.fromEntries(Object.entries(prev).filter(([id]) => id in cart));
       return Object.keys(keep).length === Object.keys(prev).length ? prev : keep;
@@ -16851,7 +16872,8 @@ export function NuevaVentaTab({
         // efectivo y esconder el tachado justo en el caso que se quiere
         // mostrar. "Precio de lista" es siempre el precio único del
         // catálogo, nunca el ajustado por profesional.
-        listPrice: priceOverrides[svc.id] ?? rawServicePriceById[svc.id] ?? svc.price,
+        listPrice: (svc as any).cortesia ? 0 : priceOverrides[svc.id] ?? rawServicePriceById[svc.id] ?? svc.price,
+        cortesia: (svc as any).cortesia === true,
         // Tope de la base de comisión — commissionCap, NO cashPrice: un
         // profesional puede tener el "Precio en efectivo" público
         // desactivado para este servicio y aun así corresponde aplicar el
@@ -17269,6 +17291,7 @@ export function NuevaVentaTab({
             : `Cobro confirmado · $${finalTotal.toLocaleString("es-AR")}`,
         );
         setCart({});
+        setCortesiaIds({});
         setClientId(null);
         setClient("");
         setClientLastName("");
@@ -17900,8 +17923,23 @@ export function NuevaVentaTab({
                             <Plus className="size-3.5" />
                           </button>
                         </div>
+                        {it.is_catalog && qty > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setCortesiaIds((c) => ({ ...c, [it.id]: !c[it.id] }))}
+                            aria-pressed={Boolean(cortesiaIds[it.id])}
+                            className={cn(
+                              "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition",
+                              cortesiaIds[it.id]
+                                ? "border-violet-300/50 bg-violet-400/20 text-violet-100"
+                                : "border-white/15 bg-white/[0.04] text-white/60 hover:text-white",
+                            )}
+                          >
+                            Cortesía
+                          </button>
+                        ) : null}
                         <span className="text-sm font-semibold text-foreground tabular-nums">
-                          ${Number(it.price).toLocaleString("es-AR")}
+                          {cortesiaIds[it.id] && it.is_catalog ? "$0" : `$${Number(it.price).toLocaleString("es-AR")}`}
                         </span>
                       </div>
                     </div>
@@ -18077,6 +18115,7 @@ export function NuevaVentaTab({
                           <span className="min-w-0 truncate">
                             {svc.name}
                             {qty > 1 ? ` ×${qty}` : ""}
+                            {(svc as any).cortesia ? " · Cortesía" : ""}
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
