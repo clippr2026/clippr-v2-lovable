@@ -280,7 +280,12 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
     } finally {
       setUploading(false);
     }
-    if (url) setAvatar(url);
+    if (url) {
+      setAvatar(url);
+      // La foto se guarda al instante: antes quedaba solo en pantalla hasta apretar «Guardar» y, si la persona
+      // salía sin guardar, el equipo nunca la veía.
+      void save({ avatar: url });
+    }
   }
 
   async function addWorkPhoto(file: File) {
