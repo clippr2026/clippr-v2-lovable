@@ -1294,6 +1294,7 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   function getAgendaMeta(t: import("@/hooks/use-professionals-data").ProfTurno) {
     const { isCharged, isConfirmed } = getTurnoMeta(t);
     if (isCharged) return AGENDA_META.charged;
+    if (t.status === "no_show") return AGENDA_META.no_show;
     if (t.deposit_status === "pending" && (t.status === "pending" || t.status === "confirmed")) return AGENDA_META.deposit;
     if (isConfirmed) return AGENDA_META.confirmed;
     return AGENDA_META.pending;
