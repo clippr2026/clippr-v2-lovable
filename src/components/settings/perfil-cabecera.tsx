@@ -90,7 +90,32 @@ export function PerfilCabecera() {
   const [guardandoEstado, setGuardandoEstado] = React.useState(false);
   const userId = user?.id ?? null;
   const employeeId = profile?.employee_id ?? null;
-  const [foto, setFoto] = React.useState<string | null>(null);
+  // La foto se recuerda en el equipo: al volver a entrar aparece al instante en vez de mostrar la
+  // predeterminada hasta que carga la real. Mientras no se sabe cuál es, no se muestra ninguna.
+  const claveFoto = userId ? `clippr:foto-cabecera:${userId}` : null;
+  const [foto, setFotoEstado] = React.useState<string | null>(() => {
+    try {
+      return claveFoto ? window.localStorage.getItem(claveFoto) || null : null;
+    } catch {
+      return null;
+    }
+  });
+  const [fotoResuelta, setFotoResuelta] = React.useState<boolean>(Boolean(foto));
+  const setFoto = React.useCallback(
+    (url: string | null) => {
+      setFotoEstado(url);
+      setFotoResuelta(true);
+      try {
+        if (claveFoto) {
+          if (url) window.localStorage.setItem(claveFoto, url);
+          else window.localStorage.removeItem(claveFoto);
+        }
+      } catch {
+        // sin almacenamiento local: solo se pierde el recuerdo
+      }
+    },
+    [claveFoto],
+  );
   const [negocio, setNegocio] = React.useState<{ nombre: string } | null>(null);
   const [nombre, setNombre] = React.useState<string>("");
   const [subiendo, setSubiendo] = React.useState(false);
@@ -99,6 +124,19 @@ export function PerfilCabecera() {
     const meta = (user?.user_metadata ?? {}) as { full_name?: string };
     setNombre(profile?.full_name || meta.full_name || user?.email?.split("@")[0] || "");
   }, [profile?.full_name, user]);
+
+  React.useEffect(() => {
+    if (!claveFoto) return;
+    try {
+      const guardada = window.localStorage.getItem(claveFoto);
+      if (guardada) {
+        setFotoEstado((actual) => actual ?? guardada);
+        setFotoResuelta(true);
+      }
+    } catch {
+      // sin almacenamiento local
+    }
+  }, [claveFoto]);
 
   // Foto: la de la ficha de profesional vinculada y, si no hay, la del perfil profesional (igual que el encabezado).
   React.useEffect(() => {
@@ -221,7 +259,7 @@ export function PerfilCabecera() {
       <div className="flex items-center gap-3.5">
         <div className="relative h-[70px] w-[70px] shrink-0">
           <div className="perfil-cabecera-foto grid h-full w-full place-items-center overflow-hidden rounded-full">
-            <img src={foto || "/avatar-barbero.webp"} alt="" className="no-invert h-full w-full object-cover" onError={(e) => { if (!e.currentTarget.src.endsWith("/avatar-barbero.webp")) e.currentTarget.src = "/avatar-barbero.webp"; }} />
+            {fotoResuelta ? <img src={foto || "/avatar-barbero.webp"} alt="" className="no-invert h-full w-full object-cover" onError={(e) => { if (!e.currentTarget.src.endsWith("/avatar-barbero.webp")) e.currentTarget.src = "/avatar-barbero.webp"; }} /> : null}
           </div>
           <button
             type="button"
