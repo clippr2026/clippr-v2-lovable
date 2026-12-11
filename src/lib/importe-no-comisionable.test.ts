@@ -23,4 +23,13 @@ describe("importe no comisionable", () => {
   it("sin importe configurado todo queda igual", () => {
     expect(computeCommissionAmount([item], "e1", mapa("40", 0), {}).pctAmount).toBe(9600);
   });
+  it("se resta igual con el precio viejo y con el nuevo", () => {
+    const m: EmployeeCommissionMap = {
+      "*": { s1: { enabled: true, mode: "percent", value: "50", noComisionable: 2000, previous: { value: "45", listPrice: 21900 } } },
+    };
+    const viejo = { amount: 20000, qty: 1, serviceId: "s1", effectivePrice: 20000, listPrice: 21900, discountAmount: 0 };
+    const nuevo = { amount: 22000, qty: 1, serviceId: "s1", effectivePrice: 22000, listPrice: 23900, discountAmount: 0 };
+    expect(computeCommissionAmount([viejo], "e1", m, {}).pctAmount).toBe(8100);
+    expect(computeCommissionAmount([nuevo], "e1", m, {}).pctAmount).toBe(10000);
+  });
 });
