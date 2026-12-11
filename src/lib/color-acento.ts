@@ -23,5 +23,5 @@ export function acentoPublico(
   if (colores?.accent && HEX.test(colores.accent)) return colores.accent;
   const base = [colores?.primary, colores?.secondary].find((c) => c && HEX.test(c));
   if (base) return aclarar(base, 0.35);
-  return respaldo || "#d6b66a";
+  return respaldo || "#a78bfa";
 }
