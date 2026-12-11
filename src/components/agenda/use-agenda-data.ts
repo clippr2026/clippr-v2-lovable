@@ -384,6 +384,25 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
   // el loader ni desmonta la vista.
   const loadedKeyRef = React.useRef<string | null>(null);
 
+  // Completa las recurrencias con los lugares que se van liberando (un turno cancelado, un día que
+  // entra a la ventana de reservas). Se corre al cargar, al cambiar turnos y cada 10 minutos, con un
+  // mínimo de 45 s entre corridas para que los turnos que crea la propia recurrencia no la
+  // vuelvan a disparar en bucle.
+  const topUpArgsRef = React.useRef<Parameters<typeof topUpRecurringSeries> | null>(null);
+  const topUpUltimoRef = React.useRef(0);
+  const topUpCorriendoRef = React.useRef(false);
+  const correrTopUp = React.useCallback(() => {
+    const args = topUpArgsRef.current;
+    if (!args || topUpCorriendoRef.current || Date.now() - topUpUltimoRef.current < 45_000) return;
+    topUpCorriendoRef.current = true;
+    topUpUltimoRef.current = Date.now();
+    topUpRecurringSeries(...args)
+      .catch(() => {})
+      .finally(() => {
+        topUpCorriendoRef.current = false;
+      });
+  }, []);
+
   const load = React.useCallback(async (options?: { silent?: boolean }) => {
     if (!businessId) {
       setLoading(false);
@@ -611,8 +630,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     // estén por quedar sin turnos generados. Nunca bloquea el render de la
     // Agenda ni muestra error al usuario (best-effort silencioso — ver
     // comentario en topUpRecurringSeries).
-    topUpRecurringSeries(businessId, loadedSchedule, normalizedEmployeeSchedules, normalizedBizSpecial, normalizedEmpSpecial).catch(() => {});
-  }, [businessId, activeBranchId, branchesLoading, startIso, endIso]);
+    topUpArgsRef.current = [businessId, loadedSchedule, normalizedEmployeeSchedules, normalizedBizSpecial, normalizedEmpSpecial];
+    correrTopUp();
+  }, [businessId, activeBranchId, branchesLoading, startIso, endIso, correrTopUp]);
 
   // Narrow reloads used by realtime so a single appointment change does NOT
   // refetch employees, services, clients and schedule on every event. Mismo
@@ -723,6 +743,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         },
         () => {
           loadAppointments();
+          window.setTimeout(correrTopUp, 2_000);
         },
       )
       .on(
@@ -770,12 +791,15 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
+    const cadaDiezMin = window.setInterval(correrTopUp, 10 * 60_000);
+
     return () => {
+      window.clearInterval(cadaDiezMin);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       supabase.removeChannel(channel);
     };
-  }, [businessId, loadAppointments, loadServices, load]);
+  }, [businessId, loadAppointments, loadServices, load, correrTopUp]);
 
   return {
     loading,
