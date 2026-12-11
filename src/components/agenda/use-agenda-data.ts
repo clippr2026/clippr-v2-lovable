@@ -336,7 +336,7 @@ function normalizeSchedule(value: unknown): ScheduleMap | null {
 
 
 export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, branchesLoading } = useAuth();
   const [loading, setLoading] = React.useState(true);
   const [appointments, setAppointments] = React.useState<Appointment[]>([]);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
@@ -369,6 +369,10 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
 
   const startIso = rangeStart.toISOString();
   const endIso = rangeEnd.toISOString();
+  // Clave vigente (negocio + sucursal + rango): una carga que termina cuando ya cambió se descarta,
+  // así nunca se pinta la agenda de otra sucursal mientras se resuelve la activa.
+  const claveVigenteRef = React.useRef("");
+  claveVigenteRef.current = `${businessId ?? ""}|${activeBranchId ?? ""}|${startIso}|${endIso}`;
 
   // Recuerda para qué combinación de negocio + rango visible ya se mostró el
   // loader de pantalla completa. Así, el loader SOLO aparece quando:
@@ -385,6 +389,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       setLoading(false);
       return;
     }
+    // La sucursal activa todavía se está resolviendo: cargar ahora traería turnos de todas las sucursales.
+    if (branchesLoading) return;
+    const miClave = claveVigenteRef.current;
     if (!options?.silent) setLoading(true);
 
     // Multi-sucursal (fundación): branch_id se suma al .eq("business_id",
@@ -548,6 +555,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         : [],
     );
 
+    if (claveVigenteRef.current !== miClave) return;
     if (aRes.status === "fulfilled" && aRes.value.error) {
       // created_at puede no existir todavía en algunos negocios (columna
       // agregada por migración — ver 20260926040000_appointments_created_at)
@@ -596,6 +604,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         ? ((cRes.value.data ?? []) as Client[])
         : [],
     );
+    if (claveVigenteRef.current !== miClave) return;
     setLoading(false);
 
     // Fire-and-forget: completa series "sin fecha de finalización" que se
@@ -603,7 +612,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     // Agenda ni muestra error al usuario (best-effort silencioso — ver
     // comentario en topUpRecurringSeries).
     topUpRecurringSeries(businessId, loadedSchedule, normalizedEmployeeSchedules, normalizedBizSpecial, normalizedEmpSpecial).catch(() => {});
-  }, [businessId, activeBranchId, startIso, endIso]);
+  }, [businessId, activeBranchId, branchesLoading, startIso, endIso]);
 
   // Narrow reloads used by realtime so a single appointment change does NOT
   // refetch employees, services, clients and schedule on every event. Mismo
@@ -614,7 +623,8 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
   // inconsistencia entre las dos queries era justamente lo que hacía
   // "parpadear" turnos reales al cargar.
   const loadAppointments = React.useCallback(async () => {
-    if (!businessId) return;
+    if (!businessId || branchesLoading) return;
+    const miClave = claveVigenteRef.current;
     const branchFilter = activeBranchId ? `branch_id.eq.${activeBranchId},branch_id.is.null` : null;
     let apptQuery = supabase
       .from("appointments")
@@ -626,6 +636,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       .lte("starts_at", endIso);
     if (branchFilter) apptQuery = apptQuery.or(branchFilter);
     const { data, error } = await apptQuery.order("starts_at");
+    if (claveVigenteRef.current !== miClave) return;
     if (!error) {
       setAppointments((data ?? []) as Appointment[]);
       return;
@@ -643,6 +654,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       .lte("starts_at", endIso);
     if (branchFilter) retryQuery = retryQuery.or(branchFilter);
     const retry = await retryQuery.order("starts_at");
+    if (claveVigenteRef.current !== miClave) return;
     if (!retry.error) setAppointments((retry.data ?? []) as Appointment[]);
   }, [businessId, activeBranchId, startIso, endIso]);
 
