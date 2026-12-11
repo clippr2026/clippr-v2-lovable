@@ -12441,11 +12441,20 @@ function MovimientoDetalleModal({
   item,
   employees,
   onClose,
+  onAnulada,
 }: {
   item: UnifiedMov;
   employees: ReturnType<typeof useCajaData>["employees"];
   onClose: () => void;
+  onAnulada: () => void;
 }) {
+  const { profile, businessId } = useAuth();
+  const [anulando, setAnulando] = React.useState(false);
+  const pideClave = useAutorizacionActiva(businessId, "void") !== false;
+  const m = item.movement as any;
+  // Solo el ingreso de una seña (no el de una devolución ni una reversión) y solo con permiso de caja.
+  const puedeAnular =
+    Boolean(m?.deposit_id) && m?.deposit_event === "received" && !m?.contable && Boolean(profile?.role) && profile?.role !== "profesional";
   const senaProf = useSenaProfesional(item, employees);
   const base = unifiedMovView(item, employees);
   const view = senaProf && base.profesional === "—" ? { ...base, profesional: senaProf } : base;
@@ -12483,8 +12492,39 @@ function MovimientoDetalleModal({
               </div>
             ))}
           </dl>
+          {puedeAnular && (
+            <button
+              type="button"
+              onClick={() => setAnulando(true)}
+              className="mt-2 h-11 w-full rounded-full border border-rose-400/30 bg-rose-500/10 text-sm font-bold text-rose-200 transition hover:bg-rose-500/20"
+            >
+              Anular seña
+            </button>
+          )}
         </div>
       </div>
+      <AuthorizationModal
+        open={anulando}
+        tone="danger"
+        requierePassword={pideClave}
+        title="Anular seña"
+        description="Para una seña cargada o aprobada por error. Su ingreso se anula en la caja y los reportes, y la seña vuelve a quedar por revisar. No devuelve plata al cliente: para eso está la devolución de seña."
+        confirmLabel="Anular seña"
+        onCancel={() => setAnulando(false)}
+        onSubmit={async (password, reason) => {
+          const { data, error } = await (supabase.rpc as any)("reverse_deposit_approval_v1", {
+            p_deposit_id: m.deposit_id,
+            p_password: password,
+            p_reason: reason,
+          });
+          if (error) throw error;
+          if (!data?.ok) throw new Error(data?.error ?? "No se pudo anular la seña.");
+          setAnulando(false);
+          toast.success("Seña anulada. Quedó por revisar.");
+          onAnulada();
+          onClose();
+        }}
+      />
     </div>
   );
 }
@@ -13452,7 +13492,7 @@ function MovimientosUnificados({
       )}
 
       {movDetail && typeof document !== "undefined" && createPortal(
-        <MovimientoDetalleModal item={movDetail} employees={data.employees} onClose={() => setMovDetail(null)} />,
+        <MovimientoDetalleModal item={movDetail} employees={data.employees} onClose={() => setMovDetail(null)} onAnulada={() => { data.refresh(); void movementsData.refresh(); }} />,
         document.body,
       )}
 

@@ -17,6 +17,8 @@ export type CashMovement = {
   created_by: string | null;
   created_at: string;
   deposit_id?: string | null;
+  deposit_event?: string | null;
+  contable?: boolean | null;
   credited_at?: string | null;
 };
 
@@ -89,7 +91,7 @@ export function useCashMovements(
 
     let movQuery = supabase
       .from("cash_movements" as any)
-      .select("id,type,amount,method,note,created_by,created_at,deposit_id,credited_at")
+      .select("id,type,amount,method,note,created_by,created_at,deposit_id,deposit_event,contable,credited_at")
       .eq("business_id", businessId)
       // Seña de un día cuya caja ya estaba cerrada: va por la extensión, no por la caja abierta.
       .eq("extension_pendiente", false)
