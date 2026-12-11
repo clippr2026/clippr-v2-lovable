@@ -1629,10 +1629,15 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
               <ul className="mt-4 space-y-2 text-sm">
                 {DISPLAY_DAYS.map(({ key, label }) => {
                   const day = schedule[key];
+                  const hoy = key === todayKey;
                   return (
                     <li key={key} className="flex items-center justify-between gap-3">
-                      <span className={key === todayKey ? "font-bold text-white" : "text-white/55"}>{label}</span>
-                      {day.enabled ? <span className="font-medium text-white">{day.start} – {day.end}</span> : <span className="text-white/35">Cerrado</span>}
+                      <span className={hoy ? "font-bold text-white" : "text-white/55"}>{label}</span>
+                      {day.enabled ? (
+                        <span className={hoy ? "font-bold text-white" : "font-medium text-white/55"}>{day.start} – {day.end}</span>
+                      ) : (
+                        <span className={hoy ? "font-bold text-white" : "text-white/35"}>Cerrado</span>
+                      )}
                     </li>
                   );
                 })}
