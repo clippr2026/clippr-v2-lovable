@@ -1116,7 +1116,6 @@ function PriceEditorModal({
                           </div>
                           <p className="text-[13px] leading-snug cj-suave">
                             Importe que se excluye del cálculo de la comisión de todos los profesionales. Ej.: para cubrir una bebida de cortesía.
-                            No cambia lo que paga el cliente.
                           </p>
                           <div className="space-y-1 rounded-xl bg-white/[0.04] px-3 py-2.5 text-[13px]">
                             {[
