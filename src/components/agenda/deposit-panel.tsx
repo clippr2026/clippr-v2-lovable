@@ -553,19 +553,8 @@ export function DepositPanel({
             Retenida: profesional {money(dep.retained_prof_amount)} · negocio {money(dep.retained_local_amount)}
           </div>
           {dep.retained_prof_amount > 0 && !dep.prof_share_paid_at && (
-            <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
-              <div className="text-xs">
-                La parte del profesional ({money(dep.retained_prof_amount)}) se paga acá, aparte de su liquidación. Sale de Caja.
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select value={shareMethod} onChange={(e) => setShareMethod(e.target.value as "cash" | "transfer")} className="rounded-lg bg-white/5 px-2.5 py-2 text-sm ring-1 ring-white/10 outline-none">
-                  <option value="cash">En efectivo</option>
-                  <option value="transfer">Por transferencia</option>
-                </select>
-                <Button className="h-9" disabled={busy} onClick={() => run("pay_deposit_prof_share_v1", { p_deposit_id: dep.id, p_method: shareMethod }, "Parte del profesional pagada")}>
-                  Pagar parte
-                </Button>
-              </div>
+            <div className="rounded-xl bg-white/[0.04] p-3 text-xs ring-1 ring-white/10">
+              La parte del profesional ({money(dep.retained_prof_amount)}) entra en su próxima liquidación como «Seña retenida».
             </div>
           )}
           {dep.prof_share_paid_at && (
