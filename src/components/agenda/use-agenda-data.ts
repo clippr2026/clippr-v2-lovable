@@ -656,7 +656,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     const retry = await retryQuery.order("starts_at");
     if (claveVigenteRef.current !== miClave) return;
     if (!retry.error) setAppointments((retry.data ?? []) as Appointment[]);
-  }, [businessId, activeBranchId, startIso, endIso]);
+  }, [businessId, activeBranchId, branchesLoading, startIso, endIso]);
 
   const loadServices = React.useCallback(async () => {
     if (!businessId) return;
