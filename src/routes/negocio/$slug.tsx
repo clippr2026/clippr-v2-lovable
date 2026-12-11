@@ -1748,16 +1748,16 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
                       key={item}
                       // min-w-0: ítem de un grid, mismo cuidado que en
                       // Servicios/Profesionales/Confían en nosotros.
-                      className={(isLight ? "border-zinc-200" : "border-white/10") + " flex min-w-0 items-center gap-2.5 rounded-2xl border p-3"}
+                      className={(isLight ? "border-zinc-200" : "border-white/10") + " flex min-w-0 items-center gap-2 rounded-2xl border p-2.5 sm:gap-2.5 sm:p-3"}
                       style={{ background: "color-mix(in oklch, var(--c-primary) 6%, transparent)" }}
                     >
                       <span
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base"
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-base sm:h-9 sm:w-9"
                         style={{ background: "color-mix(in oklch, var(--c-primary) 14%, transparent)" }}
                       >
                         {icon}
                       </span>
-                      <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight [hyphens:auto]" lang="es">{label}</span>
+                      <span className="min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-tight sm:text-sm">{label}</span>
                     </div>
                   );
                 })}
