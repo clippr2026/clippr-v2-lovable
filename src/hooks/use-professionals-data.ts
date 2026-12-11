@@ -1455,3 +1455,53 @@ export async function fetchServiciosLiquidados(settlementRunId: string) {
     })),
   };
 }
+
+
+// Señas retenidas por inasistencia cuya parte del profesional todavía no se liquidó: entran a su
+// liquidación como «Seña retenida» (ver prepare_settlement_run, migración 20261211210000).
+export type SenaRetenidaPendiente = {
+  id: string;
+  professional_id: string;
+  amount: number;
+  decided_at: string;
+  client_name: string | null;
+  service_name: string | null;
+};
+
+export async function fetchSenasRetenidasPendientes(businessId: string, professionalId?: string | null): Promise<SenaRetenidaPendiente[]> {
+  let query = supabase
+    .from("appointment_deposits" as any)
+    .select("id,retained_prof_amount,decided_at,appointments!inner(employee_id,client_name,service_name)")
+    .eq("business_id", businessId)
+    .eq("status", "retained")
+    .gt("retained_prof_amount", 0)
+    .is("prof_share_paid_at", null)
+    .is("prof_share_settlement_run_id", null);
+  if (professionalId) query = query.eq("appointments.employee_id", professionalId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as any[])
+    .map((r) => {
+      const a = Array.isArray(r.appointments) ? r.appointments[0] : r.appointments;
+      return {
+        id: String(r.id),
+        professional_id: String(a?.employee_id ?? ""),
+        amount: Number(r.retained_prof_amount ?? 0),
+        decided_at: String(r.decided_at ?? ""),
+        client_name: a?.client_name ?? null,
+        service_name: a?.service_name ?? null,
+      };
+    })
+    .filter((r) => r.professional_id && r.amount > 0);
+}
+
+export function useSenasRetenidasPendientes(businessId: string | null, professionalId?: string | null) {
+  const query = useQuery({
+    queryKey: ["senas-retenidas-pendientes", businessId, professionalId ?? "todos"],
+    queryFn: () => fetchSenasRetenidasPendientes(businessId!, professionalId),
+    enabled: !!businessId,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  return query.data ?? [];
+}

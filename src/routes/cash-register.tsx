@@ -211,7 +211,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
-import { fetchSettlementRunServices, fetchSettlementRunSales, resolveOperativeDates, fetchVentasAnuladas } from "@/hooks/use-professionals-data";
+import { fetchSettlementRunServices, fetchSettlementRunSales, resolveOperativeDates, fetchVentasAnuladas, useSenasRetenidasPendientes } from "@/hooks/use-professionals-data";
 import { MultiMethodPaymentSplit, type MultiSplit } from "@/components/cash-register/multi-method-payment-split";
 import { ComisionMedioDialog } from "@/components/cash-register/comision-medio-dialog";
 import { usePaymentFees } from "@/hooks/use-payment-fees";
@@ -4661,6 +4661,8 @@ function ProfesionalesTab({
     [allTipEvents, tipRecordProById],
   );
 
+  const senasRetenidasTodas = useSenasRetenidasPendientes(data.businessId, null);
+
   const rows = React.useMemo(() => {
     return (data.employees ?? []).map((employee: any) => {
       // Pendiente total: TODA la deuda real, sin importar si la comisión ya
@@ -5244,10 +5246,13 @@ function ProfesionalesTab({
       at: resolveVentaDate(c) as string,
       commission: c,
     }));
-    return [...ventaItems, ...historialItems].sort((a: any, b: any) =>
+    const senaItems = senasRetenidasTodas
+      .filter((x) => String(x.professional_id) === String(selectedEmployeeId))
+      .map((x) => ({ kind: "sena_retenida" as const, at: x.decided_at, data: x }));
+    return [...ventaItems, ...senaItems, ...historialItems].sort((a: any, b: any) =>
       String(b.at ?? "").localeCompare(String(a.at ?? "")),
     );
-  }, [detailRows, ventasSinComision, historialItems]);
+  }, [detailRows, ventasSinComision, historialItems, senasRetenidasTodas, selectedEmployeeId]);
 
   // Este mapa solo sirve para recuperar el run dueño de un pago (período,
   // "Ver detalle"), no para agrupar la vista — eso lo hace historialItems.
@@ -5786,8 +5791,18 @@ function ProfesionalesTab({
     (sum, i) => sum + Math.max(Number(i.amount || 0), 0),
     0,
   );
+  const liquidarSenas = React.useMemo(
+    () =>
+      selectedRow
+        ? senasRetenidasTodas
+            .filter((x) => String(x.professional_id) === selectedRow.id && isWithinCutoff(x.decided_at, liquidarCutoffAt))
+            .reduce((sum, x) => sum + x.amount, 0)
+        : 0,
+    [senasRetenidasTodas, selectedRow, liquidarCutoffAt],
+  );
   const liquidarBaseTotal = selectedRow
-    ? selectedRow.previousBalance +
+    ? liquidarSenas +
+      selectedRow.previousBalance +
       liquidarNewCommissions +
       liquidarNewTips +
       liquidarPendingAdjustmentQueue.pendingCredits -
@@ -5854,8 +5869,11 @@ function ProfesionalesTab({
             String(p.date ?? "") <= todayStr,
         )
         .reduce((sum: number, p: any) => sum + Number(p.discount_amount_applied ?? 0), 0);
+      const senas = senasRetenidasTodas
+        .filter((x) => String(x.professional_id) === r.id && isWithinCutoff(x.decided_at, nowClock))
+        .reduce((sum, x) => sum + x.amount, 0);
       const total =
-        r.previousBalance + commissions + tips + queue.pendingCredits - advances - queue.pendingDeductions - presentismo - r.previousAdvanceDebt;
+        r.previousBalance + commissions + tips + senas + queue.pendingCredits - advances - queue.pendingDeductions - presentismo - r.previousAdvanceDebt;
       const foto = ((data.employees ?? []) as any[]).find((e) => String(e.id) === r.id)?.avatar_url ?? null;
       return {
         id: r.id,
@@ -5867,13 +5885,14 @@ function ProfesionalesTab({
         advances,
         advancesPrev: r.previousAdvanceDebt,
         presentismo,
+        senas,
         saldoAnterior: r.previousBalance,
         creditos: queue.pendingCredits,
         deducciones: queue.pendingDeductions,
         total,
       };
     });
-  }, [rows, allCommissions, allTips, allCommissionEventsAttributed, allTipEventsAttributed, allAdvances, allVentasAnuladas, allPresentismo, nowClock, data.employees]);
+  }, [rows, allCommissions, allTips, allCommissionEventsAttributed, allTipEventsAttributed, allAdvances, allVentasAnuladas, allPresentismo, nowClock, data.employees, senasRetenidasTodas]);
 
   return (
     <div className="-mt-5 h-auto overflow-visible pb-6 sm:h-[calc(100vh-270px)] sm:min-h-[470px] sm:overflow-hidden">
@@ -5970,6 +5989,12 @@ function ProfesionalesTab({
                       monto: money(liquidarNewTips),
                       color: "cj-texto",
                       info: "Propinas cobradas junto con ventas de este profesional, pendientes de liquidar. Nunca forman parte de las comisiones ni de la facturación del negocio.",
+                    },
+                    liquidarSenas > 0 && {
+                      nombre: "Seña retenida",
+                      monto: money(liquidarSenas),
+                      color: "cj-texto",
+                      info: "Parte del profesional de señas retenidas por inasistencia, todavía sin liquidar. Se suma a esta liquidación.",
                     },
                     // "Venta anulada" pendiente de compensar: concepto propio, distinto de un adelanto.
                     liquidarPendingDeductionNet !== 0 && {
@@ -6394,6 +6419,21 @@ function ProfesionalesTab({
                         />
                       );
                     }
+                    if (item.kind === "sena_retenida") {
+                      const x = item.data;
+                      return (
+                        <MovRow
+                          soloHora
+                          key={`sena_retenida-${x.id}`}
+                          dateTime={dateTime}
+                          cliente={x.client_name ?? "—"}
+                          concepto="Seña retenida"
+                          precioText={`+${money(x.amount)}`}
+                          precioClass="text-emerald-300"
+                          detalle={x.service_name ? `Inasistencia · ${x.service_name}` : "Inasistencia"}
+                        />
+                      );
+                    }
                     if (item.kind === "venta_anulada") {
                       const v = item.data;
                       const isCompensado = Boolean(v.appliedSettlementRunId);
@@ -6545,6 +6585,7 @@ function ProfesionalesTab({
                 const lineas: Array<[string, string, string]> = [["Comisiones", money(r.commissions), "cj-texto"]];
                 if (r.saldoAnterior >= 0.5) lineas.push(["Saldo anterior", money(r.saldoAnterior), "cj-texto"]);
                 if (r.tips > 0) lineas.push(["Propinas", money(r.tips), "cj-texto"]);
+                if (r.senas > 0) lineas.push(["Seña retenida", money(r.senas), "cj-texto"]);
                 if (r.creditos >= 0.5) lineas.push(["Créditos", money(r.creditos), "cj-texto"]);
                 if (r.advancesPrev > 0.5) lineas.push(["Adelantos pendientes", `−${money(r.advancesPrev)}`, "cj-rojo"]);
                 if (r.advances > 0) lineas.push([r.advancesPrev > 0.5 ? "Adelantos actuales" : "Adelantos", `−${money(r.advances)}`, "cj-rojo"]);

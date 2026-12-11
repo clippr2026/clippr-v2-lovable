@@ -14,6 +14,7 @@ import {
   History,
   Clock,
   ChevronLeft,
+  CalendarDays,
   ChevronRight,
   CalendarPlus,
   CreditCard,
@@ -35,7 +36,7 @@ import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import {
   useProfessionals, useProfPayments,
   useProfTurnos,
-  useProfSettlementRuns, useProfSettlementRunPayments, useProfAdvances, useProfVentasAnuladas,
+  useProfSettlementRuns, useProfSettlementRunPayments, useProfAdvances, useProfVentasAnuladas, useSenasRetenidasPendientes,
   useProfPresentismo,
   useProfCommissionRecords, useProfTipRecords,
   useProfCommissionEvents, useProfTipEvents,
@@ -85,6 +86,7 @@ import { advanceMethodLabel, advanceOriginLabel } from "@/lib/advance-origin";
 import { HistorialTabs } from "@/components/professionals/historial-tabs";
 import { MisEstadisticas } from "@/components/professionals/mis-estadisticas";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
+import { dayBoundsBA } from "@/lib/caja-cierre";
 import { SlotScaleSelect, readStoredSlotMinutes, SLOT_STORAGE_KEY, type SlotMinutes } from "@/components/agenda/slot-scale-select";
 import { HorarioEspecialPanel } from "@/components/professionals/horario-especial-panel";
 import { AccionesAgenda } from "@/components/professionals/acciones-agenda";
@@ -2348,6 +2350,7 @@ function LiquidacionesPanelView({
   const { data: runs = [], isLoading: loadingRuns } = useProfSettlementRuns(businessId, empId);
   const { data: payments = [], isLoading: loadingPayments } = useProfSettlementRunPayments(businessId, empId);
   const { data: advances = [], isLoading: loadingAdvances } = useProfAdvances(businessId, empId);
+  const senasRetenidas = useSenasRetenidasPendientes(businessId, empId);
   const { data: ventasAnuladas = [] } = useProfVentasAnuladas(businessId, empId);
   const { data: presentismo = [] } = useProfPresentismo(businessId, empId);
   const { data: commissionRecords = [], isLoading: loadingCommissionRecords } = useProfCommissionRecords(businessId, empId);
@@ -2383,6 +2386,15 @@ function LiquidacionesPanelView({
   // (useProfSettlementRuns/useProfAdvances), así que ese campo ni se trae —
   // se lo inyecta acá solo para calzar con la forma que pide la función
   // compartida (pensada para Caja, donde sí mezcla todos los profesionales).
+  // "Liquidar hasta": "" = hoy (todo lo pendiente hasta ahora), igual que en Caja > Liquidaciones.
+  const [cutoffDate, setCutoffDate] = useState("");
+  const [periodoAbierto, setPeriodoAbierto] = useState(false);
+  const [mesCalendario, setMesCalendario] = useState(() => new Date());
+  const hoyIso = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  const cutoffAt = React.useMemo(
+    () => (cutoffDate && cutoffDate !== hoyIso ? dayBoundsBA(cutoffDate).end : undefined),
+    [cutoffDate, hoyIso],
+  );
   const summary = React.useMemo(() => {
     if (!empId) return null;
     const runsWithPid = runs.map((r) => ({ ...r, professional_id: empId }));
@@ -2398,8 +2410,55 @@ function LiquidacionesPanelView({
       tipEvents,
       ventasAnuladas,
       presentismoWithPid,
+      cutoffAt,
+      senasRetenidas,
     );
-  }, [empId, commissionRecords, tipRecords, runs, advances, commissionEvents, tipEvents, ventasAnuladas, presentismo]);
+  }, [empId, commissionRecords, tipRecords, runs, advances, commissionEvents, tipEvents, ventasAnuladas, presentismo, cutoffAt, senasRetenidas]);
+
+  // Primer día con algo pendiente (nunca antes del último corte liquidado): es el "Desde" del período.
+  const desdeIso = React.useMemo(() => {
+    if (!summary) return null;
+    const dias: string[] = [];
+    const dia = (iso: string | null | undefined) =>
+      iso ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }) : null;
+    const desde = summary.periodStartAt ?? null;
+    for (const r of [...commissionRecords, ...tipRecords] as Array<{ settlement_run_id?: string | null; created_at?: string | null; pending_amount?: number | null }>) {
+      if (!r.settlement_run_id && Number(r.pending_amount ?? 0) > 0 && (!desde || String(r.created_at ?? "") > desde)) {
+        const d = dia(r.created_at);
+        if (d) dias.push(d);
+      }
+    }
+    for (const a of advances as Array<{ settlement_run_id?: string | null; display_date?: string | null; advanced_at?: string | null }>) {
+      if (!a.settlement_run_id) {
+        const d = dia(a.display_date ?? a.advanced_at);
+        if (d) dias.push(d);
+      }
+    }
+    const primero = dias.sort()[0] ?? null;
+    const base = summary.periodStart ?? null;
+    return primero && (!base || primero > base) ? primero : base ?? primero;
+  }, [summary, commissionRecords, tipRecords, advances]);
+
+  const periodoTexto = React.useMemo(() => {
+    const fmt = (iso: string) => iso.split("-").reverse().join("/");
+    const hasta = cutoffDate && cutoffDate !== hoyIso ? cutoffDate : hoyIso;
+    return `${desdeIso ? fmt(desdeIso) : "Primera liquidación"} al ${fmt(hasta)}`;
+  }, [desdeIso, cutoffDate, hoyIso]);
+
+  const diasCalendario = React.useMemo(() => {
+    const y = mesCalendario.getFullYear();
+    const m = mesCalendario.getMonth();
+    const primeroDelMes = new Date(y, m, 1);
+    const offset = (primeroDelMes.getDay() + 6) % 7; // lunes primero
+    const total = new Date(y, m + 1, 0).getDate();
+    const celdas: Array<{ iso: string | null; dia: number; enMes: boolean }> = [];
+    for (let i = 0; i < offset; i++) celdas.push({ iso: null, dia: 0, enMes: false });
+    for (let d = 1; d <= total; d++) {
+      const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      celdas.push({ iso, dia: d, enMes: true });
+    }
+    return celdas;
+  }, [mesCalendario]);
 
   // Ventas con comisión todavía no liquidada — mismo criterio y misma
   // query que usa Caja > Liquidaciones para este profesional (ver
@@ -2622,10 +2681,13 @@ function LiquidacionesPanelView({
       at: resolveVentaDate(c) as string,
       commission: c,
     }));
-    return [...ventaItems, ...movimientos].sort((a: any, b: any) =>
+    const senaItems = senasRetenidas
+      .filter((x) => !cutoffAt || new Date(x.decided_at).getTime() <= cutoffAt.getTime())
+      .map((x) => ({ kind: "sena_retenida" as const, at: x.decided_at, data: x }));
+    return [...ventaItems, ...senaItems, ...movimientos].sort((a: any, b: any) =>
       String(b.at ?? "").localeCompare(String(a.at ?? "")),
     );
-  }, [ventaRows, anuladasRows, movimientos]);
+  }, [ventaRows, anuladasRows, movimientos, senasRetenidas, cutoffAt]);
 
   // Liquidaciones preparadas pero todavía sin ningún pago registrado — no
   // son un Movimiento (no hay plata que haya cambiado de mano todavía),
@@ -2790,19 +2852,101 @@ function LiquidacionesPanelView({
   // (tarjeta propia, nunca fusionada con "Comisiones generadas").
   const pendingPresentismo = summary ? summary.pendingPresentismoAdjustment : 0;
   const pendingTips = summary ? summary.newTips : 0;
-  const extraCards = (pendingDeductionNet !== 0 ? 1 : 0) + (pendingPresentismo !== 0 ? 1 : 0) + (pendingTips > 0 ? 1 : 0);
+  const extraCards = (summary && summary.previousAdvanceDebt > 0.5 ? 1 : 0) + (summary && summary.pendingSenas > 0 ? 1 : 0) + (pendingDeductionNet !== 0 ? 1 : 0) + (pendingPresentismo !== 0 ? 1 : 0) + (pendingTips > 0 ? 1 : 0);
   // Celular: "Total a pagar" primero y más grande (es lo que más le importa al
   // profesional), debajo las demás tarjetas de a dos. Escritorio: igual que
   // siempre (el Total queda al final de la fila).
   const summaryCards = summary && (
+    <>
+    <button
+      type="button"
+      onClick={() => {
+        setMesCalendario(new Date(`${cutoffDate || hoyIso}T12:00:00`));
+        setPeriodoAbierto(true);
+      }}
+      className="glass mb-2.5 flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left"
+    >
+      <CalendarDays className="h-5 w-5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold text-muted-foreground">Período de liquidación</span>
+        <span className="block text-sm font-bold tabular-nums">{periodoTexto}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </button>
+    <AgendaCenteredModal
+      open={periodoAbierto}
+      premium
+      onOpenChange={setPeriodoAbierto}
+      lockOutside={false}
+      title="Liquidar hasta"
+      subtitle={`Desde ${desdeIso ? desdeIso.split("-").reverse().join("/") : "el inicio"} Hasta ${(cutoffDate || hoyIso).split("-").reverse().join("/")}`}
+    >
+      <div>
+        <div className="mb-5 flex items-center justify-between">
+          <button type="button" onClick={() => setMesCalendario((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} className="grid size-9 place-items-center rounded-xl text-white/45 transition hover:bg-white/[0.06] hover:text-white">‹</button>
+          <div className="text-lg font-bold capitalize text-white">
+            {mesCalendario.toLocaleDateString("es-AR", { month: "long", year: "numeric" }).replace(" de ", " De ")}
+          </div>
+          <button type="button" onClick={() => setMesCalendario((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))} className="grid size-9 place-items-center rounded-xl text-white/45 transition hover:bg-white/[0.06] hover:text-white">›</button>
+        </div>
+        <div className="grid grid-cols-7 text-center text-xs font-semibold uppercase tracking-[0.16em] text-white/30">
+          {["LU", "MA", "MI", "JU", "VI", "SÁ", "DO"].map((d) => (
+            <div key={d} className="py-2">{d}</div>
+          ))}
+        </div>
+        <div className="mt-1 grid grid-cols-7 overflow-hidden rounded-2xl">
+          {diasCalendario.map((d, i) => {
+            const hasta = cutoffDate || hoyIso;
+            const seleccionable = Boolean(d.iso && (!desdeIso || d.iso >= desdeIso) && d.iso <= hoyIso);
+            const esInicio = Boolean(desdeIso && d.iso === desdeIso);
+            const esFin = d.iso === hasta;
+            const enRango = Boolean(d.iso && (!desdeIso || d.iso >= desdeIso) && d.iso <= hasta);
+            return (
+              <button
+                key={`${d.iso ?? "v"}-${i}`}
+                type="button"
+                disabled={!seleccionable}
+                onClick={() => {
+                  if (!d.iso) return;
+                  setCutoffDate(d.iso === hoyIso ? "" : d.iso);
+                  setPeriodoAbierto(false);
+                }}
+                className={cn(
+                  "grid h-11 place-items-center text-sm font-semibold transition",
+                  !d.enMes && "opacity-0",
+                  d.enMes && !seleccionable && "text-white/25",
+                  seleccionable && !enRango && "rounded-xl text-white/85 hover:bg-white/[0.06]",
+                  enRango && !esInicio && !esFin && "bg-violet-400/20 text-white",
+                  (esInicio || esFin) && "bg-gradient-to-br from-sky-400 to-violet-500 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)]",
+                  esInicio && "rounded-l-xl",
+                  esFin && "rounded-r-xl",
+                  esInicio && esFin && "rounded-xl",
+                )}
+              >
+                {d.dia || ""}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-5 text-center text-xs text-white/30">
+          Elegí hasta qué día ver lo que se va a liquidar — el día elegido queda completo incluido
+        </div>
+      </div>
+    </AgendaCenteredModal>
     <div className={cn("grid grid-cols-2 gap-2.5", extraCards > 0 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
       <StatCard label="Comisiones generadas" value={money(summary.newCommissions)} tone="violet" />
       {pendingTips > 0 && <StatCard label="Propinas" value={money(pendingTips)} tone="green" />}
-      <StatCard
-        label="Adelantos"
-        value={summary.pendingAdvances > 0 ? `−${money(summary.pendingAdvances)}` : money(0)}
-        tone="rose"
-      />
+      {summary.pendingSenas > 0 && <StatCard label="Seña retenida" value={money(summary.pendingSenas)} tone="green" />}
+      {summary.previousAdvanceDebt > 0.5 && (
+        <StatCard label="Adelantos pendientes" value={`−${money(summary.previousAdvanceDebt)}`} tone="rose" />
+      )}
+      {(summary.previousAdvanceDebt <= 0.5 || summary.pendingAdvances > 0) && (
+        <StatCard
+          label={summary.previousAdvanceDebt > 0.5 ? "Adelantos actuales" : "Adelantos"}
+          value={summary.pendingAdvances > 0 ? `−${money(summary.pendingAdvances)}` : money(0)}
+          tone="rose"
+        />
+      )}
       {pendingDeductionNet !== 0 && (
         <StatCard
           label="Deducciones pendientes"
@@ -2824,6 +2968,7 @@ function LiquidacionesPanelView({
         className="col-span-2 order-first py-3.5 sm:order-last sm:col-span-1 sm:py-2.5 [&_.text-lg]:text-3xl sm:[&_.text-lg]:text-lg"
       />
     </div>
+    </>
   );
 
   if (pendingRuns.length === 0 && unifiedMovimientos.length === 0) {
@@ -3052,6 +3197,22 @@ function LiquidacionesPanelView({
                       </>
                     ) : undefined
                   }
+                />
+              );
+            }
+
+            if (item.kind === "sena_retenida") {
+              const x = item.data;
+              return (
+                <MovRow
+                  soloHora
+                  key={`sena_retenida-${x.id}`}
+                  dateTime={dateTime}
+                  cliente={x.client_name ?? "—"}
+                  concepto="Seña retenida"
+                  precioText={`+${money(x.amount)}`}
+                  precioClass="text-emerald-300"
+                  detalle={x.service_name ? `Inasistencia · ${x.service_name}` : "Inasistencia"}
                 />
               );
             }

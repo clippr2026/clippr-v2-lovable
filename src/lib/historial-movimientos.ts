@@ -370,6 +370,7 @@ export type LiquidacionSummary = {
   previousBalance: number;
   // Adelantos que sobraron en la liquidación anterior y se descuentan de esta.
   previousAdvanceDebt: number;
+  pendingSenas: number;
   newCommissions: number;
   newTips: number;
   pendingAdvances: number;
@@ -482,6 +483,10 @@ export function computeLiquidacionSummary(
   ventasAnuladas: HistorialVentaAnuladaRow[] = [],
   // Presentismo pendiente — opcional (default []), misma razón.
   presentismo: LiquidacionPresentismoSummaryRow[] = [],
+  // Corte "Liquidar hasta": sin él, todo lo pendiente hasta ahora.
+  cutoffAt?: Date,
+  // Señas retenidas por inasistencia (parte del profesional) todavía sin liquidar.
+  senasRetenidas: Array<{ professional_id: string; amount: number; decided_at: string }> = [],
 ): LiquidacionSummary {
   const employeeRuns = runs
     .filter((r) => String(r.professional_id) === String(professionalId))
@@ -517,6 +522,7 @@ export function computeLiquidacionSummary(
           String(r.professional_id) === String(professionalId) &&
           !r.settlement_run_id &&
           (!periodStartAt || String(r.created_at ?? "") > periodStartAt) &&
+          (!cutoffAt || isWithinCutoff(r.created_at, cutoffAt)) &&
           Number(r.pending_amount ?? 0) > 0 &&
           r.payment_status !== "pendiente" &&
           r.payment_status !== "parcial",
@@ -529,7 +535,8 @@ export function computeLiquidacionSummary(
         (r) =>
           String(r.professional_id) === String(professionalId) &&
           !r.settlement_run_id &&
-          (!periodStartAt || String(r.collected_at ?? "") > periodStartAt),
+          (!periodStartAt || String(r.collected_at ?? "") > periodStartAt) &&
+          (!cutoffAt || isWithinCutoff(r.collected_at, cutoffAt)),
       )
       .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
 
@@ -537,10 +544,18 @@ export function computeLiquidacionSummary(
   const newTips = sumNewPending(tips) + sumRecovered(tipEvents);
 
   const pendingAdvances = advances
-    .filter((a) => String(a.professional_id) === String(professionalId) && !a.settlement_run_id)
+    .filter(
+      (a) =>
+        String(a.professional_id) === String(professionalId) &&
+        !a.settlement_run_id &&
+        (!cutoffAt || isWithinCutoff((a as { display_date?: string | null }).display_date ?? (a as { advanced_at?: string | null }).advanced_at, cutoffAt)),
+    )
     .reduce((sum, a) => sum + Number(a.amount ?? 0), 0);
 
-  const { pendingDeductions, pendingCredits } = sumPendingAdjustmentQueue(ventasAnuladas, professionalId);
+  const { pendingDeductions, pendingCredits } = sumPendingAdjustmentQueue(
+    cutoffAt ? ventasAnuladas.filter((v) => isWithinCutoff(v.voidedAt, cutoffAt)) : ventasAnuladas,
+    professionalId,
+  );
 
   // Ventana por la fecha de la JORNADA (ac.date), igual criterio que
   // prepare_settlement_run — nunca por cuándo se confirmó (confirmedAt).
@@ -549,13 +564,19 @@ export function computeLiquidacionSummary(
       (p) =>
         String(p.professional_id) === String(professionalId) &&
         !p.settlement_run_id &&
-        (!periodStart || String(p.date ?? "") > periodStart),
+        (!periodStart || String(p.date ?? "") > periodStart) &&
+        (!cutoffAt || String(p.date ?? "") <= cutoffAt.toLocaleDateString("sv-SE")),
     )
     .reduce((sum, p) => sum + Number(p.discount_amount_applied ?? 0), 0);
+
+  const pendingSenas = senasRetenidas
+    .filter((x) => String(x.professional_id) === String(professionalId) && (!cutoffAt || isWithinCutoff(x.decided_at, cutoffAt)))
+    .reduce((sum, x) => sum + Number(x.amount ?? 0), 0);
 
   return {
     previousBalance,
     previousAdvanceDebt,
+    pendingSenas,
     newCommissions,
     newTips,
     pendingAdvances,
@@ -570,7 +591,8 @@ export function computeLiquidacionSummary(
       previousBalance +
         newCommissions +
         newTips +
-        pendingCredits -
+        pendingCredits +
+        pendingSenas -
         pendingAdvances -
         pendingDeductions -
         pendingPresentismoAdjustment -
