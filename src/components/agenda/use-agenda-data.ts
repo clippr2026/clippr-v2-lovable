@@ -1230,7 +1230,6 @@ export async function topUpRecurringSeries(
   const maxAdvance = await getMaxAdvanceDays(businessId);
   const windowEnd = addCalendarDays(new Date(), maxAdvance);
   windowEnd.setHours(23, 59, 59, 0);
-  const windowEndIso = windowEnd.toISOString().slice(0, 10);
 
   const { data: seriesRows, error } = await supabase
     .from("recurring_series" as any)
@@ -1243,7 +1242,6 @@ export async function topUpRecurringSeries(
 
   for (const s of seriesRows as any[]) {
     try {
-      if (s.last_generated_until && String(s.last_generated_until) >= windowEndIso) continue;
       const weekdays: number[] = Array.isArray(s.weekdays) ? s.weekdays : [];
       if (!weekdays.length) continue;
       const everyWeeks = Math.max(1, Number(s.every_weeks) || 1);
@@ -1264,14 +1262,38 @@ export async function topUpRecurringSeries(
       }
       const endUntil = s.end_mode === "until" && s.end_until ? new Date(`${s.end_until}T23:59:59`) : null;
 
-      const anchor = s.last_generated_until ? new Date(`${s.last_generated_until}T00:00:00`) : new Date();
-      const spanDays = Math.ceil((windowEnd.getTime() - anchor.getTime()) / 86_400_000);
+      // Se completa por HUECOS, no por una marca de "hasta cuándo ya generé": si una fecha falló o se
+      // salteó (choque, horario, error de red), la marca igual avanzaba y esa semana quedaba sin turno
+      // para siempre (caso Roman Juárez, viernes 16:00). Ahora cada vez se mira qué fechas de la
+      // ventana ya tienen turno de la serie (en cualquier estado: uno cancelado a propósito no se
+      // regenera) y se agendan solo las que faltan.
+      const { data: yaAgendados } = await supabase
+        .from("appointments")
+        .select("starts_at")
+        .eq("recurring_series_id", s.id)
+        .order("starts_at", { ascending: true });
+      const claveDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const existentes = new Set<string>((yaAgendados ?? []).map((r: any) => claveDia(new Date(r.starts_at))));
+      const primero = yaAgendados?.[0]?.starts_at ? new Date(yaAgendados[0].starts_at) : null;
+      const inicioSemana = (d: Date) => {
+        const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        x.setDate(x.getDate() - x.getDay());
+        return x;
+      };
+      const semanaInicial = primero ? inicioSemana(primero) : null;
 
       const candidates: Date[] = [];
-      for (let i = 1; i <= spanDays; i++) {
-        if (Math.floor(i / 7) % everyWeeks !== 0) continue;
-        const day = addCalendarDays(anchor, i);
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+      const spanDays = Math.ceil((windowEnd.getTime() - hoy.getTime()) / 86_400_000);
+      for (let i = 0; i <= spanDays; i++) {
+        const day = addCalendarDays(hoy, i);
         if (!weekdays.includes(day.getDay())) continue;
+        if (semanaInicial) {
+          const semanas = Math.round((inicioSemana(day).getTime() - semanaInicial.getTime()) / (7 * 86_400_000));
+          if (semanas < 0 || semanas % everyWeeks !== 0) continue;
+        } else if (Math.floor(i / 7) % everyWeeks !== 0) continue;
+        if (existentes.has(claveDia(day))) continue;
         day.setHours(h, m, 0, 0);
         if (day.getTime() <= Date.now() || day > windowEnd) continue;
         if (endUntil && day > endUntil) break;
@@ -1279,6 +1301,7 @@ export async function topUpRecurringSeries(
       }
 
       let created = 0;
+      const creadas: Date[] = [];
       for (const date of candidates) {
         if (created >= remaining) break;
         try {
@@ -1301,17 +1324,17 @@ export async function topUpRecurringSeries(
             recurring_series_id: s.id,
           });
           created++;
+          creadas.push(date);
         } catch {
           // Una fecha puntual que falla (choque, etc.) no debe frenar el
           // resto — se saltea, sin UI a quién preguntarle.
         }
       }
 
-      const lastCandidate = candidates[candidates.length - 1];
-      if (lastCandidate) {
+      if (creadas.length) {
         await supabase
           .from("recurring_series" as any)
-          .update({ last_generated_until: lastCandidate.toISOString().slice(0, 10), updated_at: new Date().toISOString() })
+          .update({ last_generated_until: creadas[creadas.length - 1].toISOString().slice(0, 10), updated_at: new Date().toISOString() })
           .eq("id", s.id);
       }
     } catch {
