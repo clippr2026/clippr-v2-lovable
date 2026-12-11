@@ -904,7 +904,9 @@ function parseProfessionalProductsFromNotes(raw?: string | null): ProfessionalAp
     .split(/\n+/)
     .map((line) => line.trim().replace(/^[-•]\s*/, ""))
     .filter(Boolean)
-    .map((line) => {
+    .map((rawLine) => {
+      // La reserva online agrega al final "[img:URL]" (foto del producto): no es parte del nombre.
+      const line = rawLine.replace(/\s*\[img:[^\]]*\]\s*$/, "").trim();
       const parsed = line.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
       const name = (parsed?.[1] ?? line).trim();
       const priceText = parsed?.[2] ?? "";
