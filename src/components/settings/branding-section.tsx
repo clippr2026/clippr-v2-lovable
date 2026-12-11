@@ -782,7 +782,7 @@ export function BrandingSection() {
       const { blob, ext, type } = await processImage(file, 1200, 900, 0.78);
       const url = await uploadBlob(
         blob,
-        `${businessId}/${ramaId ? `${ramaId}/` : ""}portfolio-${index + 1}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}portfolio-${index + 1}-${Date.now()}.${ext}`,
         type,
       );
       if (!url) return;
@@ -928,7 +928,7 @@ export function BrandingSection() {
       const { blob, ext, type } = await processImage(file, 512, 512, 0.82);
       const url = await uploadBlob(
         blob,
-        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-${id}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-${id}-${Date.now()}.${ext}`,
         type,
       );
       if (!url) return;
@@ -961,7 +961,7 @@ export function BrandingSection() {
       });
       const url = await uploadBlob(
         blob,
-        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-club-${id}.${ext}`,
+        `${businessId}/${ramaId ? `${ramaId}/` : ""}featured-club-${id}-${Date.now()}.${ext}`,
         type,
       );
       if (!url) return;
