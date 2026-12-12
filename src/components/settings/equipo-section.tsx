@@ -1252,13 +1252,6 @@ export function EquipoSection() {
   // para filtrar el dropdown de "Nuevo acceso" como para la pestaña "Acceso"
   // del modal de profesional, así ambos lados quedan siempre de acuerdo.
   const perfilPropio = usePerfilPropio();
-  const accessByEmployeeId = useMemo(() => {
-    const map = new Map<string, AccessUser>();
-    accessUsers.forEach((user) => {
-      if (user.employee_id) map.set(user.employee_id, user);
-    });
-    return map;
-  }, [accessUsers]);
   const [accessForm, setAccessForm] = useState(EMPTY_ACCESS_FORM);
   const sucursalesActivas = sucursalesNegocio.filter((x) => x.is_active);
   // Sucursales asignadas del formulario. Formulario nuevo sin elegir: la sucursal activa (o la única que hay).
@@ -1315,6 +1308,20 @@ export function EquipoSection() {
     Record<string, boolean>
   >({});
   const [rows, setRows] = useState<EmployeeRow[]>([]);
+  const accessByEmployeeId = useMemo(() => {
+    const map = new Map<string, AccessUser>();
+    accessUsers.forEach((user) => {
+      if (user.employee_id) map.set(user.employee_id, user);
+    });
+    // Perfil adicional de la misma persona en otra sucursal (employees.user_id): comparte su acceso, no figura «sin cuenta».
+    rows.forEach((emp) => {
+      if (!map.has(emp.id) && emp.user_id) {
+        const dueño = accessUsers.find((u) => u.auth_user_id === emp.user_id && u.employee_id);
+        if (dueño) map.set(emp.id, dueño);
+      }
+    });
+    return map;
+  }, [accessUsers, rows]);
   const [employeeOnlineMap, setEmployeeOnlineMap] = useState<
     Record<string, boolean>
   >({});
