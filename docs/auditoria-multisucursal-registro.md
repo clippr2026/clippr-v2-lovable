@@ -99,3 +99,22 @@ Verificado en la copia aislada (versión final): cada rol ve solo su sucursal (p
 Reversión: ver encabezado de cada archivo (quitar not null; poner branch_id en null en los 5 ids; quitar política, trigger, función y columna).
 Autoguardado (corregido): al salir de Productos/Servicios ya no se reescribe la configuración si lo que se iba a guardar es idéntico a lo guardado. Verificado en pantalla (Recoleta): antes 8–12 escrituras al recorrer Productos/Servicios; ahora 0. Los cambios reales siguen guardándose como antes (no probado con un cambio real: requiere entorno aislado).
 Error 400 de arranque: ya no aparece (0 respuestas con error al cargar Inicio).
+
+## Pruebas A, B y C (12/12/2026, tarde)
+### A — Operaciones en copia aislada (restore-test33, sin tocar producción)
+- Venta completa (servicio + Monster + propina $500) en Monserrat y Recoleta: pago, comisión, propina, cobro, stock (−1) y movimiento de stock quedan en la sucursal correcta.
+- Venta pendiente → cobro del pendiente → anulación con contraseña → adelanto → movimiento de efectivo: funcionan para recepcionista de Monserrat y socio de Recoleta en su propia sucursal.
+- HALLAZGO (seguridad): las funciones del servidor de cobros/caja aceptaban cualquier sucursal del negocio. Un socio de Recoleta podía registrar ventas en Monserrat, y un profesional de Monserrat ventas en Recoleta, llamando directo al servidor (la pantalla no lo permite). Igual con anulaciones, correcciones, adelantos y movimientos de caja.
+  Corrección preparada: `20261212170000_guardia_sucursal_operaciones.sql` (trigger común en 20 tablas de operaciones). Probada: las operaciones cruzadas se rechazan («No tenés acceso a esta sucursal.»); las propias, del dueño y del servidor siguen funcionando. NO aplicada en producción: espera autorización.
+### B — Informes PDF
+- Rendimiento mensual (Asesor IA): Monserrat y Recoleta coinciden con la pantalla (ganancia, facturación, gastos, comisiones, ventas, medios de pago, por profesional).
+- Observación: el encabezado dice solo el nombre del negocio, no la sucursal (los dos informes se ven iguales salvo los números). No se cambió (sería un cambio de diseño): decisión del dueño.
+- Informe de Finanzas: existe el código pero no hay botón (pendiente conocido). Comprobantes de liquidación: solo los ve el profesional en Mi Panel; Recoleta no tiene liquidaciones todavía.
+### C — Modo claro/oscuro, celular y escritorio
+- Revisión automática de contraste y desborde en Inicio, Agenda, Clientes, Caja (5 pestañas), Mi Panel (6), Asesor IA (2), Configuración (14 secciones) y páginas públicas: Monserrat y Recoleta, celular y escritorio, claro y oscuro.
+- Única falla: en modo claro el botón elegido «Móvil/Web» de la vista previa de Página pública quedaba ilegible (texto oscuro sobre fondo oscuro). Corregido para todas las sucursales y verificado.
+- Liquidaciones en celular parecía quedar cargando: era el navegador de pruebas oculto recargando la pantalla; con la pantalla estable carga bien.
+### Error reportado por el dueño: alquiler pagado desde Fondos del negocio aparece en Caja
+- Causa: Finanzas guarda el pago como gasto «no descontado de caja» (funds_source 'otros'); Caja lista esos gastos en Movimientos y los suma en Egresos y en el total de gastos del cierre. El efectivo disponible NO se veía afectado; Finanzas lo descuenta una sola vez (sin duplicado).
+- Corrección (todas las sucursales): Caja, el detalle del cierre y los avisos excluyen los gastos fijos pagados desde Fondos del negocio; Finanzas e informes no cambian. Los pagos desde Caja del día siguen apareciendo en Caja y en Finanzas sin duplicarse. El pago de $1.100.000 no se tocó.
+  Requiere la función `caja_gastos_de_fondos_v1` (`20261212180000_caja_gastos_de_fondos.sql`, solo lectura, devuelve ids sin detalle). Probada en copia aislada: devuelve solo el alquiler y solo a quien tiene acceso a Monserrat. Pantalla ya publicada; hasta aplicar la función, Caja se ve como antes. Respaldo previo: `pre-gastos-fondos-20261212-1346.dump.age` (restaurado = producción).
