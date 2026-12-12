@@ -471,6 +471,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Acceso por sucursal: la base (RLS) ya entrega solo las sucursales asignadas a la persona; el propietario ve todas.
   // Quien tiene una sola sucursal queda fijo en ella; quien tiene varias elige entre las suyas.
   // Su ficha de profesional (employees.branch_id) solo decide con cuál empieza si no eligió antes.
+  // Una persona (p. ej. el propietario) puede tener un perfil profesional en cada sucursal: «Mi panel», agenda propia y
+  // demás usan el perfil de la sucursal activa. Con un solo perfil (lo normal) no cambia nada.
+  const [empleadosPropios, setEmpleadosPropios] = React.useState<Array<{ id: string; branch_id: string | null }>>([]);
+  const empleadoVinculado = profile?.employee_id ?? null;
+  const uidPerfil = profile?.id ?? null;
+  React.useEffect(() => {
+    if (!businessId || !uidPerfil) {
+      setEmpleadosPropios([]);
+      return;
+    }
+    let cancelled = false;
+    const filtro = empleadoVinculado ? `user_id.eq.${uidPerfil},id.eq.${empleadoVinculado}` : `user_id.eq.${uidPerfil}`;
+    supabase
+      .from("employees" as any)
+      .select("id,branch_id")
+      .eq("business_id", businessId)
+      .or(filtro)
+      .then(({ data }) => {
+        if (!cancelled) setEmpleadosPropios(((data as unknown as Array<{ id: string; branch_id: string | null }> | null) ?? []));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId, uidPerfil, empleadoVinculado]);
+  const profileEfectivo = React.useMemo(() => {
+    if (!profile || empleadosPropios.length < 2 || !activeBranchId) return profile;
+    const deLaSucursal = empleadosPropios.find((e) => e.branch_id === activeBranchId);
+    return deLaSucursal && deLaSucursal.id !== profile.employee_id ? { ...profile, employee_id: deLaSucursal.id } : profile;
+  }, [profile, empleadosPropios, activeBranchId]);
+
   const rolPropietario = profile?.role === "owner" || profile?.role === "admin_general";
   const sucursalFija: string | null = !rolPropietario && branches.length === 1 ? branches[0].id : null;
   const isProfessionalRole = profile?.role === "profesional";
@@ -481,7 +511,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (businessId) localStorage.setItem(activeBranchStorageKey(businessId), id);
   }, [businessId, branches]);
 
-  const professionalEmployeeId = profile?.employee_id ?? null;
+  const professionalEmployeeId = profileEfectivo?.employee_id ?? null;
   React.useEffect(() => {
     if (!isProfessionalRole || !professionalEmployeeId || branches.length === 0 || !businessId) return;
     const saved = localStorage.getItem(activeBranchStorageKey(businessId));
@@ -749,7 +779,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     session,
     user: session?.user ?? null,
-    profile,
+    profile: profileEfectivo,
     jobTitle,
     businessId,
     signIn,

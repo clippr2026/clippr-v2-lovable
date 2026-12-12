@@ -2628,6 +2628,10 @@ export function EquipoSection() {
       const linkMemberId = linkAfterCreateRef.current;
       linkAfterCreateRef.current = null;
       // Segundo perfil en otra sucursal: el primero queda vinculado como estaba (no se reemplaza).
+      // El segundo perfil queda a nombre de la misma persona: así «Mi panel» y la agenda propia lo usan en esa sucursal.
+      if (linkMemberId && sinVincular && miembroPorVincular?.auth_user_id) {
+        await supabase.from("employees").update({ user_id: miembroPorVincular.auth_user_id }).eq("id", newId);
+      }
       if (linkMemberId && sinVincular) toast.success("Perfil creado en esta sucursal. Tu perfil de la otra sucursal se conserva.");
       if (linkMemberId && !sinVincular) {
         const member = accessUsers.find((u) => u.id === linkMemberId);
