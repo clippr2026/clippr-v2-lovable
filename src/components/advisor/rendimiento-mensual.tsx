@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronLeft, ChevronRight, Download, HandCoins, Info, Receipt, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { useIdentidadComercial } from "@/hooks/use-identidad";
 import { supabase } from "@/integrations/supabase/client";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { cn } from "@/lib/utils";
@@ -213,15 +214,9 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
     !isCurrentMonth || compDay != null,
   );
   const vsLabel = isCurrentMonth ? `vs del 1 al ${compDay ?? 0} del mes anterior (días completos)` : "vs mes anterior";
-  const businessName = useQuery({
-    queryKey: ["business-name", businessId],
-    enabled: !!businessId,
-    staleTime: 10 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("businesses").select("name").eq("id", businessId!).maybeSingle();
-      return ((data as any)?.name as string | undefined) ?? "Mi negocio";
-    },
-  });
+  // Nombre comercial de la sucursal activa (el de su página pública), no el de la principal.
+  const identidad = useIdentidadComercial();
+  const businessName = { data: identidad?.nombre ?? null as string | null };
 
   const perf = current.data;
   // Lo que se compara contra el mes anterior: el mes en curso hasta ayer, o el mes cerrado completo.

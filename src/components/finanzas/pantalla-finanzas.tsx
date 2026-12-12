@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ChevronRight, FileText, Info, KeyRound, Loader2, PiggyBank, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useIdentidadComercial } from "@/hooks/use-identidad";
 import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
@@ -88,10 +89,8 @@ export function PantallaFinanzas({
   const [pinEstado, setPinEstado] = React.useState<"revisando" | "pedir" | "libre">(desbloqueos.has(businessId) ? "libre" : "revisando");
   const [tienePin, setTienePin] = React.useState(false);
   const [pagosAbiertos, setPagosAbiertos] = React.useState(false);
-  const [negocio, setNegocio] = React.useState("Mi negocio");
-  React.useEffect(() => {
-    (supabase as any).from("businesses").select("name").eq("id", businessId).maybeSingle().then(({ data }: any) => data?.name && setNegocio(data.name));
-  }, [businessId]);
+  // Nombre comercial de la sucursal activa (el de su página pública), no el de la principal.
+  const negocio = useIdentidadComercial()?.nombre ?? "Mi negocio";
 
   React.useEffect(() => {
     if (!abierta) return;
