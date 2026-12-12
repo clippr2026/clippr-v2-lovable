@@ -47,7 +47,7 @@ export function ConfigInicialDialog({ businessId, branchId = null, userName, onC
 
   async function confirmar() {
     const ok = await ejecutar(async () => {
-      const ins = await sb.from("finance_settings").insert({ business_id: businessId, start_date: fecha, reserve_target_months: 3 });
+      const ins = await sb.from("finance_settings").insert({ business_id: businessId, branch_id: branchId, start_date: fecha, reserve_target_months: 3 });
       if (ins.error) return ins;
       for (const [cuenta, valor] of [["efectivo", aNumero(efectivo)], ["banco", aNumero(banco)]] as const) {
         if (valor > 0) {
@@ -164,7 +164,7 @@ export function MovimientoFondosDialog({ businessId, branchId = null, userName, 
 }
 
 // ── Reserva ────────────────────────────────────────────────────────────────
-export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: Base & { calculo: FinanzasCalculo; meses: number; reservaActual?: number }) {
+export function ReservaDialog({ businessId, branchId = null, calculo, meses, onClose, onListo }: Base & { calculo: FinanzasCalculo; meses: number; reservaActual?: number }) {
   const [objetivo, setObjetivo] = React.useState(String(meses));
   const { guardando, ejecutar } = useGuardar();
 
@@ -172,7 +172,7 @@ export function ReservaDialog({ businessId, calculo, meses, onClose, onListo }: 
     const m = Math.round(aNumero(objetivo));
     if (m < 3 || m > 12) return toast.error("El objetivo va de 3 a 12 meses.");
     const ok = await ejecutar(
-      async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId),
+      async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId).eq("branch_id", branchId as string),
       "Objetivo actualizado",
     );
     if (ok) onListo();
