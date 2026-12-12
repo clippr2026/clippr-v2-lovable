@@ -21,6 +21,7 @@ import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import { CierreExtensionesNota, SenasExtensionBanner } from "@/components/senas/senas-extension";
 import { CierreAjustesNota, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
 import { senaMovimientoInfo, senaNotaVisible, senasOtroDiaAviso } from "@/lib/senas-contable";
+import { DepositPanel } from "@/components/agenda/deposit-panel";
 import { useDepositCredit } from "@/components/cash-register/deposit-charge-banner";
 import React from "react";
 import {
@@ -16477,7 +16478,8 @@ export function NuevaVentaTab({
   // Seña ya pagada del turno: se descuenta sola. Lo tipeado es lo que el cliente paga AHORA; si
   // con la seña cubre el total, el monto efectivo es tipeado + seña. En un pago parcial o pendiente la
   // base acredita la seña (register_sale), así que el saldo también la descuenta.
-  const depositCredit = useDepositCredit(pendingCharge?.id);
+  const [senaRefresh, setSenaRefresh] = React.useState(0);
+  const depositCredit = useDepositCredit(pendingCharge?.id, senaRefresh);
   const depositApplied = isManualFlow ? 0 : Math.min(depositCredit, subtotalAfterDiscount);
   // Con pago en varios métodos manda la suma de los renglones, no un «monto recibido» que
   // haya quedado tipeado antes (si no, un cobro completo se registraba como parcial).
@@ -18045,6 +18047,19 @@ export function NuevaVentaTab({
               scrollear como bloque único (ver más abajo), así que no hay
               contenedor scrolleable del que despegarse. */}
           <div className="shrink-0 pt-1" />
+
+          {/* Turno con seña: se abre acá para aprobarla, rechazarla o corregir el monto antes de cobrar. */}
+          {pendingCharge && !isManualFlow && !String(pendingCharge.id).startsWith("walkin-") && !String(pendingCharge.id).startsWith("__") && (
+            <div className="shrink-0 pb-2">
+              <DepositPanel
+                appointmentId={pendingCharge.id}
+                status="pending"
+                isPast={false}
+                businessId={data.businessId}
+                onChanged={() => setSenaRefresh((n) => n + 1)}
+              />
+            </div>
+          )}
 
           <div className="shrink-0 pt-1.5">
           {/* Resumen arriba de todo — lo primero que se ve al entrar al

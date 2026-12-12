@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
 /** Seña ya recibida de un turno (0 si no tiene o todavía no está pagada). */
-export function useDepositCredit(appointmentId: string | null | undefined): number {
+export function useDepositCredit(appointmentId: string | null | undefined, refreshKey = 0): number {
   const [paid, setPaid] = React.useState(0);
   React.useEffect(() => {
     setPaid(0);
@@ -21,7 +21,7 @@ export function useDepositCredit(appointmentId: string | null | undefined): numb
     return () => {
       off = true;
     };
-  }, [appointmentId]);
+  }, [appointmentId, refreshKey]);
   return paid;
 }
 
