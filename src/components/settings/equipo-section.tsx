@@ -3886,7 +3886,7 @@ export function EquipoSection() {
             ) : null}
           </section>
 
-          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesActivas.length > 1 ? (
+          {accessForm.role === "socio" && sucursalesActivas.length > 1 ? (
           <section>
             <div className={rotulo}>Sucursales asignadas</div>
             <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
@@ -4089,7 +4089,7 @@ export function EquipoSection() {
             </button>
           </Field>
           )}
-          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesActivas.length > 1 && (
+          {accessForm.role === "socio" && sucursalesActivas.length > 1 && (
             <Field label="Sucursales asignadas" icon={Store}>
               <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
             </Field>
