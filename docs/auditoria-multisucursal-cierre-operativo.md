@@ -37,22 +37,37 @@ supabase functions deploy send-booking-email --project-ref pypduwtioxudgepwjvom 
 
 Resultado: la rotación **no afecta el funcionamiento de Clippr** (la app, los correos y los recordatorios siguen igual). Lo único que se interrumpe es el respaldo diario hasta actualizar el Llavero.
 
-**Pasos (los hacés vos; yo no ingreso ni manejo contraseñas):**
-1. Panel de Supabase → proyecto de producción → Project Settings → Database → «Reset database password». Generá una clave larga y aleatoria (sin necesidad de recordarla). Copiala.
-2. Actualizá el Llavero sin que quede en pantalla ni en el historial. En una terminal propia:
+**Pasos (los hacés vos; yo no ingreso ni manejo contraseñas). Hacelos en este orden y sin saltear:**
+1. **Antes de tocar nada**, anotá la última línea de `~/Clippr-Backups/backup.log` (`tail -3 ~/Clippr-Backups/backup.log`). Hoy el respaldo diario de las 13:00 todavía no corrió: si rotás antes de las 13:00, ese será el primer respaldo con la clave nueva.
+2. **Cambiar la clave en Supabase.** Panel de Supabase → proyecto de producción → Project Settings → Database → «Reset database password». Generá una clave larga y aleatoria (el propio panel tiene el botón «Generate a password»). Copiala (no la pegues en el chat). Hasta que la cambies, la vieja sigue valiendo.
+3. **Guardarla en el Llavero** sin que quede en pantalla ni en el historial. En la terminal (zsh), pegá la clave cuando la pida, sin que se vea:
 ```
 read -rs "P?Nueva clave: "; echo; ENC=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.stdin.read().strip(),safe=""))' <<<"$P"); security add-generic-password -U -a "$USER" -s clippr-prod-db-url -w "postgresql://postgres.pypduwtioxudgepwjvom:${ENC}@aws-1-us-west-2.pooler.supabase.com:5432/postgres"; unset P ENC
 ```
-3. Probá la conexión (no imprime la clave):
+4. **Probar la conexión** (no imprime la clave; debe mostrar `1`):
 ```
-psql "$(security find-generic-password -s clippr-prod-db-url -w)" -c "select 1"
+psql "$(security find-generic-password -a "$USER" -s clippr-prod-db-url -w)" -Atc "select 1"
 ```
-4. Corré un respaldo a mano para confirmar que el programador sigue andando: `bash ~/Clippr-Backups/backup_clippr.sh` (o esperá al de las 13:00 y mirá `~/Clippr-Backups/backup.log`).
-5. Revisá TablePlus/DBeaver/otras computadoras y actualizá la cadena donde exista.
-6. Borrá de `~/.zsh_history` la línea con `pooler.supabase.com`.
-7. Avisame cuando esté hecho: hago una lectura de prueba, confirmo que la clave vieja ya no entra y dejo anotado el cierre en el informe.
+5. **Probar que el respaldo automático puede leer la clave** (esto es lo que hace el programador a las 13:00; debe imprimir `OK`):
+```
+/usr/bin/security find-generic-password -a "$USER" -s clippr-prod-db-url -w >/dev/null && echo OK
+```
+Si en algún momento macOS pide permiso para acceder al Llavero, elegí «Permitir siempre»: sin eso el respaldo falla de noche sin que nadie lo vea.
+6. **Correr el respaldo ahora** (si todavía no es la 13:00 de hoy, genera el de hoy; si ya existe el de hoy dirá «ya existe», y en ese caso la prueba real es la del paso 8):
+```
+launchctl kickstart -k gui/$(id -u)/com.clippr.backup
+```
+7. **Verificar el resultado** (esperá 1–2 minutos):
+```
+tail -8 ~/Clippr-Backups/backup.log
+ls -la ~/Clippr-Backups/diarios | tail -3
+```
+Debe decir `Estado 1 (respaldo local creado) OK` y `Estado 2 (cifrado y verificado) OK` con la fecha de hoy, terminar en `Corrida finalizada`, y existir el archivo `clippr_prod_<hoy>.dump.age` con tamaño de varios MB. Si aparece `ERROR` o te llega la notificación «Clippr Backups - FALLO», la clave del Llavero está mal: repetí el paso 3.
+8. **Verificación del día siguiente:** mañana a las 13:00 el programador corre solo. Mañana revisá `tail -8 ~/Clippr-Backups/backup.log` (o pedime que lo revise): debe figurar la corrida de mañana sin `ERROR`.
+9. **Limpieza:** (a) revisá TablePlus/DBeaver/otras computadoras con la cadena guardada y actualizala; (b) borrá de `~/.zsh_history` la línea con `pooler.supabase.com`: `sed -i '' '/pooler.supabase.com/d' ~/.zsh_history`.
+10. **Avisame.** Hago una lectura de prueba, confirmo que la clave vieja ya no entra (si la tuviera que probar, solo con tu OK) y dejo anotado el cierre.
 
-Ventana de riesgo mientras tanto: la clave vieja sigue valiendo hasta el paso 1. Conviene hacerlo hoy.
+**Aviso aparte sobre los respaldos (no es consecuencia de la rotación):** el registro muestra que la subida a la nube de Drive de varios respaldos sigue «pendiente de confirmar» (por ejemplo el del 5/11). El programador no borra esos archivos mientras no se confirme, así que no se pierde nada, pero conviene abrir Google Drive en la Mac y verificar que la carpeta `Clippr-Backups` se esté sincronizando.
 
 ## 3. Estado de las migraciones (verificado contra producción)
 Las 16 migraciones de hoy (`20261211230000` a `20261212140000`) están aplicadas: se comparó el cuerpo de cada función del archivo con el de producción. Todo coincide, salvo 3 diferencias esperadas por reemplazo posterior (`020000` reemplazada por `060000`; la parte de correos de `110000` reemplazada por `140000`; los bloques anónimos de `070000`, comprobados aparte: 49 políticas `*_acceso_sucursal` y 19 índices por sucursal presentes). Respaldo cifrado y restauración probada antes de cada una (último: `pre-grupo-d-20261212-1112`). No hay migraciones pendientes.
