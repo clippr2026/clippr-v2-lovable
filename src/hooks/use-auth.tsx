@@ -468,52 +468,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadBranches(businessId);
   }, [loadBranches, businessId]);
 
-  // Un profesional trabaja en SU sucursal: no puede elegir otra. Su sucursal
-  // sale de su ficha de profesional (employees.branch_id); si no se pudiera
-  // leer, queda la sucursal por defecto, nunca una elegida a mano.
+  // Acceso por sucursal: la base (RLS) ya entrega solo las sucursales asignadas a la persona; el propietario ve todas.
+  // Quien tiene una sola sucursal queda fijo en ella; quien tiene varias elige entre las suyas.
+  // Su ficha de profesional (employees.branch_id) solo decide con cuál empieza si no eligió antes.
+  const rolPropietario = profile?.role === "owner" || profile?.role === "admin_general";
+  const sucursalFija: string | null = !rolPropietario && branches.length === 1 ? branches[0].id : null;
   const isProfessionalRole = profile?.role === "profesional";
 
-  const [sucursalFija, setSucursalFija] = React.useState<string | null>(null);
-  const esMiembro = teamPermissions !== null;
-  const userIdActual = session?.user?.id ?? null;
-  React.useEffect(() => {
-    if (!esMiembro || isProfessionalRole || !userIdActual || !businessId || branches.length === 0) {
-      setSucursalFija(null);
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from("team_members" as any)
-      .select("branch_id,status,role")
-      .eq("auth_user_id", userIdActual)
-      .eq("business_id", businessId)
-      .eq("status", "active")
-      .neq("role", "admin_general")
-      .neq("role", "profesional")
-      .limit(1)
-      .then(({ data }) => {
-        const fila = ((data as any[] | null) ?? [])[0];
-        const own = fila?.branch_id as string | null | undefined;
-        if (cancelled) return;
-        if (own && branches.some((b) => b.id === own)) {
-          setSucursalFija(own);
-          setActiveBranchIdState(own);
-        } else setSucursalFija(null);
-      }, () => setSucursalFija(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [esMiembro, isProfessionalRole, userIdActual, businessId, branches]);
-
   const setActiveBranchId = React.useCallback((id: string) => {
-    if (isProfessionalRole || sucursalFija) return;
+    if (!branches.some((b) => b.id === id)) return;
     setActiveBranchIdState(id);
     if (businessId) localStorage.setItem(activeBranchStorageKey(businessId), id);
-  }, [businessId, isProfessionalRole, sucursalFija]);
+  }, [businessId, branches]);
 
   const professionalEmployeeId = profile?.employee_id ?? null;
   React.useEffect(() => {
-    if (!isProfessionalRole || !professionalEmployeeId || branches.length === 0) return;
+    if (!isProfessionalRole || !professionalEmployeeId || branches.length === 0 || !businessId) return;
+    const saved = localStorage.getItem(activeBranchStorageKey(businessId));
+    if (saved && branches.some((b) => b.id === saved)) return;
     let cancelled = false;
     supabase
       .from("employees" as any)
@@ -527,7 +499,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isProfessionalRole, professionalEmployeeId, branches]);
+  }, [isProfessionalRole, professionalEmployeeId, branches, businessId]);
 
   // Cuando se vincula o desvincula el usuario actual de un perfil de barbero (Equipo →
   // "Atiendo clientes"), se vuelve a leer su perfil para que el menú y el panel se actualicen al

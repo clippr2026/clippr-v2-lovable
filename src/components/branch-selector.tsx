@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
 export function BranchSelector({ className }: { className?: string }) {
   const { branches, activeBranchId, setActiveBranchId, profile, sucursalFija } = useAuth();
 
-  // Un profesional no elige sucursal: trabaja en la suya.
-  if (profile?.role === "profesional") return null;
+  // Un profesional con una sola sucursal no elige; con varias asignadas, elige entre las suyas.
+  if (profile?.role === "profesional" && branches.length <= 1) return null;
   if (branches.length === 0) return null;
 
   // Una sola sucursal, o la persona quedó asignada a una: solo su nombre, sin flecha.
@@ -54,7 +54,7 @@ export function BranchSelector({ className }: { className?: string }) {
  */
 export function BarraSucursal({ className }: { className?: string }) {
   const { branches, profile } = useAuth();
-  if (profile?.role === "profesional" || branches.length === 0) return null;
+  if ((profile?.role === "profesional" && branches.length <= 1) || branches.length === 0) return null;
   return (
     <div className={cn("flex justify-center lg:hidden", className)}>
       <BranchSelector />

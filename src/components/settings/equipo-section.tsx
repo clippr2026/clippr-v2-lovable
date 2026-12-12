@@ -659,6 +659,29 @@ const timeCls =
 const inputCls =
   "h-12 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
 
+// Sucursales asignadas de un integrante (acceso por sucursal). El propietario siempre accede a todas y no usa este campo.
+function SucursalesAsignadasCampo({ sucursales, elegidas, onChange }: { sucursales: Array<{ id: string; name: string }>; elegidas: string[]; onChange: (ids: string[]) => void }) {
+  const todas = sucursales.length > 0 && sucursales.every((x) => elegidas.includes(x.id));
+  const alternar = (id: string) => onChange(elegidas.includes(id) ? elegidas.filter((x) => x !== id) : [...elegidas, id]);
+  const fila = "flex min-h-11 w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left text-base font-medium text-white";
+  const marca = (on: boolean) => `grid size-5 shrink-0 place-items-center rounded-md border ${on ? "border-violet-400 bg-violet-500 text-white" : "border-white/30"}`;
+  return (
+    <div className="space-y-2">
+      <button type="button" className={fila} onClick={() => onChange(todas ? [] : sucursales.map((x) => x.id))}>
+        <span className={marca(todas)}>{todas ? <Check className="size-3.5" /> : null}</span> Todas las sucursales
+      </button>
+      {sucursales.map((x) => (
+        <button key={x.id} type="button" className={fila} onClick={() => alternar(x.id)}>
+          <span className={marca(elegidas.includes(x.id))}>{elegidas.includes(x.id) ? <Check className="size-3.5" /> : null}</span> {x.name}
+        </button>
+      ))}
+      <p className="px-1 text-sm text-white/55">
+        {elegidas.length === 0 ? "Sin sucursales asignadas no puede entrar a ninguna." : "Solo ve y trabaja en las sucursales marcadas. El propietario siempre accede a todas."}
+      </p>
+    </div>
+  );
+}
+
 function Field({
   label,
   hint,
@@ -717,6 +740,7 @@ type AccessUser = {
   status: AccessStatus;
   employee_id?: string | null;
   branch_id?: string | null;
+  branch_ids?: string[];
   created_at?: string | null;
   last_invited_at?: string | null;
   job_title?: Puesto | null;
@@ -743,6 +767,8 @@ type AccessFormState = {
   status: "active" | "inactive";
   employee_id: string | null;
   branch_id: string | null;
+  /** Sucursales asignadas (acceso por sucursal). Sin ninguna, no accede a ninguna. */
+  branch_ids?: string[];
   job_title: Puesto | null;
   // Contraseña que define quien administra (vacía = no se cambia / se envía invitación).
   password: string;
@@ -1233,6 +1259,10 @@ export function EquipoSection() {
     return map;
   }, [accessUsers]);
   const [accessForm, setAccessForm] = useState(EMPTY_ACCESS_FORM);
+  const sucursalesActivas = sucursalesNegocio.filter((x) => x.is_active);
+  // Sucursales asignadas del formulario. Formulario nuevo sin elegir: la sucursal activa (o la única que hay).
+  const sucursalesAsignadas = (f: { branch_id: string | null; branch_ids?: string[] }): string[] =>
+    f.branch_ids ?? (f.branch_id ? [f.branch_id] : sucursalesActivas.length === 1 ? [sucursalesActivas[0].id] : activeBranchId ? [activeBranchId] : []);
   const [showAccessPassword, setShowAccessPassword] = useState(false);
   // Recepcionista: "Registrar su jornada (inicio y cierre)" — opcional, apagado
   // por defecto (ver lib/jornada-recepcion). Se guarda por mail del acceso.
@@ -1440,6 +1470,11 @@ export function EquipoSection() {
       (r) =>
         !["deleted", "removed"].includes(String(r.status ?? "").toLowerCase()),
     );
+    const { data: asignadas } = await supabase.from("team_member_branches" as any).select("team_member_id,branch_id").eq("business_id", businessId);
+    const sucursalesDe = new Map<string, string[]>();
+    ((asignadas ?? []) as unknown as Array<{ team_member_id: string; branch_id: string }>).forEach((a) => {
+      sucursalesDe.set(a.team_member_id, [...(sucursalesDe.get(a.team_member_id) ?? []), a.branch_id]);
+    });
     const users: AccessUser[] = rows.map((r) => {
       const rawStatus = String(r.status ?? "invited");
       const status: AccessStatus =
@@ -1464,6 +1499,7 @@ export function EquipoSection() {
         status,
         employee_id: (r.professional_id as string | null) ?? null,
         branch_id: (r.branch_id as string | null) ?? null,
+        branch_ids: sucursalesDe.get(String(r.id)) ?? ((r.branch_id as string | null) ? [r.branch_id as string] : []),
         created_at: (r.created_at as string | null) ?? null,
         last_invited_at: (r.last_invited_at as string | null) ?? null,
         job_title: puestoDe({ role: r.role as string | null, job_title: r.job_title as string | null }),
@@ -2944,7 +2980,13 @@ export function EquipoSection() {
       "invite-team-member",
       { body: payload },
     );
-    if (!error) return { ok: true, passwordApplied: (data as { password_applied?: boolean } | null)?.password_applied === true };
+    if (!error) {
+      if (Array.isArray(payload.branch_ids) && payload.business_id && payload.email) {
+        const r = await supabase.rpc("team_set_branches_v1" as any, { p_business: payload.business_id, p_email: payload.email, p_branch_ids: payload.branch_ids } as any);
+        if (r.error) return { ok: false, error: "Se guardó el acceso, pero no las sucursales: " + r.error.message };
+      }
+      return { ok: true, passwordApplied: (data as { password_applied?: boolean } | null)?.password_applied === true };
+    }
 
     // El SDK de Supabase tira FunctionsHttpError con error.message SIEMPRE
     // genérico ("Edge Function returned a non-2xx status code") para
@@ -3063,6 +3105,10 @@ export function EquipoSection() {
       return false;
     }
 
+    if (accessForm.role !== "admin_general" && sucursalesAsignadas(accessForm).length === 0) {
+      toast.error("Asigná al menos una sucursal: sin sucursal la persona no puede entrar a ninguna.");
+      return false;
+    }
     setSaving(true);
     const result = await inviteTeamMember({
       action: editingAccessUserId ? "update" : "create",
@@ -3085,7 +3131,8 @@ export function EquipoSection() {
         accessForm.role === "profesional"
           ? (fichaProfesional?.id ?? null)
           : (accessForm.employee_id ?? null),
-      branch_id: accessForm.branch_id ?? null,
+      branch_id: sucursalesAsignadas(accessForm)[0] ?? null,
+      branch_ids: accessForm.role === "admin_general" ? undefined : sucursalesAsignadas(accessForm),
       permissions: accessForm.role === "profesional" ? { ...DEFAULT_ROLE_PERMISSIONS.profesional } : accessPermissionsForm,
     });
     setSaving(false);
@@ -3187,6 +3234,7 @@ export function EquipoSection() {
       status: user.status === "suspended" ? "inactive" : "active",
       employee_id: user.employee_id ?? null,
       branch_id: user.branch_id ?? null,
+      branch_ids: user.branch_ids ?? (user.branch_id ? [user.branch_id] : []),
       job_title: user.job_title ?? null,
     });
     setAccessPermissionsForm(
@@ -3796,19 +3844,10 @@ export function EquipoSection() {
             ) : null}
           </section>
 
-          {accessForm.role !== "admin_general" && sucursalesNegocio.filter((x) => x.is_active).length > 1 ? (
+          {accessForm.role !== "admin_general" && sucursalesActivas.length > 1 ? (
           <section>
-            <div className={rotulo}>Sucursal</div>
-            <SelectClippr
-              ariaLabel="Sucursal de la persona"
-              opciones={[
-                ...sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name })),
-                ...(accessForm.role === "profesional" ? [] : [{ id: "todas", label: "Todas las sucursales" }]),
-              ]}
-              valor={accessForm.branch_id ?? (accessForm.role === "profesional" ? (editingEmp?.branch_id ?? activeBranchId ?? "todas") : "todas")}
-              onChange={(id) => setAccessForm((f) => ({ ...f, branch_id: id === "todas" ? null : id }))}
-            />
-            <p className="mt-1.5 px-1 text-sm text-white/55">{accessForm.role === "profesional" ? "Un profesional trabaja en una sola sucursal: su agenda, caja y comisiones quedan en ella." : "Solo ve esa sucursal. Con «Todas» puede elegir cualquiera."}</p>
+            <div className={rotulo}>Sucursales asignadas</div>
+            <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
           </section>
           ) : null}
 
@@ -4008,18 +4047,9 @@ export function EquipoSection() {
             </button>
           </Field>
           )}
-          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesNegocio.filter((x) => x.is_active).length > 1 && (
-            <Field label="Sucursal" icon={Store}>
-              <SelectClippr
-                ariaLabel="Sucursal de la persona"
-                opciones={[
-                  ...sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name })),
-                  { id: "todas", label: "Todas las sucursales" },
-                ]}
-                valor={accessForm.branch_id ?? "todas"}
-                onChange={(id) => setAccessForm((f) => ({ ...f, branch_id: id === "todas" ? null : id }))}
-              />
-              <div className="mt-1 text-sm text-white/60">Solo ve esa sucursal. Con «Todas» puede elegir cualquiera.</div>
+          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesActivas.length > 1 && (
+            <Field label="Sucursales asignadas" icon={Store}>
+              <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
             </Field>
           )}
           {accessForm.role !== "admin_general" && (
@@ -4242,7 +4272,7 @@ export function EquipoSection() {
             {principalBarberRow && coincide(nombreFila(principalBarberRow), rolDeFila(principalBarberRow)) && renderBarberCard(principalBarberRow)}
             {sortedAccessUsers
               // Cada sucursal tiene su propio equipo: se ven los de esta sucursal (y el dueño, que está en todas).
-              .filter((user) => !activeBranchId || !user.branch_id || user.branch_id === activeBranchId || user.role === "admin_general" || (!!authUser?.id && user.auth_user_id === authUser.id))
+              .filter((user) => !activeBranchId || (user.branch_ids ?? (user.branch_id ? [user.branch_id] : [])).includes(activeBranchId) || user.role === "admin_general" || (!!authUser?.id && user.auth_user_id === authUser.id))
               .filter((user) => !user.employee_id || !rows.some((emp) => emp.id === user.employee_id))
               .filter((user) => coincide(user.name ?? "", accessInfoFor(user, false).rolNombre))
               .map((user) => (
