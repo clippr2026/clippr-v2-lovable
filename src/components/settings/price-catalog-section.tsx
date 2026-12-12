@@ -7,7 +7,8 @@ import { SERVICE_COMMISSION_KEY, numeroComision } from "@/lib/service-pricing";
 import { ServiceProfessionalsTab, ServiceScheduleTab, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { guardarConfigActual, leerConfigActual, sucursalSecundaria } from "@/lib/config-sucursal";
+import { guardarConfigActual, leerConfig, leerConfigActual, sucursalSecundaria } from "@/lib/config-sucursal";
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 import { useAuth } from "@/hooks/use-auth";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { usePointerReorder } from "@/hooks/use-pointer-reorder";
@@ -1440,6 +1441,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const { businessId, activeBranchId, branches } = useAuth();
   // Una sucursal secundaria arranca sin categorías de catálogo (no hereda Productos / Bebidas / Indumentaria).
   const esSecundaria = !!sucursalSecundaria(branches, activeBranchId);
+  // Sucursal de la que se cargaron los ítems y su configuración (undefined = todavía cargando). Al guardar se exige que
+  // sea la misma que la que se ve ahora: si se cambió de sucursal en el medio, no se escribe nada (antes podía
+  // guardarse en una sucursal la configuración cargada de otra y borrar comisiones, fotos y visibilidad).
+  const sucursalCargadaRef = useRef<string | null | undefined>(undefined);
+  const sucursalVistaRef = useRef<string | null>(null);
+  sucursalVistaRef.current = sucursalSecundaria(branches, activeBranchId);
   const catalogoBase = React.useMemo(() => (esSecundaria ? [] : defaultCatalogCategories), [esSecundaria]);
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [serviceReservableMap, setServiceReservableMap] = useState<
@@ -1597,12 +1604,19 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         .is("deleted_at", null);
       if (activeBranchId) initialCatalogQuery = initialCatalogQuery.eq("branch_id", activeBranchId);
 
+      // La configuración se lee de la MISMA sucursal que los ítems (no de la que esté elegida en otro momento).
+      const sucursalDeCarga = sucursalSecundaria(branches, activeBranchId);
+      sucursalCargadaRef.current = undefined;
       const [catalogRes, settingsRes] = await Promise.all([
         initialCatalogQuery.order("category").order("name"),
-        leerConfigActual(businessId!),
+        leerConfig(businessId!, sucursalDeCarga).then((r) => ({ data: { schedule: r.schedule }, error: r.error })),
       ]);
 
       if (cancelled) return;
+      if (settingsRes.error) {
+        toast.error("No se pudo leer la configuración: " + settingsRes.error.message);
+        return;
+      }
 
       if (catalogRes.error) toast.error("Error: " + catalogRes.error.message);
       const rawFetchedRows = (catalogRes.data ?? []) as PriceRow[];
@@ -1710,6 +1724,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         : TODOS;
 
       // Un solo commit de estado (React los agrupa en un único render).
+      sucursalCargadaRef.current = sucursalDeCarga;
       setRows(fetchedRows);
       if (isService) {
         setServiceReservableMap(nextServiceReservable);
@@ -1946,6 +1961,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       const silent = detail?.silent === true;
       const mySection = isService ? "servicios" : "catalogo";
       if (!section || section === mySection) {
+        // Solo se guarda sobre la sucursal de la que se cargó lo que está en pantalla.
+        const cargada = sucursalCargadaRef.current;
+        if (cargada === undefined || cargada !== sucursalVistaRef.current || cargada !== sucursalSecundariaActiva()) {
+          if (!silent) toast.error("Cambiaste de sucursal: volvé a abrir la sección para guardar.");
+          return;
+        }
         if (silent) reportSaveStatus("saving");
         const items = pendingItemsRef.current;
         const deletes = pendingDeletesRef.current;
