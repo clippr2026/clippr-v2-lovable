@@ -76,3 +76,13 @@ Pendiente: aplicar en producción (autorización) y volver a mirar Inventario de
 - Asesor IA: análisis ejecutado en R (facturación $52.500, comisiones $21.600, ganancia $30.900 = 52.500 − 21.600; margen 58,9%): coherente con Caja y Liquidaciones. M quedó "Calculando…" (tarda).
 - Respaldo de hoy: Google Drive confirma la subida a la nube (`kMDItemIsUploaded=1`); el programador lo marca en la próxima corrida horaria.
 - Incidente: un comando de diagnóstico (`pgrep -fl`) imprimió la cadena de conexión de producción con la contraseña. Ya está pendiente la rotación; esto la hace más urgente.
+
+## Procedencia de los 5 movimientos de stock sin producto (comprobado, sin asignar)
+| Fecha | Artículo | Registró | Retirado por (tipo) | Evidencia |
+|---|---|---|---|---|
+| 9/10 | Monster Mango | Recepcionista | «Otro» (pagado, transferencia) | «Monster Mango» solo existe en el catálogo de Monserrat (dado de baja); Recoleta no lo tiene |
+| 24/11 | Monster Zero | Recepcionista | Pipo (adelanto) | Solo existe en Monserrat (dado de baja); Pipo es profesional de Monserrat |
+| 25/11 | Monster Zero | Recepcionista | Alejandro (adelanto) | ídem; Alejandro es de Monserrat |
+| 25/11 | Monster Zero | Recepcionista | Daniel (adelanto) | ídem; Daniel es de Monserrat |
+| 28/11 | Monster Clásica | Alan | Daniel (adelanto) | Sin artículo en ningún catálogo; retirado por un profesional de Monserrat |
+Contexto: la sucursal Recoleta se creó el 9/12 y su primer producto es del 10/12 (su catálogo tiene solo «Monster»); todos los movimientos son anteriores. Ninguno está vinculado a un cobro. Conclusión probable: son de Monserrat, pero NO se asignaron: siguen sin sucursal hasta que el dueño lo confirme. Si lo confirma, se haría con una sentencia aparte y explícita (`update stock_movements set branch_id = '<Monserrat>' where product_id is null and branch_id is null`), con respaldo y prueba previa.
