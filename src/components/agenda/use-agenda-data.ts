@@ -2,7 +2,8 @@ import * as React from "react";
 import { valoresVigentes, type ServicioDeCatalogo } from "@/lib/valores-servicio";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, sucursalSecundariaActiva } from "@/hooks/use-auth";
+import { fusionarConfigSucursal } from "@/lib/config-sucursal";
 // Tipos y resolución de prioridad de horarios viven en el motor compartido
 // (`@/lib/availability`) para que la Agenda y la reserva online usen EXACTAMENTE
 // la misma lógica. Acá se reexportan para no romper imports existentes.
@@ -506,16 +507,25 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         : Promise.resolve({ data: null, error: null } as any),
     ]);
 
-    const loadedSchedule =
+    // Una sucursal secundaria tiene su propio horario (branch_settings); lo de cada profesional sigue siendo del negocio.
+    // La principal usa el del negocio, como siempre.
+    const esSecundaria = sucursalSecundariaActiva() === activeBranchId && !!activeBranchId;
+    const ramaOk = esSecundaria && brsRes.status === "fulfilled" && !(brsRes.value as any).error && !!(brsRes.value as any).data?.schedule;
+    const scheduleVigente =
       bsRes.status === "fulfilled" && !bsRes.value.error
-        ? normalizeSchedule(bsRes.value.data?.schedule)
+        ? ramaOk
+          ? fusionarConfigSucursal(bsRes.value.data?.schedule, (brsRes.value as any).data.schedule)
+          : (bsRes.value.data?.schedule ?? null)
         : null;
+    const loadedSchedule = scheduleVigente ? normalizeSchedule(scheduleVigente) : null;
     setSchedule(loadedSchedule);
 
     // Horarios por profesional: viven en la MISMA JSONB que el horario del
     // negocio (clave `_employeeSchedules`), que normalizeSchedule descarta.
     // Los extraigo del crudo y normalizo cada uno con el mismo validador.
-    const rawSchedule =
+    const rawSchedule = (scheduleVigente ?? null) as Record<string, unknown> | null;
+    // Las fotos del catálogo se leen como siempre (negocio + sucursal), no de la configuración fusionada.
+    const rawNegocio =
       bsRes.status === "fulfilled" && !bsRes.value.error
         ? ((bsRes.value.data?.schedule ?? null) as Record<string, unknown> | null)
         : null;
@@ -525,11 +535,11 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         ? (((brsRes.value as any).data?.schedule ?? null) as Record<string, any> | null)
         : null;
     const serviceImageMap: Record<string, string> = {
-      ...(rawSchedule && typeof rawSchedule._catalogImages === "object" && rawSchedule._catalogImages ? (rawSchedule._catalogImages as Record<string, string>) : {}),
+      ...(rawNegocio && typeof rawNegocio._catalogImages === "object" && rawNegocio._catalogImages ? (rawNegocio._catalogImages as Record<string, string>) : {}),
       ...(rawBranchImgs && typeof rawBranchImgs._catalogImages === "object" && rawBranchImgs._catalogImages ? (rawBranchImgs._catalogImages as Record<string, string>) : {}),
     };
     const serviceImagePositionMap: Record<string, string> = {
-      ...(rawSchedule && typeof rawSchedule._catalogImagePositions === "object" && rawSchedule._catalogImagePositions ? (rawSchedule._catalogImagePositions as Record<string, string>) : {}),
+      ...(rawNegocio && typeof rawNegocio._catalogImagePositions === "object" && rawNegocio._catalogImagePositions ? (rawNegocio._catalogImagePositions as Record<string, string>) : {}),
       ...(rawBranchImgs && typeof rawBranchImgs._catalogImagePositions === "object" && rawBranchImgs._catalogImagePositions ? (rawBranchImgs._catalogImagePositions as Record<string, string>) : {}),
     };
     const imagenPorNombre = await imagenesPorNombre(businessId, serviceImageMap, serviceImagePositionMap);
@@ -803,6 +813,13 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
           table: "business_settings",
           filter: `business_id=eq.${businessId}`,
         },
+        () => {
+          load({ silent: true });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "branch_settings", filter: `business_id=eq.${businessId}` },
         () => {
           load({ silent: true });
         },
