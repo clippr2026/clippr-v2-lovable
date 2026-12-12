@@ -2405,6 +2405,20 @@ export function EquipoSection() {
     // Alta INMEDIATA: inserta el empleado y persiste su configuración (horario,
     // rol, comisión, visibilidad) en el momento, sin depender del "Guardar" de
     // la sección. Mismo criterio que la edición.
+    // Quien ya tiene perfil profesional (p. ej. el propietario) no puede crear otro en la MISMA sucursal; en otra sucursal sí.
+    const miembroPorVincular = linkAfterCreateRef.current ? accessUsers.find((u) => u.id === linkAfterCreateRef.current) : undefined;
+    let sinVincular = false;
+    if (miembroPorVincular?.employee_id) {
+      const { data: actual } = await supabase.from("employees").select("branch_id,full_name").eq("id", miembroPorVincular.employee_id).maybeSingle();
+      const sucursalNueva = form.branchId ?? activeBranchId ?? null;
+      if (actual && (actual as { branch_id?: string | null }).branch_id === sucursalNueva) {
+        const nombreSuc = sucursalesNegocio.find((x) => x.id === sucursalNueva)?.name ?? "esta sucursal";
+        toast.error(`Ya tenés un perfil profesional en ${nombreSuc}. Editá ese perfil en lugar de crear otro.`);
+        linkAfterCreateRef.current = null;
+        return;
+      }
+      sinVincular = !!actual;
+    }
     setSaving(true);
     try {
       const { data: inserted, error } = await supabase
@@ -2613,7 +2627,9 @@ export function EquipoSection() {
 
       const linkMemberId = linkAfterCreateRef.current;
       linkAfterCreateRef.current = null;
-      if (linkMemberId) {
+      // Segundo perfil en otra sucursal: el primero queda vinculado como estaba (no se reemplaza).
+      if (linkMemberId && sinVincular) toast.success("Perfil creado en esta sucursal. Tu perfil de la otra sucursal se conserva.");
+      if (linkMemberId && !sinVincular) {
         const member = accessUsers.find((u) => u.id === linkMemberId);
         const pendiente = rolProfesionalPendienteRef.current?.memberId === linkMemberId ? rolProfesionalPendienteRef.current : null;
         rolProfesionalPendienteRef.current = null;
