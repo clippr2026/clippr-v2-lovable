@@ -17,9 +17,12 @@ Referencia: Monserrat. Criterio: corregir solo lo necesario para que otras sucur
 | 20261212090000 register_sale_comision_por_sucursal | comisión de productos desde la sucursal de la venta | 0 diferencias |
 | 20261212100000 precio_profesional_por_sucursal | precios/duración/servicios habilitados por profesional y sucursal | 0 diferencias (2 cambios solo en Recoleta) |
 
+| 20261212110000 config_sucursal_funciones_servidor | penalización por tardanza y marca en correos de reserva y reseña por sucursal | 0 diferencias (1.316 comisiones, 600 reservas) |
+| 20261212120000 grupo_b_sucursal_resenas_bolsa | reseña pública por teléfono a la sucursal correcta; bolsa de trabajo con datos de su sucursal; duración propia en estadísticas | 0 diferencias (bolsa 2 avisos, estadísticas 9 profesionales) |
+| 20261212130000 grupo_c_perfil_por_sucursal | un propietario/socio con un perfil profesional por sucursal: no ficha y muestra su perfil público | 0 diferencias (9 empleados, 3 perfiles públicos) |
+
 ## Pendientes de autorización (probadas en copia aislada)
-- 20261212110000 config_sucursal_funciones_servidor: penalización por tardanza y marca en correos de reserva y reseña. Monserrat: 0 diferencias (1.316 comisiones, 600 reservas).
-- 20261212120000 grupo_b_sucursal_resenas_bolsa: (1) un registro nuevo con solo professional_id (reseña pública por teléfono) quedaba en la sucursal principal; (2) la bolsa de trabajo mostraba logo/portada/teléfono/Instagram/calificación del negocio para avisos de otras sucursales; (3) estadísticas: duración propia por profesional por sucursal. Monserrat: 0 diferencias (bolsa 2 avisos, estadísticas 9 profesionales).
+- 20261212140000 grupo_d_correos_identidad_sucursal (+ función de correo `send-booking-email` por desplegar): los correos de reserva y de reseña de una sucursal secundaria salían con el nombre, logo y dirección de la principal; ahora llevan los suyos. Monserrat: 0 diferencias en 284 turnos; la principal queda sin la clave nueva.
 
 ## Hallazgos sobre Monserrat (NO modificados: se informan)
 - La sucursal Monserrat tiene además una fila en `branch_settings` (copia) que difiere de `business_settings` (p. ej. precios propios de Alan). La función de estadísticas (`_est_metricas`) usa esa copia para los horarios de Monserrat y la configuración real está en `business_settings`. Hoy da 5.970 contra 6.060 en un indicador de Alan. Decidir cuál es la correcta.
@@ -27,4 +30,4 @@ Referencia: Monserrat. Criterio: corregir solo lo necesario para que otras sucur
 - 7 cobros de servicio sin comisión registrada (oct–dic) y 3 cobros con pagos por encima del total (vuelto): sin cambios, a confirmar.
 
 ## Código (en GitHub)
-Lecturas por sucursal en Caja, correcciones de cobro, historial de liquidaciones, Asesor IA, detalle mensual, fichaje, cambio de precio y pantalla de Equipo (acuerdos del profesional en su sucursal, sucursales asignadas).
+Agenda: la sucursal secundaria usa su propio horario. Equipo: un perfil profesional por sucursal para el propietario, una sola tarjeta por sucursal, el profesional se crea siempre en la sucursal activa y solo el socio elige sucursales. Lecturas por sucursal en Caja, correcciones de cobro, historial de liquidaciones, Asesor IA, detalle mensual, fichaje, cambio de precio y pantalla de Equipo (acuerdos del profesional en su sucursal, sucursales asignadas).

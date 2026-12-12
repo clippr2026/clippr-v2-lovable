@@ -268,6 +268,8 @@ Deno.serve(async (req: Request) => {
 
     // Branding configurado en la página pública.
     const branding = ((ctx?.branding ?? {}) as Record<string, any>);
+    // Sucursal secundaria: lleva su propio nombre, logo y dirección (los de su página pública). La principal no trae nada acá.
+    const identidad = ((ctx?.branch_identity ?? {}) as Record<string, string | null>);
     const colors = (branding.colors ?? {}) as Record<string, string>;
     // WhatsApp configurado en Configuración > Branding > WhatsApp.
     // Fallback: columna businesses.phone para instalaciones viejas.
@@ -282,8 +284,8 @@ Deno.serve(async (req: Request) => {
       secondary: hex(colors.secondary, primary),
       accent: hex(colors.accent, hex(accentColor, "#d6b66a")),
       buttonText: hex(colors.buttonText, "#ffffff"),
-      name: (biz?.name as string) || "Clippr",
-      logoUrl: (biz?.avatar_url as string) || (biz?.logo_url as string) || null,
+      name: identidad.name || (biz?.name as string) || "Clippr",
+      logoUrl: identidad.logo_url || (biz?.avatar_url as string) || (biz?.logo_url as string) || null,
     };
 
     const manageToken: string | null = (appt.manage_token as string) ?? null;
@@ -294,7 +296,7 @@ Deno.serve(async (req: Request) => {
       businessId,
       manageToken,
       employeeId,
-      { slug: biz?.slug as string, address: biz?.address as string, phone: businessWhatsApp },
+      { slug: biz?.slug as string, address: (identidad.address || (biz?.address as string)) as string, phone: businessWhatsApp },
       booking,
     ] as const;
 
@@ -373,8 +375,8 @@ Deno.serve(async (req: Request) => {
       installUrl: manageToken && Deno.env.get("INSTALAR_APP_EN_MAILS") === "1" ? `${APP_ORIGIN}/gestion?k=${manageToken}&instalar=1` : null,
       confirmUrl,
       calendarUrl,
-      mapsUrl: (biz?.address as string)?.trim()
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((biz?.address as string).trim())}`
+      mapsUrl: (identidad.address || (biz?.address as string))?.trim()
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((identidad.address || (biz?.address as string)).trim())}`
         : null,
       whatsappUrl: businessWhatsApp && businessWhatsApp.replace(/\D/g, "").length >= 8
         ? `https://wa.me/${businessWhatsApp.replace(/\D/g, "")}`

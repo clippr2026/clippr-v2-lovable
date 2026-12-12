@@ -31,3 +31,9 @@ Cada prueba usa datos reales mínimos. Donde dice "cobro de prueba", usá un ser
 
 ## F. Visual y almacenamiento
 17. Subí una imagen de servicio en Recoleta: debe verse en Agenda, Caja y reservas públicas de Recoleta, igual que en Monserrat.
+
+## G. Perfiles del propietario y Agenda
+18. En Recoleta creá tu perfil profesional desde Equipo: debe verse UNA sola tarjeta tuya por sucursal (con su interruptor de Reservas), sin "Sin cuenta en Clippr". Cambiá de sucursal con el selector: Mi panel y la agenda propia muestran el perfil de la sucursal activa. En Monserrat, intentá crear otro perfil: debe salir "Ya tenés un perfil profesional…".
+19. Mirá las notificaciones al cambiar de sucursal con dos perfiles tuyos: no deben mezclarse.
+20. Cambiá el horario de Recoleta (Página pública): la Agenda de Recoleta debe mostrar ese horario y la de Monserrat el suyo.
+21. (Tras aplicar el grupo D) Reservá un turno en Recoleta con un correo propio: el mail debe llevar el nombre, logo y dirección de Recoleta, y el botón de mapa su dirección.
