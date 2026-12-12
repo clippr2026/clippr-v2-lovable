@@ -1698,6 +1698,9 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         : TODOS;
 
       // Un solo commit de estado (React los agrupa en un único render).
+      // Lo que se carga no cuenta como cambio del usuario.
+      hidratandoConfigRef.current = true;
+      configTocadaRef.current = false;
       setRows(fetchedRows);
       if (isService) {
         setServiceReservableMap(nextServiceReservable);
@@ -1927,6 +1930,28 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     serviceReservableMapRef.current = serviceReservableMap;
   }, [serviceReservableMap]);
 
+  // ¿Se tocó algo desde la última carga o guardado? Si no, al salir de la sección no hace falta volver a guardar
+  // la configuración (se reescribiría igual). Arranca en "tocado" por las dudas y la carga lo apaga.
+  const configTocadaRef = useRef(true);
+  const hidratandoConfigRef = useRef(false);
+  useEffect(() => {
+    if (hidratandoConfigRef.current) {
+      hidratandoConfigRef.current = false;
+      return;
+    }
+    configTocadaRef.current = true;
+  }, [
+    serviceReservableMap,
+    bookingConfig,
+    imageMap,
+    imagePositionMap,
+    descriptionMap,
+    serviceCommissionMap,
+    itemOrderMap,
+    customServiceCategories,
+    customCatalogCategories,
+  ]);
+
   useEffect(() => {
     const handler = async (e: Event) => {
       const detail = (e as CustomEvent).detail ?? {};
@@ -1934,9 +1959,11 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       const silent = detail?.silent === true;
       const mySection = isService ? "servicios" : "catalogo";
       if (!section || section === mySection) {
-        if (silent) reportSaveStatus("saving");
         const items = pendingItemsRef.current;
         const deletes = pendingDeletesRef.current;
+        // Guardado silencioso al salir: si no hay altas, bajas ni cambios de configuración, no se vuelve a guardar.
+        if (silent && items.length === 0 && deletes.size === 0 && !configTocadaRef.current) return;
+        if (silent) reportSaveStatus("saving");
         const errors: string[] = [];
 
         let nextServiceReservableMap = { ...serviceReservableMapRef.current };
@@ -2306,6 +2333,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         } else {
           setPendingItems([]);
           setPendingDeletes(new Set());
+          configTocadaRef.current = false;
           window.dispatchEvent(new CustomEvent("clippr:catalog-stock-saved"));
           if (!silent) {
             toast.success(
