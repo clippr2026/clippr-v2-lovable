@@ -27,8 +27,10 @@ export const Route = createFileRoute("/api/push-cliente")({
 
         let clientId = "";
         let message = "";
+        let branchId = "";
         try {
-          const body = (await request.json()) as { clientId?: string; message?: string };
+          const body = (await request.json()) as { clientId?: string; message?: string; branchId?: string | null };
+          branchId = /^[0-9a-f-]{36}$/i.test(String(body.branchId ?? "")) ? String(body.branchId) : "";
           clientId = String(body.clientId ?? "");
           message = String(body.message ?? "").trim().slice(0, 180);
         } catch {
@@ -50,7 +52,13 @@ export const Route = createFileRoute("/api/push-cliente")({
         const admin = createClient(supabaseUrl, serviceKey);
         const { data: targets } = await admin.rpc("get_client_push_targets_v1" as any, { p_client_id: clientId });
         const { data: negocio } = await staff.from("businesses").select("name,slug").limit(1).maybeSingle();
-        const nombre = (negocio as { name?: string } | null)?.name || "Tu barbería";
+        let nombre = (negocio as { name?: string } | null)?.name || "Tu barbería";
+        // Aviso enviado desde una sucursal secundaria: lleva el nombre comercial de esa sucursal.
+        if (branchId) {
+          const { data: rama } = await staff.from("branch_settings" as any).select("schedule").eq("branch_id", branchId).maybeSingle();
+          const propio = String(((rama as { schedule?: { _branding?: { name?: string } } } | null)?.schedule?._branding?.name ?? "")).trim();
+          if (propio) nombre = propio;
+        }
         const slug = (negocio as { slug?: string } | null)?.slug;
 
         webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:aurostyloadmi@gmail.com", VAPID_PUBLIC_KEY, privateKey);

@@ -2,6 +2,7 @@ import * as React from "react";
 import { BellRing, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 
 // "Enviar aviso" al celular del cliente (agenda). Solo aparece si el cliente instaló la app y activó los avisos.
 export function EnviarAvisoCliente({ clientId }: { clientId: string }) {
@@ -33,7 +34,7 @@ export function EnviarAvisoCliente({ clientId }: { clientId: string }) {
       const res = await fetch("/api/push-cliente", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sesion.session?.access_token ?? ""}` },
-        body: JSON.stringify({ clientId, message: texto }),
+        body: JSON.stringify({ clientId, message: texto, branchId: sucursalSecundariaActiva() }),
       });
       const out = (await res.json().catch(() => ({}))) as { sent?: number; error?: string };
       if (!res.ok || out.error || !out.sent) throw new Error(out.error || "No se pudo enviar el aviso");
