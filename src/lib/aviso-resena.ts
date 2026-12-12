@@ -10,7 +10,7 @@ export function tituloResena(estrellas: number): string {
  * Un aviso por reseña. Si quien mira administra el negocio y además la recibió como profesional,
  * ve uno solo (el del negocio).
  */
-export function avisosDeResenas(negocio: ResenaNueva[], propias: ResenaNueva[]) {
+export function avisosDeResenas(negocio: ResenaNueva[], propias: ResenaNueva[], administra = false) {
   const aviso = (r: ResenaNueva, to: string, search: Record<string, string>) => ({
     id: `resena-${r.id}`,
     tipo: "resena" as const,
@@ -23,6 +23,6 @@ export function avisosDeResenas(negocio: ResenaNueva[], propias: ResenaNueva[]) 
   const delNegocio = new Set(negocio.map((r) => r.id));
   return [
     ...negocio.map((r) => aviso(r, "/settings", { section: "resenas", resena: r.id })),
-    ...propias.filter((r) => !delNegocio.has(r.id)).map((r) => aviso(r, "/professionals", { tab: "resenas", resena: r.id })),
+    ...propias.filter((r) => !delNegocio.has(r.id)).map((r) => (administra ? aviso(r, "/settings", { section: "resenas", resena: r.id }) : aviso(r, "/professionals", { tab: "resenas", resena: r.id }))),
   ];
 }

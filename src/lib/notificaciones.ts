@@ -215,7 +215,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
           return (data ?? []) as ResenaNueva[];
         }),
       ]);
-      const avisos = avisosDeResenas(negocio, propias);
+      const avisos = avisosDeResenas(negocio, propias, Boolean(esDueno || puede("configuracion")));
       if (soloDe == null) return avisos;
       return avisos.map((a) => ({ ...a, titulo: "Nueva reseña", detalle: a.titulo.endsWith(".") ? a.titulo : `${a.titulo}.` }));
     })(),
