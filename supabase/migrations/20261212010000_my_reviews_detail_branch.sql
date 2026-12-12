@@ -16,4 +16,5 @@ as $function$
    where r.professional_user_id = auth.uid() and r.status in ('published', 'removed')
    order by r.review_date desc, r.created_at desc, r.id
 $function$;
+revoke execute on function public.my_reviews_detail() from public, anon;
 grant execute on function public.my_reviews_detail() to authenticated;
