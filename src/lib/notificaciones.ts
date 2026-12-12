@@ -418,7 +418,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
         const { data, error } = await porSucursal<any>(
           deQuien<any>(supabase
             .from("appointments")
-            .select("id,client_name,service_name,starts_at,created_at,created_by_role,status,deposit_status,branch_id")
+            .select("id,client_name,service_name,starts_at,created_at,created_by_role,status,deposit_status,branch_id,employee_id")
             .eq("business_id", businessId)
             .gte("created_at", inicio)
             .order("created_at", { ascending: false })
@@ -426,6 +426,8 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           branchId,
         );
         if (error) throw error;
+        const { data: profs } = await supabase.from("employees").select("id,full_name").eq("business_id", businessId);
+        const nombreProf = new Map(((profs ?? []) as { id: string; full_name: string | null }[]).map((e) => [e.id, e.full_name ?? ""]));
         // Turnos «Reservado» (estado pending, sin seña pendiente: esos van por el aviso de seña) y
         // reservas online ya confirmadas.
         return ((data ?? []) as any[])
@@ -439,7 +441,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
             id: `act-reserva-${a.id}`,
             tipo: "reserva" as const,
             titulo: propio ? "Nuevo turno reservado" : a.status === "pending" ? "Reservado" : "Nueva reserva online",
-            detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""} · ${new Date(a.starts_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+            detalle: `${a.client_name || "Cliente"}${a.service_name ? ` · ${a.service_name}` : ""} · ${new Date(a.starts_at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${!propio && nombreProf.get(a.employee_id) ? ` · con ${nombreProf.get(a.employee_id)}` : ""}`,
             fecha: a.created_at,
             to: propio ? "/professionals" : "/agenda",
             search: propio ? undefined : { date: diaClave(a.starts_at), turno: a.id },

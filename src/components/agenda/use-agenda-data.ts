@@ -335,6 +335,23 @@ function normalizeSchedule(value: unknown): ScheduleMap | null {
 }
 
 
+/** Foto de cada servicio por nombre (de cualquier sucursal), para las sucursales que no cargaron la propia. */
+async function imagenesPorNombre(
+  businessId: string,
+  imagenes: Record<string, string>,
+  posiciones: Record<string, string>,
+): Promise<Map<string, { url: string; pos: string }>> {
+  const ids = Object.keys(imagenes);
+  const out = new Map<string, { url: string; pos: string }>();
+  if (ids.length === 0) return out;
+  const { data } = await supabase.from("price_catalog").select("id,name").eq("business_id", businessId).in("id", ids);
+  for (const r of (data ?? []) as { id: string; name: string }[]) {
+    const k = r.name.trim().toLowerCase();
+    if (!out.has(k) && imagenes[r.id]) out.set(k, { url: imagenes[r.id], pos: posiciones[r.id] ?? "50% 50%" });
+  }
+  return out;
+}
+
 export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
   const { businessId, activeBranchId, branchesLoading } = useAuth();
   const [loading, setLoading] = React.useState(true);
@@ -510,6 +527,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       rawSchedule && typeof rawSchedule._catalogImagePositions === "object" && rawSchedule._catalogImagePositions
         ? (rawSchedule._catalogImagePositions as Record<string, string>)
         : {};
+    const imagenPorNombre = await imagenesPorNombre(businessId, serviceImageMap, serviceImagePositionMap);
     const rawEmployeeSchedules =
       rawSchedule && typeof rawSchedule._employeeSchedules === "object" && rawSchedule._employeeSchedules
         ? (rawSchedule._employeeSchedules as Record<string, unknown>)
@@ -613,8 +631,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
           name: s.name,
           price: Number(s.price) || 0,
           duration: Number(s.duration_min) || 30,
-          image_url: serviceImageMap[s.id] ?? null,
-          image_position: serviceImagePositionMap[s.id] ?? "50% 50%",
+          // Si la sucursal no tiene foto propia, usa la de un servicio del mismo nombre de otra sucursal.
+          image_url: serviceImageMap[s.id] ?? imagenPorNombre.get(s.name.trim().toLowerCase())?.url ?? null,
+          image_position: serviceImagePositionMap[s.id] ?? imagenPorNombre.get(s.name.trim().toLowerCase())?.pos ?? "50% 50%",
           cash_discount: s.cash_discount ?? null,
         })),
     );
@@ -700,6 +719,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     const rawSchedule = (settingsRes.data?.schedule ?? {}) as Record<string, unknown>;
     const serviceImageMap = (rawSchedule._catalogImages ?? {}) as Record<string, string>;
     const serviceImagePositionMap = (rawSchedule._catalogImagePositions ?? {}) as Record<string, string>;
+    const imagenPorNombre = await imagenesPorNombre(businessId, serviceImageMap, serviceImagePositionMap);
     const svc = (data ?? []) as unknown as (Service & { active?: boolean | null; duration_min?: number | null })[];
     setServices(
       svc
@@ -709,8 +729,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
           name: s.name,
           price: Number(s.price) || 0,
           duration: Number(s.duration_min) || 30,
-          image_url: serviceImageMap[s.id] ?? null,
-          image_position: serviceImagePositionMap[s.id] ?? "50% 50%",
+          // Si la sucursal no tiene foto propia, usa la de un servicio del mismo nombre de otra sucursal.
+          image_url: serviceImageMap[s.id] ?? imagenPorNombre.get(s.name.trim().toLowerCase())?.url ?? null,
+          image_position: serviceImagePositionMap[s.id] ?? imagenPorNombre.get(s.name.trim().toLowerCase())?.pos ?? "50% 50%",
           cash_discount: s.cash_discount ?? null,
         })),
     );
