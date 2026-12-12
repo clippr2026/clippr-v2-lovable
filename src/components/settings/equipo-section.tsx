@@ -3886,7 +3886,7 @@ export function EquipoSection() {
             ) : null}
           </section>
 
-          {accessForm.role !== "admin_general" && sucursalesActivas.length > 1 ? (
+          {accessForm.role !== "admin_general" && accessForm.role !== "profesional" && sucursalesActivas.length > 1 ? (
           <section>
             <div className={rotulo}>Sucursales asignadas</div>
             <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
@@ -4817,17 +4817,7 @@ export function EquipoSection() {
                       </div>
                     </div>
 
-                    {sucursalesNegocio.filter((x) => x.is_active).length > 1 && (
-                      <Field label="Sucursal" icon={Store}>
-                        <SelectClippr
-                          ariaLabel="Sucursal del profesional"
-                          opciones={sucursalesNegocio.filter((x) => x.is_active).map((x) => ({ id: x.id, label: x.name }))}
-                          valor={form.branchId ?? activeBranchId ?? ""}
-                          onChange={(id) => setForm({ ...form, branchId: id })}
-                        />
-                        <div className="mt-1 text-sm text-white/60">Trabaja solo en esa sucursal.</div>
-                      </Field>
-                    )}
+                    {/* La sucursal del profesional es siempre la activa al crearlo; no se elige. */}
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
                       <Field label="Nombre completo *" icon={UserPlus}>
