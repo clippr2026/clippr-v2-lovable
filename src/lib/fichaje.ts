@@ -175,13 +175,23 @@ export type FichajeHoySummary = {
 export const ROLES_SIN_FICHAJE = ["admin_general", "owner", "socio"] as const;
 
 export async function getFichasDeAdministradores(businessId: string): Promise<Set<string>> {
-  const [tm, prof] = await Promise.all([
-    supabase.from("team_members").select("professional_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
-    supabase.from("profiles").select("employee_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
+  const [tm, prof, propios] = await Promise.all([
+    supabase.from("team_members").select("professional_id,auth_user_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
+    supabase.from("profiles").select("id,employee_id").eq("business_id", businessId).in("role", [...ROLES_SIN_FICHAJE]),
+    supabase.from("employees").select("id,user_id").eq("business_id", businessId).not("user_id", "is", null),
   ]);
   const ids = new Set<string>();
-  for (const r of (tm.data ?? []) as { professional_id: string | null }[]) if (r.professional_id) ids.add(r.professional_id);
-  for (const r of (prof.data ?? []) as { employee_id: string | null }[]) if (r.employee_id) ids.add(r.employee_id);
+  const cuentas = new Set<string>();
+  for (const r of (tm.data ?? []) as { professional_id: string | null; auth_user_id: string | null }[]) {
+    if (r.professional_id) ids.add(r.professional_id);
+    if (r.auth_user_id) cuentas.add(r.auth_user_id);
+  }
+  for (const r of (prof.data ?? []) as { id: string; employee_id: string | null }[]) {
+    if (r.employee_id) ids.add(r.employee_id);
+    cuentas.add(r.id);
+  }
+  // Perfiles adicionales de la misma persona (uno por sucursal): también quedan fuera del fichaje.
+  for (const r of (propios.data ?? []) as { id: string; user_id: string | null }[]) if (r.user_id && cuentas.has(r.user_id)) ids.add(r.id);
   return ids;
 }
 
