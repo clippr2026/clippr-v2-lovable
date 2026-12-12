@@ -61,3 +61,18 @@ Revisado en M y R (texto y capturas): Inicio, Finanzas, Caja (Resumen, Precios, 
 - Una consulta de arranque (`businesses?user_id=…`) responde 400 en cada carga porque esa columna no existe; la aplicación lo ignora y usa el correo del dueño. No afecta funciones; pendiente de limpiar.
 - Al salir de «Reservas | Señas» la pantalla muestra «Guardando…» (guardado automático de los mismos valores).
 **No verificado (requiere tu intervención o entorno aislado):** claro/oscuro y móvil de Equipo, Servicios, Productos, Finanzas, Fidelización, Bolsa y páginas públicas (solo se compararon en claro); cobros, guardados, formularios, PDF, informes, correos, push, roles distintos del propietario; Asesor IA (análisis).
+
+## Migración preparada (NO aplicada en producción): movimientos de stock por sucursal — 20261212150000
+Respaldo previo: `pre-stock-mov-20261212-1242.dump.age` (cifrado; restaurado en copia aislada: 1.508 pagos y 1.322 comisiones, igual que producción).
+Qué hace: columna `branch_id` en `stock_movements`; relleno solo de los 18 movimientos con producto en el catálogo (17 Monserrat, 1 Recoleta); trigger que asigna la sucursal del producto a cada movimiento nuevo (pantalla y funciones de servidor); política restrictiva por sucursal.
+Los 5 movimientos viejos sin producto (Monster Mango 9/10; Monster Zero 24, 25 y 25/11; Monster Clásica 28/11; todos retiros de 1 unidad) quedan SIN sucursal: no se asignan a Monserrat sin confirmación. Son anteriores a la creación de Recoleta (9/12), lo que apunta a Monserrat, pero queda a decisión del dueño. Mientras tanto solo los ve el propietario/admin general.
+Pruebas en la copia aislada: datos existentes idénticos antes y después (misma huella, 23 filas); visibilidad por rol: propietario 17/1/5 (Monserrat/Recoleta/sin sucursal), recepcionista y profesionales de Monserrat 17/0/0, socio y profesionales de Recoleta 0/1/0; altas: el trigger asigna la sucursal correcta; socio de Recoleta no puede registrar un movimiento de un producto de Monserrat, ni un profesional de Monserrat de uno de Recoleta; recepcionista de Monserrat sí en Monserrat.
+Reversión: `drop policy stock_movements_acceso_sucursal`, `drop trigger trg_stock_mov_sucursal`, `drop function _stock_mov_sucursal`, `alter table stock_movements drop column branch_id`.
+Pendiente: aplicar en producción (autorización) y volver a mirar Inventario de M y R en pantalla.
+
+## Otras verificaciones (12/12/2026)
+- Error 400 de arranque: era una consulta `businesses?user_id=…` (columna inexistente) cuyo resultado nunca se usaba; se quitó (commit en `main`). Comprobar en pantalla tras el despliegue.
+- Autoguardado: al salir de Productos/Servicios (y otras secciones de catálogo) la pantalla guarda SIEMPRE la configuración de la sucursal (2 escrituras de `branch_settings`) aunque no se haya cambiado nada. No es necesario. Arreglo propuesto: no guardar si no hay cambios; requiere autorización por tocar el guardado del catálogo.
+- Asesor IA: análisis ejecutado en R (facturación $52.500, comisiones $21.600, ganancia $30.900 = 52.500 − 21.600; margen 58,9%): coherente con Caja y Liquidaciones. M quedó "Calculando…" (tarda).
+- Respaldo de hoy: Google Drive confirma la subida a la nube (`kMDItemIsUploaded=1`); el programador lo marca en la próxima corrida horaria.
+- Incidente: un comando de diagnóstico (`pgrep -fl`) imprimió la cadena de conexión de producción con la contraseña. Ya está pendiente la rotación; esto la hace más urgente.
