@@ -169,3 +169,38 @@ export async function guardarSenasConfig(businessId: string, sucursal: string | 
     : await table.insert({ business_id: businessId, senas_config: senas });
   return { error: r.error ? { message: r.error.message } : null };
 }
+
+/**
+ * Acuerdos de cada profesional (comisiones por servicio/producto y precios propios): son de la sucursal donde trabaja.
+ * Equipo los guarda en la configuración del negocio (compatibilidad con Monserrat); si el profesional es de una sucursal
+ * secundaria, además se guardan en la configuración de ESA sucursal, que es la que lee Caja, Liquidaciones y el servidor.
+ */
+export async function guardarAcuerdosProfesional(
+  businessId: string,
+  employeeId: string,
+  acuerdos: { comisiones?: unknown; precios?: unknown },
+): Promise<{ error: { message: string } | null }> {
+  const { data: emp } = await supabase.from("employees").select("branch_id").eq("id", employeeId).maybeSingle();
+  const branchId = (emp as { branch_id?: string | null } | null)?.branch_id ?? null;
+  if (!branchId) return { error: null };
+  const { data: br } = await (supabase.from("branches" as any) as any).select("is_principal").eq("id", branchId).maybeSingle();
+  if (!br || br.is_principal) return { error: null };
+  return cambiarConfig(businessId, branchId, (s) => {
+    const next: Fila = { ...s };
+    if (acuerdos.comisiones !== undefined) next._employeeCommissions = { ...((s._employeeCommissions ?? {}) as Record<string, unknown>), [employeeId]: acuerdos.comisiones };
+    if (acuerdos.precios !== undefined) next._employeeServiceOverrides = { ...((s._employeeServiceOverrides ?? {}) as Record<string, unknown>), [employeeId]: acuerdos.precios };
+    return next;
+  });
+}
+
+/** Acuerdos por profesional ya guardados en las sucursales secundarias (el de la sucursal manda sobre el del negocio). */
+export async function leerAcuerdosDeSucursales(businessId: string): Promise<{ comisiones: Record<string, unknown>; precios: Record<string, unknown> }> {
+  const { data } = await (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId);
+  const comisiones: Record<string, unknown> = {};
+  const precios: Record<string, unknown> = {};
+  for (const fila of (data ?? []) as Array<{ schedule?: Fila }>) {
+    for (const [id, v] of Object.entries((fila.schedule?._employeeCommissions ?? {}) as Record<string, unknown>)) if (id !== "*") comisiones[id] = v;
+    for (const [id, v] of Object.entries((fila.schedule?._employeeServiceOverrides ?? {}) as Record<string, unknown>)) if (id !== "*") precios[id] = v;
+  }
+  return { comisiones, precios };
+}

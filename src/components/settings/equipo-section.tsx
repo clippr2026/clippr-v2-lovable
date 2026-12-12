@@ -1,3 +1,4 @@
+import { guardarAcuerdosProfesional, leerAcuerdosDeSucursales } from "@/lib/config-sucursal";
 import { useNavigate } from "@tanstack/react-router";
 import React, { useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
@@ -1610,6 +1611,11 @@ export function EquipoSection() {
             : {}
         ) as EmployeeServiceOverrideMap;
         setEmployeeServiceOverridesMap(loadedServiceOverrides);
+        // Los acuerdos de los profesionales de sucursales secundarias viven en la configuración de su sucursal.
+        void leerAcuerdosDeSucursales(businessId).then((extra) => {
+          setEmployeeCommissionsMap((prev) => ({ ...prev, ...(extra.comisiones as Record<string, Record<string, CommissionConfig>>) }));
+          setEmployeeServiceOverridesMap((prev) => ({ ...prev, ...(extra.precios as EmployeeServiceOverrideMap) }));
+        });
       });
   }, [businessId]);
 
@@ -1674,6 +1680,7 @@ export function EquipoSection() {
             visibility.employees ?? existingSchedule._employeeOnline,
           );
 
+          await guardarAcuerdosProfesional(businessId, inserted.id as string, { comisiones: payload.commissions ? sanitizeCommissionsMap(payload.commissions) : undefined, precios: payload.serviceOverrides ?? undefined });
           await supabase.from("business_settings").upsert(
             {
               business_id: businessId,
@@ -1793,6 +1800,7 @@ export function EquipoSection() {
             visibility.employees ?? existingSchedule._employeeOnline,
           );
 
+          await guardarAcuerdosProfesional(businessId, payload.id as string, { comisiones: payload.commissions ? sanitizeCommissionsMap(payload.commissions) : undefined, precios: payload.serviceOverrides ?? undefined });
           await supabase.from("business_settings").upsert(
             {
               business_id: businessId,
@@ -2065,6 +2073,7 @@ export function EquipoSection() {
     const existingCommissions = (existingSchedule._employeeCommissions ??
       {}) as Record<string, unknown>;
 
+    await guardarAcuerdosProfesional(businessId, employeeId, { comisiones: sanitizeCommissionsMap(form.commissions) });
     await supabase.from("business_settings").upsert(
       {
         business_id: businessId,
@@ -2225,6 +2234,7 @@ export function EquipoSection() {
           visibility.employees ?? existingSchedule._employeeOnline,
         );
 
+        await guardarAcuerdosProfesional(businessId, editingEmp.id, { comisiones: sanitizeCommissionsMap(form.commissions), precios: form.serviceOverrides });
         const { error: settingsErr } = await supabase
           .from("business_settings")
           .upsert(
@@ -2463,6 +2473,7 @@ export function EquipoSection() {
         visibility.employees ?? existingSchedule._employeeOnline,
       );
 
+      await guardarAcuerdosProfesional(businessId, newId, { comisiones: form.commissions ? sanitizeCommissionsMap(form.commissions) : undefined, precios: form.serviceOverrides ?? undefined });
       const { error: settingsErr } = await supabase
         .from("business_settings")
         .upsert(
