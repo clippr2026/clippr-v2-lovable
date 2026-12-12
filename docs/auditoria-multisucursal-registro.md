@@ -86,3 +86,16 @@ Pendiente: aplicar en producción (autorización) y volver a mirar Inventario de
 | 25/11 | Monster Zero | Recepcionista | Daniel (adelanto) | ídem; Daniel es de Monserrat |
 | 28/11 | Monster Clásica | Alan | Daniel (adelanto) | Sin artículo en ningún catálogo; retirado por un profesional de Monserrat |
 Contexto: la sucursal Recoleta se creó el 9/12 y su primer producto es del 10/12 (su catálogo tiene solo «Monster»); todos los movimientos son anteriores. Ninguno está vinculado a un cobro. Conclusión probable: son de Monserrat, pero NO se asignaron: siguen sin sucursal hasta que el dueño lo confirme. Si lo confirma, se haría con una sentencia aparte y explícita (`update stock_movements set branch_id = '<Monserrat>' where product_id is null and branch_id is null`), con respaldo y prueba previa.
+
+## APLICADO EN PRODUCCIÓN (12/12/2026, autorizado): movimientos de stock por sucursal
+Respaldo previo verificado: `pre-aplicar-stock-20261212-1300.dump.age` (restaurado en copia aislada: 1.510 pagos / 1.323 comisiones, igual que producción). Pruebas previas en esa copia con la versión final.
+Orden aplicado (cada paso en su propia transacción):
+1. `20261212150000_stock_movements_por_sucursal` — columna `branch_id`, relleno de los 18 con producto, trigger (sucursal = producto → cobro → profesional que registra → única sucursal asignada → principal; nunca queda vacío) y política restrictiva por sucursal.
+2. `20261212151000_stock_movements_historicos_monserrat` — operación independiente: asocia a Monserrat los 5 históricos sin producto (autorizado por el dueño; evidencia arriba). Solo cambia `branch_id`.
+3. `20261212152000_stock_movements_sucursal_obligatoria` — `branch_id` NOT NULL.
+Resultado en producción: 23 movimientos antes y después, mismo contenido de todas las demás columnas (misma huella); 22 de Monserrat y 1 de Recoleta; columna obligatoria.
+Verificado en pantalla: Inventario → Últimos movimientos: Monserrat 22 (incluye los 5 históricos), Recoleta 1 (Monster +11).
+Verificado en la copia aislada (versión final): cada rol ve solo su sucursal (propietario 22/1; Monserrat 22/0; Recoleta 0/1); altas de otra sucursal rechazadas; modificar o borrar movimientos de otra sucursal afecta 0 filas; alta sin producto toma la sucursal de quien la registra (socio de Recoleta → Recoleta, recepcionista y profesionales de Monserrat → Monserrat) y, sin usuario, la principal.
+Reversión: ver encabezado de cada archivo (quitar not null; poner branch_id en null en los 5 ids; quitar política, trigger, función y columna).
+Autoguardado (corregido): al salir de Productos/Servicios ya no se reescribe la configuración si lo que se iba a guardar es idéntico a lo guardado. Verificado en pantalla (Recoleta): antes 8–12 escrituras al recorrer Productos/Servicios; ahora 0. Los cambios reales siguen guardándose como antes (no probado con un cambio real: requiere entorno aislado).
+Error 400 de arranque: ya no aparece (0 respuestas con error al cargar Inicio).
