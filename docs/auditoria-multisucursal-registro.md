@@ -33,3 +33,20 @@ Referencia: Monserrat. Criterio: corregir solo lo necesario para que otras sucur
 
 ## Código (en GitHub)
 Agenda: la sucursal secundaria usa su propio horario. Equipo: un perfil profesional por sucursal para el propietario, una sola tarjeta por sucursal, el profesional se crea siempre en la sucursal activa y solo el socio elige sucursales. Lecturas por sucursal en Caja, correcciones de cobro, historial de liquidaciones, Asesor IA, detalle mensual, fichaje, cambio de precio y pantalla de Equipo (acuerdos del profesional en su sucursal, sucursales asignadas).
+
+## Recorrido en pantalla — 12/12/2026 (propietario, solo lectura)
+Cómo: sesión del propietario en el navegador integrado; sin crear ni modificar datos. Sucursales: Monserrat (M) y Recoleta (R).
+| Sección | Escritorio claro | Escritorio oscuro | Móvil | Resultado |
+|---|---|---|---|---|
+| Agenda | M y R | — | — | Misma estructura, columnas por profesional, filtro y ocupación. Sin diferencias |
+| Inicio | R | — | — | Muestra «Finanzas · Sucursal Recoleta» y fichaje de R. M sin revisar |
+| Caja (resumen) | M y R | M y R | M y R (oscuro) | Mismo diseño y componentes. R: ingresos $52.500 = efectivo $26.000 + digital $26.500 (coincide) |
+| Mi Panel | M y R | — | M (oscuro) | Sigue la sucursal activa (turnos de M / sin turnos en R) |
+| Clientes | M y R | — | — | Mismo diseño; R con sus 16 clientes, M con 852 (M se veía cargando al abrir) |
+| Configuración | M y R | — | — | Mismo menú; vista previa de la página pública cargando en ambas |
+| Selector de sucursal | escritorio y móvil | | | Cambia al instante en ambos |
+Dato de M: Caja muestra egresos −$1.100.000 hoy; es un gasto real cargado por Alan a las 12:00 («Gasto del negocio», fijo, efectivo), no un error.
+Pendiente de recorrer: Asesor IA, subsecciones de Configuración, Caja (Precios, Inventario, Liquidaciones, Cierres), Equipo, Finanzas, Mi Panel (Historial, Movimientos, Reseñas, Estadísticas, Mi perfil), modales y páginas públicas, tanto en M como en R, en claro/oscuro/móvil. Hasta completarlo no se da la auditoría por cerrada. Sin inconsistencias nuevas detectadas hasta ahora.
+
+## Respaldos: reintentos automáticos (12/12/2026, autorizado)
+Script `~/Clippr-Backups/backup_clippr.sh`: hasta 3 intentos por corrida (2 min entre ellos); un intento solo cuenta si el archivo cifrado se descifra y pasa `pg_restore --list`; si falla se descarta. Programador `com.clippr.backup`: 13:00 a 20:00 cada hora (+ al iniciar). Si el respaldo de hoy ya existe no se genera otro. Notificación solo si fallan todos los intentos hasta las 20:00. Cifrado, copia a Drive, hash y retención sin cambios. Copias de seguridad de los originales: `*.bak-20261212`. Pruebas en carpeta aislada: fallo de credencial, fallo de conexión (sin aviso en hora temprana, con aviso en la última), corrida real y segunda corrida sin duplicar.
