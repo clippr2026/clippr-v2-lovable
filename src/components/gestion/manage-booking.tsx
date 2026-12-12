@@ -22,6 +22,7 @@ type Booking = {
   business: {
     id: string; name: string; slug: string | null; address: string | null; phone: string | null;
     logo_url: string | null; accent_color: string | null; timezone: string | null; branding: Record<string, any> | null;
+    secondary_branch_id?: string | null;
   };
   limits: { minCancel: number; minReschedule: number; minAdvance: number; maxAdvance: number };
   deposit?: Deposit | null;
@@ -347,7 +348,7 @@ export function ManageBooking({ token, action }: { token: string; action?: strin
 
           {cancelled && (
             <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-              {b.slug && <a href={`/reservar/${b.slug}`} style={primaryBtn}>Reservar un nuevo turno</a>}
+              {b.slug && <a href={`/reservar/${b.slug}${b.secondary_branch_id ? `?sucursal=${b.secondary_branch_id}` : ""}`} style={primaryBtn}>Reservar un nuevo turno</a>}
             </div>
           )}
 

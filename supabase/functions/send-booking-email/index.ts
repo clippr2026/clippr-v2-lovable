@@ -361,7 +361,7 @@ Deno.serve(async (req: Request) => {
           professional: profChanged ? prevProf : null,
         };
       })(),
-      bookUrl: (biz?.slug as string | undefined) ? `${APP_ORIGIN}/reservar/${biz.slug}` : null,
+      bookUrl: (biz?.slug as string | undefined) ? `${APP_ORIGIN}/reservar/${biz.slug}${identidad.branch_id ? `?sucursal=${identidad.branch_id}` : ""}` : null,
       brand,
       services: booking.services || "-",
       professional: booking.professional || "Sin preferencia",
@@ -403,7 +403,7 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         from: clipprSender(brand.name),
         to: [to],
-        reply_to: biz?.email ? [biz.email as string] : [CLIPPR_FROM_EMAIL],
+        reply_to: (identidad.email || biz?.email) ? [(identidad.email || biz?.email) as string] : [CLIPPR_FROM_EMAIL],
         subject: email.subject,
         html: email.html,
       }),
