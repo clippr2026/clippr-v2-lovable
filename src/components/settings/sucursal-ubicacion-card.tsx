@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { inputCls } from "@/components/settings/shared";
+import { distanceMeters } from "@/lib/fichaje";
 
 type BranchLoc = {
   id: string;
@@ -75,6 +76,8 @@ export function SucursalUbicacion({
   const [loaded, setLoaded] = React.useState(false);
   const [loc, setLoc] = React.useState<BranchLoc | null>(null);
   const [candidate, setCandidate] = React.useState<Candidate | null>(null);
+  // Punto encontrado por la dirección que queda lejos del punto ya guardado: no lo reemplaza solo (puede ser una búsqueda equivocada).
+  const [lejos, setLejos] = React.useState<Candidate | null>(null);
   const [searching, setSearching] = React.useState(false);
   const [notFound, setNotFound] = React.useState(false);
   const [showPaste, setShowPaste] = React.useState(false);
@@ -110,6 +113,7 @@ export function SucursalUbicacion({
     if (!loaded || !loc) return;
     const trimmed = address.trim();
     setNotFound(false);
+    setLejos(null);
     if (hasLoc && trimmed === (savedAddress ?? "").trim()) {
       setCandidate(null);
       return;
@@ -124,8 +128,15 @@ export function SucursalUbicacion({
       try {
         const found = await geocodeAddress(trimmed);
         if (cancelled) return;
-        setCandidate(found);
-        setNotFound(!found);
+        // Con un punto ya guardado (el que usa el fichaje), una búsqueda que cae a más de 1 km no lo pisa sin confirmar.
+        if (found && hasLoc && distanceMeters({ lat: loc.latitude as number, lng: loc.longitude as number }, found) > 1000) {
+          setCandidate(null);
+          setLejos(found);
+          setNotFound(false);
+        } else {
+          setCandidate(found);
+          setNotFound(!found);
+        }
       } catch {
         if (!cancelled) {
           setCandidate(null);
@@ -170,6 +181,14 @@ export function SucursalUbicacion({
       {searching && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> Buscando la dirección…
+        </div>
+      )}
+      {!searching && lejos && (
+        <div className="text-xs text-amber-300">
+          La dirección nueva quedó a más de 1 km del punto guardado, así que no lo cambié.{" "}
+          <button type="button" className="underline" onClick={() => { setCandidate(lejos); setLejos(null); }}>
+            Usar el punto de la dirección nueva
+          </button>
         </div>
       )}
       {!searching && notFound && (
