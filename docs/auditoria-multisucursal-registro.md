@@ -118,3 +118,21 @@ Error 400 de arranque: ya no aparece (0 respuestas con error al cargar Inicio).
 - Causa: Finanzas guarda el pago como gasto «no descontado de caja» (funds_source 'otros'); Caja lista esos gastos en Movimientos y los suma en Egresos y en el total de gastos del cierre. El efectivo disponible NO se veía afectado; Finanzas lo descuenta una sola vez (sin duplicado).
 - Corrección (todas las sucursales): Caja, el detalle del cierre y los avisos excluyen los gastos fijos pagados desde Fondos del negocio; Finanzas e informes no cambian. Los pagos desde Caja del día siguen apareciendo en Caja y en Finanzas sin duplicarse. El pago de $1.100.000 no se tocó.
   Requiere la función `caja_gastos_de_fondos_v1` (`20261212180000_caja_gastos_de_fondos.sql`, solo lectura, devuelve ids sin detalle). Probada en copia aislada: devuelve solo el alquiler y solo a quien tiene acceso a Monserrat. Pantalla ya publicada; hasta aplicar la función, Caja se ve como antes. Respaldo previo: `pre-gastos-fondos-20261212-1346.dump.age` (restaurado = producción).
+
+## APLICADO EN PRODUCCIÓN (12/12/2026 ~14:02, autorizado por el dueño)
+Respaldo previo verificado: `pre-guardia-fondos-20261212-1359.dump.age` (restaurado: 1.514 pagos / 1.324 comisiones = producción). Pruebas previas en esa copia (restore-test35).
+1. `20261212180000_caja_gastos_de_fondos` — gastos fijos pagados desde Fondos del negocio: solo en Finanzas.
+2. `20261212170000_guardia_sucursal_operaciones` — protección del servidor en 36 tablas de operaciones por sucursal (dinero, caja, señas, agenda, catálogo, stock, equipo, asistencia, configuración, fidelización). Quedan fuera a propósito: clientes, reseñas y membresía del equipo.
+Resultado: pagos + gastos + turnos + pagos de gastos fijos: 3.411 filas, misma huella antes y después (ningún dato cambió). 36 triggers activos. Alquiler intacto ($1.100.000, 12/12).
+Pruebas en la copia (versión final):
+- Ventas: dueño en M y R ✔; recepcionista M en M ✔, en R ✘; socio R en R ✔, en M ✘; profesional M en M ✔, en R ✘; profesional R en R ✔, en M ✘.
+- Operaciones propias (venta pendiente, cobro, anulación con contraseña, adelanto, movimiento de efectivo): recepcionista M, socio R y dueño en ambas ✔. Cruzadas (anular, corregir, adelanto, movimiento de caja): ✘.
+- Copiar una fila de otra sucursal en cada tabla protegida: socio R → M y recepcionista M → R rechazados en todas las que tenían datos; el dueño pasa la protección (los errores que ve son restricciones previas: duplicados, superposición de turnos).
+- Gasto fijo desde Caja del día: aparece en Caja y llega a Finanzas por el cierre, una sola vez. Desde Fondos del negocio: oculto en Caja y una sola vez en Finanzas.
+Verificado en producción, en pantalla:
+- Caja Monserrat: Egresos $0, el alquiler ya no está en Movimientos, efectivo sin cambios. Caja Recoleta: sin cambios ni errores.
+- Finanzas (consulta de solo lectura como dueño): el alquiler figura una vez («Alquiler», fijo, efectivo).
+- Asesor IA Monserrat: Gastos $1.387.103 (incluye el alquiler, como antes).
+- PDF de rendimiento: encabezado «Auro Stylo · Sucursal Monserrat» / «Auro Stylo · Sucursal Recoleta».
+Reversión: `drop function public.caja_gastos_de_fondos_v1(uuid, uuid, date, date);` y, para la protección, `drop trigger zz_guardia_sucursal on <cada tabla>; drop function public._guardia_sucursal_operacion();`.
+Correos: confirmaciones, recordatorios, cancelaciones y señas se envían en ambas sucursales (últimos 5 días, 100% enviados).
