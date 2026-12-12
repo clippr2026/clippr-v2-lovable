@@ -1,4 +1,5 @@
--- Guardia de sucursal en las operaciones de dinero, caja e inventario.
+-- Guardia de sucursal en todas las operaciones por sucursal (dinero, caja, agenda, catálogo, inventario, equipo,
+-- asistencia, configuración y fidelización).
 --
 -- Problema (auditoría multisucursal 12/12/2026): las funciones del servidor que registran cobros, anulaciones,
 -- movimientos de caja, adelantos, gastos, etc. corren con permisos elevados (security definer) y reciben la sucursal
@@ -9,8 +10,10 @@
 -- Corrección en el origen, para todas las sucursales actuales y futuras: un trigger común en cada tabla de
 -- operaciones por sucursal. Si quien opera es integrante del negocio (dueño, socio, encargado, recepcionista o
 -- profesional) y no tiene acceso a la sucursal de la fila (la nueva o, al modificar/borrar, la anterior), se rechaza.
--- No afecta: procesos del servidor sin usuario (cron, funciones con clave de servicio), clientes que reservan
--- (no son integrantes; sus funciones ya validan) ni filas sin sucursal. No cambia ningún dato existente.
+-- No afecta: procesos del servidor sin usuario (cron, funciones con clave de servicio), clientes que reservan u
+-- opinan (no son integrantes; sus funciones ya validan), ni filas sin sucursal. Quedan fuera a propósito: clients
+-- (un cliente puede atenderse en cualquier sucursal), reviews (las escriben clientes) y la membresía del equipo
+-- (team_members / team_member_branches / join_requests: ya la controlan sus propias funciones por rol). No cambia ningún dato existente.
 --
 -- Reversión: drop trigger zz_guardia_sucursal on <cada tabla>; drop function public._guardia_sucursal_operacion();
 
@@ -52,10 +55,18 @@ do $$
 declare t text;
 begin
   foreach t in array array[
+    -- dinero y caja
     'payments', 'payment_collections', 'cash_movements', 'cash_sessions', 'caja_cierres', 'caja_ajustes_posteriores',
-    'caja_cierre_extensiones', 'closures', 'expenses', 'payable_expenses', 'fixed_expense_payments', 'finance_movements',
-    'professional_advances', 'settlement_payments', 'stock_movements', 'autorizaciones_log', 'lateness_discounts',
-    'attendance_adjustments', 'attendance_confirmations', 'work_sessions'
+    'caja_cierre_extensiones', 'closures', 'expenses', 'payable_expenses', 'fixed_expense_defs', 'fixed_expense_payments',
+    'finance_movements', 'finance_settings', 'payment_method_fees', 'professional_advances', 'settlement_payments',
+    'autorizaciones_log', 'appointment_deposits',
+    -- agenda, catálogo e inventario
+    'appointments', 'clientes_no_atendidos', 'price_catalog', 'stock_movements',
+    -- equipo, asistencia y configuración de la sucursal
+    'employees', 'work_sessions', 'attendance_adjustments', 'attendance_confirmations', 'lateness_discounts',
+    'lateness_rules', 'branch_checkin_codes', 'branch_settings', 'team_invitations', 'job_postings',
+    -- fidelización
+    'fidelizacion_programas', 'fidelizacion_codigos', 'fidelizacion_tarjetas'
   ] loop
     execute format('drop trigger if exists zz_guardia_sucursal on public.%I', t);
     execute format('create trigger zz_guardia_sucursal before insert or update or delete on public.%I

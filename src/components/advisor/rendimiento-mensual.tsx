@@ -171,7 +171,7 @@ type RendimientoMensualProps = {
 };
 
 export function RendimientoMensual({ monthKey: controlledMonthKey }: RendimientoMensualProps = {}) {
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, branches } = useAuth();
   const todayKey = cajaDateKeyBA();
   const currentMonth = todayKey.slice(0, 7);
   const todayDay = Number(todayKey.slice(8, 10));
@@ -231,7 +231,10 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
 
   function exportPdf() {
     if (!perf) return;
-    const ok = printMonthlyPerformance(perf, comparable, businessName.data ?? "Mi negocio", vsLabel);
+    // El encabezado identifica el negocio y la sucursal del informe.
+    const sucursal = branches.find((b) => b.id === activeBranchId)?.name;
+    const encabezado = [businessName.data ?? "Mi negocio", sucursal].filter(Boolean).join(" · ");
+    const ok = printMonthlyPerformance(perf, comparable, encabezado, vsLabel);
     if (!ok) toast.error("El navegador bloqueó la ventana. Permití ventanas emergentes para exportar el PDF.");
   }
 
