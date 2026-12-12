@@ -12,6 +12,7 @@
 //  reutiliza la misma respuesta en caché en vez de duplicar la consulta.
 // ════════════════════════════════════════════════════════════════════════════
 
+import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -299,11 +300,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
     return q.range(from, to) as any;
   }).catch(() => [] as RawFichaje[]);
 
-  const scheduleRes = await supabase
-    .from("business_settings")
-    .select("schedule")
-    .eq("business_id", businessId)
-    .maybeSingle();
+  const scheduleRes = await leerConfigActual(businessId);
 
   const [payRes, apptRes, expRes, empRes, catRes] = await Promise.all([
     paymentsPromise,

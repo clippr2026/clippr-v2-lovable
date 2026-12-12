@@ -10978,7 +10978,7 @@ function DetailModal({
       }
       const [{ data: catalog }, { data: settings }] = await Promise.all([
         supabase.from("price_catalog").select("id,price,duration_min,cash_discount").in("id", ids),
-        supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+        leerConfigActual(businessId).then((r) => ({ data: r.data })),
       ]);
       const overrides = ((settings?.schedule as Record<string, unknown> | null)?._employeeServiceOverrides ?? {}) as Parameters<
         typeof resolveServicePricing

@@ -2,6 +2,7 @@
 // tarjeta del Rendimiento mensual (facturación, gastos, pago a profesionales, ventas, ticket
 // promedio y clientes). Se piden recién cuando se abre el módulo, así la pantalla principal
 // no carga más datos de los necesarios.
+import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { monthBounds, type MonthlyPerformance } from "@/lib/monthly-performance";
@@ -166,7 +167,7 @@ export async function fetchMonthlyDetailRaw(
   let schedule: unknown = null;
   let employees: Array<{ id: string; is_active?: boolean | null }> = [];
   try {
-    const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+    const { data } = await leerConfigActual(businessId);
     schedule = (data as any)?.schedule ?? null;
     const emp = await supabase.from("employees").select("id,is_active").eq("business_id", businessId);
     employees = ((emp.data ?? []) as any[]).map((e) => ({ id: e.id, is_active: e.is_active }));

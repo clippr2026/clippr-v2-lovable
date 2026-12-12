@@ -16,6 +16,7 @@
 // migrar, o liquidación de antes), cae al fallback de siempre
 // (fetchSettlementRunServices, basado en commission_records — 4 campos, sin
 // descuento/promo/propina). Nunca inventa lo que falta.
+import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { toast } from "sonner";
 import { Check, ChevronRight, HandCoins, Scissors } from "lucide-react";
@@ -75,11 +76,7 @@ export function HistorialPanelView({
   const [employeeCommissionsMap, setEmployeeCommissionsMap] = React.useState<EmployeeCommissionMap>({});
   React.useEffect(() => {
     if (!businessId) return;
-    supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    leerConfigActual(businessId)
       .then(({ data }) => {
         const schedule = (data?.schedule as Record<string, unknown> | null) ?? {};
         setEmployeeCommissionsMap((schedule._employeeCommissions as EmployeeCommissionMap) ?? {});

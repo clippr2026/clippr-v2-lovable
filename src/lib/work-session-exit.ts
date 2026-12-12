@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DAY_KEYS,
@@ -22,7 +23,7 @@ export function horaBA(iso: string) {
 
 // Cierre del local ese día de la semana — hora de salida que se sugiere (editable).
 export async function fetchBusinessClosingTime(businessId: string, date: string): Promise<string> {
-  const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+  const { data } = await leerConfigActual(businessId);
   const sched = normalizeSchedule((data?.schedule ?? {}) as Record<string, unknown>);
   const closing = sched[DAY_KEYS[dayWindowBA(date).day.getDay()]]?.end;
   return closing && parseTimeStrict(closing) !== null ? closing : "20:00";
