@@ -45,7 +45,7 @@ Referencia: Monserrat. Criterio: Recoleta y toda sucursal futura funcionan igual
 Respaldos en `~/Clippr-Backups` (el último, `pre-grupo-d-…`: 1.502 pagos y 1.316 comisiones, iguales a producción).
 
 ## 4. Problemas pendientes
-1. **Desplegar la función `send-booking-email`** (no puedo hacerlo desde acá: el CLI de Supabase no tiene sesión). Hasta entonces, los correos de reserva (confirmación, recordatorio, cambio, cancelación, seña) siguen con nombre, logo, dirección y mapa de la principal. Pasos: en una terminal propia, `supabase login` y después `supabase functions deploy send-booking-email --project-ref pypduwtioxudgepwjvom`; o pegar el contenido de `supabase/functions/send-booking-email/index.ts` en el editor de la función desde el panel de Supabase.
+1. ~~Desplegar `send-booking-email`~~ **Resuelto**: el despliegue es automático al subir a `main` (flujo de GitHub); corrió con éxito a las 14:13 UTC con la versión final. Falta solo comprobar la fecha en el panel de Supabase y la prueba 8.1 (ver `auditoria-multisucursal-cierre-operativo.md`).
 2. ~~Aviso manual a un cliente~~ **Resuelto** (commit posterior): el aviso enviado desde una sucursal secundaria lleva el nombre comercial de esa sucursal. Sin probar en pantalla.
 3. **Correo de invitación al equipo:** sale con el nombre del negocio, no de la sucursal. No lo cambié (la invitación es del negocio).
 4. Error de efectivo en Recoleta ("Faltan $2.500" con efectivo 24.000 sobre lista 26.500): sin reproducir, espera captura.
@@ -53,7 +53,7 @@ Respaldos en `~/Clippr-Backups` (el último, `pre-grupo-d-…`: 1.502 pagos y 1.
 6. Decisión sobre la fila de configuración copiada de Monserrat en `branch_settings` (da 5.970 contra 6.060 en un indicador de Alan).
 7. Un encargado que deba ver dos sucursales hoy no tiene dónde asignarlas (el campo solo aparece para el socio).
 8. No se pudo reproducir que el propietario no pudiera apagar "Reservas"; si vuelve a pasar, enviar captura del mensaje.
-9. **Seguridad:** la clave de conexión de la base de producción quedó impresa dos veces en el texto de esta sesión por errores de comando. Tratarla como expuesta y rotarla (ya figuraba pendiente).
+9. **Seguridad (PRIORITARIO, pendiente del dueño):** rotar la clave. Procedimiento exacto, usos de la clave y qué actualizar en `auditoria-multisucursal-cierre-operativo.md`. La clave de conexión de la base de producción quedó impresa dos veces en el texto de esta sesión por errores de comando. Tratarla como expuesta y rotarla (ya figuraba pendiente).
 
 ## 4b. Incidente de fichaje por ubicación (12/12)
 Monserrat tenía guardado un punto del local a 3,8 km del real (el fichaje decía «Estás a 3825 m»). Causa: al cambiar la dirección en Página pública, la app buscó sola el punto con el buscador de mapas, obtuvo otro lugar y lo guardó sin avisar (el 10/12 el punto era correcto; el 12/12 a la mañana ya no). Corregido: se restauró el punto correcto de Monserrat (verificado: los fichajes de los últimos 7 días quedan a 6–17 m) y, para todas las sucursales actuales y futuras, una búsqueda que cae a más de 1 km de un punto ya guardado no lo reemplaza sin confirmar. Las dos sucursales tienen punto y radio (150 m). Prueba en pantalla pendiente (fichar con «Usar mi ubicación» en cada sucursal).
@@ -66,4 +66,4 @@ El recorrido del correo de reserva es: pantalla/Agenda o programador de recordat
 Cómo se evitó que Monserrat cambiara: los datos de sucursal solo se usan cuando el turno es de una sucursal secundaria; la principal conserva exactamente lo que tenía (0 diferencias en 380 turnos).
 
 ## 6. Pruebas en pantalla
-Ver `docs/auditoria-multisucursal-pruebas.md` (24 pruebas con instrucciones y resultado esperado). Prioridad sugerida: 18–19 (perfiles), 22 (página de gestión, ya funciona), 7–9 (Caja), 23–24 (correos, tras el despliegue), 16 (claro/oscuro).
+Lista ordenada, con dónde ir, qué hacer y qué resultado esperar, por bloques (perfiles, roles, fichaje, Caja, comisiones, Finanzas, Agenda, correos, resto de secciones, sucursal nueva y modo claro/oscuro): `docs/auditoria-multisucursal-checklist-pantalla.md`. La numeración de `auditoria-multisucursal-pruebas.md` queda reemplazada por esa lista.
