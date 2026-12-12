@@ -156,7 +156,7 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
       return null;
     }
   };
-  const [profRes, byUidRes, byEmailRes, ownerIdRes, ownerEmailRes, userIdRes, plataformaRes] = await Promise.all([
+  const [profRes, byUidRes, byEmailRes, ownerIdRes, ownerEmailRes, plataformaRes] = await Promise.all([
     settle(supabase.from("profiles").select("*").eq("id", uid).maybeSingle()),
     settle(supabase.from("team_members").select(TM_COLS_PRE).eq("auth_user_id", uid).maybeSingle()),
     email
@@ -164,7 +164,6 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
       : Promise.resolve(null),
     settle(supabase.from("businesses").select("id").eq("owner_id", uid).maybeSingle()),
     email ? settle(supabase.from("businesses").select("id").eq("owner_email", email).maybeSingle()) : Promise.resolve(null),
-    settle(supabase.from("businesses").select("id").eq("user_id", uid).maybeSingle()),
     // ¿Es la cuenta dueña de la plataforma Clippr? (si la función todavía no existe, no lo es)
     settle(supabase.rpc("es_dueno_clippr" as never)),
   ]);
@@ -257,7 +256,7 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
   let ownedBizId: string | null = null;
   if (!memberActive) {
     // Mismo orden de prioridad de siempre: owner_id, luego owner_email, luego user_id.
-    for (const r of [ownerIdRes, ownerEmailRes, userIdRes]) {
+    for (const r of [ownerIdRes, ownerEmailRes]) {
       const id = (r?.data as { id?: string } | null)?.id;
       if (!ownedBizId && id) ownedBizId = id;
     }
