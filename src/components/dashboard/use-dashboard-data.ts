@@ -1,3 +1,4 @@
+import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -183,11 +184,7 @@ async function loadDashboard(
     catalogQuery,
     // business_settings no tiene branch_id — el horario es del negocio
     // completo en esta fase, no depende de la sucursal seleccionada.
-    supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle(),
+    leerConfigActual(businessId),
   ]);
 
   type Appt = {

@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 import * as React from "react";
 import { DEFAULT_COMMISSION_RULE, normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
@@ -628,11 +629,14 @@ export function useCajaData() {
       empQuery.order("full_name", { ascending: true }),
       // Session loaded via loadCajaSession (handles both cash_sessions table and fallback)
       Promise.resolve({ data: null, error: null }),
-      supabase
-        .from("business_settings")
-        .select("approval_mode,schedule")
-        .eq("business_id", businessId)
-        .maybeSingle(),
+      // approval_mode es del negocio; el resto de la configuración de caja es de la sucursal elegida.
+      (async () => {
+        const [neg, cfg] = await Promise.all([
+          supabase.from("business_settings").select("approval_mode").eq("business_id", businessId).maybeSingle(),
+          leerConfigActual(businessId),
+        ]);
+        return { data: { approval_mode: (neg.data as any)?.approval_mode ?? null, schedule: cfg.data?.schedule ?? {} }, error: neg.error ?? cfg.error } as any;
+      })(),
       // Clients are searched on demand in the cobro picker (server-side ILIKE),
       // so we no longer load every client here.
       Promise.resolve({ data: null, error: null }),
@@ -1248,17 +1252,8 @@ export function useCajaData() {
     setApprovalModeState(m);
     if (!businessId) return;
     try {
-      const { data: existingRow } = await supabase
-        .from("business_settings")
-        .select("schedule")
-        .eq("business_id", businessId)
-        .maybeSingle();
-
       const { error } = await supabase.from("business_settings")
-        .upsert(
-          { business_id: businessId, approval_mode: m, schedule: existingRow?.schedule ?? {} },
-          { onConflict: "business_id" },
-        );
+        .upsert({ business_id: businessId, approval_mode: m } as never, { onConflict: "business_id" });
 
       if (error) throw error;
       window.dispatchEvent(new CustomEvent("clippr:caja-settings-updated"));

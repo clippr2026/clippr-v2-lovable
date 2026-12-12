@@ -1,3 +1,4 @@
+import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 
 // El cierre automático fue retirado a propósito: ninguna caja puede
@@ -25,26 +26,16 @@ type CajaSessionState = {
 };
 
 async function readCajaState(businessId: string): Promise<CajaSessionState | null> {
-  const { data } = await supabase
-    .from("business_settings")
-    .select("schedule")
-    .eq("business_id", businessId)
-    .maybeSingle();
+  const { data } = await leerConfigActual(businessId);
   const schedule = (data?.schedule ?? {}) as Record<string, unknown>;
   return (schedule[CAJA_KEY] as CajaSessionState) ?? null;
 }
 
 async function writeCajaState(businessId: string, state: CajaSessionState): Promise<void> {
   // Read current schedule first to not overwrite other keys
-  const { data: existing } = await supabase
-    .from("business_settings")
-    .select("schedule")
-    .eq("business_id", businessId)
-    .maybeSingle();
+  const { data: existing } = await leerConfigActual(businessId);
   const schedule = { ...((existing?.schedule ?? {}) as Record<string, unknown>), [CAJA_KEY]: state };
-  await supabase
-    .from("business_settings")
-    .upsert({ business_id: businessId, schedule }, { onConflict: "business_id" });
+  await guardarConfigActual(businessId, schedule);
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────

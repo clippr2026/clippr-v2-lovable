@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import { saleIngreso, senaNotaVisible, senasIngresosDesdeMovimientos } from "@/lib/senas-contable";
 
@@ -1122,7 +1123,7 @@ export async function buildCierreSnapshotForDate(
 
   const [apptRes, bsRes] = await Promise.allSettled([
     apptQuery,
-    supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+    leerConfigActual(businessId),
   ]);
   const pendingAppts = apptRes.status === "fulfilled" && !apptRes.value.error ? ((apptRes.value.data ?? []) as any[]) : [];
   const bsSchedule = (bsRes.status === "fulfilled" && !bsRes.value.error ? (bsRes.value.data?.schedule ?? {}) : {}) as Record<string, unknown>;

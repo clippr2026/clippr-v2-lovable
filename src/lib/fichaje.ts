@@ -245,8 +245,9 @@ export async function getTodayFichajeSummary(
       .from("employees")
       .select("id,full_name")
       .eq("business_id", businessId)
-      .eq("branch_id", branchId)
-      .eq("is_active", true),
+      .eq("branch_id", branchId),
+    // Sin filtrar por is_active: ese campo es «Acepta reservas en línea». Todo profesional ficha,
+    // reciba o no reservas online (solo se exceptúa a quien tenga «Fichaje obligatorio» apagado).
     getJornadaRecepcionMap(businessId),
     // Recepción: ficha con su usuario (no tiene ficha de empleado). Se filtra por puesto más abajo.
     supabase

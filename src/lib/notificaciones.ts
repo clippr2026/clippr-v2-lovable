@@ -426,7 +426,7 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           branchId,
         );
         if (error) throw error;
-        const { data: profs } = await supabase.from("employees").select("id,full_name").eq("business_id", businessId);
+        const { data: profs } = propio ? { data: [] as { id: string; full_name: string | null }[] } : await supabase.from("employees").select("id,full_name").eq("business_id", businessId);
         const nombreProf = new Map(((profs ?? []) as { id: string; full_name: string | null }[]).map((e) => [e.id, e.full_name ?? ""]));
         // Turnos «Reservado» (estado pending, sin seña pendiente: esos van por el aviso de seña) y
         // reservas online ya confirmadas.

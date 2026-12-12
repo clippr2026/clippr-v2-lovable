@@ -1,3 +1,4 @@
+import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -78,7 +79,7 @@ export function useInicioWidgets(businessId: string | null, branchId: string | n
       supabase.from("employees").select("id,full_name,avatar_url").eq("business_id", businessId),
       // Imágenes de servicios: viven en business_settings.schedule._catalogImages (por id de price_catalog).
       supabase.from("price_catalog").select("id,name").eq("business_id", businessId),
-      supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+      leerConfigActual(businessId),
     ]);
 
     const nombres = new Map<string, string>(

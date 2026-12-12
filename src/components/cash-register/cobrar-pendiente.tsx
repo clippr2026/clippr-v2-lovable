@@ -1,3 +1,4 @@
+import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { avisarCobroTerminado } from "@/lib/fidelizacion";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
@@ -337,11 +338,7 @@ function useMedioDePago(businessId: string) {
   const [elegido, setElegido] = React.useState<PayMethod | null>(null);
   React.useEffect(() => {
     let cancelado = false;
-    void supabase
-      .from("business_settings")
-      .select("schedule")
-      .eq("business_id", businessId)
-      .maybeSingle()
+    void leerConfigActual(businessId)
       .then(({ data }) => {
         const config = ((data?.schedule as Record<string, any> | null)?._caja ?? {}).methods;
         if (!cancelado) setMedios(mediosHabilitados(ACTIVE_PAY_METHODS, config));

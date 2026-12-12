@@ -21,6 +21,7 @@ import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import { CierreExtensionesNota, SenasExtensionBanner } from "@/components/senas/senas-extension";
 import { CierreAjustesNota, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
 import { senaMovimientoInfo, senaNotaVisible, senasOtroDiaAviso } from "@/lib/senas-contable";
+import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import { DepositPanel } from "@/components/agenda/deposit-panel";
 import { useDepositCredit } from "@/components/cash-register/deposit-charge-banner";
 import React from "react";
@@ -14341,11 +14342,7 @@ function History({
         // se le agrega el evento. Pedido explícito: un pendiente rechazado
         // sigue apareciendo en Caja → Pendientes como registro histórico
         // (sin botones de acción), no desaparece solo.
-        const { data: existingRow, error: readError } = await supabase
-          .from("business_settings")
-          .select("schedule")
-          .eq("business_id", data.businessId)
-          .maybeSingle();
+        const { data: existingRow, error: readError } = await leerConfigActual(data.businessId);
         if (readError) throw readError;
         const schedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
         const currentPending = Array.isArray((schedule as Record<string, unknown>)._pendingWalkInSales)
@@ -14354,12 +14351,7 @@ function History({
         const nextPending = currentPending.map((s) =>
           s.id === p.id ? { ...s, status: "rechazado", events: [...(s.events ?? []), rejectEvent] } : s,
         );
-        const { error: writeError } = await supabase
-          .from("business_settings")
-          .upsert(
-            { business_id: data.businessId, schedule: { ...schedule, _pendingWalkInSales: nextPending } },
-            { onConflict: "business_id" },
-          );
+        const { error: writeError } = await guardarConfigActual(data.businessId, { ...schedule, _pendingWalkInSales: nextPending });
         if (writeError) throw writeError;
       } else {
         // No se toca la nota (el marcador "[PENDIENTE_CAJA]" se deja tal
@@ -17028,11 +17020,7 @@ export function NuevaVentaTab({
           action: "Envió a caja",
         };
 
-        const { data: existingRow, error: readError } = await supabase
-          .from("business_settings")
-          .select("schedule")
-          .eq("business_id", data.businessId)
-          .maybeSingle();
+        const { data: existingRow, error: readError } = await leerConfigActual(data.businessId);
         if (readError) throw readError;
 
         const schedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
@@ -17048,12 +17036,7 @@ export function NuevaVentaTab({
           starts_at: nowIso,
           events: [sendEvent],
         };
-        const { error: writeError } = await supabase
-          .from("business_settings")
-          .upsert(
-            { business_id: data.businessId, schedule: { ...schedule, _pendingWalkInSales: [...currentPending, newSale] } },
-            { onConflict: "business_id" },
-          );
+        const { error: writeError } = await guardarConfigActual(data.businessId, { ...schedule, _pendingWalkInSales: [...currentPending, newSale] });
         if (writeError) throw writeError;
 
         toast.success("✓ Enviado a Caja");
@@ -17069,11 +17052,7 @@ export function NuevaVentaTab({
         // ── Confirmar cobro de una venta de mostrador enviada sin turno ──
         // No hay appointment que actualizar: se registra el pago suelto y
         // se saca la entrada de business_settings.schedule._pendingWalkInSales.
-        const { data: existingRow, error: readError } = await supabase
-          .from("business_settings")
-          .select("schedule")
-          .eq("business_id", data.businessId)
-          .maybeSingle();
+        const { data: existingRow, error: readError } = await leerConfigActual(data.businessId);
         if (readError) throw readError;
 
         const schedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
@@ -17143,12 +17122,7 @@ export function NuevaVentaTab({
           await attachSplitReceiptsIfNeeded(walkinRows[0].id);
         }
 
-        const { error: removeError } = await supabase
-          .from("business_settings")
-          .upsert(
-            { business_id: data.businessId, schedule: { ...schedule, _pendingWalkInSales: currentPending.filter((s) => s.id !== pendingCharge.id) } },
-            { onConflict: "business_id" },
-          );
+        const { error: removeError } = await guardarConfigActual(data.businessId, { ...schedule, _pendingWalkInSales: currentPending.filter((s) => s.id !== pendingCharge.id) });
         if (removeError) throw removeError;
 
         chargeAttemptKeyRef.current = null;
