@@ -519,14 +519,19 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       bsRes.status === "fulfilled" && !bsRes.value.error
         ? ((bsRes.value.data?.schedule ?? null) as Record<string, unknown> | null)
         : null;
-    const serviceImageMap =
-      rawSchedule && typeof rawSchedule._catalogImages === "object" && rawSchedule._catalogImages
-        ? (rawSchedule._catalogImages as Record<string, string>)
-        : {};
-    const serviceImagePositionMap =
-      rawSchedule && typeof rawSchedule._catalogImagePositions === "object" && rawSchedule._catalogImagePositions
-        ? (rawSchedule._catalogImagePositions as Record<string, string>)
-        : {};
+    // Las fotos del catálogo de una sucursal viven en su branch_settings; las del negocio, en business_settings.
+    const rawBranchImgs =
+      brsRes.status === "fulfilled" && !(brsRes.value as any).error
+        ? (((brsRes.value as any).data?.schedule ?? null) as Record<string, any> | null)
+        : null;
+    const serviceImageMap: Record<string, string> = {
+      ...(rawSchedule && typeof rawSchedule._catalogImages === "object" && rawSchedule._catalogImages ? (rawSchedule._catalogImages as Record<string, string>) : {}),
+      ...(rawBranchImgs && typeof rawBranchImgs._catalogImages === "object" && rawBranchImgs._catalogImages ? (rawBranchImgs._catalogImages as Record<string, string>) : {}),
+    };
+    const serviceImagePositionMap: Record<string, string> = {
+      ...(rawSchedule && typeof rawSchedule._catalogImagePositions === "object" && rawSchedule._catalogImagePositions ? (rawSchedule._catalogImagePositions as Record<string, string>) : {}),
+      ...(rawBranchImgs && typeof rawBranchImgs._catalogImagePositions === "object" && rawBranchImgs._catalogImagePositions ? (rawBranchImgs._catalogImagePositions as Record<string, string>) : {}),
+    };
     const imagenPorNombre = await imagenesPorNombre(businessId, serviceImageMap, serviceImagePositionMap);
     const rawEmployeeSchedules =
       rawSchedule && typeof rawSchedule._employeeSchedules === "object" && rawSchedule._employeeSchedules
@@ -707,18 +712,22 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     if (activeBranchId) loadServicesQuery = loadServicesQuery.or(`branch_id.eq.${activeBranchId},branch_id.is.null`);
     loadServicesQuery = loadServicesQuery.order("name");
 
-    const [{ data, error }, settingsRes] = await Promise.all([
+    const [{ data, error }, settingsRes, branchSettingsRes] = await Promise.all([
       loadServicesQuery,
       supabase
         .from("business_settings")
         .select("schedule")
         .eq("business_id", businessId)
         .maybeSingle(),
+      activeBranchId
+        ? supabase.from("branch_settings" as any).select("schedule").eq("branch_id", activeBranchId).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
     if (error) return;
     const rawSchedule = (settingsRes.data?.schedule ?? {}) as Record<string, unknown>;
-    const serviceImageMap = (rawSchedule._catalogImages ?? {}) as Record<string, string>;
-    const serviceImagePositionMap = (rawSchedule._catalogImagePositions ?? {}) as Record<string, string>;
+    const rawBranch = (((branchSettingsRes as any)?.data?.schedule ?? {}) as Record<string, unknown>);
+    const serviceImageMap = { ...((rawSchedule._catalogImages ?? {}) as Record<string, string>), ...((rawBranch._catalogImages ?? {}) as Record<string, string>) };
+    const serviceImagePositionMap = { ...((rawSchedule._catalogImagePositions ?? {}) as Record<string, string>), ...((rawBranch._catalogImagePositions ?? {}) as Record<string, string>) };
     const imagenPorNombre = await imagenesPorNombre(businessId, serviceImageMap, serviceImagePositionMap);
     const svc = (data ?? []) as unknown as (Service & { active?: boolean | null; duration_min?: number | null })[];
     setServices(
