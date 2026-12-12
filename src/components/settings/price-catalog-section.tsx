@@ -64,6 +64,18 @@ import {
   Titulo,
 } from "@/components/settings/shared";
 
+// Al salir de la sección se guarda la configuración que se haya tocado; si lo que se iba a escribir es igual a lo que
+// ya está guardado, no se escribe (evita guardados innecesarios sin cambiar nada de lo que se guarda).
+const ordenarClaves = (_k: string, v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : v;
+async function guardarSiCambio(businessId: string, actual: Record<string, unknown>, siguiente: Record<string, unknown>) {
+  if (JSON.stringify(actual, ordenarClaves) === JSON.stringify(siguiente, ordenarClaves)) return { error: null };
+  return guardarConfigActual(businessId, siguiente);
+}
+
+
 // ─────────── Servicios y Catálogo ───────────
 type PriceForm = {
   name: string;
@@ -1698,9 +1710,6 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         : TODOS;
 
       // Un solo commit de estado (React los agrupa en un único render).
-      // Lo que se carga no cuenta como cambio del usuario.
-      hidratandoConfigRef.current = true;
-      configTocadaRef.current = false;
       setRows(fetchedRows);
       if (isService) {
         setServiceReservableMap(nextServiceReservable);
@@ -1738,7 +1747,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     const updatedCats = isService
       ? { ...existingCats, service: customServiceCategories }
       : { ...existingCats, catalog: customCatalogCategories };
-    await guardarConfigActual(businessId!, { ...existingSchedule, _categories: updatedCats });
+    await guardarSiCambio(businessId!, existingSchedule, { ...existingSchedule, _categories: updatedCats });
   }, [businessId, isService, customServiceCategories, customCatalogCategories]);
 
   // Guarda el orden de categorías en el momento en que el usuario lo cambia.
@@ -1930,28 +1939,6 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     serviceReservableMapRef.current = serviceReservableMap;
   }, [serviceReservableMap]);
 
-  // ¿Se tocó algo desde la última carga o guardado? Si no, al salir de la sección no hace falta volver a guardar
-  // la configuración (se reescribiría igual). Arranca en "tocado" por las dudas y la carga lo apaga.
-  const configTocadaRef = useRef(true);
-  const hidratandoConfigRef = useRef(false);
-  useEffect(() => {
-    if (hidratandoConfigRef.current) {
-      hidratandoConfigRef.current = false;
-      return;
-    }
-    configTocadaRef.current = true;
-  }, [
-    serviceReservableMap,
-    bookingConfig,
-    imageMap,
-    imagePositionMap,
-    descriptionMap,
-    serviceCommissionMap,
-    itemOrderMap,
-    customServiceCategories,
-    customCatalogCategories,
-  ]);
-
   useEffect(() => {
     const handler = async (e: Event) => {
       const detail = (e as CustomEvent).detail ?? {};
@@ -1959,11 +1946,9 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       const silent = detail?.silent === true;
       const mySection = isService ? "servicios" : "catalogo";
       if (!section || section === mySection) {
+        if (silent) reportSaveStatus("saving");
         const items = pendingItemsRef.current;
         const deletes = pendingDeletesRef.current;
-        // Guardado silencioso al salir: si no hay altas, bajas ni cambios de configuración, no se vuelve a guardar.
-        if (silent && items.length === 0 && deletes.size === 0 && !configTocadaRef.current) return;
-        if (silent) reportSaveStatus("saving");
         const errors: string[] = [];
 
         let nextServiceReservableMap = { ...serviceReservableMapRef.current };
@@ -2265,7 +2250,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             unknown
           >;
           const visibility = getPublicVisibility(existingSchedule);
-          await guardarConfigActual(businessId!, {
+          await guardarSiCambio(businessId!, existingSchedule, {
                 ...existingSchedule,
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
@@ -2314,7 +2299,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
             string,
             unknown
           >;
-          await guardarConfigActual(businessId!, {
+          await guardarSiCambio(businessId!, existingSchedule, {
                 ...existingSchedule,
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
@@ -2333,7 +2318,6 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         } else {
           setPendingItems([]);
           setPendingDeletes(new Set());
-          configTocadaRef.current = false;
           window.dispatchEvent(new CustomEvent("clippr:catalog-stock-saved"));
           if (!silent) {
             toast.success(
