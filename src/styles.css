@@ -1412,6 +1412,9 @@ html.modo-claro .ajuste-grupo {
 html.modo-claro .ajuste-grupo > .ajuste-item + .ajuste-item { border-top-color: #eeedf5; }
 html.modo-claro .ajuste-item { color: #17172b; }
 html.modo-claro .ajuste-item:is(:hover, [class*="lg:bg-white"]) { background-color: #f3f2f8; }
+/* Selector Móvil/Web de la vista previa: en modo claro el fondo blanco del elegido pasa a oscuro, así que el texto va claro
+   (antes quedaba texto oscuro sobre fondo oscuro, ilegible). */
+html.modo-claro .superficie-clippr button[class~="bg-white"][class~="text-slate-950"] { color: #ffffff; }
 html.modo-claro .ajuste-icono {
   background: oklch(0.945 0.04 var(--h));
   background-image: none;
