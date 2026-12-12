@@ -3420,7 +3420,11 @@ export function EquipoSection() {
   });
 
   const principalEmployeeId = accessUsers.find((u) => u.id === principalAdminId)?.employee_id ?? null;
-  const principalBarberRow = principalEmployeeId ? (rows.find((e) => e.id === principalEmployeeId) ?? null) : null;
+  const principalAuthId = accessUsers.find((u) => u.id === principalAdminId)?.auth_user_id ?? null;
+  // En otra sucursal el propietario puede tener su propio perfil (employees.user_id): ese es su tarjeta allí.
+  const principalBarberRow = principalEmployeeId
+    ? (rows.find((e) => e.id === principalEmployeeId) ?? (principalAuthId ? rows.find((e) => e.user_id === principalAuthId) : null) ?? null)
+    : null;
 
   function invitarProfesional(emp: EmployeeRow) {
     setInvitando({ pedido: { rol: "profesional", profesionalId: emp.id, nombre: emp.full_name || emp.name || null, sucursal: emp.branch_id ?? activeBranchId ?? null } });
@@ -4312,6 +4316,8 @@ export function EquipoSection() {
               // Cada sucursal tiene su propio equipo: se ven los de esta sucursal (y el dueño, que está en todas).
               .filter((user) => !activeBranchId || (user.branch_ids ?? (user.branch_id ? [user.branch_id] : [])).includes(activeBranchId) || user.role === "admin_general" || (!!authUser?.id && user.auth_user_id === authUser.id))
               .filter((user) => !user.employee_id || !rows.some((emp) => emp.id === user.employee_id))
+              // Si tiene su propio perfil en esta sucursal, se muestra una sola tarjeta (la del perfil).
+              .filter((user) => !user.auth_user_id || !rows.some((emp) => emp.user_id === user.auth_user_id))
               .filter((user) => coincide(user.name ?? "", accessInfoFor(user, false).rolNombre))
               .map((user) => (
                 <AccessPersonCard
