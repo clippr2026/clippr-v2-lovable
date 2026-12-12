@@ -37,6 +37,7 @@ import { AppShell } from "@/components/app-shell";
 import { ServiceImage } from "@/components/ui/service-image";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { filtroMovimientosDeSucursal } from "@/lib/stock-sucursal";
 import {
   type CierreMetodoDetalle,
   type CajaEvento,
@@ -2606,13 +2607,14 @@ function InventarioTab({
   });
   const cargarMovimientos = React.useCallback(async () => {
     if (!data.businessId) return;
-    const { data: filas, error } = await (supabase.from("stock_movements" as any) as any)
+    const filtro = await filtroMovimientosDeSucursal(data.businessId, data.activeBranchId);
+    let q = (supabase.from("stock_movements" as any) as any)
       .select("id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at,detalle")
-      .eq("business_id", data.businessId)
-      .order("created_at", { ascending: false })
-      .limit(150);
+      .eq("business_id", data.businessId);
+    if (filtro) q = q.or(filtro);
+    const { data: filas, error } = await q.order("created_at", { ascending: false }).limit(150);
     if (!error && Array.isArray(filas)) setDbMovements(filas.map(filaAMovimiento));
-  }, [data.businessId]);
+  }, [data.businessId, data.activeBranchId]);
   React.useEffect(() => {
     void cargarMovimientos();
   }, [cargarMovimientos, data.services]);

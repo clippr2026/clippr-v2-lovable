@@ -1,4 +1,5 @@
 import { leerConfigActual } from "@/lib/config-sucursal";
+import { filtroMovimientosDeSucursal } from "@/lib/stock-sucursal";
 import * as React from "react";
 import { toast } from "sonner";
 import { Loader2, Minus, Plus, History, X, Package } from "lucide-react";
@@ -76,18 +77,20 @@ export function InventarioTab({
       .is("deleted_at", null);
     if (activeBranchId) itemsQuery = itemsQuery.eq("branch_id", activeBranchId);
 
+    const filtroMovs = await filtroMovimientosDeSucursal(businessId, activeBranchId);
+    let movsQuery = supabase
+      .from("stock_movements")
+      .select("id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at")
+      .eq("business_id", businessId);
+    if (filtroMovs) movsQuery = movsQuery.or(filtroMovs);
+
     const [
       { data: items, error: itemsError },
       { data: movs, error: movsError },
       { data: settingsRow },
     ] = await Promise.all([
       itemsQuery.order("category").order("name"),
-      supabase
-        .from("stock_movements")
-        .select("id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at")
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: false })
-        .limit(50),
+      movsQuery.order("created_at", { ascending: false }).limit(50),
       leerConfigActual(businessId),
     ]);
 
@@ -311,7 +314,7 @@ export function InventarioTab({
           businessId={businessId!} userEmail={userEmail}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); load(); }} />
       )}
-      {showHistory && <HistoryModal businessId={businessId!} onClose={() => setShowHistory(false)} />}
+      {showHistory && <HistoryModal businessId={businessId!} branchId={activeBranchId} onClose={() => setShowHistory(false)} />}
     </div>
   );
 }
@@ -427,20 +430,23 @@ function StockModal({
   );
 }
 
-function HistoryModal({ businessId, onClose }: { businessId: string; onClose: () => void }) {
+function HistoryModal({ businessId, branchId, onClose }: { businessId: string; branchId: string | null | undefined; onClose: () => void }) {
   const [rows, setRows] = React.useState<Movement[] | null>(null);
 
   React.useEffect(() => {
-    supabase
-      .from("stock_movements")
-      .select(
-        "id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at"
-      )
-      .eq("business_id", businessId)
-      .order("created_at", { ascending: false })
-      .limit(200)
-      .then(({ data }) => setRows((data ?? []) as Movement[]));
-  }, [businessId]);
+    void (async () => {
+      const filtro = await filtroMovimientosDeSucursal(businessId, branchId);
+      let q = supabase
+        .from("stock_movements")
+        .select(
+          "id,product_id,product_name,type,qty,stock_before,stock_after,user_email,note,created_at"
+        )
+        .eq("business_id", businessId);
+      if (filtro) q = q.or(filtro);
+      const { data } = await q.order("created_at", { ascending: false }).limit(200);
+      setRows((data ?? []) as Movement[]);
+    })();
+  }, [businessId, branchId]);
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4" onClick={onClose}>
