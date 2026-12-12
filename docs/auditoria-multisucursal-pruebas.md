@@ -37,3 +37,7 @@ Cada prueba usa datos reales mínimos. Donde dice "cobro de prueba", usá un ser
 19. Mirá las notificaciones al cambiar de sucursal con dos perfiles tuyos: no deben mezclarse.
 20. Cambiá el horario de Recoleta (Página pública): la Agenda de Recoleta debe mostrar ese horario y la de Monserrat el suyo.
 21. (Tras aplicar el grupo D) Reservá un turno en Recoleta con un correo propio: el mail debe llevar el nombre, logo y dirección de Recoleta, y el botón de mapa su dirección.
+22. Abrí desde el celular el enlace de gestión de un turno de Recoleta (el del correo o desde Agenda → compartir): la página debe mostrar la dirección, el teléfono y los colores de Recoleta, y "Reservar un nuevo turno" debe abrir la reserva de Recoleta. Hacelo igual con un turno de Monserrat: debe verse como siempre. (Ya funciona sin desplegar nada.)
+23. (Tras desplegar `send-booking-email`) Reservá un turno en Recoleta con un correo tuyo. El correo debe llevar el nombre y logo de Recoleta, su dirección, el botón "Cómo llegar" con esa dirección y, al responderlo, debe responder al correo de Recoleta. El botón de reservar de nuevo debe abrir Recoleta.
+24. Cobrá un turno de Recoleta con reseñas activadas: el correo de reseña debe llevar la identidad de Recoleta.
+

@@ -21,8 +21,10 @@ Referencia: Monserrat. Criterio: corregir solo lo necesario para que otras sucur
 | 20261212120000 grupo_b_sucursal_resenas_bolsa | reseña pública por teléfono a la sucursal correcta; bolsa de trabajo con datos de su sucursal; duración propia en estadísticas | 0 diferencias (bolsa 2 avisos, estadísticas 9 profesionales) |
 | 20261212130000 grupo_c_perfil_por_sucursal | un propietario/socio con un perfil profesional por sucursal: no ficha y muestra su perfil público | 0 diferencias (9 empleados, 3 perfiles públicos) |
 
-## Pendientes de autorización (probadas en copia aislada)
-- 20261212140000 grupo_d_correos_identidad_sucursal (+ función de correo `send-booking-email` por desplegar): los correos de reserva y de reseña de una sucursal secundaria salían con el nombre, logo y dirección de la principal; ahora llevan los suyos. Monserrat: 0 diferencias en 284 turnos; la principal queda sin la clave nueva.
+| 20261212140000 grupo_d_correos_identidad_sucursal | página de gestión del turno, correos de reserva, de reseña y de tarjeta de fidelización: nombre, logo, dirección, correo de contacto y enlace de reserva de la sucursal del turno | 0 diferencias en 380 turnos de Monserrat; Recoleta simulada devuelve su dirección, teléfono y correo |
+
+## Pendiente de despliegue (no es una migración)
+- Función `send-booking-email` (supabase/functions/send-booking-email/index.ts): ya está en GitHub, falta desplegarla en Supabase. Mientras no se despliegue, los correos de reserva siguen saliendo con los datos de la principal (la base ya entrega los datos de la sucursal y la función vieja los ignora, sin ningún error). Los correos de reseña y de fidelización y la página de gestión ya usan la sucursal.
 
 ## Hallazgos sobre Monserrat (NO modificados: se informan)
 - La sucursal Monserrat tiene además una fila en `branch_settings` (copia) que difiere de `business_settings` (p. ej. precios propios de Alan). La función de estadísticas (`_est_metricas`) usa esa copia para los horarios de Monserrat y la configuración real está en `business_settings`. Hoy da 5.970 contra 6.060 en un indicador de Alan. Decidir cuál es la correcta.
