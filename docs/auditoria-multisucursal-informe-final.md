@@ -46,7 +46,7 @@ Respaldos en `~/Clippr-Backups` (el último, `pre-grupo-d-…`: 1.502 pagos y 1.
 
 ## 4. Problemas pendientes
 1. **Desplegar la función `send-booking-email`** (no puedo hacerlo desde acá: el CLI de Supabase no tiene sesión). Hasta entonces, los correos de reserva (confirmación, recordatorio, cambio, cancelación, seña) siguen con nombre, logo, dirección y mapa de la principal. Pasos: en una terminal propia, `supabase login` y después `supabase functions deploy send-booking-email --project-ref pypduwtioxudgepwjvom`; o pegar el contenido de `supabase/functions/send-booking-email/index.ts` en el editor de la función desde el panel de Supabase.
-2. **Aviso manual a un cliente (Clientes → avisar):** la notificación push lleva el nombre de la sucursal principal en el título aunque se mande desde otra sucursal (`src/routes/api/push-cliente.ts`). No lo toqué: requiere que el pedido indique la sucursal.
+2. ~~Aviso manual a un cliente~~ **Resuelto** (commit posterior): el aviso enviado desde una sucursal secundaria lleva el nombre comercial de esa sucursal. Sin probar en pantalla.
 3. **Correo de invitación al equipo:** sale con el nombre del negocio, no de la sucursal. No lo cambié (la invitación es del negocio).
 4. Error de efectivo en Recoleta ("Faltan $2.500" con efectivo 24.000 sobre lista 26.500): sin reproducir, espera captura.
 5. Datos a confirmar con el dueño (no se tocaron): 7 cobros sin comisión (oct–dic), 3 cobros con pagos por encima del total, adan de la vieja $19.000, Nicolas Damian Gonzalez $2.000, Nicolás Dangelo $30.000, Rodrigo Gaston Oliva $23.900, Jose Lautaro Alcaino $2.000, crédito de $18.000 de Daniel.
@@ -54,6 +54,12 @@ Respaldos en `~/Clippr-Backups` (el último, `pre-grupo-d-…`: 1.502 pagos y 1.
 7. Un encargado que deba ver dos sucursales hoy no tiene dónde asignarlas (el campo solo aparece para el socio).
 8. No se pudo reproducir que el propietario no pudiera apagar "Reservas"; si vuelve a pasar, enviar captura del mensaje.
 9. **Seguridad:** la clave de conexión de la base de producción quedó impresa dos veces en el texto de esta sesión por errores de comando. Tratarla como expuesta y rotarla (ya figuraba pendiente).
+
+## 4b. Incidente de fichaje por ubicación (12/12)
+Monserrat tenía guardado un punto del local a 3,8 km del real (el fichaje decía «Estás a 3825 m»). Causa: al cambiar la dirección en Página pública, la app buscó sola el punto con el buscador de mapas, obtuvo otro lugar y lo guardó sin avisar (el 10/12 el punto era correcto; el 12/12 a la mañana ya no). Corregido: se restauró el punto correcto de Monserrat (verificado: los fichajes de los últimos 7 días quedan a 6–17 m) y, para todas las sucursales actuales y futuras, una búsqueda que cae a más de 1 km de un punto ya guardado no lo reemplaza sin confirmar. Las dos sucursales tienen punto y radio (150 m). Prueba en pantalla pendiente (fichar con «Usar mi ubicación» en cada sucursal).
+
+## 4c. Notificaciones con dos perfiles del propietario
+Revisado en código y base: las reseñas del segundo perfil se atribuyen al usuario (`review_professional_user` cae a `employees.user_id`) y se filtran por sucursal; los avisos de turnos usan el perfil de la sucursal activa. Falta confirmar en pantalla (prueba 19).
 
 ## 5. Por qué los correos seguían con datos de Monserrat tras las migraciones anteriores
 El recorrido del correo de reserva es: pantalla/Agenda o programador de recordatorios → función `send-booking-email` → (1) lectura de contexto del turno en la base (`get_booking_email_context_v1`) y (2) lectura directa de la tabla `businesses` para nombre, logo, dirección, correo y enlace. La migración 110000 corrigió solo el paso (1) y solo la parte de colores/teléfono (`_branding`), porque era lo que dependía de la configuración por sucursal. Nombre, logo, dirección, correo de respuesta, mapa y enlace de reserva salían del paso (2), que **no pasa por la configuración de la sucursal** y que nunca se había revisado. Lo mismo pasaba con la página de gestión del turno (`get_public_booking_v2`), que leía la principal para todo, y con el "responder a" de reseñas y de la tarjeta de fidelización. La corrección de hoy cubre todos esos puntos; el único que depende de desplegar es el del paso (2) del correo de reserva.
