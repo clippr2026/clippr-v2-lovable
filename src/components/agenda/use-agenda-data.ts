@@ -510,7 +510,12 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     // Una sucursal secundaria tiene su propio horario (branch_settings); lo de cada profesional sigue siendo del negocio.
     // La principal usa el del negocio, como siempre.
     const esSecundaria = sucursalSecundariaActiva() === activeBranchId && !!activeBranchId;
-    const ramaOk = esSecundaria && brsRes.status === "fulfilled" && !(brsRes.value as any).error && !!(brsRes.value as any).data?.schedule;
+    // Una sucursal recién creada todavía no cargó sus horarios: hasta entonces se ven los del negocio (como antes).
+    const ramaOk =
+      esSecundaria &&
+      brsRes.status === "fulfilled" &&
+      !(brsRes.value as any).error &&
+      normalizeSchedule((brsRes.value as any).data?.schedule) !== null;
     const scheduleVigente =
       bsRes.status === "fulfilled" && !bsRes.value.error
         ? ramaOk
