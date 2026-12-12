@@ -472,7 +472,9 @@ function freeBlocksOf(
 // límite de un turno, descanso, bloqueo o el horario laboral, nunca un
 // desplazamiento fijo tipo "cada 30 minutos".
 //
-// `allowBackward` se apaga únicamente para el caso trivial de un día 100%
+// DECISIÓN (12/12/2026): `allowBackward` siempre apagado, igual en todas las sucursales. Los horarios
+// salen cada «duración del servicio» desde el inicio de cada hueco (11:00, 11:40, 12:20…), sin la segunda
+// serie hacia atrás desde el cierre (que mezclaba 11:00, 11:20, 11:40…). Antes: `allowBackward` se apagaba únicamente para el caso trivial de un día 100%
 // libre (el único bloque va de apertura a cierre, sin ningún turno/descanso/
 // bloqueo real ese día): ahí generar también la cadena hacia atrás produciría
 // una segunda grilla en otra fase (ej. 11:20, 12:00, 12:40... para un
@@ -588,7 +590,7 @@ export function buildSlots<T extends { id: string }>(
       const isCleanDay = busy.length === 0;
 
       for (const block of freeBlocks) {
-        for (const minute of blockCandidates(block, duration, !isCleanDay)) {
+        for (const minute of blockCandidates(block, duration, false)) {
           const slotStart = zonedTimeToInstant(date, minute, timeZone);
           if (slotStart < addMinutes(now, Math.max(0, minAdvanceMinutes))) continue;
           const key = slotStart.getTime();
