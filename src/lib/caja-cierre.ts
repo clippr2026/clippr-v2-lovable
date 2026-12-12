@@ -1,4 +1,5 @@
 import { leerConfigActual } from "@/lib/config-sucursal";
+import { idsGastosDeFondos } from "@/lib/expense-origin";
 import { supabase } from "@/integrations/supabase/client";
 import { saleIngreso, senaNotaVisible, senasIngresosDesdeMovimientos } from "@/lib/senas-contable";
 
@@ -848,8 +849,11 @@ export async function buildCierreSnapshotForDate(
   const cobradasOtroDia = allPayments.filter(
     (p) => isCountableCajaPayment(p.status) && !viaCobros.has(String(p.id)) && tieneCobrosRegistrados(p),
   );
-  const expenses =
-    expRes.status === "fulfilled" && !expRes.value.error ? ((expRes.value.data ?? []) as any[]) : [];
+  // Los gastos fijos pagados desde Fondos del negocio quedan solo en Finanzas: no entran en el cierre.
+  const gastosDeFondos = await idsGastosDeFondos(businessId, branchId ?? null, dateStr, endDateStr);
+  const expenses = (
+    expRes.status === "fulfilled" && !expRes.value.error ? ((expRes.value.data ?? []) as any[]) : []
+  ).filter((e) => !gastosDeFondos.has(String(e.id)));
   const anulados =
     anuladosRes.status === "fulfilled" && !anuladosRes.value.error ? ((anuladosRes.value.data ?? []) as any[]) : [];
   const employeeNameById = new Map<string, string>(

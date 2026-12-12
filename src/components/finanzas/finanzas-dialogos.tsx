@@ -456,7 +456,7 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
         <Etiqueta>Nota (opcional)</Etiqueta>
         <input className={campoCls} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
       </div>
-      <p className="text-xs text-white/50">En Caja solo aparece como “Gasto del negocio”, sin el nombre del gasto.</p>
+      <p className="text-xs text-white/50">{origen === "caja" ? "En Caja solo aparece como “Gasto del negocio”, sin el nombre del gasto." : "Queda solo en Finanzas: no aparece en Caja."}</p>
     </VentanaClippr>
   );
 }

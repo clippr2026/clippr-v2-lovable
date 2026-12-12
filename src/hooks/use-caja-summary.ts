@@ -24,6 +24,7 @@ import {
 import type { Payment, Expense, HistorialEvento, PaymentCollectionRow } from "@/components/cash-register/use-caja-data";
 import { saleIngreso, senasIngresosDesdeMovimientos } from "@/lib/senas-contable";
 import { fetchAllRows, type PageResult } from "@/lib/supabase-paginate";
+import { idsGastosDeFondos } from "@/lib/expense-origin";
 
 // Mismo criterio que pagedSettled en use-caja-data.ts, pero sin el
 // envoltorio {status,value} — este archivo lee payRes.data/payRes.error
@@ -378,11 +379,12 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
       ? supabase.from("appointments").select("id,cobro_events").eq("business_id", businessId).in("id", paymentApptIds)
       : Promise.resolve({ data: [] as Array<{ id: string; cobro_events: unknown }> });
 
-    const [expRes, collRes, freshMovements, apptHistResult] = await Promise.all([
+    const [expRes, collRes, freshMovements, apptHistResult, gastosDeFondos] = await Promise.all([
       expResultPromise,
       collResultPromise,
       freshMovementsPromise,
       apptHistPromise,
+      idsGastosDeFondos(businessId, branchId, newRangeStartDate, cajaDateKey()),
     ]);
     console.log(
       `[CajaSummary] payQuery rango=[${dayStart.toISOString()} .. ${dayEnd.toISOString()}] branchFilter=${branchFilter} ` +
@@ -394,7 +396,10 @@ export function useCajaSummary(businessId: string | null, branchId: string | nul
       return;
     }
 
-    const expensesList = (expRes.error ? [] : (expRes.data ?? [])) as Expense[];
+    // Los gastos fijos pagados desde Fondos del negocio quedan solo en Finanzas.
+    const expensesList = ((expRes.error ? [] : (expRes.data ?? [])) as Expense[]).filter(
+      (e) => !gastosDeFondos.has(String(e.id)),
+    );
     const collectionsList: PaymentCollectionRow[] = (collRes.error ? [] : (collRes.data ?? [])).map(
       (row: Record<string, unknown>) => ({
         id: String(row.id),

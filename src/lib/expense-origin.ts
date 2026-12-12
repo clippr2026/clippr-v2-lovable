@@ -28,3 +28,23 @@ export function expenseKindLabel(type: string | null | undefined, category?: str
   const legacy = (category || type || "").trim();
   return legacy ? legacy.charAt(0).toUpperCase() + legacy.slice(1) : "—";
 }
+
+// Gastos fijos pagados desde Fondos del negocio (Finanzas): quedan solo en Finanzas e informes, nunca entre los
+// egresos ni los movimientos de Caja, ni en el total de gastos del cierre. Caja recibe solo sus ids (sin detalle).
+// Si la consulta falla, se devuelve vacío y Caja se ve como antes.
+export async function idsGastosDeFondos(
+  businessId: string,
+  branchId: string | null,
+  desde: string,
+  hasta: string,
+): Promise<Set<string>> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data, error } = await supabase.rpc("caja_gastos_de_fondos_v1" as any, {
+    p_business: businessId,
+    p_branch: branchId,
+    p_desde: desde,
+    p_hasta: hasta,
+  });
+  if (error || !Array.isArray(data)) return new Set();
+  return new Set((data as unknown[]).map((x) => String(typeof x === "object" && x ? Object.values(x)[0] : x)));
+}

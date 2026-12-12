@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { idsGastosDeFondos } from "@/lib/expense-origin";
 import { miConsulta } from "@/lib/soporte";
 import { findAllPendingCierres } from "@/lib/caja-cierre";
 import { agruparDeudas } from "@/lib/deudas-clientes";
@@ -549,7 +550,9 @@ export async function cargarActividad(ctx: Contexto): Promise<Aviso[]> {
           branchId,
         );
         if (error) throw error;
-        return ((data ?? []) as any[]).map((g) => ({
+        // Los gastos fijos pagados desde Fondos del negocio quedan solo en Finanzas.
+        const deFondos = await idsGastosDeFondos(businessId, branchId ?? null, String(inicio).slice(0, 10), "9999-12-31");
+        return ((data ?? []) as any[]).filter((g) => !deFondos.has(String(g.id))).map((g) => ({
           id: `act-gasto-${g.id}`,
           tipo: "gasto" as const,
           titulo: "Gasto registrado",
