@@ -1447,6 +1447,15 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   const sucursalCargadaRef = useRef<string | null | undefined>(undefined);
   const sucursalVistaRef = useRef<string | null>(null);
   sucursalVistaRef.current = sucursalSecundaria(branches, activeBranchId);
+  // true solo si lo que está en pantalla se cargó de la sucursal elegida ahora (si no, no se guarda nada).
+  const cargaVigente = () => {
+    const c = sucursalCargadaRef.current;
+    return c !== undefined && c === sucursalVistaRef.current && c === sucursalSecundariaActiva();
+  };
+  // Lectura para guardar: siempre de la sucursal de la que se cargó la pantalla (así, aunque se cambie de sucursal
+  // en medio del guardado, se escribe solo en esa).
+  const leerCargada = (id: string) =>
+    leerConfig(id, sucursalCargadaRef.current ?? null).then((r) => ({ data: { schedule: r.schedule }, error: r.error }));
   const catalogoBase = React.useMemo(() => (esSecundaria ? [] : defaultCatalogCategories), [esSecundaria]);
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [serviceReservableMap, setServiceReservableMap] = useState<
@@ -1484,7 +1493,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   useEffect(() => {
     if (!isService || !businessId) return;
     let cancelled = false;
-    void leerConfigActual(businessId!)
+    void leerCargada(businessId!)
       .then(({ data }) => {
         if (cancelled) return;
         const sch = (data?.schedule ?? {}) as Record<string, any>;
@@ -1498,12 +1507,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
     };
   }, [isService, businessId]);
   async function toggleFeatured(row: PriceRow) {
-    if (!businessId) return;
+    if (!businessId || !cargaVigente()) return;
     const next = featuredId === row.id ? null : row.id;
     const before = featuredId;
     setFeaturedId(next);
     // Se relee antes de guardar para no pisar colores, anuncio ni el resto del branding.
-    const { data } = await leerConfigActual(businessId!);
+    const { data } = await leerCargada(businessId!);
     const schedule = ((data?.schedule ?? {}) as Record<string, any>) || {};
     const branding = (schedule._branding && typeof schedule._branding === "object" ? schedule._branding : {}) as Record<string, unknown>;
     const { error } = await guardarConfigActual(businessId!, { ...schedule, _branding: { ...branding, featured_service_id: next, featured_service_desc: next ? (branding.featured_service_desc ?? "") : "" } });
@@ -1515,12 +1524,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   }
   // Distintivo "Promo" en la página pública: se puede marcar en varios servicios.
   async function togglePromo(row: PriceRow) {
-    if (!businessId) return;
+    if (!businessId || !cargaVigente()) return;
     // Se marca al instante en pantalla; si el guardado falla, se vuelve al estado anterior.
     const before = promoIds;
     const on = before.includes(row.id);
     setPromoIds(on ? before.filter((x) => x !== row.id) : [...before, row.id]);
-    const { data } = await leerConfigActual(businessId!);
+    const { data } = await leerCargada(businessId!);
     const schedule = ((data?.schedule ?? {}) as Record<string, any>) || {};
     const branding = (schedule._branding && typeof schedule._branding === "object" ? schedule._branding : {}) as Record<string, any>;
     const current: string[] = Array.isArray(branding.promo_service_ids) ? branding.promo_service_ids.filter((x: unknown): x is string => typeof x === "string") : [];
@@ -1749,8 +1758,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
 
   // Save categories to Supabase (called by global save)
   const persistCategories = useCallback(async () => {
-    if (!businessId) return;
-    const { data: existingRow } = await leerConfigActual(businessId!);
+    if (!businessId || !cargaVigente()) return;
+    const { data: existingRow } = await leerCargada(businessId!);
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<
       string,
       unknown
@@ -1770,8 +1779,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   // por el orden alfabético de Supabase o por la primera categoría con ítems.
   const persistCategoryList = useCallback(
     async (next: string[], type: "catalog" | "service") => {
-      if (!businessId) return;
-      const { data: existingRow } = await leerConfigActual(businessId!);
+      if (!businessId || !cargaVigente()) return;
+      const { data: existingRow } = await leerCargada(businessId!);
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
       const existingCats = (existingSchedule._categories ?? {}) as Record<string, unknown>;
       const updatedCats =
@@ -1788,8 +1797,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
   // apenas el usuario suelta el ítem, sin esperar al Guardar global.
   const persistItemOrder = useCallback(
     async (category: string, orderedIds: string[]) => {
-      if (!businessId) return;
-      const { data: existingRow } = await leerConfigActual(businessId!);
+      if (!businessId || !cargaVigente()) return;
+      const { data: existingRow } = await leerCargada(businessId!);
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
       const existingOrder = (existingSchedule._itemOrder ?? {}) as Record<string, unknown>;
       const kind = isService ? "service" : "catalog";
@@ -1962,8 +1971,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       const mySection = isService ? "servicios" : "catalogo";
       if (!section || section === mySection) {
         // Solo se guarda sobre la sucursal de la que se cargó lo que está en pantalla.
-        const cargada = sucursalCargadaRef.current;
-        if (cargada === undefined || cargada !== sucursalVistaRef.current || cargada !== sucursalSecundariaActiva()) {
+        if (!cargaVigente()) {
           if (!silent) toast.error("Cambiaste de sucursal: volvé a abrir la sección para guardar.");
           return;
         }
@@ -2265,7 +2273,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
         if (isService && businessId) {
           serviceReservableMapRef.current = nextServiceReservableMap;
           setServiceReservableMap(nextServiceReservableMap);
-          const { data: existingRow } = await leerConfigActual(businessId!);
+          const { data: existingRow } = await leerCargada(businessId!);
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
@@ -2315,7 +2323,7 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
               description: nextBookingConfig[id]?.miniDesc ?? "",
             }));
 
-          const { data: existingRow } = await leerConfigActual(businessId!);
+          const { data: existingRow } = await leerCargada(businessId!);
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
