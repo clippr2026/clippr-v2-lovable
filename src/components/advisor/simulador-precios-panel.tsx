@@ -1,3 +1,4 @@
+import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, Info, Minus, Plus, Scissors, ShieldCheck } from "lucide-react";
@@ -42,7 +43,7 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
       if (branchId) q = q.eq("branch_id", branchId);
       return q.order("name");
     })(),
-    supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle(),
+    leerConfigActual(businessId),
     fetchAllRows<any>((from, to) => {
       let q = supabase
         .from("payments")

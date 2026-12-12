@@ -1,3 +1,5 @@
+import { leerConfig, fusionarConfigSucursal } from "@/lib/config-sucursal";
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveServicePricing, type EmployeeServiceOverrideMap } from "@/lib/service-pricing";
 
@@ -48,7 +50,11 @@ function precios(servicio: ServicioPrecio, employeeId: string | null, overrides:
 
 export async function cargarOverrides(businessId: string): Promise<EmployeeServiceOverrideMap | null> {
   const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
-  return ((data?.schedule as Record<string, unknown> | null)?._employeeServiceOverrides as EmployeeServiceOverrideMap | undefined) ?? null;
+  // Cada sucursal tiene sus propios precios por profesional: se suman los de la sucursal activa a los del negocio.
+  const sec = sucursalSecundariaActiva();
+  const rama = sec ? await leerConfig(businessId, sec) : null;
+  const sched = (rama && !rama.error ? fusionarConfigSucursal(data?.schedule, rama.schedule) : (data?.schedule ?? {})) as Record<string, unknown>;
+  return (sched._employeeServiceOverrides as EmployeeServiceOverrideMap | undefined) ?? null;
 }
 
 export type ResultadoCambio = { actualizados: number; sinCambio: number };

@@ -1,3 +1,5 @@
+import { leerConfig, fusionarConfigSucursal } from "@/lib/config-sucursal";
+import { sucursalSecundariaActiva } from "@/hooks/use-auth";
 import { fichaConUsuario } from "@/lib/puestos";
 import { getSinFichaje } from "@/lib/fichaje-opcional";
 import { supabase } from "@/integrations/supabase/client";
@@ -188,7 +190,10 @@ export async function getFichasDeAdministradores(businessId: string): Promise<Se
 // También devuelve la hora de entrada de hoy ("HH:MM") de quien tiene jornada (para avisar si no fichó a horario).
 async function profesionalesSinJornadaHoy(businessId: string, ids: string[]): Promise<Set<string> & { inicio?: Map<string, string> }> {
   const { data } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
-  const raw = ((data?.schedule ?? {}) as Record<string, any>) || {};
+  // Horario de la sucursal activa (la secundaria tiene el suyo); lo de cada profesional sigue siendo del negocio.
+  const sec = sucursalSecundariaActiva();
+  const rama = sec ? await leerConfig(businessId, sec) : null;
+  const raw = ((rama && !rama.error ? fusionarConfigSucursal(data?.schedule, rama.schedule) : (data?.schedule ?? {})) as Record<string, any>) || {};
   const biz = normalizeSchedule(raw);
   const empSchedules: Record<string, ScheduleMap> = {};
   for (const [id, value] of Object.entries((raw._employeeSchedules ?? {}) as Record<string, unknown>)) {
