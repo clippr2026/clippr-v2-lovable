@@ -212,7 +212,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
         seguro<ResenaNueva>(async () => {
           const { data, error } = await (supabase as any).rpc("my_reviews_detail").gte("created_at", inicio).eq("status", "published").limit(LIMITE);
           if (error) throw error;
-          return (data ?? []) as ResenaNueva[];
+          return ((data ?? []) as (ResenaNueva & { branch_id?: string | null })[]).filter((r) => !branchId || !r.branch_id || r.branch_id === branchId);
         }),
       ]);
       const avisos = avisosDeResenas(negocio, propias, Boolean(esDueno || puede("configuracion")));
