@@ -26,11 +26,12 @@ export async function getJornadaRecepcionMap(businessId: string): Promise<Record
 export async function setJornadaRecepcion(businessId: string, email: string, enabled: boolean): Promise<void> {
   const key = jornadaEmailKey(email);
   if (!key) return;
-  const { data: row } = await supabase
+  const { data: row, error: errorLectura } = await supabase
     .from("business_settings")
     .select("schedule")
     .eq("business_id", businessId)
     .maybeSingle();
+  if (errorLectura) throw errorLectura;
   const schedule = (row?.schedule ?? {}) as Record<string, unknown>;
   const map = { ...((schedule[KEY] ?? {}) as Record<string, boolean>) };
   if (enabled) map[key] = true;
@@ -56,7 +57,8 @@ export async function getJornadaHorarios(businessId: string): Promise<Record<str
 export async function setJornadaHorario(businessId: string, email: string, horario: HorarioJornada | null): Promise<void> {
   const key = jornadaEmailKey(email);
   if (!key) return;
-  const { data: row } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+  const { data: row, error: errorLectura } = await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
+  if (errorLectura) throw errorLectura;
   const schedule = (row?.schedule ?? {}) as Record<string, unknown>;
   const map = { ...((schedule[KEY_HORARIOS] ?? {}) as Record<string, HorarioJornada>) };
   if (horario) map[key] = horario;

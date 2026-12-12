@@ -27,6 +27,11 @@ describe("guardar donde se leyó", () => {
     const r = await guardarConfig("negocio-1", null, { __origen_config: "sucursal-b", _x: 1 });
     expect(r.error?.message).toMatch(/Cambiaste de sucursal/);
   });
+  it("rechaza guardar lo que salió de una lectura fallida", async () => {
+    const { guardarConfig } = await import("./config-sucursal");
+    const r = await guardarConfig("negocio-1", "sucursal-b", { __origen_config: "sucursal-b", __lectura_fallida: true, _settings: { minAdvance: 60 } });
+    expect(r.error?.message).toMatch(/No se pudo leer la configuración/);
+  });
 });
 
 describe("identidad comercial", async () => {

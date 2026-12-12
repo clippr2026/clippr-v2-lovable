@@ -12,6 +12,9 @@ type Fila = Record<string, unknown>;
 // si se cambia de sucursal mientras una pantalla guarda, nunca se escribe la configuración de una sucursal
 // encima de la de otra. La marca nunca llega a la base.
 const ORIGEN = "__origen_config";
+// Si la lectura falló, lo leído queda marcado y ningún guardado lo acepta: escribirlo borraría toda la
+// configuración (se guardaría «vacía» más el cambio). Tampoco llega nunca a la base.
+const LECTURA_FALLIDA = "__lectura_fallida";
 const marca = (sucursal: string | null) => sucursal ?? "negocio";
 
 /** La sucursal secundaria elegida (null = la principal o el negocio sin sucursales). */
@@ -28,12 +31,16 @@ export async function leerConfig(businessId: string, sucursal: string | null): P
   const r = sucursal
     ? await (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId).eq("branch_id", sucursal).maybeSingle()
     : await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
-  const schedule = { ...(((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila), [ORIGEN]: marca(sucursal) };
+  const schedule: Fila = { ...(((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila), [ORIGEN]: marca(sucursal) };
+  if (r.error) schedule[LECTURA_FALLIDA] = true;
   return { schedule, error: r.error ? { message: r.error.message } : null };
 }
 
 export async function guardarConfig(businessId: string, sucursalPedida: string | null, scheduleMarcado: Fila): Promise<{ error: { message: string } | null }> {
-  const { [ORIGEN]: origen, ...schedule } = scheduleMarcado;
+  const { [ORIGEN]: origen, [LECTURA_FALLIDA]: fallida, ...schedule } = scheduleMarcado;
+  if (fallida) {
+    return { error: { message: "No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo." } };
+  }
   // Se guarda donde se leyó. Si alguien pide guardar en otro lugar, no se escribe nada.
   if (typeof origen === "string" && origen !== marca(sucursalPedida)) {
     return { error: { message: "Cambiaste de sucursal mientras se guardaba. Volvé a intentarlo." } };

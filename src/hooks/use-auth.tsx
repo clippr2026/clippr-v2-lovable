@@ -431,8 +431,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Al volver a la app o renovarse la sesión se vuelven a leer en silencio: «cargando» solo la primera vez,
   // para que las pantallas que dependen de las sucursales (Configuración → Sucursales) no se recarguen solas.
   const sucursalesCargadasRef = React.useRef(false);
+  // Negocio cuyas sucursales ya están cargadas en esta pestaña.
+  const sucursalesDeRef = React.useRef<string | null>(null);
   const loadBranches = React.useCallback(async (bizId: string | null) => {
     if (!sucursalesCargadasRef.current) setBranchesLoading(true);
+    // Recarga en silencio (volver a la app, renovar la sesión) de un negocio ya cargado en esta pestaña.
+    const recarga = sucursalesCargadasRef.current && !!bizId && sucursalesDeRef.current === bizId;
     if (!bizId) {
       setBranches([]);
       setActiveBranchIdState(null);
@@ -448,6 +452,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Tabla puede no existir todavía en algún ambiente (ej. producción
       // antes de correr la migración) — nunca romper el login por esto.
       console.warn("[AUTH] branches fetch:", error.message);
+      // En una recarga silenciosa, una falla no cambia nada: si se vaciara la sucursal activa, la pestaña
+      // pasaría a trabajar como la principal sin que nadie lo elija.
+      if (recarga) return;
       setBranches([]);
       setActiveBranchIdState(null);
       setBranchesLoading(false);
@@ -458,8 +465,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const saved = localStorage.getItem(activeBranchStorageKey(bizId));
     const stillValid = saved && rows.some((b) => b.id === saved);
     const principal = rows.find((b) => b.is_principal);
-    setActiveBranchIdState(stillValid ? saved : (principal?.id ?? rows[0]?.id ?? null));
+    // La sucursal elegida en esta pestaña se mantiene al recargar en silencio: lo guardado en el navegador
+    // puede haberlo cambiado otra pestaña, y una pestaña nunca debe pasar sola a otra sucursal.
+    setActiveBranchIdState((actual) =>
+      recarga && actual && rows.some((b) => b.id === actual)
+        ? actual
+        : stillValid ? saved : (principal?.id ?? rows[0]?.id ?? null),
+    );
     sucursalesCargadasRef.current = true;
+    sucursalesDeRef.current = bizId;
     setBranchesLoading(false);
   }, []);
 
@@ -583,6 +597,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTeamPermissions(null);
       setBranches([]);
       sucursalesCargadasRef.current = false;
+      sucursalesDeRef.current = null;
       setActiveBranchIdState(null);
       setBranchesLoading(false);
     }

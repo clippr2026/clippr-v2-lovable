@@ -22,11 +22,12 @@ export async function getHiddenPublicBranchIds(businessId: string): Promise<stri
 }
 
 export async function setBranchPublicVisible(businessId: string, branchId: string, visible: boolean): Promise<void> {
-  const { data: row } = await supabase
+  const { data: row, error: errorLectura } = await supabase
     .from("business_settings")
     .select("schedule")
     .eq("business_id", businessId)
     .maybeSingle();
+  if (errorLectura) throw errorLectura;
   const schedule = (row?.schedule ?? {}) as Record<string, unknown>;
   const hidden = new Set(hiddenPublicBranchIds(schedule));
   if (visible) hidden.delete(branchId);

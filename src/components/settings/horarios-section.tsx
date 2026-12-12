@@ -259,12 +259,18 @@ export function HorariosSection({
     // IMPORTANTE: leer el schedule existente y MERGEAR. Antes se reconstruía
     // desde cero y el upsert pisaba el resto de sub-configs (_employeeSchedules,
     // _branding, _caja, especiales, etc.).
-    const { data: existingRow } = await supabase
+    const { data: existingRow, error: errorLectura } = await supabase
       .from("branch_settings" as any)
       .select("schedule")
       .eq("business_id", businessId)
       .eq("branch_id", activeBranchId)
       .maybeSingle();
+    // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+    if (errorLectura) {
+      setSaving(false);
+      toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+      return false;
+    }
     const existing = (existingRow?.schedule ?? {}) as Record<string, any>;
 
     const schedule: Record<string, any> = { ...existing };

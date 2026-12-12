@@ -976,11 +976,12 @@ function AgendaPage() {
   // desde el editor como el borrado directo de un descanso.
   const persistEmployeeSpecialDay = async (employeeId: string, dateKey: string, day: DaySchedule) => {
     if (!data.businessId) return false;
-    const { data: row } = await supabase
+    const { data: row, error: errorLectura } = await supabase
       .from("business_settings")
       .select("schedule")
       .eq("business_id", data.businessId)
       .maybeSingle();
+    if (errorLectura) throw errorLectura;
     const sched = (row?.schedule ?? {}) as Record<string, any>;
     const empSpecial = (sched._employeeSpecialDates ?? {}) as Record<string, Record<string, unknown>>;
     const forEmp = (empSpecial[employeeId] ?? {}) as Record<string, unknown>;

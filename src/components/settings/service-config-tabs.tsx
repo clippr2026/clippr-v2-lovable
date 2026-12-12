@@ -96,9 +96,9 @@ async function fetchEmployees(businessId: string, branchId: string | null): Prom
 }
 
 async function fetchSchedule(businessId: string): Promise<Schedule> {
-  const { data } = await leerConfigActual(businessId!);
+  const { data, error } = await leerConfigActual(businessId!);
   const schedule = (data?.schedule ?? {}) as Schedule;
-  scheduleCache.set(businessId, schedule);
+  if (!error) scheduleCache.set(businessId, schedule);
   return schedule;
 }
 
@@ -159,7 +159,9 @@ async function readBusinessSchedule(businessId: string): Promise<Schedule> {
 
 // Lee el horario del negocio justo antes de escribir y solo cambia lo que `mutate` toca.
 async function patchBusinessSchedule(businessId: string, mutate: (schedule: Schedule) => Schedule): Promise<string | null> {
-  const existing = await fetchSchedule(businessId);
+  const { data, error: errorLectura } = await leerConfigActual(businessId);
+  if (errorLectura) return "no se pudo leer la configuración guardada (no se guardó nada)";
+  const existing = (data?.schedule ?? {}) as Schedule;
   const next = mutate({ ...existing });
   const { error } = await guardarConfigActual(businessId!, next);
   if (!error) scheduleCache.set(businessId, next);
@@ -648,12 +650,16 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
   // Se guarda leyendo lo último de la base, para no pisar promos de otros servicios ni sus contadores de uso.
   async function persist(mutate: (current: Promotion[]) => Promotion[]): Promise<boolean> {
     if (!businessId || !activeBranchId) return false;
-    const { data: row } = await supabase
+    const { data: row, error: errorLectura } = await supabase
       .from("branch_settings" as any)
       .select("schedule")
       .eq("business_id", businessId)
       .eq("branch_id", activeBranchId)
       .maybeSingle();
+    if (errorLectura) {
+      toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+      return false;
+    }
     const existing = ((row as any)?.schedule ?? {}) as Schedule;
     const current = Array.isArray(existing._promotions) ? (existing._promotions as Promotion[]) : [];
     const next = mutate(current);

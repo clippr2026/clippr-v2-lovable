@@ -18,12 +18,14 @@ export async function incrementPromotionUsage(
 ): Promise<void> {
   if (!branchId) return;
   try {
-    const { data: bsRow } = await supabase
+    const { data: bsRow, error: errorLectura } = await supabase
       .from("branch_settings" as any)
       .select("schedule")
       .eq("business_id", businessId)
       .eq("branch_id", branchId)
       .maybeSingle();
+    // Sin la configuración actual no se escribe: hacerlo sobre una lectura fallida borraría la de la sucursal.
+    if (errorLectura) throw errorLectura;
     const existingSchedule = (bsRow?.schedule ?? {}) as Record<string, unknown>;
     const existingPromotions = Array.isArray(existingSchedule._promotions)
       ? (existingSchedule._promotions as Promotion[])

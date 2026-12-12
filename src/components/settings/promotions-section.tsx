@@ -240,12 +240,16 @@ export function PromotionsSection() {
       toast.error("No se encontró la sucursal");
       return false;
     }
-    const { data: existingRow } = await supabase
+    const { data: existingRow, error: errorLectura } = await supabase
       .from("branch_settings" as any)
       .select("schedule")
       .eq("business_id", businessId)
       .eq("branch_id", activeBranchId)
       .maybeSingle();
+    if (errorLectura) {
+      toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+      return false;
+    }
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
     const { error } = await supabase.from("branch_settings" as any).upsert(
       {

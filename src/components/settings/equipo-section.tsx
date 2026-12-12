@@ -1534,7 +1534,12 @@ export function EquipoSection() {
       .select("schedule")
       .eq("business_id", businessId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        // Si la lectura falla, no se carga nada: así nunca se guardan permisos «de fábrica» encima de los reales.
+        if (error) {
+          savedPermsRef.current = null;
+          return;
+        }
         const schedule = (data?.schedule ?? {}) as Record<string, unknown>;
         const loadedPerms = normalizeRolePermissions(schedule._rolePermissions);
         savedPermsRef.current = JSON.stringify(loadedPerms);
@@ -1653,11 +1658,17 @@ export function EquipoSection() {
         }
 
         {
-          const { data: existingRow } = await supabase
+          const { data: existingRow, error: errorLecturaCfg } = await supabase
             .from("business_settings")
             .select("schedule")
             .eq("business_id", businessId)
             .maybeSingle();
+          // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+          if (errorLecturaCfg) {
+            toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+            setSaving(false);
+            return;
+          }
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
@@ -1773,11 +1784,17 @@ export function EquipoSection() {
           return toast.error("Error guardando profesional: " + error.message);
 
         {
-          const { data: existingRow } = await supabase
+          const { data: existingRow, error: errorLecturaCfg } = await supabase
             .from("business_settings")
             .select("schedule")
             .eq("business_id", businessId)
             .maybeSingle();
+          // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+          if (errorLecturaCfg) {
+            toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+            setSaving(false);
+            return;
+          }
           const existingSchedule = (existingRow?.schedule ?? {}) as Record<
             string,
             unknown
@@ -1881,17 +1898,38 @@ export function EquipoSection() {
       }
     }
 
-    const { data: existingRow } = await supabase
+    const cleaned = normalizeRolePermissions(rolePermissions);
+    // Sin los permisos guardados cargados (lectura fallida o todavía cargando) no se escriben permisos.
+    if (savedPermsRef.current === null) {
+      if (pendingProfessionals.length > 0) await load();
+      if (showToast) toast.error("No se pudieron leer los permisos guardados: volvé a abrir Equipo.");
+      else reportSaveStatus("saved");
+      return;
+    }
+    // Si no se tocaron los permisos ni hay profesionales por guardar, no se escribe nada: salir de Equipo sin
+    // cambios no debe volver a guardar (con otra pestaña abierta, eso pisaría lo que se cambió allá).
+    if (pendingProfessionals.length === 0 && savedPermsRef.current !== null && JSON.stringify(cleaned) === savedPermsRef.current) {
+      if (showToast) toast.success("Equipo guardado correctamente");
+      else reportSaveStatus("saved");
+      return;
+    }
+
+    const { data: existingRow, error: errorLecturaCfg } = await supabase
       .from("business_settings")
       .select("schedule")
       .eq("business_id", businessId)
       .maybeSingle();
+// Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+if (errorLecturaCfg) {
+  toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+  setSaving(false);
+  return;
+}
 
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<
       string,
       unknown
     >;
-    const cleaned = normalizeRolePermissions(rolePermissions);
 
     const { error } = await supabase.from("business_settings").upsert(
       {
@@ -1908,6 +1946,7 @@ export function EquipoSection() {
       return toast.error(
         "Error guardando accesos y permisos: " + error.message,
       );
+    savedPermsRef.current = JSON.stringify(cleaned);
     window.dispatchEvent(new CustomEvent("clippr:caja-settings-updated"));
     setPendingProfessionals([]);
     await load();
@@ -2068,11 +2107,17 @@ export function EquipoSection() {
 
   async function saveEmployeeCommissionConfig(employeeId: string) {
     if (!businessId) return;
-    const { data: existingRow } = await supabase
+    const { data: existingRow, error: errorLecturaCfg } = await supabase
       .from("business_settings")
       .select("schedule")
       .eq("business_id", businessId)
       .maybeSingle();
+    // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+    if (errorLecturaCfg) {
+      toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+      setSaving(false);
+      return;
+    }
     const existingSchedule = (existingRow?.schedule ?? {}) as Record<
       string,
       unknown
@@ -2203,11 +2248,17 @@ export function EquipoSection() {
           await supabase.from("team_members").update({ branch_id: form.branchId }).eq("business_id", businessId!).eq("professional_id", editingEmp.id);
         }
 
-        const { data: existingRow } = await supabase
+        const { data: existingRow, error: errorLecturaCfg } = await supabase
           .from("business_settings")
           .select("schedule")
           .eq("business_id", businessId)
           .maybeSingle();
+        // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+        if (errorLecturaCfg) {
+          toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+          setSaving(false);
+          return;
+        }
         const existingSchedule = (existingRow?.schedule ?? {}) as Record<
           string,
           unknown
@@ -2456,11 +2507,17 @@ export function EquipoSection() {
       }
 
       const newId = inserted.id as string;
-      const { data: existingRow } = await supabase
+      const { data: existingRow, error: errorLecturaCfg } = await supabase
         .from("business_settings")
         .select("schedule")
         .eq("business_id", businessId)
         .maybeSingle();
+      // Sin la configuración actual no se guarda: escribir sobre una lectura fallida borraría el resto.
+      if (errorLecturaCfg) {
+        toast.error("No se pudo leer la configuración guardada. No se guardó nada: probá de nuevo.");
+        setSaving(false);
+        return;
+      }
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<
         string,
         unknown
