@@ -188,9 +188,11 @@ function makeBenefitId(): string {
 }
 
 // `activos`: cuántos vienen prendidos (una sucursal secundaria nueva arranca con todos apagados).
+// Identificadores fijos: la lista de fábrica sale igual en cada carga (si no, abrir la página de una
+// sucursal nueva marcaba «cambios sin guardar» sin que nadie tocara nada).
 function buildDefaultBenefits(activos = 8): Benefit[] {
   return DEFAULT_BENEFITS.map((label, index) => ({
-    id: makeBenefitId(),
+    id: `benefit-default-${index}`,
     label,
     active: index < activos,
   }));
@@ -595,8 +597,8 @@ export function BrandingSection() {
           legacy.length > 0
             ? legacy
                 .slice(0, 12)
-                .map((label) => ({
-                  id: makeBenefitId(),
+                .map((label, index) => ({
+                  id: `benefit-legacy-${index}`,
                   label: label.slice(0, 35),
                   active: true,
                 }))
