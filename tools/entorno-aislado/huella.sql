@@ -1,0 +1,16 @@
+set timezone=UTC;
+select 'bs|'||coalesce(branch_id::text,'negocio')||'|'||k||'|'||md5(v::text) from (
+  select null::uuid branch_id, e.key k, e.value v from business_settings, jsonb_each(schedule) e where business_id='448c52ad-288b-4c69-8de4-833880762ff1'
+  union all select branch_id, e.key, e.value from branch_settings, jsonb_each(schedule) e where business_id='448c52ad-288b-4c69-8de4-833880762ff1') x;
+select 'bsrow|businesses|'||(to_jsonb(b)->>'id') id||'|'||md5((to_jsonb(b)-'updated_at')::text) from businesses b where id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|branches|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from branches b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|price_catalog|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at'-'stock')::text) from price_catalog b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|employees|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from employees b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|payment_method_fees|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from payment_method_fees b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|fidelizacion_programas|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from fidelizacion_programas b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|finance_settings|'||business_id::text||coalesce(to_jsonb(b)->>'branch_id','')||'|'||md5((to_jsonb(b)-'updated_at')::text) from finance_settings b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|fixed_expense_defs|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from fixed_expense_defs b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|team_members|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at'-'last_seen_at')::text) from team_members b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|team_member_branches|'||team_member_id::text||branch_id::text||'|'||md5(to_jsonb(b)::text) from team_member_branches b;
+select 'bsrow|lateness_rules|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from lateness_rules b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
+select 'bsrow|job_postings|'||coalesce(to_jsonb(b)->>'id'||'|'||md5((to_jsonb(b)->>'business_id')||coalesce(to_jsonb(b)->>'branch_id','')), (to_jsonb(b)-'updated_at')::text) from job_postings b where business_id='448c52ad-288b-4c69-8de4-833880762ff1';
