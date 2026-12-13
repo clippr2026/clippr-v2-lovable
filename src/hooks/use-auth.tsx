@@ -276,65 +276,16 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
   const sinNegocioPropio = accountType === "profesional" || accountType === "embajador";
   if (!bizId && !teamMember && !ownedBizId && !sinNegocioPropio) {
     const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-    const bizName =
-      (meta.business_name as string | undefined) || email?.split("@")[0] || "Mi Negocio";
-    let bizAddress: string | null = null;
+    const bizName = (meta.business_name as string | undefined) || email?.split("@")[0] || "Mi negocio";
+    // El alta completa (negocio con enlace único, configuración, perfil de dueño y sucursal principal
+    // «Casa Central») la hace el servidor en una sola operación. Es idempotente: si dos ingresos llegan a la vez,
+    // devuelve el mismo negocio (migración 20261213120000).
     try {
-      const { data, error } = await supabase
-        .from("businesses")
-        .insert({ name: bizName, owner_id: uid, owner_email: email })
-        .select("id,address")
-        .single();
+      const { data, error } = await supabase.rpc("crear_mi_negocio_v1" as never, { p_nombre: bizName } as never);
       if (error) throw error;
-      bizId = data.id;
-      bizAddress = (data.address as string | null) ?? null;
-    } catch {
-      try {
-        const { data } = await supabase
-          .from("businesses")
-          .insert({ name: bizName })
-          .select("id,address")
-          .single();
-        bizId = data?.id ?? null;
-        bizAddress = (data?.address as string | null) ?? null;
-      } catch (e) {
-        console.error("[AUTH] business create failed:", (e as Error).message);
-      }
-    }
-
-    // Ningún negocio debe quedar nunca con 0 sucursales (ver también el
-    // backfill genérico para los que ya existían, migración 20261002060000
-    // — mismo nombre "Casa Central", misma regla de is_principal). El RLS
-    // de branches/branch_settings exige profiles.business_id ya apuntando
-    // a este negocio — se adelanta un upsert mínimo del profile (el
-    // upsert completo de más abajo lo repite sin problema, es idempotente)
-    // antes de poder crear la sucursal.
-    if (bizId) {
-      try {
-        await supabase.from("profiles").upsert({ id: uid, business_id: bizId }, { onConflict: "id" });
-        const { data: branchRow, error: branchError } = await supabase
-          .from("branches" as any)
-          .insert({
-            business_id: bizId,
-            name: "Casa Central",
-            address: bizAddress,
-            is_active: true,
-            is_principal: true,
-          })
-          .select("id")
-          .single();
-        if (branchError) throw branchError;
-        await supabase.from("branch_settings" as any).insert({
-          business_id: bizId,
-          branch_id: (branchRow as { id: string }).id,
-          schedule: {},
-        });
-      } catch (e) {
-        // Nunca bloquear el signup por esto — el negocio ya existe aunque
-        // la sucursal falle; se puede crear a mano después desde
-        // Configuración > Sucursales.
-        console.warn("[AUTH] Casa Central al crear negocio:", (e as Error).message);
-      }
+      bizId = (data as unknown as string | null) ?? null;
+    } catch (e) {
+      console.error("[AUTH] business create failed:", (e as Error).message);
     }
   }
 

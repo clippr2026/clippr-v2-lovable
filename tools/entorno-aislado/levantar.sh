@@ -4,7 +4,8 @@
 # Uso: levantar.sh [archivo.dump.age]
 set -euo pipefail
 source "$(dirname "$0")/comun.sh"
-F="${1:-$(ls -t "$RESPALDOS"/*.dump.age | head -1)}"
+# «|| true»: con muchos respaldos, ls se corta al cerrar head y, con pipefail, el script terminaba sin aviso.
+F="${1:-$(ls -t "$RESPALDOS"/*.dump.age | head -1 || true)}"
 D="$CLIPPR_AISLADO_DIR"
 "$HERR/detener.sh" >/dev/null 2>&1 || true
 mkdir -p "$D/socket" "$D/registros"; chmod 700 "$D"

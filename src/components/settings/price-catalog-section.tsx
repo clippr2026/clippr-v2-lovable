@@ -71,8 +71,25 @@ const ordenarClaves = (_k: string, v: unknown) =>
   v && typeof v === "object" && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
     : v;
+// Para comparar, un apartado vacío ({} o []) o nulo vale lo mismo que uno que no existe: así, en una sucursal o un
+// negocio nuevos (sin esos apartados todavía), salir de la sección sin tocar nada no escribe estructuras vacías.
+// Un cambio real (por ejemplo, borrar algo que tenía contenido) sigue siendo distinto y se guarda.
+export function sinVacios(v: unknown): unknown {
+  if (Array.isArray(v)) return v.length === 0 ? undefined : v.map(sinVacios);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      const y = sinVacios(x);
+      if (y !== undefined && y !== null) out[k] = y;
+    }
+    return Object.keys(out).length === 0 ? undefined : out;
+  }
+  return v;
+}
+export const mismaConfig = (a: unknown, b: unknown) =>
+  JSON.stringify(sinVacios(a) ?? {}, ordenarClaves) === JSON.stringify(sinVacios(b) ?? {}, ordenarClaves);
 async function guardarSiCambio(businessId: string, actual: Record<string, unknown>, siguiente: Record<string, unknown>) {
-  if (JSON.stringify(actual, ordenarClaves) === JSON.stringify(siguiente, ordenarClaves)) return { error: null };
+  if (mismaConfig(actual, siguiente)) return { error: null };
   return guardarConfigActual(businessId, siguiente);
 }
 
@@ -1768,6 +1785,12 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       string,
       unknown
     >;
+    // Sin categorías propias guardadas, las de fábrica son las que ya se muestran: no hace falta escribirlas.
+    const deFabrica =
+      !isService &&
+      existingCats.catalog === undefined &&
+      JSON.stringify(customCatalogCategories) === JSON.stringify(defaultCatalogCategories);
+    if (deFabrica) return;
     const updatedCats = isService
       ? { ...existingCats, service: customServiceCategories }
       : { ...existingCats, catalog: customCatalogCategories };
