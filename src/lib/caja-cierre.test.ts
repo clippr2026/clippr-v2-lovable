@@ -1750,12 +1750,9 @@ describe("Flujo de 'Nuevo gasto' — fecha anclada a Buenos Aires, no a UTC", ()
     expect(src).toMatch(/if \(!businessId \|\| saving\) return;/);
   });
 
-  it("cash-register-liquidaciones-compacto.tsx (Nuevo gasto) usa cajaDateKeyBA() y guarda contra doble submit", () => {
+  it("la pantalla vieja cash-register-liquidaciones-compacto quedó retirada (solo redirige a Caja)", () => {
     const src = readSrc("src/routes/cash-register-liquidaciones-compacto.tsx");
-    expect(src).toMatch(/const today = cajaDateKeyBA\(\);/);
-    expect(src).not.toMatch(/toISOString\(\)\.slice\(0, 10\)/);
-    const fnMatch = src.match(/async function saveGasto\(\) \{[\s\S]*?\n  \}\n/);
-    expect(fnMatch).not.toBeNull();
-    expect(fnMatch![0]).toMatch(/if \(saving\) return;/);
+    expect(src).toMatch(/redirect\(\{ to: "\/cash-register"/);
+    expect(src).not.toMatch(/caja_cierres/);
   });
 });
