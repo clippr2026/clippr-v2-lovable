@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import React from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { AppShell } from "@/components/app-shell";
 import { usaClippi } from "@/components/clippi/clippi-assistant";
 import { abrirClippi } from "@/lib/clippi-burbuja";
@@ -273,7 +274,14 @@ function FilaModoOscuro() {
   );
 }
 
+// Configuración exige su permiso (Equipo): sin él no se entra ni escribiendo la dirección. El propietario siempre entra.
 function SettingsPage() {
+  const hasAccess = usePermGuard("configuracion");
+  if (!hasAccess) return <AccessDenied />;
+  return <SettingsContent />;
+}
+
+function SettingsContent() {
   const [active, setActive] = useState<SectionId>("branding");
   const sectionRef = useRef<HTMLElement>(null);
   // Evita el scroll automático en el montaje inicial de la página — solo

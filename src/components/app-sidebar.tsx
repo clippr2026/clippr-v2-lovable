@@ -291,7 +291,9 @@ function ModoOscuroItem() {
 }
 
 function PublicSiteMenu() {
-  const { businessId, activeBranchId, branches, sucursalFija } = useAuth();
+  const { businessId, activeBranchId, branches, sucursalFija, permissions, profile } = useAuth();
+  // Poner la página en mantenimiento u online es parte de Configuración: sin ese permiso se ve el estado, sin cambiarlo.
+  const puedeCambiarEstado = !profile?.role || profile.role === "owner" || profile.role === "admin_general" || permissions.configuracion === true;
   // Sucursal secundaria: su propio estado y su propio enlace (myclippr.com/<negocio>/<sucursal>).
   const secundaria = branches.find((b) => b.id === activeBranchId && !b.is_principal) ?? null;
   const [slug, setSlug] = React.useState<string>("");
@@ -488,7 +490,7 @@ function PublicSiteMenu() {
           pie={
             <button
               type="button"
-              disabled={savingMaintenance || !slug}
+              disabled={savingMaintenance || !slug || !puedeCambiarEstado}
               onClick={() => updateMaintenance(!maintenance)}
               className={[
                 "mt-3 flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",

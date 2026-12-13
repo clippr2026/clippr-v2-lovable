@@ -179,7 +179,8 @@ const RADAR_STYLES: Record<
 };
 
 function AdvisorRoute() {
-  const hasAccess = usePermGuard("dashboard");
+  // El Asesor IA tiene su propio permiso en Equipo (no depende del de Inicio).
+  const hasAccess = usePermGuard("asesor_ia");
   const { loading, session } = useAuth();
   const navigate = useNavigate();
   const search = Route.useSearch();

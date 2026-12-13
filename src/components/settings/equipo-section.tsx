@@ -3232,12 +3232,9 @@ if (errorLecturaCfg) {
           : (accessForm.employee_id ?? null),
       branch_id: sucursalesAsignadas(accessForm)[0] ?? null,
       branch_ids: accessForm.role === "admin_general" ? undefined : sucursalesAsignadas(accessForm),
-      // Sin elegir sucursales (el negocio tiene una sola), un acceso nuevo que no es profesional queda con «Todas»:
-      // así recibe las sucursales que se abran después. Un profesional trabaja siempre en una sola.
+      // «Todas las sucursales» solo si el propietario lo marca expresamente (sin marcar = no se cambia).
       todas_sucursales:
-        accessForm.role === "admin_general" || accessForm.role === "profesional"
-          ? false
-          : accessForm.todas_sucursales ?? (!editingAccessUserId && sucursalesActivas.length <= 1 ? true : undefined),
+        accessForm.role === "admin_general" || accessForm.role === "profesional" ? false : accessForm.todas_sucursales,
       permissions: accessForm.role === "profesional" ? { ...DEFAULT_ROLE_PERMISSIONS.profesional } : accessPermissionsForm,
     });
     setSaving(false);

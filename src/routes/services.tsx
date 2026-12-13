@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { Topbar } from "@/components/topbar";
 import { PreciosTab } from "@/components/cash-register/precios-tab";
 import { useAuth } from "@/hooks/use-auth";
+import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 
 export const Route = createFileRoute("/services")({
   head: () => ({
@@ -14,7 +15,14 @@ export const Route = createFileRoute("/services")({
   component: ServicesPage,
 });
 
+// Inventario y Precios son pestañas de Caja: exigen el mismo permiso también por dirección directa.
 function ServicesPage() {
+  const hasAccess = usePermGuard("caja");
+  if (!hasAccess) return <AccessDenied />;
+  return <ServicesPageContent />;
+}
+
+function ServicesPageContent() {
   const { businessId } = useAuth();
   return (
     <AppShell>
