@@ -18,6 +18,8 @@ ESPERAR=0; [ "${1:-}" = "--esperar" ] && ESPERAR="${2:-60}"
 [ -r "$AGE_KEY" ] || { echo "FALTA la clave de respaldos para verificar. No se sube nada."; exit 1; }
 mkdir -p "$DRIVE"; touch "$ESTADO"; chmod 600 "$ESTADO"
 CANDADO="$DIR/.subir-a-drive.lock"
+# Un candado de más de 6 horas es de una corrida que se cortó: se descarta.
+[ -d "$CANDADO" ] && [ $(( $(date +%s) - $(stat -f %m "$CANDADO") )) -gt 21600 ] && rmdir "$CANDADO" 2>/dev/null
 mkdir "$CANDADO" 2>/dev/null || { echo "Ya hay una subida en curso; esta no hace nada."; exit 1; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP" "$CANDADO"' EXIT
 
@@ -36,7 +38,12 @@ pasada() {
       cp "$f" "$d"
       [ "$(shasum -a 256 "$d" | cut -d' ' -f1)" = "$h" ] || { echo "FALLA: la copia en Drive no coincide: $b"; mal=$((mal+1)); continue; }
     fi
-    if [ "$(mdls -raw -name kMDItemIsUploaded "$d" 2>/dev/null)" != "1" ]; then pend=$((pend+1)); continue; fi
+    if [ "$(mdls -raw -name kMDItemIsUploaded "$d" 2>/dev/null)" != "1" ]; then
+      pend=$((pend+1))
+      # Más de 2 días sin que Drive confirme: lo informa para que el mantenimiento avise.
+      [ $(( $(date +%s) - $(stat -f %m "$f") )) -gt 172800 ] && echo "ATRASADO: $b"
+      continue
+    fi
     # Recuperable desde Drive: se descifra la copia de Drive (no la local).
     if ! "$AGE" -d -i "$AGE_KEY" -o "$TMP/x" "$d" 2>/dev/null; then echo "FALLA: no se descifra desde Drive: $b"; mal=$((mal+1)); continue; fi
     if [[ "$b" == *.dump.age ]] && ! "$PGBIN/pg_restore" --list "$TMP/x" >/dev/null 2>&1; then echo "FALLA: pg_restore no lee la copia de Drive: $b"; mal=$((mal+1)); rm -f "$TMP/x"; continue; fi
