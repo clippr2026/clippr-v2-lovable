@@ -13,7 +13,7 @@ export async function fetchVentasSinComision(
   let q = supabase
     .from("payments" as any)
     .select(
-      "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,tip_amount,items,observations,status,promotion_name,promotion_id",
+      "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,tip_amount,items,observations,status,promotion_name,promotion_id,adjustment_of_payment_id",
     )
     .eq("business_id", businessId)
     .eq("employee_id", employeeId)

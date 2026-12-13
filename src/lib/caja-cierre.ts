@@ -1327,7 +1327,9 @@ export function computeExpectedCashAndDigital(params: {
     // Comisión del medio de pago del cobro inicial de la venta (también en ventas pendientes/parciales,
     // cuyo dinero se cuenta por cobros). Las comisiones de los cobros posteriores van en `collections`.
     if (p.status !== "anulado" && p.status !== "reembolsado") {
-      comisionesMedios += Math.max(0, Number(p.fee_amount ?? p.comision_medio ?? 0)) || 0;
+      // Solo una corrección a la baja de un día cerrado (registro de ajuste negativo) devuelve comisión del medio.
+      const fee = Number(p.fee_amount ?? p.comision_medio ?? 0) || 0;
+      comisionesMedios += Number(p.total ?? p.amount ?? 0) < 0 ? fee : Math.max(0, fee);
     }
     if (cuentaPorCobros(p, viaCobros)) continue;
     // pendiente/parcial: cero acá — toda su plata (la cobrada al vender Y

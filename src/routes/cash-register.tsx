@@ -4812,7 +4812,7 @@ function ProfesionalesTab({
         const { data: pays, error: payError } = await supabase
           .from("payments" as any)
           .select(
-            "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,notes,observations,status,collected_amount",
+            "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,notes,observations,status,collected_amount,adjustment_of_payment_id",
           )
           .in("id", saleIds);
         if (payError) throw payError;
@@ -8856,7 +8856,8 @@ function CierreRevisionDetalle({
               type="text"
               inputMode="numeric"
               value={args.valor}
-              onChange={(e) => args.onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+              // Un signo menos adelante: tras anular o corregir a la baja ventas de días cerrados el saldo puede ser negativo.
+              onChange={(e) => args.onChange(e.target.value.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, ""))}
               className="w-full min-w-0 bg-transparent text-base font-semibold outline-none tabular-nums"
             />
           </span>

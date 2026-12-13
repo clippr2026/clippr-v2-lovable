@@ -1250,7 +1250,7 @@ export async function fetchPendingVentasForProfessional(businessId: string, prof
     const { data: pays, error: payError } = await supabase
       .from("payments" as any)
       .select(
-        "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,notes,observations,status,collected_amount",
+        "id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,notes,observations,status,collected_amount,adjustment_of_payment_id",
       )
       .in("id", saleIdsForStatus);
     if (payError) throw new Error(payError.message);
@@ -1437,7 +1437,7 @@ export async function fetchServiciosLiquidados(settlementRunId: string) {
   if (faltan.length > 0) {
     const { data, error } = await supabase
       .from("payments" as any)
-      .select("id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,observations,status,collected_amount")
+      .select("id,client_name,service_name,total,amount,method,payment_method,created_at,discount,original_amount,promotion_id,promotion_name,tip_amount,items,observations,status,collected_amount,adjustment_of_payment_id")
       .in("id", faltan);
     if (error) throw new Error(error.message);
     anteriores = (data ?? []) as any[];

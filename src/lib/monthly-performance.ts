@@ -38,6 +38,8 @@ export type MonthlyPaymentRow = {
   client_id: string | null;
   client_name: string | null;
   created_at: string;
+  // Corrección de un cobro de un día cerrado (registro de ajuste): suma su importe, pero no es otra venta ni otra atención.
+  adjustment_of_payment_id?: string | null;
   payment_collections?: unknown;
 };
 export type MonthlyCollectionRow = {
@@ -290,7 +292,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
       return s + Math.max(0, paymentTotal(p) - [...unicos.values()].reduce((a, b) => a + b, 0));
     }, 0);
   const countable = ventasMes.filter((p) => isCountableCajaPayment(p.status));
-  const ventas = ventasMes.length;
+  const ventas = ventasMes.filter((p) => !p.adjustment_of_payment_id).length;
   const ticket = ventas > 0 ? Math.round(ventasTotal / ventas) : 0;
   const propinas = countable.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
 
@@ -298,6 +300,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   // "sin turno" o sin nombre es una visita anónima y cuenta aparte, nunca se junta con otras.
   const clientesSet = new Set<string>();
   for (const p of ventasMes) {
+    if (p.adjustment_of_payment_id) continue;
     const name = p.client_name?.trim().toLowerCase() ?? "";
     const anonimo = !p.client_id && (name === "" || name === "sin turno");
     clientesSet.add(anonimo ? `anonimo:${p.id}` : String(p.client_id || name));
@@ -346,7 +349,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     return row;
   };
   for (const p of ventasMes) {
-    if (p.employee_id) proOf(p.employee_id).ventas += 1;
+    if (p.employee_id && !p.adjustment_of_payment_id) proOf(p.employee_id).ventas += 1;
   }
   for (const i of entradas.ingresos) {
     if (i.employee_id) proOf(i.employee_id).facturacion += i.monto;
@@ -379,7 +382,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   // Comisión del cobro inicial de cada venta del mes + la de los cobros posteriores de saldos hechos en el mes.
   const comisionesMedios =
     Math.round(
-      (ventasMes.reduce((a, p) => a + Math.max(0, Number(p.fee_amount ?? 0)), 0) +
+      (ventasMes.reduce((a, p) => a + (Number(p.total ?? 0) < 0 ? Number(p.fee_amount ?? 0) || 0 : Math.max(0, Number(p.fee_amount ?? 0))), 0) +
         cobrosMes.reduce((a, c) => a + Number((c as { fee_amount?: unknown }).fee_amount ?? 0), 0)) *
         100,
     ) / 100;
@@ -467,7 +470,7 @@ export async function fetchMonthlyRawData(
   const payments = await fetchAllRows<MonthlyPaymentRow>((from, to) => {
     let q = supabase
       .from("payments")
-      .select("id,total,amount,tip_amount,fee_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,payment_collections(id)")
+      .select("id,total,amount,tip_amount,fee_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,adjustment_of_payment_id,payment_collections(id)")
       .eq("business_id", businessId)
       .gte("created_at", startIso)
       .lte("created_at", endIso)
@@ -616,7 +619,41 @@ export async function fetchMonthlyRawData(
     fetchBusinessStartDateCached(businessId),
   ]);
   const employees = employeesRes.data;
-  const { collectionsMes, commissionEvents, senas } = await delMes;
+  const { collectionsMes, commissionEvents: eventosCobro, senas } = await delMes;
+  // Baja de comisión por la corrección de un cobro de un día cerrado: queda como descuento para la próxima
+  // liquidación (no como registro de comisión) y cuenta, en negativo, el día de la corrección — mismo criterio
+  // que una comisión habilitada en el mes. Si la venta se anula después, no cuenta (como su comisión).
+  let bajasCorreccion: ComisionHabilitada[] = [];
+  try {
+    const { data: bajas } = await (supabase
+      .from("commission_adjustment_queue" as any)
+      .select("sale_id,professional_id,commission_amount,created_at,applied_settlement_run_id")
+      .eq("business_id", businessId)
+      .eq("origen", "correccion")
+      .eq("concepto", "comision")
+      .eq("kind", "deduccion")
+      .gte("created_at", startIso)
+      .lte("created_at", endIso) as any);
+    const filas = (bajas ?? []) as Array<{ sale_id: string; professional_id: string; commission_amount: number; created_at: string; applied_settlement_run_id: string | null }>;
+    const ventas = await pedirPorLotes<{ id: string; status: string | null; branch_id: string | null }>(
+      Array.from(new Set(filas.map((f) => f.sale_id))),
+      (lote) => supabase.from("payments").select("id,status,branch_id").in("id", lote) as any,
+    );
+    const porId = new Map(ventas.map((v) => [v.id, v]));
+    bajasCorreccion = filas
+      .filter((f) => !branchId || !porId.get(f.sale_id)?.branch_id || porId.get(f.sale_id)?.branch_id === branchId)
+      .map((f) => ({
+        amount: -Number(f.commission_amount ?? 0),
+        collected_at: f.created_at,
+        sale_id: f.sale_id,
+        professional_id: f.professional_id,
+        liquidada: Boolean(f.applied_settlement_run_id),
+        sale_status: porId.get(f.sale_id)?.status ?? null,
+      }));
+  } catch {
+    bajasCorreccion = [];
+  }
+  const commissionEvents = [...(eventosCobro ?? []), ...bajasCorreccion];
 
   // Con una sucursal elegida, la puntualidad y los retiros de stock son solo de sus profesionales
   // (esas tablas no guardan la sucursal): una sucursal nueva arranca en 0.

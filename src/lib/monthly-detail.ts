@@ -2,6 +2,7 @@
 // tarjeta del Rendimiento mensual (facturación, gastos, pago a profesionales, ventas, ticket
 // promedio y clientes). Se piden recién cuando se abre el módulo, así la pantalla principal
 // no carga más datos de los necesarios.
+import { plegarAjustes } from "@/lib/ventas-ajustes";
 import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -32,7 +33,11 @@ export type DetailPayment = {
   client_name: string | null;
   created_at: string;
   appointment_id: string | null;
+  // Corrección de un cobro de un día cerrado: suma su importe, pero no es otra venta, servicio ni atención.
+  adjustment_of_payment_id?: string | null;
 };
+/** Cuántas ventas representa un pago: una corrección no es otra venta. */
+const cuentaVenta = (p: { adjustment_of_payment_id?: string | null }) => (p.adjustment_of_payment_id ? 0 : 1);
 export type DetailExpense = {
   id: string;
   name: string | null;
@@ -95,7 +100,7 @@ export async function fetchMonthlyDetailRaw(
     let q = supabase
       .from("payments")
       .select(
-        "id,total,amount,original_amount,discount,promotion_name,service_name,items,tip_amount,status,method,payment_method,employee_id,client_id,client_name,created_at,appointment_id",
+        "id,total,amount,original_amount,discount,promotion_name,service_name,items,tip_amount,status,method,payment_method,employee_id,client_id,client_name,created_at,appointment_id,adjustment_of_payment_id",
       )
       .eq("business_id", businessId)
       .gte("created_at", startIso)
@@ -241,6 +246,10 @@ type Line = { name: string; qty: number; amount: number; isProduct: boolean };
 // (el descuento o la promo ya vienen aplicados).
 function linesOf(p: DetailPayment): Line[] {
   const total = payTotal(p);
+  // Una corrección suma su importe al servicio que corrige, sin contar otro servicio.
+  if (p.adjustment_of_payment_id) {
+    return [{ name: (p.service_name ?? "").replace(/^Ajuste — /, "").trim() || "Servicio", qty: 0, amount: total, isProduct: false }];
+  }
   const raw = Array.isArray(p.items) ? (p.items as any[]).filter((it) => it && typeof it === "object") : [];
   if (raw.length === 0) {
     return [{ name: (p.service_name ?? "").trim() || "Servicio", qty: 1, amount: total, isProduct: false }];
@@ -460,7 +469,7 @@ function byWeekday(
     const key = arDateKey(p.created_at);
     const d = weekdayOf(key);
     acc[d].total += payTotal(p);
-    acc[d].ventas += 1;
+    acc[d].ventas += cuentaVenta(p);
     acc[d].comision += comBySale.get(p.id) ?? 0;
     acc[d].fechas.add(key);
     if (p.employee_id) {
@@ -516,7 +525,7 @@ export function computeMonthlyDetail(
   clients: DetailClient[],
 ): MonthlyDetail {
   const voided = raw.payments.filter((p) => p.status === "anulado" || p.status === "reembolsado");
-  const sales = raw.payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado");
+  const sales = plegarAjustes(raw.payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado"));
   const pending = sales.filter((p) => p.status === "pendiente" || p.status === "parcial");
   const total = sales.reduce((s, p) => s + payTotal(p), 0);
   // Facturación del detalle: lo cobrado, en la fecha de cada pago (las ventas, el ticket y los clientes siguen por
@@ -578,7 +587,7 @@ export function computeMonthlyDetail(
       const k = proName(p.employee_id);
       const cur = m.get(k) ?? { value: 0, count: 0 };
       cur.value += payTotal(p);
-      cur.count += 1;
+      cur.count += cuentaVenta(p);
       m.set(k, cur);
     }
   };
@@ -639,7 +648,7 @@ export function computeMonthlyDetail(
     const key = arDateKey(p.created_at);
     const cur = fechasMap.get(key) ?? { date: key, total: 0, ventas: 0 };
     cur.total += payTotal(p);
-    cur.ventas += 1;
+    cur.ventas += cuentaVenta(p);
     fechasMap.set(key, cur);
   }
   const porFecha = [...fechasMap.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -667,7 +676,7 @@ export function computeMonthlyDetail(
       const k = franjaOf(p);
       const cur = franjas.get(k) ?? { value: 0, count: 0 };
       cur.value += payTotal(p);
-      cur.count += 1;
+      cur.count += cuentaVenta(p);
       franjas.set(k, cur);
     }
     return [...franjas.entries()]
