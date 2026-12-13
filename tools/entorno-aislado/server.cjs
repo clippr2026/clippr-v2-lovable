@@ -264,7 +264,10 @@ async function rest(req, res, url, body, claims) {
   registrar({ m, tabla, q: url.search, body, sub: claims.sub });
   const filas = Array.isArray(body) ? body : [body];
   const devolver = prefer.includes("return=representation");
-  const retSel = (() => { const b = construir(tabla, sel, "t0", ctx, []); return b.cols.join(", "); })();
+  // Como PostgREST: sin «return=representation» la escritura no lee columnas de la fila (returning 1), así que
+  // no se aplican las políticas de lectura sobre la fila escrita.
+  const retSel = devolver ? (() => { const b = construir(tabla, sel, "t0", ctx, []); return b.cols.join(", "); })() : "1 as n";
+  const ret = devolver ? "*" : "1";
   if (m === "POST") {
     const cols = url.searchParams.get("columns") ? url.searchParams.get("columns").replace(/"/g, "").split(",") : [...new Set(filas.flatMap((f) => Object.keys(f || {})))];
     const lista = cols.map(qi).join(", ");
@@ -276,14 +279,14 @@ async function rest(req, res, url, body, claims) {
       const set = cols.filter((c) => !oc.includes(c)).map((c) => `${qi(c)} = excluded.${qi(c)}`).join(", ");
       conf = ` on conflict (${oc.map(qi).join(", ")}) do ${ignorar || !set ? "nothing" : "update set " + set}`;
     }
-    sql = `with t0 as (insert into public.${qi(tabla)} (${lista}) select ${lista} from jsonb_populate_recordset(null::public.${qi(tabla)}, $${params.length}::jsonb)${conf} returning *) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
+    sql = `with t0 as (insert into public.${qi(tabla)} (${lista}) select ${lista} from jsonb_populate_recordset(null::public.${qi(tabla)}, $${params.length}::jsonb)${conf} returning ${ret}) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
   } else if (m === "PATCH") {
     const cols = Object.keys(body || {});
     params.push(JSON.stringify(body));
     const p = `$${params.length}::jsonb`;
-    sql = `with t0 as (update public.${qi(tabla)} t0 set ${cols.map((c) => `${qi(c)} = (jsonb_populate_record(null::public.${qi(tabla)}, ${p})).${qi(c)}`).join(", ")}${where.length ? " where " + where.join(" and ") : ""} returning t0.*) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
+    sql = `with t0 as (update public.${qi(tabla)} t0 set ${cols.map((c) => `${qi(c)} = (jsonb_populate_record(null::public.${qi(tabla)}, ${p})).${qi(c)}`).join(", ")}${where.length ? " where " + where.join(" and ") : ""} returning ${devolver ? "t0.*" : "1"}) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
   } else if (m === "DELETE") {
-    sql = `with t0 as (delete from public.${qi(tabla)} t0${where.length ? " where " + where.join(" and ") : ""} returning t0.*) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
+    sql = `with t0 as (delete from public.${qi(tabla)} t0${where.length ? " where " + where.join(" and ") : ""} returning ${devolver ? "t0.*" : "1"}) select coalesce(json_agg(x), '[]'::json)::text j from (select ${retSel} from t0) x`;
   } else {
     res.writeHead(405); return res.end();
   }

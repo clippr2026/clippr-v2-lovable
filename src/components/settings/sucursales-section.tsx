@@ -129,16 +129,19 @@ export function SucursalesSection() {
     const trimmed = name.trim();
     if (!trimmed || !businessId) return;
     setCreating(true);
-    const { data: nueva, error } = await supabase
+    // El identificador se arma acá y no se relee la fila recién creada: quien no es propietario (socio o
+    // administración con Configuración) recibe el acceso a la sucursal nueva recién al terminar el alta, y pedirla
+    // de vuelta en el mismo paso hacía fallar la creación.
+    const nueva = { id: crypto.randomUUID() };
+    const { error } = await supabase
       .from("branches" as any)
       .insert({
+        id: nueva.id,
         business_id: businessId,
         name: trimmed,
         address: address.trim() || null,
-      } as any)
-      .select("id")
-      .single();
-    if (error || !nueva) {
+      } as any);
+    if (error) {
       setCreating(false);
       toast.error("No se pudo crear la sucursal");
       return;
