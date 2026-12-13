@@ -11,5 +11,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 [ -s "$TMP/v.dump" ] || { echo "FALLA: respaldo vacío"; exit 1; }
 F="$RESPALDOS/$ETQ-$(date +%Y%m%d-%H%M).dump.age"
 "$AGE" -r "$AGE_PUB" < "$TMP/v.dump" > "$F"
-"$AGE" -d -i "$AGE_KEY" "$F" | cmp - "$TMP/v.dump" && echo "Respaldo cifrado y verificado: $F"
 unset U
+"$AGE" -d -i "$AGE_KEY" "$F" | cmp - "$TMP/v.dump" || { echo "FALLA: la copia cifrada no coincide"; exit 1; }
+"$PGBIN/pg_restore" --list "$TMP/v.dump" > /dev/null || { echo "FALLA: pg_restore no lee el respaldo"; exit 1; }
+chmod 600 "$F"
+echo "Respaldo cifrado y verificado: $F"
+# Regla: todo respaldo queda cifrado en la Mac y en Google Drive. Se sube y se espera la confirmación de la nube.
+"$(dirname "$0")/../respaldos/subir-a-drive.sh" --esperar 15 || echo "AVISO: Google Drive todavía no confirmó la subida; volvé a correr tools/respaldos/subir-a-drive.sh"
