@@ -661,14 +661,14 @@ const inputCls =
   "h-12 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
 
 // Sucursales asignadas de un integrante (acceso por sucursal). El propietario siempre accede a todas y no usa este campo.
-function SucursalesAsignadasCampo({ sucursales, elegidas, onChange }: { sucursales: Array<{ id: string; name: string }>; elegidas: string[]; onChange: (ids: string[]) => void }) {
-  const todas = sucursales.length > 0 && sucursales.every((x) => elegidas.includes(x.id));
-  const alternar = (id: string) => onChange(elegidas.includes(id) ? elegidas.filter((x) => x !== id) : [...elegidas, id]);
+// «Todas las sucursales» es un permiso guardado (incluye las sucursales que se creen después); elegir una por una lo quita.
+function SucursalesAsignadasCampo({ sucursales, elegidas, todas, onChange }: { sucursales: Array<{ id: string; name: string }>; elegidas: string[]; todas: boolean; onChange: (ids: string[], todas: boolean) => void }) {
+  const alternar = (id: string) => onChange(elegidas.includes(id) ? elegidas.filter((x) => x !== id) : [...elegidas, id], false);
   const fila = "flex min-h-11 w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left text-base font-medium text-white";
   const marca = (on: boolean) => `grid size-5 shrink-0 place-items-center rounded-md border ${on ? "border-violet-400 bg-violet-500 text-white" : "border-white/30"}`;
   return (
     <div className="space-y-2">
-      <button type="button" className={fila} onClick={() => onChange(todas ? [] : sucursales.map((x) => x.id))}>
+      <button type="button" className={fila} onClick={() => onChange(todas ? [] : sucursales.map((x) => x.id), !todas)}>
         <span className={marca(todas)}>{todas ? <Check className="size-3.5" /> : null}</span> Todas las sucursales
       </button>
       {sucursales.map((x) => (
@@ -742,6 +742,7 @@ type AccessUser = {
   employee_id?: string | null;
   branch_id?: string | null;
   branch_ids?: string[];
+  todas_sucursales?: boolean;
   created_at?: string | null;
   last_invited_at?: string | null;
   job_title?: Puesto | null;
@@ -770,6 +771,8 @@ type AccessFormState = {
   branch_id: string | null;
   /** Sucursales asignadas (acceso por sucursal). Sin ninguna, no accede a ninguna. */
   branch_ids?: string[];
+  /** «Todas las sucursales»: permiso guardado que incluye las futuras. Sin definir = no se cambia. */
+  todas_sucursales?: boolean;
   job_title: Puesto | null;
   // Contraseña que define quien administra (vacía = no se cambia / se envía invitación).
   password: string;
@@ -1508,6 +1511,7 @@ export function EquipoSection() {
         employee_id: (r.professional_id as string | null) ?? null,
         branch_id: (r.branch_id as string | null) ?? null,
         branch_ids: sucursalesDe.get(String(r.id)) ?? ((r.branch_id as string | null) ? [r.branch_id as string] : []),
+        todas_sucursales: r.todas_sucursales === true,
         created_at: (r.created_at as string | null) ?? null,
         last_invited_at: (r.last_invited_at as string | null) ?? null,
         job_title: puestoDe({ role: r.role as string | null, job_title: r.job_title as string | null }),
@@ -3077,7 +3081,7 @@ if (errorLecturaCfg) {
     );
     if (!error) {
       if (Array.isArray(payload.branch_ids) && payload.business_id && payload.email) {
-        const r = await supabase.rpc("team_set_branches_v1" as any, { p_business: payload.business_id, p_email: payload.email, p_branch_ids: payload.branch_ids } as any);
+        const r = await supabase.rpc("team_set_branches_v2" as any, { p_business: payload.business_id, p_email: payload.email, p_branch_ids: payload.branch_ids, p_todas: typeof payload.todas_sucursales === "boolean" ? payload.todas_sucursales : null } as any);
         if (r.error) return { ok: false, error: "Se guardó el acceso, pero no las sucursales: " + r.error.message };
       }
       return { ok: true, passwordApplied: (data as { password_applied?: boolean } | null)?.password_applied === true };
@@ -3228,6 +3232,12 @@ if (errorLecturaCfg) {
           : (accessForm.employee_id ?? null),
       branch_id: sucursalesAsignadas(accessForm)[0] ?? null,
       branch_ids: accessForm.role === "admin_general" ? undefined : sucursalesAsignadas(accessForm),
+      // Sin elegir sucursales (el negocio tiene una sola), un acceso nuevo que no es profesional queda con «Todas»:
+      // así recibe las sucursales que se abran después. Un profesional trabaja siempre en una sola.
+      todas_sucursales:
+        accessForm.role === "admin_general" || accessForm.role === "profesional"
+          ? false
+          : accessForm.todas_sucursales ?? (!editingAccessUserId && sucursalesActivas.length <= 1 ? true : undefined),
       permissions: accessForm.role === "profesional" ? { ...DEFAULT_ROLE_PERMISSIONS.profesional } : accessPermissionsForm,
     });
     setSaving(false);
@@ -3330,6 +3340,7 @@ if (errorLecturaCfg) {
       employee_id: user.employee_id ?? null,
       branch_id: user.branch_id ?? null,
       branch_ids: user.branch_ids ?? (user.branch_id ? [user.branch_id] : []),
+      todas_sucursales: user.todas_sucursales === true,
       job_title: user.job_title ?? null,
     });
     setAccessPermissionsForm(
@@ -3946,7 +3957,7 @@ if (errorLecturaCfg) {
           {accessForm.role === "socio" && sucursalesActivas.length > 1 ? (
           <section>
             <div className={rotulo}>Sucursales asignadas</div>
-            <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
+            <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} todas={accessForm.todas_sucursales === true} onChange={(ids, todas) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null, todas_sucursales: todas }))} />
           </section>
           ) : null}
 
@@ -4148,7 +4159,7 @@ if (errorLecturaCfg) {
           )}
           {accessForm.role === "socio" && sucursalesActivas.length > 1 && (
             <Field label="Sucursales asignadas" icon={Store}>
-              <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} onChange={(ids) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null }))} />
+              <SucursalesAsignadasCampo sucursales={sucursalesActivas} elegidas={sucursalesAsignadas(accessForm)} todas={accessForm.todas_sucursales === true} onChange={(ids, todas) => setAccessForm((f) => ({ ...f, branch_ids: ids, branch_id: ids[0] ?? null, todas_sucursales: todas }))} />
             </Field>
           )}
           {accessForm.role !== "admin_general" && (

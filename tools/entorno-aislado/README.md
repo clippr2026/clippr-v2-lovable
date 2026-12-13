@@ -85,3 +85,8 @@ Revisar también `escrituras.sh` para ver exactamente qué se guardó.
   PostgREST completo. Si algo da `PGRST…`, revisar primero `registros/errores.log` antes de culpar a la app.
 - Fotos y archivos no se ven (almacenamiento desconectado).
 - La restauración muestra unos 30 avisos por roles y extensiones propios de Supabase. Son esperables.
+
+## Registro de cuentas en la copia (formulario real)
+La API local simula el alta como Supabase con confirmación por correo: `/auth/v1/signup` crea la cuenta sin confirmar,
+`http://127.0.0.1:54399/local/confirmar?email=<correo>` equivale al clic en el mail y después se ingresa con la contraseña.
+Contraseña de prueba usada en la copia: `PruebaCopia-2026` (solo existe en la copia aislada).

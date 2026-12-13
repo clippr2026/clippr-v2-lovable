@@ -88,8 +88,10 @@ export function InvitarPersona({
   const [ocupado, setOcupado] = React.useState(false);
   const { branches, activeBranchId } = useAuth();
   const sucursales = branches.filter((b) => b.is_active);
-  // Sucursal de la invitación: una en particular o «todas» (null). Arranca en la elegida en Inicio.
-  const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? activeBranchId ?? null);
+  // Sucursal de la invitación: una en particular o «todas» (null). Arranca en la elegida en Inicio. Con una sola
+  // sucursal no se pregunta: queda «Todas», así la persona recibe también las sucursales que se abran después
+  // (un profesional siempre queda en una; ver p_branch).
+  const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? (sucursales.length > 1 ? activeBranchId ?? null : null));
   useReloj(!!activa);
   const resta = activa ? tiempoRestante(activa.expires_at) : null;
   const enlace = activa ? enlaceInvitacion(window.location.origin, activa.code) : "";

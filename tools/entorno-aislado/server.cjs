@@ -319,7 +319,8 @@ async function rpc(req, res, fn, body, claims, url) {
   const inNames = f.names.filter((n, i) => !f.modes[i] || f.modes[i] === "i" || f.modes[i] === "b");
   const lista = Object.entries(args).map(([k, v]) => {
     const t = f.types[inNames.indexOf(k)];
-    params.push(v === null ? null : typeof v === "object" ? JSON.stringify(v) : String(v));
+    // Como PostgREST: una lista JSON para un parámetro de tipo arreglo (uuid[], text[]...) se pasa como arreglo.
+    params.push(v === null ? null : Array.isArray(v) && /\[\]$/.test(t || "") ? v.map((x) => (x === null ? null : String(x))) : typeof v === "object" ? JSON.stringify(v) : String(v));
     return `${qi(k)} => $${params.length}::${t}`;
   }).join(", ");
   const llamada = `public.${qi(fn)}(${lista})`;
@@ -328,6 +329,11 @@ async function rpc(req, res, fn, body, claims, url) {
   const esTabla = compuestoT;
   let sql;
   if (f.ret === "void") sql = `select ${llamada}, 'null'::text j`;
+  // RETURNS TABLE de una sola columna: PostgREST devuelve objetos {columna: valor}, no valores sueltos.
+  else if (f.proretset && !compuestoT && f.modes.includes("t")) {
+    const col = f.names[f.modes.indexOf("t")];
+    sql = `select coalesce(json_agg(json_build_object('${col.replace(/'/g, "''")}', v)), '[]'::json)::text j from ${llamada} v`;
+  }
   else if (f.proretset && !compuestoT) sql = `select coalesce(json_agg(v), '[]'::json)::text j from ${llamada} v`;
   else if (esTabla) sql = `select coalesce(json_agg(x), '[]'::json)::text j from (select * from ${llamada} r0${fw.length ? " where " + fw.join(" and ") : ""}${ford}${flim}) x`;
   else sql = `select to_json(${llamada})::text j`;
@@ -368,7 +374,7 @@ async function auth(req, res, url, body, claims) {
     res.writeHead(u ? 200 : 401, { ...cors(), "Content-Type": "application/json" });
     return res.end(JSON.stringify(u || { message: "sin sesión" }));
   }
-  if (p === "token") {
+  if (p === "token" && url.searchParams.get("grant_type") !== "password") {
     const sub = String(body?.refresh_token || "").replace(/^local-/, "");
     const u = await usuario(sub);
     if (!u) { res.writeHead(400, cors()); return res.end(JSON.stringify({ error: "invalid_grant" })); }
@@ -376,6 +382,36 @@ async function auth(req, res, url, body, claims) {
     return res.end(JSON.stringify(sesion(u)));
   }
   if (p === "logout") { res.writeHead(204, cors()); return res.end(); }
+  // Registro como en Supabase con confirmación por correo: crea la cuenta sin confirmar (dispara los mismos
+  // triggers que en producción) y no devuelve sesión. El «clic en el mail» es /local/confirmar?email=...
+  if (p === "signup") {
+    const email = String(body?.email || "").trim().toLowerCase();
+    const ya = await pool.query(`select id from auth.users where lower(email)=$1`, [email]);
+    if (ya.rows[0]) {
+      res.writeHead(200, { ...cors(), "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ...(await usuario(ya.rows[0].id)), identities: [] }));
+    }
+    const r = await pool.query(
+      `insert into auth.users (instance_id,id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+       values ('00000000-0000-0000-0000-000000000000',gen_random_uuid(),'authenticated','authenticated',$1,extensions.crypt($2, extensions.gen_salt('bf')),'{"provider":"email"}',$3,now(),now()) returning id`,
+      [email, String(body?.password || ""), body?.data || {}],
+    );
+    res.writeHead(200, { ...cors(), "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ...(await usuario(r.rows[0].id)), identities: [{ provider: "email" }] }));
+  }
+  if (p === "token" && url.searchParams.get("grant_type") === "password") {
+    const r = await pool.query(
+      `select id, email_confirmed_at from auth.users where lower(email)=lower($1) and encrypted_password = extensions.crypt($2, encrypted_password)`,
+      [String(body?.email || ""), String(body?.password || "")],
+    );
+    const fila = r.rows[0];
+    if (!fila || !fila.email_confirmed_at) {
+      res.writeHead(400, { ...cors(), "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "invalid_grant", error_description: fila ? "Email not confirmed" : "Invalid login credentials", msg: fila ? "Email not confirmed" : "Invalid login credentials" }));
+    }
+    res.writeHead(200, { ...cors(), "Content-Type": "application/json" });
+    return res.end(JSON.stringify(sesion(await usuario(fila.id))));
+  }
   res.writeHead(404, { ...cors(), "Content-Type": "application/json" });
   res.end(JSON.stringify({ message: "no disponible en la copia aislada" }));
 }
@@ -393,6 +429,12 @@ http.createServer(async (req, res) => {
   try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
   const claims = claimsDe(req);
   try {
+    // «Clic en el mail de activación»: confirma la cuenta registrada con /auth/v1/signup.
+    if (url.pathname === "/local/confirmar") {
+      const r = await pool.query(`update auth.users set email_confirmed_at=now() where lower(email)=lower($1) returning id`, [url.searchParams.get("email")]);
+      res.writeHead(200, { ...cors(), "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ confirmadas: r.rowCount }));
+    }
     if (url.pathname === "/local/sesion") {
       const r = await pool.query(`select id, email, raw_user_meta_data, raw_app_meta_data, created_at from auth.users where id=$1`, [url.searchParams.get("uid")]);
       const u = r.rows[0];
