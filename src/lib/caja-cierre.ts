@@ -797,7 +797,7 @@ export async function buildCierreSnapshotForDate(
   // solo entra lo que se cobró (ver isCountableCajaPayment).
   let collQuery = supabase
     .from("payment_collections")
-    .select("id,payment_id,amount,method,collected_at,funds_source,payments(status)")
+    .select("id,payment_id,amount,fee_amount,method,collected_at,funds_source,payments(status)")
     .eq("business_id", businessId)
     .gte("collected_at", dayStart.toISOString())
     .lte("collected_at", dayEnd.toISOString());
