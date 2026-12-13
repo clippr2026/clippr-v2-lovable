@@ -116,6 +116,13 @@ export type HistorialVentaAnuladaRow = {
   // cerrada — a favor del profesional, se SUMA en la próxima liquidación
   // (ver restore_payment_authorized/prepare_settlement_run).
   kind: "deduccion" | "credito";
+  // De qué es el importe: comisión (todas las filas viejas) o propina; y si viene de una corrección de venta de un
+  // día cerrado (baja del importe) en vez de anular/restablecer.
+  concepto?: "comision" | "propina";
+  origen?: "anulacion" | "correccion" | null;
+  // Qué acción lo generó (del registro de autorización): un crédito nacido de una anulación compensa una baja
+  // por corrección que todavía no se aplicó; no es un restablecimiento.
+  accion?: "void" | "restoration" | "correction" | null;
   reason: string | null;
   performedByName: string | null;
   authorizedByName: string | null;
@@ -705,4 +712,13 @@ export function withOperativeDates<
       payment_status: info.status ?? null,
     };
   });
+}
+
+/** Nombre del movimiento de la cola de ajustes (anulación, restablecimiento o corrección; comisión o propina). */
+export function etiquetaVentaAnulada(v: Pick<HistorialVentaAnuladaRow, "kind" | "concepto" | "origen" | "accion">): string {
+  const propina = v.concepto === "propina";
+  if (v.kind === "credito" && v.accion === "void") return propina ? "Crédito por anulación (propina)" : "Crédito por anulación";
+  if (v.kind === "credito") return propina ? "Crédito restablecimiento (propina)" : "Crédito restablecimiento";
+  if (v.origen === "correccion") return propina ? "Corrección de venta (propina)" : "Corrección de venta";
+  return propina ? "Venta anulada (propina)" : "Venta anulada";
 }

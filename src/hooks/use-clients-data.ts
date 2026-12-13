@@ -5,6 +5,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from "@tanstack/react-query";
+import { plegarAjustes } from "@/lib/ventas-ajustes";
 import { textoHace, ventaVigente } from "@/lib/clientes-vista";
 import { claveTelefono, emailValido, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
@@ -187,7 +188,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
     fetchAllRows<any>((from, to) =>
       supabase
         .from("payments")
-        .select("id,client_id,client_name,service_name,total,amount,created_at,branch_id")
+        .select("id,client_id,client_name,service_name,total,amount,created_at,branch_id,adjustment_of_payment_id")
         .eq("business_id", businessId)
         .not("status", "in", "(anulado,reembolsado)")
         .order("created_at", { ascending: false })
@@ -229,7 +230,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
   const paymentsByClientId = new Map<string, ClientPayment[]>();
   const paymentsByName = new Map<string, ClientPayment[]>();
 
-  (payments ?? []).forEach((p) => {
+  plegarAjustes(payments ?? []).forEach((p) => {
     const entry: ClientPayment = {
       id: p.id,
       date: p.created_at,
@@ -542,7 +543,7 @@ export function useClientSegmentSummary(businessId: string | null) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const PAYMENT_COLUMNS =
-  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items,status";
+  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items,status,adjustment_of_payment_id";
 
 /** Una venta es "solo producto" si todos sus ítems son del catálogo de productos (is_catalog = true). */
 function esVentaDeProducto(items: unknown): boolean {
@@ -633,7 +634,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     : { data: [] as typeof paymentsById };
   // Un cobro pertenece a este cliente si lo tiene como cliente (directo o por su turno); si no tiene cliente, por el nombre.
   // Los que coinciden por nombre pero pertenecen a otro cliente (otro id o turno de otra ficha) se descartan.
-  const payments = Array.from(
+  const payments = plegarAjustes(Array.from(
     new Map(
       [...(paymentsById ?? []), ...(paymentsByAppt ?? []), ...(paymentsByName ?? [])]
         .filter(
@@ -643,7 +644,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
         )
         .map((p) => [p.id, p] as const),
     ).values(),
-  ).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  )).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 
   const employeeNameById = new Map<string, string>();
   (employees ?? []).forEach((e) => {

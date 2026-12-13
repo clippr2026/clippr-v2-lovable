@@ -232,6 +232,7 @@ import {
   type MovimientoDeduccion,
   type HistorialVentaAnuladaRow,
   type HistorialPresentismoRow,
+  etiquetaVentaAnulada,
 } from "@/lib/historial-movimientos";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { displayResponsable, liquidacionesCerradas, realNote } from "@/components/liquidaciones/movimiento-format";
@@ -6456,14 +6457,14 @@ function ProfesionalesTab({
                           dateTime={dateTime}
                           cliente={v.clientName ?? "—"}
                           concepto={
-                            isCredito ? `Crédito restablecimiento · ${estadoLabel}` : `Venta anulada · ${estadoLabel}`
+                            `${etiquetaVentaAnulada(v)} · ${estadoLabel}`
                           }
                           precioText={`${isCredito ? "+" : "-"}${money(v.commissionAmount)}`}
                           precioClass={isCredito ? "text-emerald-300" : "text-violet-300"}
                           detalle={
-                            isCredito
+                            isCredito && v.accion !== "void"
                               ? `Restablecido por ${displayResponsable(v.performedByName)}`
-                              : `Anulado por ${displayResponsable(v.performedByName)}`
+                              : v.origen === "correccion" ? `Corregido por ${displayResponsable(v.performedByName)}` : `Anulado por ${displayResponsable(v.performedByName)}`
                           }
                           expanded={isExpanded}
                           onToggle={() => setHistorialDetailVentaAnulada(isExpanded ? null : v)}
@@ -10975,6 +10976,26 @@ function DetailModal({
     setCorrectPrices(null);
     setCorrectCtx(null);
     setCorrectFormOpen(true);
+    // Si la venta ya tiene correcciones de un día cerrado, el formulario arranca con los valores vigentes
+    // (original + correcciones): así una corrección nueva no deshace sin querer la anterior.
+    try {
+      const { data: ajustes } = await supabase
+        .from("payments")
+        .select("total,amount,tip_amount,status")
+        .eq("adjustment_of_payment_id", payment.id);
+      const vigentes = ((ajustes ?? []) as Array<{ total?: number | null; amount?: number | null; tip_amount?: number | null; status?: string | null }>).filter(
+        (a) => a.status !== "anulado" && a.status !== "reembolsado",
+      );
+      if (vigentes.length > 0) {
+        const sumaTotal = vigentes.reduce((s, a) => s + (Number(a.total ?? a.amount ?? 0) || 0), 0);
+        const sumaPropina = vigentes.reduce((s, a) => s + (Number(a.tip_amount ?? 0) || 0), 0);
+        const totalVigente = (Number(payment.total ?? payment.amount ?? 0) || 0) + sumaTotal;
+        setCorrectDiscount(String(Math.max(0, Math.round(correctOriginalGross - totalVigente))));
+        setCorrectTip(String(Math.max(0, Math.round(tipAmount + sumaPropina))));
+      }
+    } catch {
+      // Sin los ajustes se usan los valores de la venta, como siempre.
+    }
     // Precio de lista y precio en efectivo de lo que se vendió, del catálogo.
     try {
       const items = ((payment as Record<string, unknown>).items as Array<{ id?: string | null; amount?: number; qty?: number; is_catalog?: boolean }> | null) ?? [];

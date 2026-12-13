@@ -62,6 +62,7 @@ import {
   type HistorialAdvanceRow,
   type HistorialVentaAnuladaRow,
   type HistorialPresentismoRow,
+  etiquetaVentaAnulada,
 } from "@/lib/historial-movimientos";
 import {
   PagoDetalleContent,
@@ -3229,14 +3230,14 @@ function LiquidacionesPanelView({
                   dateTime={dateTime}
                   cliente={v.clientName ?? "—"}
                   concepto={
-                    isCredito ? `Crédito restablecimiento · ${estadoLabel}` : `Venta anulada · ${estadoLabel}`
+                    `${etiquetaVentaAnulada(v)} · ${estadoLabel}`
                   }
                   precioText={`${isCredito ? "+" : "-"}${money(v.commissionAmount)}`}
                   precioClass={isCredito ? "text-emerald-300" : "text-violet-300"}
                   detalle={
-                    isCredito
+                    isCredito && v.accion !== "void"
                       ? `Restablecido por ${displayResponsable(v.performedByName)}`
-                      : `Anulado por ${displayResponsable(v.performedByName)}`
+                      : v.origen === "correccion" ? `Corregido por ${displayResponsable(v.performedByName)}` : `Anulado por ${displayResponsable(v.performedByName)}`
                   }
                   onToggle={() => openVentaAnuladaDetalle(v)}
                 />

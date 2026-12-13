@@ -15,6 +15,7 @@ import { displayResponsable, fmtDetalleDateTime, isInternalNote, money } from ".
 import { VentaRow } from "./unified-row";
 import { desgloseLiquidacion } from "@/lib/liquidacion-detalle";
 import type { EmployeeCommissionMap } from "@/lib/service-pricing";
+import { etiquetaVentaAnulada } from "@/lib/historial-movimientos";
 
 // Portal a document.body: este popover suele vivir dentro de modales con
 // overflow-y-auto — sin portal queda recortado por ese overflow.
@@ -437,7 +438,7 @@ export function VentaAnuladaDetalleContent({ data }: { data: import("@/lib/histo
     <div className="overflow-hidden rounded-2xl border border-violet-300/25 bg-[linear-gradient(135deg,rgba(167,139,250,0.14),rgba(8,11,20,0.96),rgba(2,4,12,0.98))] text-sm shadow-[0_0_40px_rgba(167,139,250,0.12),0_18px_55px_-34px_rgba(0,0,0,1)]">
       <div className="flex items-center justify-between px-3.5 py-2.5">
         <span className="text-sm font-bold text-white">
-          {isCredito ? "Crédito por venta restablecida" : "Venta anulada"}
+          {isCredito && data.accion !== "void" ? (data.concepto === "propina" ? "Crédito por venta restablecida (propina)" : "Crédito por venta restablecida") : etiquetaVentaAnulada(data)}
         </span>
         <span
           className={cn(
@@ -482,7 +483,7 @@ export function VentaAnuladaDetalleContent({ data }: { data: import("@/lib/histo
           <span className="font-semibold capitalize text-white">{metodoLabel}</span>
         </div>
         <div className="flex items-center justify-between px-3.5 py-2.5">
-          <span className="text-white/50">{isCredito ? "Crédito a favor del profesional" : "Comisión ya pagada"}</span>
+          <span className="text-white/50">{isCredito ? "Crédito a favor del profesional" : data.origen === "correccion" ? (data.concepto === "propina" ? "Baja de propina" : "Baja de comisión") : data.concepto === "propina" ? "Propina ya pagada" : "Comisión ya pagada"}</span>
           <span className={cn("font-semibold", isCredito ? "text-emerald-300" : "text-violet-300")}>
             {isCredito ? "+" : ""}
             {money(data.commissionAmount)}

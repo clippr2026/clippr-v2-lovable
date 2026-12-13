@@ -155,6 +155,8 @@ export function senasDetalleDelDia(deposits: SenaLedgerRow[], dayKey: string): S
 /** Ingreso de una venta sin la parte que ya se había pagado como seña (no se cuenta dos veces). */
 export function saleIngreso(p: { total?: number | null; amount?: number | null; splits?: unknown }): number {
   const total = Number(p.total ?? p.amount ?? 0);
+  // Corrección a la baja de una venta de un día ya cerrado (registro de ajuste negativo): resta tal cual.
+  if (total < 0) return total;
   const splits = Array.isArray(p.splits) ? (p.splits as Array<{ method?: string; amount?: number }>) : [];
   const sena = splits.filter((s) => s?.method === "sena").reduce((s, x) => s + (Number(x.amount) || 0), 0);
   return Math.max(0, total - sena);

@@ -30,7 +30,9 @@ export function resumenDelDia(items: Array<{ kind?: string; commission?: any }>)
     const venta = String(c.sale_id ?? c.sale?.id ?? c.id ?? "");
     if (!conPropina.has(venta)) {
       conPropina.add(venta);
-      total += Number(c.sale?.tip_amount ?? 0);
+      // Una baja de propina por corrección (registro de ajuste negativo) se descuenta como movimiento aparte
+      // en la próxima liquidación: acá no resta de nuevo.
+      total += Math.max(0, Number(c.sale?.tip_amount ?? 0));
     }
   }
   return { servicios, cobros, movimientos, total };

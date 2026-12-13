@@ -769,7 +769,7 @@ export async function fetchVentasAnuladas(
   let query = supabase
     .from("commission_adjustment_queue" as any)
     .select(
-      "id,sale_id,professional_id,commission_amount,reason,created_at,applied_settlement_run_id,authorization_log_id,kind",
+      "id,sale_id,professional_id,commission_amount,reason,created_at,applied_settlement_run_id,authorization_log_id,kind,concepto,origen",
     )
     .eq("business_id", businessId);
   if (professionalId) query = query.eq("professional_id", professionalId);
@@ -798,7 +798,7 @@ export async function fetchVentasAnuladas(
     logIds.length
       ? supabase
           .from("payment_authorization_log" as any)
-          .select("id,reason,performed_by_name,authorized_by_name")
+          .select("id,reason,performed_by_name,authorized_by_name,action_type")
           .in("id", logIds)
       : Promise.resolve({ data: [] as any[], error: null }),
   ]);
@@ -844,6 +844,9 @@ export async function fetchVentasAnuladas(
       commissionPct: commission.commission_pct != null ? Number(commission.commission_pct) : null,
       commissionAmount: Number(r.commission_amount ?? 0),
       kind: r.kind === "credito" ? "credito" : "deduccion",
+      concepto: r.concepto === "propina" ? "propina" : "comision",
+      origen: r.origen === "correccion" ? "correccion" : r.origen === "anulacion" ? "anulacion" : null,
+      accion: log?.action_type === "void" || log?.action_type === "restoration" || log?.action_type === "correction" ? log.action_type : null,
       reason: log?.reason ?? r.reason ?? null,
       performedByName: log?.performed_by_name ?? null,
       authorizedByName: log?.authorized_by_name ?? null,
