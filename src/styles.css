@@ -1833,7 +1833,9 @@ html.modo-claro :is(
   [class*="bg-["][class*="gradient("][class*="rgba(9,12,26,"],
   [class*="bg-["][class*="gradient("][class*="rgba(10,8,14,"],
   [class*="bg-["][class*="gradient("][class*="rgba(8,10,20,"],
-  [class*="bg-["][class*="gradient("][class*="rgba(5,8,18,"]
+  [class*="bg-["][class*="gradient("][class*="rgba(5,8,18,"],
+  [class*="bg-["][class*="gradient("][class*="rgba(3,6,14,"],
+  [class*="bg-["][class*="gradient("][class*="rgba(1,3,10,"]
 ):not([class*="fixed"][class*="inset-0"]):not(.public-hero *) {
   background-color: #ffffff;
   background-image: none;

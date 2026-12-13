@@ -16250,7 +16250,13 @@ export function NuevaVentaTab({
       delete next[id];
       return next;
     });
-    const original = Math.round(Number(servicesWithSynthetic.find((x) => x.id === id)?.price ?? 0));
+    // «Sin cambio» = el precio que regiría sin lápiz con el medio elegido (en efectivo, el precio en efectivo).
+    // Antes se comparaba contra el precio de lista: en efectivo, escribir el precio de lista borraba el cambio
+    // y el cobro volvía al precio en efectivo.
+    const baseSvc = servicesWithSynthetic.find((x) => x.id === id);
+    const original = Math.round(
+      Number(isCashMethod && baseSvc?.cashPrice != null ? baseSvc.cashPrice : (baseSvc?.price ?? 0)),
+    );
     setPriceOverrides((prev) => {
       const next = { ...prev };
       if (n === original) delete next[id];

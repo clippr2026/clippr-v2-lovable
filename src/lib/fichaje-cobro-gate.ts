@@ -33,7 +33,27 @@ export async function isAdminGeneralBarber(
     .in("role", ["admin_general", "owner", "socio"])
     .limit(1)
     .maybeSingle();
-  return Boolean(prof);
+  if (prof) return true;
+  // La misma persona tiene una ficha de profesional por sucursal, pero el equipo solo vincula una (por ejemplo, la
+  // de Monserrat). En las demás sucursales se la reconoce por su usuario: dueño del negocio o socio/administrador.
+  const { data: emp } = await supabase
+    .from("employees")
+    .select("user_id")
+    .eq("id", employeeId)
+    .maybeSingle();
+  const userId = (emp as { user_id?: string | null } | null)?.user_id;
+  if (!userId) return false;
+  const { data: biz } = await supabase.from("businesses").select("owner_id").eq("id", businessId).maybeSingle();
+  if ((biz as { owner_id?: string | null } | null)?.owner_id === userId) return true;
+  const { data: tmUser } = await supabase
+    .from("team_members")
+    .select("id")
+    .eq("business_id", businessId)
+    .eq("auth_user_id", userId)
+    .in("role", ["admin_general", "owner", "socio"])
+    .limit(1)
+    .maybeSingle();
+  return Boolean(tmUser);
 }
 
 export async function assertProfessionalClockedIn(
