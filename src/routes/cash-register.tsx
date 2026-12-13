@@ -1074,6 +1074,11 @@ function CashRegisterPage() {
     if (!session?.user || !data.businessId) return;
 
     let cancelled = false;
+    // El estado "cerrada" es de UNA sucursal: al cambiar de sucursal (o de negocio) se olvida el de la
+    // anterior y se vuelve a calcular con el cierre de la nueva. Sin esto, cerrar la caja de una sucursal
+    // mostraba cerradas todas las demás hasta recargar la página.
+    setCajaCerrada(false);
+    setCajaCerradaHora(null);
 
     (async () => {
       // La caja YA NO se cierra sola — solo se chequea si hoy ya está
@@ -1088,7 +1093,7 @@ function CashRegisterPage() {
         .eq("fecha", cajaDateKey());
       if (data.activeBranchId) todayQuery = todayQuery.eq("branch_id", data.activeBranchId);
       const { data: todayCierre } = await todayQuery.maybeSingle();
-      if (!cancelled && isCajaCerradaRow(todayCierre)) setCajaCerrada(true);
+      if (!cancelled) setCajaCerrada(isCajaCerradaRow(todayCierre));
     })();
 
     return () => {
