@@ -8,6 +8,7 @@ import {
 import { textoHace, ventaVigente } from "@/lib/clientes-vista";
 import { claveTelefono, emailValido, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
+import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
 import { sucursalActiva, useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 
@@ -570,7 +571,7 @@ function nombreSoloServicios(items: unknown): string | null {
 }
 
 async function loadClientDetail(businessId: string, clientId: string): Promise<Client | null> {
-  const { data: c, error } = await supabase
+  const { data: fila, error } = await supabase
     .from("clients")
     .select(
       "id,full_name,phone,email,notes,birth_date,created_at,acquisition_source,acquisition_source_custom,acquisition_captured_at,origen",
@@ -579,7 +580,14 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     .eq("id", clientId)
     .maybeSingle();
   if (error) throw new Error("Error cargando cliente: " + error.message);
-  if (!c) return null;
+  let c = fila;
+  if (!c) {
+    // Profesional: no lee la tabla de clientes; su ficha llega del servidor, sin teléfono ni correo.
+    const { data: ficha } = await supabase.rpc("clientes_ficha_v1" as never, { p_client: clientId } as never);
+    const f = ((ficha ?? []) as Array<Record<string, unknown>>)[0];
+    if (!f) return null;
+    c = { ...f, phone: null, email: null } as unknown as NonNullable<typeof fila>;
+  }
 
   const name = c.full_name ?? "Sin nombre";
   // Pagos: client_id es la relación principal — ver migración
@@ -773,42 +781,25 @@ export type NewClientInput = {
 // espacios/signos/código de país) para no crear un cliente duplicado. Nunca
 // se piden ni se guardan mail ni "cómo nos conoció" acá (quedan null; eso
 // sigue siendo exclusivo de la reserva pública, sin tocar).
-async function saveClient(businessId: string, input: NewClientInput): Promise<void> {
+async function saveClient(businessId: string, branchId: string | null, input: NewClientInput): Promise<void> {
   const phone = input.phone.trim();
   const fullName = `${input.firstName.trim()} ${input.lastName.trim()}`.trim();
-  const digits = phone.replace(/\D/g, "");
   if (!telefonoValido(phone)) throw new Error("El teléfono debe tener solo números (entre 8 y 15 dígitos).");
-
-  if (digits.length >= 6) {
-    // Prefiltro por los últimos dígitos (acotado, no trae todos los
-    // clientes del negocio) + comparación exacta de dígitos en el cliente
-    // para no fallar por formato distinto (espacios, signos, código de país).
-    const { data: candidates, error: lookupError } = await supabase
-      .from("clients")
-      .select("id, phone")
-      .eq("business_id", businessId)
-      // Últimos 4 números: siguen juntos aunque el teléfono guardado tenga espacios o guiones ("5932-1511").
-      .ilike("phone", `%${digits.slice(-4)}%`);
-    if (lookupError) throw new Error("Error al buscar cliente: " + lookupError.message);
-    const clave = claveTelefono(phone);
-    const existing = (candidates ?? []).find((c) => claveTelefono(c.phone) === clave);
-    if (existing) return;
+  // Si ya hay una ficha del negocio con ese teléfono (aunque sea de otra sucursal), no se crea otra.
+  try {
+    await registrarCliente({ businessId, branchId, nombre: fullName, telefono: phone || null });
+  } catch (e) {
+    throw new Error("Error al guardar cliente: " + (e as Error).message);
   }
-
-  const { error } = await supabase.from("clients").insert({
-    business_id: businessId,
-    full_name: fullName || null,
-    phone: phone || null,
-  });
-  if (error) throw new Error("Error al guardar cliente: " + error.message);
 }
 
 export function useSaveClient(businessId: string | null) {
   const qc = useQueryClient();
+  const { activeBranchId } = useAuth();
   return useMutation({
     mutationFn: (input: NewClientInput) => {
       if (!businessId) throw new Error("Sin negocio asignado");
-      return saveClient(businessId, input);
+      return saveClient(businessId, activeBranchId, input);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clients", businessId] });
@@ -869,17 +860,14 @@ async function updateClientData(businessId: string, input: ClientDataInput): Pro
   if (phone && !telefonoValido(phone)) throw new Error("El teléfono debe tener entre 8 y 15 números.");
   if (email && !emailValido(email)) throw new Error("Revisá el correo: tiene que ser como nombre@dominio.com.");
 
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length >= 6) {
-    const { data: candidates, error: lookupError } = await supabase
-      .from("clients")
-      .select("id, phone, full_name")
-      .eq("business_id", businessId)
-      .neq("id", input.clientId)
-      .ilike("phone", `%${digits.slice(-4)}%`);
-    if (lookupError) throw new Error("No se pudo revisar el teléfono. Probá de nuevo.");
-    const clave = claveTelefono(phone);
-    const otro = (candidates ?? []).find((c) => claveTelefono(c.phone) === clave);
+  if (claveTelefono(phone).length >= 6) {
+    // Se revisa en todo el negocio (también fichas de otra sucursal), en el servidor.
+    let otro: { id: string; full_name: string | null } | null = null;
+    try {
+      otro = await clientePorTelefono(businessId, phone, input.clientId);
+    } catch {
+      throw new Error("No se pudo revisar el teléfono. Probá de nuevo.");
+    }
     if (otro) throw new Error(`Ese teléfono ya es de otra ficha${otro.full_name ? ` (${otro.full_name})` : ""}.`);
   }
 

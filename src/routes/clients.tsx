@@ -688,7 +688,8 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
             </p>
           </div>
         </div>
-        {/* Menú junto a la X de la ficha. */}
+        {/* Menú junto a la X de la ficha. El profesional no edita ni borra datos de clientes. */}
+        {profile?.role !== "profesional" && (
         <div className="absolute right-[4.25rem] top-[max(0.9rem,env(safe-area-inset-top))]">
           <button type="button" aria-label="Más opciones" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="cj-texto grid size-11 touch-manipulation place-items-center rounded-full">
             <MoreHorizontal className="size-5" />
@@ -714,6 +715,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
           )}
           {editandoDatos && <EditarCliente businessId={businessId} cliente={client} onCerrar={() => setEditandoDatos(false)} />}
         </div>
+        )}
         <div className="cj-suave mt-3 space-y-1 text-sm">
           <div className="flex items-center gap-2">
             <CalendarDays className="cj-violeta size-4 shrink-0" />

@@ -87,15 +87,15 @@ export async function searchClientsLite(
 ): Promise<ClientLiteResult[]> {
   const s = query.trim().replace(/[%,()]/g, " ").trim();
   if (!s) return [];
-  const { data, error } = await supabase
-    .from("clients")
-    .select("id,full_name,phone,email,birth_date")
-    .eq("business_id", businessId)
-    .or(`full_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`)
-    .order("full_name")
-    .limit(limit);
+  // El servidor aplica los permisos de cada rol: solo clientes de las sucursales propias (o, para el profesional, los
+  // suyos y sin contacto), más la ficha de otra sucursal cuyo teléfono se escribió completo (así no se duplica).
+  const { data, error } = await supabase.rpc("clientes_buscar_v1" as never, {
+    p_business: businessId,
+    p_texto: s,
+    p_limite: limit,
+  } as never);
   if (error) return [];
-  return (data ?? []).map((r) => ({
+  return ((data ?? []) as Array<{ id: string; full_name: string | null; phone: string | null; email: string | null; birth_date: string | null }>).map((r) => ({
     id: r.id,
     name: (r as { full_name?: string | null }).full_name ?? "Sin nombre",
     phone: r.phone,

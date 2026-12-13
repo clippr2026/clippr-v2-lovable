@@ -43,6 +43,7 @@ import { EnviarAvisoCliente } from "@/components/agenda/enviar-aviso-cliente";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { claveTelefono, emailValido, limpiarTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { leerSenasConfig } from "@/lib/config-sucursal";
+import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
 import {
   type RepeatWeekday,
   type RepeatEndMode,
@@ -345,7 +346,10 @@ export function AppointmentDialog({
   promotions = [],
   presentation = "drawer",
 }: Props) {
-  const { activeBranchId } = useAuth();
+  const { activeBranchId, profile } = useAuth();
+  // El profesional no ve teléfono ni correo de los clientes: al editar sus turnos el teléfono queda vacío y no se
+  // desvincula el cliente por eso.
+  const contactoOculto = profile?.role === "profesional";
 
   // activeBranchId (useAuth) arranca en null y se resuelve async después de
   // cada login/hydrate — un cliente o turno creado en esa ventana quedaba
@@ -569,12 +573,37 @@ export function AppointmentDialog({
   // clientes. MIN_DIGITS evita falsos positivos mientras todavía se está
   // tipeando (ej. "11" matchearía cualquier cliente cuyo número contenga "11").
   const MIN_PHONE_DIGITS_FOR_MATCH = 6;
-  const matchedClient = React.useMemo(() => {
+  const matchedLocal = React.useMemo(() => {
     const clave = claveTelefono(clientPhone);
     if (clave.length < MIN_PHONE_DIGITS_FOR_MATCH) return null;
     // Se compara sin +54, 9 ni 0 de adelante: el mismo número escrito distinto es el mismo cliente.
     return clients.find((c) => c.phone && claveTelefono(c.phone) === clave) ?? null;
   }, [clients, clientPhone]);
+
+  // Si el teléfono no está entre los clientes cargados (ej. cliente de otra sucursal), se busca en el servidor la
+  // ficha del negocio con ese teléfono exacto, para atenderlo sin duplicarla.
+  const [fichaRemota, setFichaRemota] = React.useState<{ clave: string; id: string; full_name: string | null } | null>(null);
+  React.useEffect(() => {
+    const clave = claveTelefono(clientPhone);
+    if (!open || !businessId || clave.length < MIN_PHONE_DIGITS_FOR_MATCH || matchedLocal) {
+      setFichaRemota(null);
+      return;
+    }
+    let vigente = true;
+    const t = setTimeout(() => {
+      clientePorTelefono(businessId, clientPhone)
+        .then((f) => { if (vigente) setFichaRemota(f ? { clave, id: f.id, full_name: f.full_name } : null); })
+        .catch(() => { if (vigente) setFichaRemota(null); });
+    }, 350);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [open, businessId, clientPhone, matchedLocal]);
+  const matchedClient = React.useMemo(() => {
+    if (matchedLocal) return matchedLocal;
+    if (fichaRemota && fichaRemota.clave === claveTelefono(clientPhone)) {
+      return { id: fichaRemota.id, full_name: fichaRemota.full_name, name: fichaRemota.full_name ?? "" } as Pick<Client, "id" | "full_name" | "name">;
+    }
+    return null;
+  }, [matchedLocal, fichaRemota, clientPhone]);
 
   // Autocompleta nombre/apellido con lo que el cliente ya tenga guardado en
   // cuanto el teléfono matchea — nunca se pisa lo cargado, solo se completa.
@@ -589,7 +618,7 @@ export function AppointmentDialog({
         setClientFirstName(fullName.split(" ")[0] ?? "");
         setClientLastName(fullName.split(" ").slice(1).join(" "));
       }
-    } else if (clientId) {
+    } else if (clientId && !(contactoOculto && !clientPhone.trim())) {
       setClientId("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -785,22 +814,16 @@ export function AppointmentDialog({
 
     const fullName = `${clientFirstName.trim()} ${clientLastName.trim()}`.trim();
 
-    const payload: Record<string, unknown> = {
-      business_id: businessId,
-      branch_id: await resolveBranchIdForWrite(),
-      full_name: fullName || null,
-      phone,
-      ...(EMAIL_OK.test(clientEmail.trim()) ? { email: clientEmail.trim() } : {}),
-    };
-
-    const { data: newClient, error } = await supabase
-      .from("clients")
-      .insert(payload)
-      .select("id")
-      .single();
-
-    if (error) throw new Error(error.message);
-    return newClient?.id ?? null;
+    // El servidor vuelve a buscar el teléfono en todo el negocio (no duplica fichas de otra sucursal) y aplica los
+    // permisos del rol para registrar.
+    const r = await registrarCliente({
+      businessId,
+      branchId: await resolveBranchIdForWrite(),
+      nombre: fullName,
+      telefono: phone,
+      email: EMAIL_OK.test(clientEmail.trim()) ? clientEmail.trim() : null,
+    });
+    return r.id;
   };
 
   // Inserta (o actualiza, si isEdit) cada fecha ya validada. `resolvedClientId`

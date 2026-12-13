@@ -15,7 +15,7 @@ import { MovimientosEfectivoDialog } from "@/components/caja/movimientos-efectiv
 import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
 import { CartelAPagar, GastosAPagarLista, avisarCambioGastosAPagar } from "@/components/cash-register/gastos-a-pagar";
 import { NOMBRE_CLIENTE_GENERICO, obtenerClienteGenerico } from "@/lib/cliente-generico";
-import { claveTelefono } from "@/lib/contacto-valido";
+import { registrarCliente } from "@/lib/clientes-registro";
 import { CierreSenasGate } from "@/components/senas/cierre-senas-gate";
 import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import { CierreExtensionesNota, SenasExtensionBanner } from "@/components/senas/senas-extension";
@@ -16607,32 +16607,15 @@ export function NuevaVentaTab({
     if (pendingCharge?.client_name) return null;
     if (!phone.trim()) return clientId;
     try {
-      const trimmedPhone = phone.trim();
-      const digits = trimmedPhone.replace(/\D/g, "");
-      if (digits.length >= 6) {
-        const { data: candidates } = await supabase
-          .from("clients")
-          .select("id, phone")
-          .eq("business_id", data.businessId)
-          // Últimos 4 números: siguen juntos aunque el teléfono guardado tenga espacios o guiones.
-          .ilike("phone", `%${digits.slice(-4)}%`);
-        const clave = claveTelefono(trimmedPhone);
-        const existing = (candidates ?? []).find((c) => claveTelefono(c.phone) === clave);
-        if (existing) return existing.id;
-      }
+      // El servidor reutiliza la ficha del negocio con ese teléfono (aunque sea de otra sucursal) o crea una nueva.
       const fullName = `${client.trim()} ${clientLastName.trim()}`.trim();
-      const { data: created, error } = await supabase
-        .from("clients")
-        .insert({
-          business_id: data.businessId,
-          branch_id: data.activeBranchId,
-          full_name: fullName || null,
-          phone: trimmedPhone,
-        })
-        .select("id")
-        .maybeSingle();
-      if (error) throw error;
-      return created?.id ?? null;
+      const r = await registrarCliente({
+        businessId: data.businessId,
+        branchId: data.activeBranchId,
+        nombre: fullName,
+        telefono: phone.trim(),
+      });
+      return r.id;
     } catch (e) {
       console.warn("[cash-register] no se pudo guardar cliente nuevo", e);
       return null;
