@@ -115,12 +115,21 @@ export const guardarConfigActual = (businessId: string, schedule: Fila) => {
  * del negocio (horarios, fechas especiales, roles y si está online de cada profesional, claves «_employee…» y
  * _publicVisibility.employees), porque esos datos son de cada persona y no del local.
  */
+// Datos por profesional que SÍ pueden ser propios de cada sucursal (precio y comisión de cada servicio).
+// Todo otro `_employee*` (horarios, fechas especiales, permisos de agenda, aprobación…) se guarda solo en el
+// negocio y se lee solo de ahí: una copia en branch_settings (por ejemplo, la que queda en una sucursal que fue
+// principal) nunca le gana. Mismo criterio en el servidor (_reserva_fuera_de_horario, get_scheduled_professionals_for_date).
+export const EMPLEADO_POR_SUCURSAL = new Set(["_employeeCommissions", "_employeeServiceOverrides"]);
+
 export function fusionarConfigSucursal(negocio: unknown, sucursal: unknown): Record<string, unknown> {
   const n = (negocio && typeof negocio === "object" ? negocio : {}) as Record<string, any>;
   const s = (sucursal && typeof sucursal === "object" ? sucursal : {}) as Record<string, any>;
   const out: Record<string, unknown> = { ...s };
+  for (const k of Object.keys(s)) {
+    if (k.startsWith("_employee") && !EMPLEADO_POR_SUCURSAL.has(k)) delete out[k];
+  }
   for (const k of Object.keys(n)) {
-    if (k.startsWith("_employee")) out[k] = { ...(n[k] ?? {}), ...(s[k] ?? {}) };
+    if (k.startsWith("_employee")) out[k] = EMPLEADO_POR_SUCURSAL.has(k) ? { ...(n[k] ?? {}), ...(s[k] ?? {}) } : n[k];
   }
   const vn = (n._publicVisibility ?? {}) as Record<string, any>;
   const vs = (s._publicVisibility ?? {}) as Record<string, any>;

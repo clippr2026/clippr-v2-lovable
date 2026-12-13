@@ -19,6 +19,28 @@ describe("configuración por sucursal", () => {
     expect(f._employeeSchedules).toEqual({ e1: { mon: 1 } });
     expect(f._publicVisibility).toEqual({ employees: { e1: false } });
   });
+
+  it("una copia vieja de horarios en la sucursal (p. ej. la que fue principal) nunca le gana al negocio", () => {
+    const negocio = {
+      _employeeSchedules: { e1: { thu: { start: "11:00", end: "20:00" } } },
+      _employeeSpecialDates: { e1: { "2026-12-24": { enabled: false } } },
+      _employeeCommissions: { e1: { s1: { mode: "percent", value: "45" } } },
+    };
+    const sucursal = {
+      _employeeSchedules: { e1: { thu: { start: "08:00", end: "20:00" } }, e2: { mon: 1 } },
+      _employeeSpecialDates: { e1: { "2026-12-24": { enabled: true } } },
+      _employeeAgendaAdd: { e1: true },
+      _employeeCommissions: { e1: { s1: { mode: "percent", value: "50" } } },
+      _employeeServiceOverrides: { e1: { s1: { price: "27000" } } },
+    };
+    const f = fusionarConfigSucursal(negocio, sucursal);
+    expect(f._employeeSchedules).toEqual(negocio._employeeSchedules);
+    expect(f._employeeSpecialDates).toEqual(negocio._employeeSpecialDates);
+    expect(f._employeeAgendaAdd).toBeUndefined();
+    // Precio y comisión por servicio sí son propios de cada sucursal.
+    expect(f._employeeCommissions).toEqual({ e1: { s1: { mode: "percent", value: "50" } } });
+    expect(f._employeeServiceOverrides).toEqual({ e1: { s1: { price: "27000" } } });
+  });
 });
 
 describe("guardar donde se leyó", () => {
