@@ -216,6 +216,7 @@ import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { fetchSettlementRunServices, fetchSettlementRunSales, resolveOperativeDates, fetchVentasAnuladas, useSenasRetenidasPendientes } from "@/hooks/use-professionals-data";
 import { MultiMethodPaymentSplit, type MultiSplit } from "@/components/cash-register/multi-method-payment-split";
+import { ajustarPagosAlTotal, diferenciaEnPesos } from "@/lib/pago-redondeo";
 import { ComisionMedioDialog } from "@/components/cash-register/comision-medio-dialog";
 import { usePaymentFees } from "@/hooks/use-payment-fees";
 import { lineasDeCobro, resumirComision, type LineaComision } from "@/lib/comisiones-medios";
@@ -5371,15 +5372,16 @@ function ProfesionalesTab({
     // dentro de una sola llamada a register_settlement_run_payment_batch
     // — todos comparten el mismo Movimiento #, y "Ver detalle" igual puede
     // listar cada método por separado.
+    // Pagar lo que se ve ($230.295) salda un total con centavos ($230.294,60): se registra el total exacto.
     const paymentsToRegister = cierraConSaldo
       ? []
-      : paymentMode === "multiple"
+      : ajustarPagosAlTotal(paymentMode === "multiple"
         ? paymentSplits
             .map((s) => ({ amount: Number(s.amount || 0), method: s.method }))
             .filter((p) => p.amount > 0)
-        : [{ amount: Number(paymentForm.amount || 0), method: paymentForm.method }].filter((p) => p.amount > 0);
+        : [{ amount: Number(paymentForm.amount || 0), method: paymentForm.method }].filter((p) => p.amount > 0), total);
     const paymentAmount = paymentsToRegister.reduce((sum, p) => sum + p.amount, 0);
-    if (paymentAmount > 0 && paymentAmount > total) {
+    if (paymentAmount > 0 && paymentAmount > total + 0.005) {
       toast.error("El monto a pagar no puede superar el total a pagar");
       return;
     }
@@ -5439,7 +5441,8 @@ function ProfesionalesTab({
         const note = paymentForm.note.trim() || null;
         const { error: payError } = await supabase.rpc("register_settlement_run_payment_batch" as any, {
           p_settlement_run_id: (newRun as any).id,
-          p_splits: paymentsToRegister.map((p) => ({ amount: p.amount, method: p.method || "transfer" })),
+          // Contra el total que guardó la base (al centavo): si difiere en centavos del calculado acá, igual salda.
+          p_splits: ajustarPagosAlTotal(paymentsToRegister, Number((newRun as any).total_to_settle ?? total)).map((p) => ({ amount: p.amount, method: p.method || "transfer" })),
           p_note: note,
           p_paid_by: user.id,
           p_paid_by_name: chargedByName,
@@ -6961,7 +6964,7 @@ function ProfesionalesTab({
                   />
                   {paymentMode === "simple" &&
                     (() => {
-                      const diferencia = liquidarFinalTotal - Number(paymentForm.amount || 0);
+                      const diferencia = diferenciaEnPesos(liquidarFinalTotal, Number(paymentForm.amount || 0));
                       return (
                         <div className="px-1 text-base font-semibold">
                           {diferencia < 0 && paymentForm.method === "cash" ? (
