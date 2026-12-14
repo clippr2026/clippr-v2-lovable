@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Briefcase, Building2, Gift, KeyRound, Star, UserRound } from "lucide-react";
+import { Briefcase, Building2, Gift, KeyRound, Star, Store, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { StartShell } from "@/components/auth/start-shell";
 import { AccountButton } from "@/components/auth/account-button";
@@ -9,6 +9,8 @@ import { ProfessionalProfileForm } from "@/components/auth/professional-profile-
 import { IngresarCodigo } from "@/components/equipo/ingresar-codigo";
 import { MisResenas } from "@/components/resenas/mis-resenas";
 import { ProfessionalActividad } from "@/components/auth/professional-actividad";
+import { PanelEmbajador } from "@/components/embajador/panel-embajador";
+import { CrearMiNegocio } from "@/components/embajador/crear-mi-negocio";
 
 export const Route = createFileRoute("/bienvenida")({
   head: () => ({ meta: [{ title: "Bienvenido — Clippr" }] }),
@@ -31,7 +33,8 @@ function BienvenidaPage() {
   const esEmbajador = tipo === "embajador";
   const dirtyRef = React.useRef(false);
   const onDirty = React.useCallback((d: boolean) => { dirtyRef.current = d; }, []);
-  const [tab, setTab] = React.useState<"perfil" | "unirme" | "resenas" | "bolsa">("perfil");
+  const [tab, setTab] = React.useState<"perfil" | "unirme" | "resenas" | "bolsa" | "embajador">("perfil");
+  const [tabEmb, setTabEmb] = React.useState<"embajador" | "negocio" | "unirme">("embajador");
 
   return (
     <StartShell
@@ -52,22 +55,46 @@ function BienvenidaPage() {
       }
     >
       {esEmbajador ? (
+        // Embajador independiente: su panel, y la opción de crear su negocio o sumarse a un equipo cuando quiera
+        // (conserva su código, recomendados e historial: el perfil de embajador es de la cuenta).
         <>
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-violet-500/20 text-violet-300 ring-1 ring-violet-300/25">
-            <Gift className="h-10 w-10" />
+          <div className="grid grid-cols-3 gap-2 pb-1">
+            {(
+              [
+                ["embajador", "Recomendá", Gift, "text-violet-300"],
+                ["negocio", "Mi negocio", Store, "text-cyan-300"],
+                ["unirme", "Unirme", KeyRound, "text-sky-300"],
+              ] as const
+            ).map(([id, label, Icon, tint]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTabEmb(id)}
+                className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border px-0.5 py-3.5 transition-colors ${
+                  tabEmb === id ? "border-violet-400/60 bg-violet-500/20" : "border-white/10 bg-white/[0.04]"
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${tabEmb === id ? tint : "text-muted-foreground"}`} />
+                <span className={`max-w-full truncate text-xs font-semibold ${tabEmb === id ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
+              </button>
+            ))}
           </div>
-          <h1 className="mt-6 text-center font-display text-3xl font-bold">Tu cuenta está activa</h1>
-          <p className="mt-3 text-center text-lg text-white/65">Muy pronto vas a poder recomendar Clippr y ganar recompensas.</p>
+          <div className="mt-6">
+            {tabEmb === "embajador" && <PanelEmbajador titulo={false} />}
+            {tabEmb === "negocio" && <CrearMiNegocio />}
+            {tabEmb === "unirme" && <IngresarCodigo />}
+          </div>
         </>
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-2 pb-1">
+          <div className="grid grid-cols-5 gap-2 pb-1">
             {(
               [
                 ["perfil", "Mi perfil", UserRound, "text-cyan-300"],
                 ["unirme", "Unirme", KeyRound, "text-sky-300"],
                 ["resenas", "Reseñas", Star, "text-amber-300"],
                 ["bolsa", "Actividad", Building2, "text-violet-300"],
+                ["embajador", "Recomendá", Gift, "text-pink-300"],
               ] as const
             ).map(([id, label, Icon, tint]) => (
               <button
@@ -93,6 +120,7 @@ function BienvenidaPage() {
             {tab === "unirme" && <IngresarCodigo />}
             {tab === "resenas" && <MisResenas />}
             {tab === "bolsa" && <ProfessionalActividad />}
+            {tab === "embajador" && <PanelEmbajador titulo={false} />}
           </div>
         </>
       )}

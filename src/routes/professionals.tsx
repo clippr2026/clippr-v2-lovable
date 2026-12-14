@@ -23,6 +23,7 @@ import {
   UserRound,
   Coffee,
   ChartColumnIncreasing,
+  Gift,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -85,6 +86,7 @@ import {
 import { money, displayResponsable, liquidacionesCerradas } from "@/components/liquidaciones/movimiento-format";
 import { advanceMethodLabel, advanceOriginLabel } from "@/lib/advance-origin";
 import { HistorialTabs } from "@/components/professionals/historial-tabs";
+import { PanelEmbajador } from "@/components/embajador/panel-embajador";
 import { MisEstadisticas } from "@/components/professionals/mis-estadisticas";
 import { AgendaCenteredModal } from "@/components/agenda/agenda-drawer";
 import { dayBoundsBA } from "@/lib/caja-cierre";
@@ -121,7 +123,7 @@ export const Route = createFileRoute("/professionals")({
   component: ProfessionalsPage,
 });
 
-type TabKey = "turnos" | "historial-pagos" | "historial" | "resenas" | "estadisticas";
+type TabKey = "turnos" | "historial-pagos" | "historial" | "resenas" | "estadisticas" | "embajador";
 type RangeKey = "hoy" | "semana" | "mes" | "custom";
 
 function toLocalISODate(date: Date) {
@@ -249,6 +251,7 @@ function ProfessionalsPage() {
   useEffect(() => {
     if (pestanaPedida.tab === "resenas") setTab("resenas");
     if (pestanaPedida.tab === "estadisticas") setTab("estadisticas");
+    if (pestanaPedida.tab === "embajador") setTab("embajador");
   }, [pestanaPedida.tab, pestanaPedida.resena]);
   // Always start on "hoy" — never remember last session's range
   const initialToday = useMemo(() => getPresetRange("hoy"), []);
@@ -603,6 +606,7 @@ function ProfessionalsPage() {
           { key: "resenas",            label: "Mis reseñas",           Icon: Star,          tint: "text-violet-300" },
           { key: "estadisticas",       label: "Estadísticas",          Icon: ChartColumnIncreasing, tint: "text-emerald-300" },
           ...(isProfessional ? ([{ key: "mi-perfil", label: "Mi perfil", Icon: UserRound, tint: "text-pink-300" }] as const) : []),
+          ...(isProfessional ? ([{ key: "embajador", label: "Recomendá y ganá", Icon: Gift, tint: "text-violet-300" }] as const) : []),
         ] as const).map(({ key, label, Icon, tint }, i) => {
           const isActive = tab === key;
           return (
@@ -613,6 +617,8 @@ function ProfessionalsPage() {
               className={cn(
                 "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all col-span-2 sm:col-span-1",
                 i === 3 && !isProfessional && "col-start-2 sm:col-start-auto",
+                // Con 7 pestañas (profesional), la última queda centrada en el celular.
+                i === 6 && "col-start-3 sm:col-start-auto",
                 isActive
                   ? "ring-1 ring-primary/40 shadow-[0_0_30px_-10px_var(--neon-blue)] bg-white/[0.04]"
                   : "hover:bg-white/[0.04]"
@@ -646,7 +652,7 @@ function ProfessionalsPage() {
         </div>
       )}
 
-      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && tab !== "resenas" && tab !== "estadisticas" && (
+      {tab !== "turnos" && tab !== "historial-pagos" && tab !== "historial" && tab !== "resenas" && tab !== "estadisticas" && tab !== "embajador" && (
         <div className="flex justify-end -mt-3">
           <DateRangePicker
             from={fromDate}
@@ -811,6 +817,7 @@ function ProfessionalsPage() {
         />
       )}
       {tab === "resenas" && <MisResenas />}
+      {tab === "embajador" && <PanelEmbajador titulo={false} />}
       {tab === "estadisticas" && <MisEstadisticas key={empId ?? "sin"} empId={empId} businessId={businessId} />}
       {tab === "historial" && (
         <HistorialTabs businessId={businessId} empId={empId} />

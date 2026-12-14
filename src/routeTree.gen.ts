@@ -33,6 +33,7 @@ import { Route as MiPerfilRouteImport } from './routes/mi-perfil'
 import { Route as OpinarRouteImport } from './routes/opinar'
 import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
+import { Route as RecomendaYGanaRouteImport } from './routes/recomenda-y-gana'
 import { Route as ReembolsosRouteImport } from './routes/reembolsos'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -56,6 +57,7 @@ import { Route as FichajeKioscoBranchIdRouteImport } from './routes/fichaje-kios
 import { Route as FicharBranchIdRouteImport } from './routes/fichar/$branchId'
 import { Route as FidelizacionSlugRouteImport } from './routes/fidelizacion/$slug'
 import { Route as NegocioSlugRouteImport } from './routes/negocio/$slug'
+import { Route as RCodigoRouteImport } from './routes/r.$codigo'
 import { Route as ReservarSlugRouteImport } from './routes/reservar/$slug'
 import { Route as TarjetaTokenRouteImport } from './routes/tarjeta/$token'
 
@@ -180,6 +182,11 @@ const ProfessionalsRoute = ProfessionalsRouteImport.update({
   path: '/professionals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecomendaYGanaRoute = RecomendaYGanaRouteImport.update({
+  id: '/recomenda-y-gana',
+  path: '/recomenda-y-gana',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReembolsosRoute = ReembolsosRouteImport.update({
   id: '/reembolsos',
   path: '/reembolsos',
@@ -296,6 +303,11 @@ const NegocioSlugRoute = NegocioSlugRouteImport.update({
   path: '/negocio/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RCodigoRoute = RCodigoRouteImport.update({
+  id: '/r/$codigo',
+  path: '/r/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReservarSlugRoute = ReservarSlugRouteImport.update({
   id: '/reservar/$slug',
   path: '/reservar/$slug',
@@ -332,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/opinar': typeof OpinarRoute
   '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/recomenda-y-gana': typeof RecomendaYGanaRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -355,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
+  '/r/$codigo': typeof RCodigoRoute
   '/reservar/$slug': typeof ReservarSlugRoute
   '/tarjeta/$token': typeof TarjetaTokenRoute
 }
@@ -383,6 +397,7 @@ export interface FileRoutesByTo {
   '/opinar': typeof OpinarRoute
   '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/recomenda-y-gana': typeof RecomendaYGanaRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -406,6 +421,7 @@ export interface FileRoutesByTo {
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
+  '/r/$codigo': typeof RCodigoRoute
   '/reservar/$slug': typeof ReservarSlugRoute
   '/tarjeta/$token': typeof TarjetaTokenRoute
 }
@@ -435,6 +451,7 @@ export interface FileRoutesById {
   '/opinar': typeof OpinarRoute
   '/privacidad': typeof PrivacidadRoute
   '/professionals': typeof ProfessionalsRoute
+  '/recomenda-y-gana': typeof RecomendaYGanaRoute
   '/reembolsos': typeof ReembolsosRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -458,6 +475,7 @@ export interface FileRoutesById {
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
   '/negocio/$slug': typeof NegocioSlugRoute
+  '/r/$codigo': typeof RCodigoRoute
   '/reservar/$slug': typeof ReservarSlugRoute
   '/tarjeta/$token': typeof TarjetaTokenRoute
 }
@@ -488,6 +506,7 @@ export interface FileRouteTypes {
     | '/opinar'
     | '/privacidad'
     | '/professionals'
+    | '/recomenda-y-gana'
     | '/reembolsos'
     | '/reports'
     | '/reset-password'
@@ -511,6 +530,7 @@ export interface FileRouteTypes {
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
     | '/negocio/$slug'
+    | '/r/$codigo'
     | '/reservar/$slug'
     | '/tarjeta/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -539,6 +559,7 @@ export interface FileRouteTypes {
     | '/opinar'
     | '/privacidad'
     | '/professionals'
+    | '/recomenda-y-gana'
     | '/reembolsos'
     | '/reports'
     | '/reset-password'
@@ -562,6 +583,7 @@ export interface FileRouteTypes {
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
     | '/negocio/$slug'
+    | '/r/$codigo'
     | '/reservar/$slug'
     | '/tarjeta/$token'
   id:
@@ -590,6 +612,7 @@ export interface FileRouteTypes {
     | '/opinar'
     | '/privacidad'
     | '/professionals'
+    | '/recomenda-y-gana'
     | '/reembolsos'
     | '/reports'
     | '/reset-password'
@@ -613,6 +636,7 @@ export interface FileRouteTypes {
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
     | '/negocio/$slug'
+    | '/r/$codigo'
     | '/reservar/$slug'
     | '/tarjeta/$token'
   fileRoutesById: FileRoutesById
@@ -642,6 +666,7 @@ export interface RootRouteChildren {
   OpinarRoute: typeof OpinarRoute
   PrivacidadRoute: typeof PrivacidadRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
+  RecomendaYGanaRoute: typeof RecomendaYGanaRoute
   ReembolsosRoute: typeof ReembolsosRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -665,6 +690,7 @@ export interface RootRouteChildren {
   FicharBranchIdRoute: typeof FicharBranchIdRoute
   FidelizacionSlugRoute: typeof FidelizacionSlugRoute
   NegocioSlugRoute: typeof NegocioSlugRoute
+  RCodigoRoute: typeof RCodigoRoute
   ReservarSlugRoute: typeof ReservarSlugRoute
   TarjetaTokenRoute: typeof TarjetaTokenRoute
 }
@@ -839,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfessionalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recomenda-y-gana': {
+      id: '/recomenda-y-gana'
+      path: '/recomenda-y-gana'
+      fullPath: '/recomenda-y-gana'
+      preLoaderRoute: typeof RecomendaYGanaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reembolsos': {
       id: '/reembolsos'
       path: '/reembolsos'
@@ -1000,6 +1033,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NegocioSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$codigo': {
+      id: '/r/$codigo'
+      path: '/r/$codigo'
+      fullPath: '/r/$codigo'
+      preLoaderRoute: typeof RCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reservar/$slug': {
       id: '/reservar/$slug'
       path: '/reservar/$slug'
@@ -1043,6 +1083,7 @@ const rootRouteChildren: RootRouteChildren = {
   OpinarRoute: OpinarRoute,
   PrivacidadRoute: PrivacidadRoute,
   ProfessionalsRoute: ProfessionalsRoute,
+  RecomendaYGanaRoute: RecomendaYGanaRoute,
   ReembolsosRoute: ReembolsosRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -1066,6 +1107,7 @@ const rootRouteChildren: RootRouteChildren = {
   FicharBranchIdRoute: FicharBranchIdRoute,
   FidelizacionSlugRoute: FidelizacionSlugRoute,
   NegocioSlugRoute: NegocioSlugRoute,
+  RCodigoRoute: RCodigoRoute,
   ReservarSlugRoute: ReservarSlugRoute,
   TarjetaTokenRoute: TarjetaTokenRoute,
 }

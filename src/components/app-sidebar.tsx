@@ -15,7 +15,7 @@ import {
   Copy,
   Share2,
   ExternalLink,
-  LogOut, UserRound, Unlink, Moon,
+  LogOut, UserRound, Unlink, Moon, Gift,
   User as UserIcon,
   ClipboardList,
 } from "lucide-react";
@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import { esRecepcion, NOMBRE_ROL } from "@/lib/puestos";
 import { BranchSelector } from "@/components/branch-selector";
+import { accesoEmbajador } from "@/lib/embajador";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -247,6 +248,14 @@ function UserMenu() {
           </>
         ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
+        {/* «Recomendá y ganá» para quien no lo tiene en Configuración ni en Mi Panel: el mismo panel. */}
+        {accesoEmbajador({ role: profile?.role, employeeId, permissions }) === "menu" ? (
+          <DropdownMenuItem asChild className="h-11 cursor-pointer">
+            <Link to="/recomenda-y-gana">
+              <Gift className="h-4 w-4 mr-2 text-violet-300" /> Recomendá y ganá
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <ModoOscuroItem />
         {negocio?.puede_irse ? (
           <DropdownMenuItem onClick={() => setSaliendo(true)} className="cj-rojo h-11 cursor-pointer">

@@ -6,6 +6,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, KeyRound, Mail, MailCheck, Store, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { StartShell } from "@/components/auth/start-shell";
+import { CodigoRecomendacion } from "@/components/embajador/codigo-recomendacion";
 
 type Tipo = "negocio" | "profesional" | "embajador";
 
@@ -41,6 +42,8 @@ function CrearCuentaPage() {
   // Quien crea un negocio puede ser también profesional; quien se registra como profesional ya lo es.
   const [quierePerfil, setQuierePerfil] = React.useState(true);
   const [okPrivacidad, setOkPrivacidad] = React.useState(false);
+  // Código de Embajador Clippr validado (solo para el registro de un negocio).
+  const [codigoEmbajador, setCodigoEmbajador] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -80,6 +83,7 @@ function CrearCuentaPage() {
           ...metadataLegal("registro"),
           ...(tipo === "profesional" ? { quiere_perfil: true } : tipo === "negocio" ? { quiere_perfil: quierePerfil } : {}),
           ...(tipo === "negocio" ? { business_name: "Mi negocio" } : {}),
+          ...(tipo === "negocio" && codigoEmbajador ? { codigo_embajador: codigoEmbajador } : {}),
           ...(tipo === "profesional" ? { role: "profesional" } : {}),
         },
       },
@@ -188,6 +192,8 @@ function CrearCuentaPage() {
             </button>
           </span>
         </label>
+
+        {tipo === "negocio" ? <CodigoRecomendacion className={inputCls} onValido={setCodigoEmbajador} /> : null}
 
         {tipo === "negocio" ? <PreguntaProfesional valor={quierePerfil} onChange={setQuierePerfil} /> : null}
 

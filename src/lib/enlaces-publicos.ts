@@ -3,11 +3,11 @@
 /** Primer tramo de las pantallas de la app (con sesión). */
 export const RUTAS_APP = [
   "advisor", "advisorl", "agenda", "api", "appointments", "cash-register", "cash-register-liquidaciones-compacto", "clients", "clippr",
-  "dashboard", "fichaje-kiosco", "fichar", "inventory", "marketing", "mi-perfil", "privacidad", "professionals", "reembolsos", "reports", "services", "settings", "terminos", "unirme",
+  "dashboard", "fichaje-kiosco", "fichar", "inventory", "marketing", "mi-perfil", "privacidad", "professionals", "recomenda-y-gana", "reembolsos", "reports", "services", "settings", "terminos", "unirme",
 ];
-/** Primer tramo de las pantallas para clientes y de ingreso. «auro-stylo» no está: es el enlace corto de ese local. */
+/** Primer tramo de las pantallas para clientes y de ingreso («r» = enlace de embajador). «auro-stylo» no está: es el enlace corto de ese local. */
 export const RUTAS_PUBLICAS = [
-  "bienvenida", "bolsa-de-trabajo", "crear-cuenta", "empezar", "gestion", "landing-demo", "fidelizacion", "login", "negocio", "opinar", "reservar", "reset-password", "set-password", "sin-acceso", "tarjeta",
+  "bienvenida", "bolsa-de-trabajo", "crear-cuenta", "empezar", "gestion", "landing-demo", "fidelizacion", "login", "negocio", "opinar", "r", "reservar", "reset-password", "set-password", "sin-acceso", "tarjeta",
 ];
 // Carpetas y archivos que se sirven desde la raíz.
 const ARCHIVOS = ["assets", "bolsa", "email-icons", "pwa"];

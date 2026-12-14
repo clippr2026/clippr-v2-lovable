@@ -84,6 +84,7 @@ import { MediosPagoSection } from "@/components/settings/medios-pago-section";
 import { CalculoComisionesSection } from "@/components/settings/calculo-comisiones-section";
 import { SeguridadSection } from "@/components/settings/seguridad-section";
 import { MiSuscripcionSection } from "@/components/settings/mi-suscripcion-section";
+import { PanelEmbajador } from "@/components/embajador/panel-embajador";
 import {
   SectionCard,
   reportSaveStatus,
@@ -101,6 +102,7 @@ import {
 
 
 type SectionId =
+  | "embajador"
   | "branding"
   | "resenas"
   | "fidelizacion"
@@ -171,6 +173,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Sistema",
     items: [
       { id: "plan", label: "Mi suscripción", icon: CreditCard, hue: 300, permiso: "plan" },
+      { id: "embajador", label: "Recomendá y ganá", icon: Gift, hue: 320 },
       { id: "seguridad", label: "Seguridad", icon: Lock, hue: 10 },
       { id: "apariencia", label: "Apariencia", icon: SunMoon, hue: 75 },
     ],
@@ -610,6 +613,7 @@ function SettingsContent() {
                 {active === "sucursales" && <SucursalesSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
+                {active === "embajador" && <PanelEmbajador />}
                 {active === "seguridad" && <SeguridadSection />}
                 {active === "apariencia" && <AparienciaSection />}
                 </React.Fragment>
