@@ -988,7 +988,20 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         const allBranches = (branchRows ?? []) as PublicBranch[];
         const visibleBranches = allBranches.filter((b) => !hiddenBranchIds.includes(b.id));
         // Si por error se ocultaran todas, se muestran todas (nunca una página sin sucursales).
-        const branchList = visibleBranches.length > 0 ? visibleBranches : allBranches;
+        let branchList = visibleBranches.length > 0 ? visibleBranches : allBranches;
+        // Enlace de un profesional (?professional=): va directo a la sucursal donde atiende y no ofrece las
+        // demás (ahí no tiene horarios). Vale para todo profesional y sucursal; si no se encuentra, sigue igual.
+        const profesionalDelEnlace = new URLSearchParams(window.location.search).get("professional");
+        if (profesionalDelEnlace && branchList.length > 1) {
+          const { data: filaPro } = await supabase
+            .from("public_booking_employees" as any)
+            .select("branch_id")
+            .eq("business_id", businessId)
+            .eq("id", profesionalDelEnlace)
+            .maybeSingle();
+          const suya = (filaPro as { branch_id?: string | null } | null)?.branch_id ?? null;
+          if (suya && branchList.some((b) => b.id === suya)) branchList = branchList.filter((b) => b.id === suya);
+        }
         let effectiveBranchId: string | null = null;
         if (branchList.length > 0) {
           const candidate =
