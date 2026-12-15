@@ -18017,7 +18017,7 @@ export function NuevaVentaTab({
       {step === 4 && (
         <Card
           className={cn(
-            "relative z-10 flex flex-col overflow-hidden rounded-3xl p-3 pt-0 border-white/[0.075] bg-[radial-gradient(circle_at_16%_0%,rgba(59,130,246,0.10),transparent_34%),radial-gradient(circle_at_90%_0%,rgba(139,92,246,0.12),transparent_40%),linear-gradient(135deg,rgba(3,6,14,0.98),rgba(8,9,22,0.96),rgba(1,3,10,0.99))] shadow-[0_38px_110px_-62px_rgba(0,0,0,1),0_0_70px_-48px_rgba(139,92,246,0.62)] sm:px-3.5 sm:pb-3.5",
+            "relative z-10 flex flex-col overflow-y-auto overscroll-contain rounded-3xl p-3 pt-0 border-white/[0.075] bg-[radial-gradient(circle_at_16%_0%,rgba(59,130,246,0.10),transparent_34%),radial-gradient(circle_at_90%_0%,rgba(139,92,246,0.12),transparent_40%),linear-gradient(135deg,rgba(3,6,14,0.98),rgba(8,9,22,0.96),rgba(1,3,10,0.99))] shadow-[0_38px_110px_-62px_rgba(0,0,0,1),0_0_70px_-48px_rgba(139,92,246,0.62)] sm:px-3.5 sm:pb-3.5",
             // variant="page": esta Card ocupa TODO el resto del alto fijo
             // del módulo (flex-1) — el bloque de "cómo se paga" de adentro
             // scrollea si hace falta, Volver/COBRAR quedan fixed aparte.
@@ -18326,7 +18326,7 @@ export function NuevaVentaTab({
             className={cn(
               "pt-1.5",
               variant === "page"
-                ? "flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin] [scrollbar-color:rgba(96,165,250,0.35)_transparent]"
+                ? "flex shrink-0 flex-col pr-0.5"
                 : "shrink-0",
             )}
           >
