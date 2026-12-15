@@ -15,7 +15,13 @@ export function useDepositCredit(appointmentId: string | null | undefined, refre
         .select("status,paid_amount")
         .eq("appointment_id", appointmentId)
         .maybeSingle();
-      if (off || dep?.status !== "paid") return;
+      // «applied» también cuenta: la base la marca así cuando el turno se da por terminado, aunque todavía no
+      // se haya cobrado. Solo deja de contar si ya hay un cobro de este turno (ahí la seña ya se usó).
+      if (off || (dep?.status !== "paid" && dep?.status !== "applied")) return;
+      if (dep.status === "applied") {
+        const { data: cobro } = await supabase.from("payments").select("id").eq("appointment_id", appointmentId).limit(1);
+        if (off || (cobro && cobro.length > 0)) return;
+      }
       setPaid(Math.max(0, Number(dep.paid_amount) || 0));
     })();
     return () => {
