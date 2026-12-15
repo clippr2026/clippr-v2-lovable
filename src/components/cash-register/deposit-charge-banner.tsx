@@ -19,7 +19,13 @@ export function useDepositCredit(appointmentId: string | null | undefined, refre
       // se haya cobrado. Solo deja de contar si ya hay un cobro de este turno (ahí la seña ya se usó).
       if (off || (dep?.status !== "paid" && dep?.status !== "applied")) return;
       if (dep.status === "applied") {
-        const { data: cobro } = await supabase.from("payments").select("id").eq("appointment_id", appointmentId).limit(1);
+        // Un cobro anulado no usó la seña: se ignora.
+        const { data: cobro } = await supabase
+          .from("payments")
+          .select("id")
+          .eq("appointment_id", appointmentId)
+          .or("status.is.null,status.neq.anulado")
+          .limit(1);
         if (off || (cobro && cobro.length > 0)) return;
       }
       setPaid(Math.max(0, Number(dep.paid_amount) || 0));
