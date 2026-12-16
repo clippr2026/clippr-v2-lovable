@@ -134,9 +134,11 @@ export function GrupoBadge({ grupo, className }: { grupo: ClientGrupo | null | u
 type Cambio = { fecha: string; grupo: ClientGrupo; motivo: string };
 
 // Cambios de grupo del cliente, del más reciente al más viejo.
-export function GrupoHistorial({ clientId }: { clientId: string }) {
+// `activo`: solo se consulta cuando se abre la pestaña Grupos (no demora la apertura de la ficha).
+export function GrupoHistorial({ clientId, activo = true }: { clientId: string; activo?: boolean }) {
   const { data, isLoading } = useQuery({
     queryKey: ["cliente-grupo-historial", clientId],
+    enabled: activo,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("clippr_client_grupo_historial_v1" as any, { p_client_id: clientId });
@@ -144,7 +146,8 @@ export function GrupoHistorial({ clientId }: { clientId: string }) {
       return ((data ?? []) as Cambio[]).slice().reverse();
     },
   });
-  if (isLoading || !data) return null;
+  if (isLoading) return <div className="cj-tarjeta cj-suave rounded-2xl! p-4 text-sm">Cargando…</div>;
+  if (!data) return null;
   if (data.length === 0) {
     return <div className="cj-tarjeta cj-suave rounded-2xl! p-4 text-sm">Todavía no hay cambios de clasificación para este cliente.</div>;
   }

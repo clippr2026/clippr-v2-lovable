@@ -572,14 +572,33 @@ function nombreSoloServicios(items: unknown): string | null {
 }
 
 async function loadClientDetail(businessId: string, clientId: string): Promise<Client | null> {
-  const { data: fila, error } = await supabase
-    .from("clients")
-    .select(
-      "id,full_name,phone,email,notes,birth_date,created_at,acquisition_source,acquisition_source_custom,acquisition_captured_at,origen",
-    )
-    .eq("business_id", businessId)
-    .eq("id", clientId)
-    .maybeSingle();
+  // Velocidad: todo lo que no depende del nombre del cliente se pide junto (antes iba uno detrás de otro).
+  const [{ data: fila, error }, { data: paymentsById }, { data: appointments }, { data: employees }] = await Promise.all([
+    supabase
+      .from("clients")
+      .select(
+        "id,full_name,phone,email,notes,birth_date,created_at,acquisition_source,acquisition_source_custom,acquisition_captured_at,origen",
+      )
+      .eq("business_id", businessId)
+      .eq("id", clientId)
+      .maybeSingle(),
+    // Pagos: client_id es la relación principal (migración 20260925010000_payments_client_id).
+    // splits queda afuera: columna agregada por separado, no siempre presente.
+    supabase
+      .from("payments")
+      .select(PAYMENT_COLUMNS)
+      .eq("business_id", businessId)
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+    // Turnos: TODOS los estados y fechas, para la pestaña "Historial".
+    supabase
+      .from("appointments")
+      .select("id,service_name,employee_id,starts_at,status,service_price,promotion_snapshot")
+      .eq("business_id", businessId)
+      .eq("client_id", clientId)
+      .order("starts_at", { ascending: false }),
+    supabase.from("employees").select("id,full_name").eq("business_id", businessId),
+  ]);
   if (error) throw new Error("Error cargando cliente: " + error.message);
   let c = fila;
   if (!c) {
@@ -591,33 +610,9 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
   }
 
   const name = c.full_name ?? "Sin nombre";
-  // Pagos: client_id es la relación principal — ver migración
-  // 20260925010000_payments_client_id (agrega la columna, backfillea las
-  // filas existentes por nombre, y hace que clippr_clients_list la prefiera
-  // también). Turnos: TODOS los estados y fechas (no solo próximos/activos)
-  // para la pestaña "Reservas" — antes esta función solo traía como máximo
-  // 1 turno futuro no cancelado, así que un turno pendiente/pasado/cancelado
-  // nunca aparecía en ningún lado de la ficha.
-  const [{ data: paymentsById }, { data: appointments }, { data: employees }, statusRows, { data: paymentsByName }] = await Promise.all([
-    supabase
-      .from("payments")
-      // splits (pago dividido en varios métodos) queda afuera: es una
-      // columna agregada por separado y register-payment.ts la escribe con
-      // manejo defensivo por si todavía no existe en algún ambiente — no es
-      // seguro asumir que siempre está, y romper el select entero por eso
-      // dejaría la ficha sin abrir. `method`/`payment_method` sí son parte
-      // del insert principal, siempre presentes.
-      .select(PAYMENT_COLUMNS)
-      .eq("business_id", businessId)
-      .eq("client_id", clientId)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("appointments")
-      .select("id,service_name,employee_id,starts_at,status,service_price,promotion_snapshot")
-      .eq("business_id", businessId)
-      .eq("client_id", clientId)
-      .order("starts_at", { ascending: false }),
-    supabase.from("employees").select("id,full_name").eq("business_id", businessId),
+  // Cobros de los turnos de este cliente: su vínculo real, aunque el nombre escrito en la venta sea otro.
+  const apptIds = new Set((appointments ?? []).map((a) => a.id));
+  const [statusRows, { data: paymentsByName }, { data: paymentsByAppt }] = await Promise.all([
     fetchStatusRows(businessId, { search: name, limit: 50 }),
     // La mayoría de los cobros guardan solo el nombre (client_id vacío): la lista de Clientes ya los une por nombre.
     supabase
@@ -626,12 +621,10 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
       .eq("business_id", businessId)
       .ilike("client_name", name.trim().replace(/[\\%_]/g, "\\$&"))
       .order("created_at", { ascending: false }),
+    apptIds.size
+      ? supabase.from("payments").select(PAYMENT_COLUMNS).eq("business_id", businessId).in("appointment_id", Array.from(apptIds))
+      : Promise.resolve({ data: [] as typeof paymentsById }),
   ]);
-  // Cobros de los turnos de este cliente: su vínculo real, aunque el nombre escrito en la venta sea otro.
-  const apptIds = new Set((appointments ?? []).map((a) => a.id));
-  const { data: paymentsByAppt } = apptIds.size
-    ? await supabase.from("payments").select(PAYMENT_COLUMNS).eq("business_id", businessId).in("appointment_id", Array.from(apptIds))
-    : { data: [] as typeof paymentsById };
   // Un cobro pertenece a este cliente si lo tiene como cliente (directo o por su turno); si no tiene cliente, por el nombre.
   // Los que coinciden por nombre pero pertenecen a otro cliente (otro id o turno de otra ficha) se descartan.
   const payments = plegarAjustes(Array.from(

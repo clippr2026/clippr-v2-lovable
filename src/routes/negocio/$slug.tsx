@@ -1439,6 +1439,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         ["--text" as any]: isLight ? "#111827" : "#ffffff",
         ["--muted" as any]: isLight ? "rgba(17,24,39,0.62)" : "rgba(255,255,255,0.60)",
         ["--border" as any]: isLight ? "rgba(15,23,42,0.10)" : "rgba(255,255,255,0.10)",
+        ["--modal-bg" as any]: isLight ? "#ffffff" : "#080512",
       }}
     >
       {pubFont ? <link rel="stylesheet" href={publicFontsStylesheet([pubFont])} /> : null}
@@ -1461,6 +1462,8 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         .public-landing[data-neon="todo"] .public-card { border-color: var(--c-secondary) !important; box-shadow: 0 0 0 1px var(--c-secondary), 0 0 14px color-mix(in oklch, var(--c-secondary) 75%, transparent), 0 0 34px color-mix(in oklch, var(--c-primary) 45%, transparent), inset 0 0 14px color-mix(in oklch, var(--c-secondary) 22%, transparent) !important; }
         .public-landing[data-neon="todo"] .public-card :is([class*="border-white"], [class*="rounded-2xl"][class*="border"]) { border-color: color-mix(in oklch, var(--c-primary) 80%, white) !important; box-shadow: 0 0 8px color-mix(in oklch, var(--c-primary) 65%, transparent), inset 0 0 8px color-mix(in oklch, var(--c-primary) 18%, transparent); }
         .public-landing .public-card { background: var(--card-bg) !important; border-color: var(--border) !important; color: var(--text); }
+        /* Ventanas de la página (p. ej. «Ver todos»): siempre con el tema de la barbería, nunca con el modo del celular. */
+        .public-landing .public-modal { background: var(--modal-bg) !important; border-color: var(--border) !important; color: var(--text) !important; }
         .public-landing[data-theme="light"] [class*="text-white"] { color: var(--text) !important; }
         .public-landing[data-theme="light"] [class*="text-white/"] { color: var(--muted) !important; }
         .public-landing[data-theme="light"] [class*="border-white"] { border-color: var(--border) !important; }
@@ -1863,7 +1866,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
           <div
             className={(isLight
               ? "border-zinc-200 bg-white text-zinc-950"
-              : "border-white/10 bg-[#080512] text-white") + " max-h-[86vh] w-full max-w-4xl overflow-hidden rounded-[2rem] border shadow-2xl"}
+              : "border-white/10 bg-[#080512] text-white") + " public-modal max-h-[86vh] w-full max-w-4xl overflow-hidden rounded-[2rem] border shadow-2xl"}
             onClick={(event) => event.stopPropagation()}
           >
             <div className={(isLight ? "border-zinc-200" : "border-white/10") + " flex items-start justify-between gap-4 border-b p-5 sm:p-6"}>
@@ -1926,7 +1929,7 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
           >
             <X className="h-5 w-5" />
           </button>
-          <div className="flex max-h-[86vh] max-w-[min(92vw,520px)] flex-col items-center gap-4" onClick={(event) => event.stopPropagation()}>
+          <div className="flex max-h-[86vh] max-w-[min(78vw,340px)] flex-col items-center gap-4" onClick={(event) => event.stopPropagation()}>
             <img
               src={zoomedFeaturedClient.image_url}
               alt={zoomedFeaturedClient.name}

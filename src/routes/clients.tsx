@@ -790,8 +790,8 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
       <div className="shrink-0 px-4 pt-3 sm:px-6">
         <div className="cj-menu grid grid-cols-3 gap-1 rounded-full p-1.5">
           {(["resumen", "reservas", "grupos"] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className="cj-chip min-h-10 touch-manipulation text-sm!">
-              {t === "reservas" ? "Historial" : t === "grupos" ? "Grupos" : "Resumen"}
+            <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className="cj-chip min-h-10 touch-manipulation whitespace-nowrap text-sm!">
+              {t === "reservas" ? "Historial" : t === "grupos" ? "Evolución" : "Resumen"}
             </button>
           ))}
         </div>
@@ -913,7 +913,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
             </SeccionPlegable>
           </div>
           <div className={cn(tab !== "grupos" && "hidden")}>
-            <GrupoHistorial clientId={client.id} />
+            <GrupoHistorial clientId={client.id} activo={tab === "grupos"} />
           </div>
           <div className={cn("space-y-2", tab !== "reservas" && "hidden")}>
             {recurringSeries.length > 0 && (

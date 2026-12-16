@@ -756,7 +756,7 @@ export function BrandingSection() {
     if (!file || !businessId) return;
     setUploadingCover(true);
     try {
-      const { blob, ext, type } = await processImage(file, 2000, 1400, 0.8);
+      const { blob, ext, type } = await processImage(file, 1080, 760, 0.75);
       const url = await uploadBlob(blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}cover.${ext}`, type);
       if (!url) return;
       setData((d) => ({ ...d, cover_url: url }));
@@ -982,7 +982,11 @@ export function BrandingSection() {
     setSaving(true);
     let logo_url = data.logo_url;
     if (logoFile) {
-      const url = await uploadImage(logoFile, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`);
+      // El logo también se achica (antes se subía el archivo original: hasta 2 MB en cada visita).
+      const procesado = await processImage(logoFile, 512, 512, 0.9, { trimTransparent: true }).catch(() => null);
+      const url = procesado
+        ? await uploadBlob(procesado.blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`, procesado.type)
+        : await uploadImage(logoFile, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`);
       if (url) logo_url = url;
     }
 

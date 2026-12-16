@@ -2,6 +2,7 @@ import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { cn } from "@/lib/utils";
+import { diferenciaEnPesos } from "@/lib/pago-redondeo";
 
 export type MultiSplit = { method: string; amount: string };
 
@@ -58,7 +59,8 @@ export function MultiMethodPaymentSplit({
   // Liquidaciones (allowPartial) usa el estilo Clippr, igual que su "Pago simple"; Nueva venta queda como estaba.
   const clippr = allowPartial;
   const splitsTotal = splits.reduce((s, sp) => s + Number(sp.amount || 0), 0);
-  const splitsRemaining = total - splitsTotal;
+  // En pesos enteros, como se ve: un total con centavos ($230.294,60) se completa con $230.295.
+  const splitsRemaining = diferenciaEnPesos(total, splitsTotal);
 
   function addSplit() {
     const available = paymentOptions.filter((o) => !splits.some((s) => s.method === o.id));

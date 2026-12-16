@@ -2356,6 +2356,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
                 _catalogImageOffsets: mergeCatalogImageOffsets(existingSchedule),
+                // Comisión de cada producto (rige para todos los profesionales de la sucursal).
+                _employeeCommissions: mergeServiceCommissions(existingSchedule),
                 _bookingProducts: {
                   config: nextBookingConfig,
                   recommended,
@@ -2456,7 +2458,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
       // Las imágenes de servicios/productos se muestran como miniaturas cuadradas.
       // Las comprimimos antes de subirlas para que carguen rápido en Configuración,
       // Caja, Agenda y página pública. 512px es más que suficiente para estos usos.
-      const { blob, ext, type } = await processImage(file, 512, 512, 0.62);
+      // Foto de servicio: se muestra chica (círculo) y no se abre en grande; 240 px alcanza aun en pantallas de alta densidad (~15 KB).
+      const { blob, ext, type } = await processImage(file, 240, 240, 0.8);
       const path = `${businessId}/catalog/booking/${Date.now()}.${ext}`;
 
       const { error } = await supabase.storage

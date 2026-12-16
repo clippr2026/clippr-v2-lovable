@@ -363,10 +363,14 @@ export async function processImage(
   let blob = await toBlob("image/webp");
   let ext = "webp";
   let type = "image/webp";
-  if (!blob) {
-    blob = await toBlob("image/jpeg");
-    ext = "jpg";
-    type = "image/jpeg";
+  // Safari/iPhone no guarda WebP: en vez de null devuelve un PNG SIN comprimir (fotos de 3-4 MB que se
+  // descargan en cada visita). Si no salió WebP: logos con transparencia quedan en PNG (ya achicado a
+  // maxW×maxH); todo lo demás pasa a JPEG, que comprime en todos los navegadores.
+  if (!blob || blob.type !== "image/webp") {
+    const png = options?.trimTransparent && blob && blob.type === "image/png" ? blob : null;
+    blob = png ?? (await toBlob("image/jpeg"));
+    ext = png ? "png" : "jpg";
+    type = png ? "image/png" : "image/jpeg";
   }
   if (!blob) throw new Error("No se pudo procesar la imagen");
   return { blob, ext, type };
