@@ -756,7 +756,7 @@ export function BrandingSection() {
     if (!file || !businessId) return;
     setUploadingCover(true);
     try {
-      const { blob, ext, type } = await processImage(file, 2000, 1400, 0.8);
+      const { blob, ext, type } = await processImage(file, 1080, 760, 0.75);
       const url = await uploadBlob(blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}cover.${ext}`, type);
       if (!url) return;
       setData((d) => ({ ...d, cover_url: url }));
