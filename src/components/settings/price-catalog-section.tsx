@@ -2356,6 +2356,8 @@ function PriceCatalogSection({ kind }: { kind: "servicios" | "catalogo" }) {
                 _catalogImages: mergeCatalogImages(existingSchedule),
                 _catalogImagePositions: mergeCatalogImagePositions(existingSchedule),
                 _catalogImageOffsets: mergeCatalogImageOffsets(existingSchedule),
+                // Comisión de cada producto (rige para todos los profesionales de la sucursal).
+                _employeeCommissions: mergeServiceCommissions(existingSchedule),
                 _bookingProducts: {
                   config: nextBookingConfig,
                   recommended,
