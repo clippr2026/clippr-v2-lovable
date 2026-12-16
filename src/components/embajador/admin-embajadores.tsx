@@ -16,6 +16,7 @@ import {
   type AdminHistorial,
   type AdminNegocio,
 } from "@/lib/embajador";
+import { AdminComisiones } from "@/components/embajador/admin-comisiones";
 
 const TARJETA = "rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3";
 const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-400/60";
@@ -24,6 +25,10 @@ const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit
 
 const ACCIONES: Record<string, string> = {
   alta: "Se sumó al programa",
+  liquidacion_preparada: "Liquidación preparada",
+  liquidacion_pagada: "Liquidación transferida",
+  liquidacion_anulada: "Liquidación anulada",
+  config_comisiones: "Plazos de comisiones",
   embajador_actualizado: "Embajador actualizado",
   porcentaje_categoria: "Porcentaje de categoría",
   configuracion: "Configuración del programa",
@@ -73,6 +78,7 @@ export function AdminEmbajadores() {
 
   return (
     <section>
+      <AdminComisiones />
       <h1 className="font-display text-2xl font-semibold text-white">Embajadores</h1>
       <p className="mt-1 text-sm text-white/60">
         Programa Recomendá y ganá · {datos.embajadores.length} {datos.embajadores.length === 1 ? "embajador" : "embajadores"} ·{" "}

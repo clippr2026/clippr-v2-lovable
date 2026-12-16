@@ -3,7 +3,7 @@
 // el embajador solo ve lo suyo y, de cada negocio recomendado, nombre, sucursales y estado.
 import { supabase } from "@/integrations/supabase/client";
 
-export type EstadoRecomendado = "en_prueba" | "sin_suscripcion";
+export type EstadoRecomendado = "en_prueba" | "activa" | "sin_suscripcion";
 
 export type PanelEmbajadorDatos = {
   codigo: string;
@@ -14,7 +14,7 @@ export type PanelEmbajadorDatos = {
   porcentaje: number;
   porcentaje_individual: boolean;
   desde: string;
-  saldos: { pendiente: number; disponible: number; liquidado: number };
+  saldos: { pendiente: number; disponible: number; liquidado: number; en_revision?: number };
   datos_cobro: { titular: string; cuenta: string; cuit_cargado: boolean; actualizado: string } | null;
   recomendados: { nombre: string; sucursales: number; registrado: string; estado: EstadoRecomendado; prueba_hasta: string; en_revision?: boolean }[];
 };
@@ -23,6 +23,29 @@ const rpc = (fn: string, args?: Record<string, unknown>) => (supabase as any).rp
 
 function mensaje(error: { message?: string } | null): string {
   return error?.message?.replace(/^.*?:\s*/, "") || "No se pudo completar. Probá de nuevo.";
+}
+
+export type ComisionEmbajador = {
+  id: string;
+  negocio: string;
+  tipo: "comision" | "ajuste";
+  fecha: string;
+  bruto: number;
+  iva: number;
+  costo_medio: number;
+  neto: number;
+  porcentaje: number;
+  monto: number;
+  estado: "en_revision" | "retenida" | "liquidada";
+  disponible_desde: string;
+  en_liquidacion: boolean;
+};
+export type LiquidacionEmbajador = { id: string; monto: number; estado: "preparada" | "pagada"; fecha: string; pagada_at: string | null };
+
+export async function misComisiones(): Promise<{ comisiones: ComisionEmbajador[]; liquidaciones: LiquidacionEmbajador[] } | null> {
+  const { data, error } = await rpc("embajador_mis_comisiones_v1");
+  if (error) throw new Error(mensaje(error));
+  return data;
 }
 
 export async function miPanelEmbajador(): Promise<PanelEmbajadorDatos | null> {
@@ -162,3 +185,16 @@ export function accesoEmbajador(p: { role?: string | null; employeeId?: string |
   if (p.role === "profesional" || !!p.employeeId) return "mi_panel";
   return "menu";
 }
+
+// ── Panel Clippr: comisiones y liquidaciones (etapa 4) ──
+export type AdminComisiones = {
+  config: { dias_retencion: number; dia_liquidacion: number; minimo_liquidacion: number; iva_pct: number };
+  embajadores: { id: string; nombre: string; codigo: string; estado: string; datos_cobro: boolean; saldos: { en_revision: number; pendiente: number; disponible: number; liquidable: number; liquidado: number } }[];
+  liquidaciones: { id: string; embajador: string; codigo: string; monto: number; estado: "preparada" | "pagada" | "anulada"; fecha: string; pagada_at: string | null; referencia: string | null; anulada_motivo: string | null }[];
+};
+export const adminComisiones = () => adminRpc<AdminComisiones>("admin_comisiones_v1");
+export const adminPrepararLiquidaciones = () => adminRpc<number>("admin_preparar_liquidaciones_v1");
+export const adminPagarLiquidacion = (id: string, referencia: string) => adminRpc<void>("admin_liquidacion_pagar_v1", { p_liquidacion: id, p_referencia: referencia });
+export const adminAnularLiquidacion = (id: string, motivo: string) => adminRpc<void>("admin_liquidacion_anular_v1", { p_liquidacion: id, p_motivo: motivo });
+export const adminConfigComisiones = (c: { retencion: number; dia: number; minimo: number; iva: number; motivo: string }) =>
+  adminRpc<void>("admin_config_comisiones_v1", { p_dias_retencion: c.retencion, p_dia_liquidacion: c.dia, p_minimo: c.minimo, p_iva_pct: c.iva, p_motivo: c.motivo });

@@ -9,6 +9,8 @@ import {
   miPanelEmbajador,
   pesos,
   porcentajeTexto,
+  misComisiones,
+  type ComisionEmbajador,
   sumarmeComoEmbajador,
   type PanelEmbajadorDatos,
 } from "@/lib/embajador";
@@ -19,6 +21,7 @@ const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-
 const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit" });
 const ESTADO_RECOMENDADO = {
   en_prueba: { texto: "En prueba", clase: "bg-sky-400/15 text-sky-300 ring-sky-300/30" },
+  activa: { texto: "Suscripto", clase: "bg-emerald-400/15 text-emerald-300 ring-emerald-300/30" },
   sin_suscripcion: { texto: "Sin suscripción", clase: "bg-white/5 text-white/55 ring-white/10" },
 } as const;
 
@@ -147,7 +150,7 @@ function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaj
         </li>
         <li>No hay comisión por períodos de prueba, pagos pendientes ni rechazados. Las devoluciones ajustan la comisión.</li>
         <li>Ser embajador no te da acceso a la información de los negocios que recomendás ni cambia tus permisos.</li>
-        <li>Las comisiones y liquidaciones se habilitan junto con los cobros de suscripciones. Sus plazos se informarán antes de empezar.</li>
+        <li>Cada comisión queda retenida un plazo antes de estar disponible. Clippr liquida una vez por mes, por transferencia, cuando el saldo disponible alcanza el mínimo; lo inferior se acumula.</li>
       </ul>
     </Ventana>
   );
@@ -339,7 +342,7 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
             </div>
           ))}
         </div>
-        <p className="mt-2 px-1 text-sm text-white/55">Las comisiones empiezan a generarse cuando se habiliten los cobros de suscripciones de Clippr.</p>
+        <p className="mt-2 px-1 text-sm text-white/55">Pendiente: en plazo de retención. Disponible: lista para tu próxima liquidación mensual.</p>
       </Seccion>
 
       <Seccion titulo="Tus recomendados">
@@ -385,25 +388,8 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         </div>
       </Seccion>
 
-      {ventana === "comisiones" ? (
-        <Ventana titulo="Detalle de comisiones" onCerrar={() => setVentana(null)}>
-          <div className="flex items-center gap-3">
-            <ListChecks className="h-6 w-6 shrink-0 text-violet-300" />
-            <span className="text-base font-semibold">Todavía no hay comisiones</span>
-          </div>
-          <p className="text-sm text-white/65">
-            Cada comisión va a mostrar el importe cobrado, el IVA incluido, el costo del medio de pago, el neto, el porcentaje aplicado y la comisión. Las devoluciones aparecen como un ajuste aparte, sin modificar la comisión original.
-          </p>
-        </Ventana>
-      ) : null}
-      {ventana === "liquidaciones" ? (
-        <Ventana titulo="Historial de liquidaciones" onCerrar={() => setVentana(null)}>
-          <div className="flex items-center gap-3">
-            <History className="h-6 w-6 shrink-0 text-violet-300" />
-            <span className="text-base font-semibold">Todavía no hay liquidaciones</span>
-          </div>
-          <p className="text-sm text-white/65">Cuando Clippr te transfiera tus comisiones, acá vas a ver cada liquidación con su detalle.</p>
-        </Ventana>
+      {ventana === "comisiones" || ventana === "liquidaciones" ? (
+        <DetalleDinero vista={ventana} onCerrar={() => setVentana(null)} />
       ) : null}
       {ventana === "cobro" ? (
         <DatosCobro
@@ -417,5 +403,79 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
       ) : null}
       {ventana === "condiciones" ? <Condiciones porcentaje={datos.porcentaje} onCerrar={() => setVentana(null)} /> : null}
     </div>
+  );
+}
+
+const FECHA_CORTA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const ESTADO_COMISION: Record<ComisionEmbajador["estado"], string> = { en_revision: "En revisión", retenida: "Retenida", liquidada: "Liquidada" };
+
+/** Detalle de comisiones (cobrado, IVA, medio de pago, neto, %, comisión) y liquidaciones. Datos del servidor. */
+function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidaciones"; onCerrar: () => void }) {
+  const [d, setD] = React.useState<Awaited<ReturnType<typeof misComisiones>> | undefined>(undefined);
+  React.useEffect(() => {
+    misComisiones().then(setD).catch(() => setD(null));
+  }, []);
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (vista === "comisiones") {
+    return (
+      <Ventana titulo="Detalle de comisiones" onCerrar={onCerrar}>
+        {d === undefined ? <p className="text-sm text-white/65">Cargando…</p> : null}
+        {d && d.comisiones.length === 0 ? (
+          <div className="flex items-center gap-3">
+            <ListChecks className="h-6 w-6 shrink-0 text-violet-300" />
+            <span className="text-base font-semibold">Todavía no hay comisiones</span>
+          </div>
+        ) : null}
+        {d?.comisiones.map((c) => {
+          const estado =
+            c.estado === "retenida" && !c.en_liquidacion && c.disponible_desde > hoy
+              ? `Retenida hasta el ${FECHA_CORTA.format(new Date(`${c.disponible_desde}T12:00:00`))}`
+              : c.estado === "retenida"
+                ? "Disponible"
+                : ESTADO_COMISION[c.estado];
+          return (
+            <div key={c.id} className="cj-tarjeta space-y-1 rounded-2xl px-3.5 py-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate font-semibold">{c.tipo === "ajuste" ? `Ajuste · ${c.negocio}` : c.negocio}</span>
+                <span className={`shrink-0 font-display text-base font-bold tabular-nums ${c.monto < 0 ? "text-rose-300" : "text-emerald-300"}`}>{pesos(c.monto)}</span>
+              </div>
+              <div className="text-white/55">
+                {FECHA_CORTA.format(new Date(c.fecha))} · {estado}
+              </div>
+              <div className="grid grid-cols-2 gap-x-3 text-xs text-white/55">
+                <span>Cobrado {pesos(c.bruto)}</span>
+                <span>IVA incluido {pesos(c.iva)}</span>
+                <span>Medio de pago {pesos(c.costo_medio)}</span>
+                <span>Neto {pesos(c.neto)}</span>
+                <span>Porcentaje {porcentajeTexto(c.porcentaje)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </Ventana>
+    );
+  }
+  return (
+    <Ventana titulo="Historial de liquidaciones" onCerrar={onCerrar}>
+      {d === undefined ? <p className="text-sm text-white/65">Cargando…</p> : null}
+      {d && d.liquidaciones.length === 0 ? (
+        <>
+          <div className="flex items-center gap-3">
+            <History className="h-6 w-6 shrink-0 text-violet-300" />
+            <span className="text-base font-semibold">Todavía no hay liquidaciones</span>
+          </div>
+          <p className="text-sm text-white/65">Cuando Clippr te transfiera tus comisiones, acá vas a ver cada liquidación.</p>
+        </>
+      ) : null}
+      {d?.liquidaciones.map((l) => (
+        <div key={l.id} className="cj-tarjeta flex items-center justify-between gap-3 rounded-2xl px-3.5 py-3 text-sm">
+          <span>
+            <span className="block font-semibold">{l.estado === "pagada" ? "Transferida" : "En preparación"}</span>
+            <span className="block text-white/55">{FECHA_CORTA.format(new Date(l.pagada_at ?? l.fecha))}</span>
+          </span>
+          <span className="font-display text-base font-bold tabular-nums text-sky-300">{pesos(l.monto)}</span>
+        </div>
+      ))}
+    </Ventana>
   );
 }
