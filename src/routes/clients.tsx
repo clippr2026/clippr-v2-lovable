@@ -913,7 +913,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
             </SeccionPlegable>
           </div>
           <div className={cn(tab !== "grupos" && "hidden")}>
-            <GrupoHistorial clientId={client.id} />
+            <GrupoHistorial clientId={client.id} activo={tab === "grupos"} />
           </div>
           <div className={cn("space-y-2", tab !== "reservas" && "hidden")}>
             {recurringSeries.length > 0 && (
