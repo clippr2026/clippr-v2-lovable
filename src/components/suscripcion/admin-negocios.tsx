@@ -9,6 +9,12 @@ import {
   MEDIOS,
   TIPO_CONDICION,
   adminAgregarCondicion,
+  adminAvisosPago,
+  adminDatosTransferencia,
+  adminDescartarAviso,
+  adminRegistrarAviso,
+  type AvisoPago,
+  type DatosTransferencia,
   adminAnularCobro,
   adminBajaCondicion,
   adminConfigComercial,
@@ -41,6 +47,8 @@ const FILTROS: ({ valor: "todos" | EstadoSus; texto: string })[] = [
 const ACCIONES: Record<string, string> = {
   cobro_registrado: "Cobro registrado",
   cobro_anulado: "Cobro anulado",
+  aviso_pago: "El negocio avisó una transferencia",
+  aviso_descartado: "Aviso de pago descartado",
   condicion_sin_cargo: "Sin cargo",
   condicion_extension_prueba: "Prueba extendida",
   condicion_descuento_pct: "Descuento %",
@@ -112,6 +120,7 @@ export function AdminNegocios() {
         )}
       </div>
       {error && <p className="mt-3 text-sm text-rose-300">No se pudieron cargar los negocios.</p>}
+      <AvisosPago alResolver={cargar} />
 
       {datos && (
         <div className="mt-4 grid grid-cols-3 gap-2">
@@ -504,6 +513,7 @@ function Precios({ config, volver }: { config: ConfigComercial; volver: () => vo
         <ArrowLeft className="h-4 w-4" /> Negocios
       </button>
       <h1 className="font-display text-2xl font-semibold text-white">Precios</h1>
+      <DatosTransferenciaForm />
       <p className="mt-1 text-sm text-white/60">
         Vigentes desde el {fechaCorta(config.vigente_desde)}. Un cambio rige desde la fecha que elijas y no modifica cobros ya hechos.
       </p>
@@ -533,5 +543,121 @@ function Precios({ config, volver }: { config: ConfigComercial; volver: () => vo
         </button>
       </div>
     </section>
+  );
+}
+
+/** Avisos «Ya transferí» de los negocios: registrar como cobro (se puede ajustar meses e importe) o descartar con motivo. */
+function AvisosPago({ alResolver }: { alResolver: () => void }) {
+  const [avisos, setAvisos] = React.useState<AvisoPago[]>([]);
+  const cargar = React.useCallback(() => {
+    adminAvisosPago().then((d) => setAvisos(d.avisos)).catch(() => {});
+  }, []);
+  React.useEffect(cargar, [cargar]);
+  if (!avisos.length) return null;
+  return (
+    <div className="mt-4 space-y-2">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Avisos de pago ({avisos.length})</h2>
+      {avisos.map((a) => (
+        <AvisoFila key={a.id} a={a} listo={() => { cargar(); alResolver(); }} />
+      ))}
+    </div>
+  );
+}
+
+function AvisoFila({ a, listo }: { a: AvisoPago; listo: () => void }) {
+  const [modo, setModo] = React.useState<"registrar" | "descartar" | null>(null);
+  const [meses, setMeses] = React.useState(String(a.meses));
+  const [monto, setMonto] = React.useState(String(a.monto));
+  const [motivo, setMotivo] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const confirmar = async () => {
+    setError(null);
+    try {
+      if (modo === "registrar") await adminRegistrarAviso(a.id, Number(meses), Number(monto));
+      else await adminDescartarAviso(a.id, motivo);
+      setModo(null);
+      listo();
+    } catch (e) {
+      setError(textoError(e));
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-amber-300/30 bg-amber-400/[0.06] px-4 py-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate font-semibold text-white">{a.negocio}</span>
+        <span className="shrink-0 font-semibold text-white">{pesos(a.monto)}</span>
+      </div>
+      <div className="mt-0.5 text-white/60">
+        {[`${a.meses} ${a.meses === 1 ? "mes" : "meses"}`, fechaCorta(a.fecha), a.referencia ? `op. ${a.referencia}` : null].filter(Boolean).join(" · ")}
+      </div>
+      {!modo && (
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={() => setModo("registrar")} className="h-9 rounded-full bg-emerald-500/20 px-3 text-xs font-semibold text-emerald-200">
+            Confirmar y registrar
+          </button>
+          <button type="button" onClick={() => setModo("descartar")} className="h-9 rounded-full bg-rose-500/15 px-3 text-xs font-semibold text-rose-200">
+            Descartar
+          </button>
+        </div>
+      )}
+      {modo && (
+        <div className="mt-2 space-y-2 border-t border-white/10 pt-2">
+          {modo === "registrar" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <input value={meses} onChange={(e) => setMeses(e.target.value)} inputMode="numeric" aria-label="Meses" className={CAMPO} />
+              <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" aria-label="Monto recibido" className={CAMPO} />
+            </div>
+          ) : (
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (obligatorio)" className={CAMPO} />
+          )}
+          {error && <p className="text-sm text-rose-300">{error}</p>}
+          <button
+            type="button"
+            onClick={confirmar}
+            disabled={modo === "descartar" ? !motivo.trim() : !(Number(meses) >= 1) || !(Number(monto) > 0)}
+            className={`${BOTON} w-full`}
+          >
+            {modo === "registrar" ? "Registrar cobro" : "Descartar aviso"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Datos de transferencia de Clippr que ven los negocios en Mi suscripción. */
+function DatosTransferenciaForm() {
+  const [d, setD] = React.useState<DatosTransferencia | null>(null);
+  const [aviso, setAviso] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    adminAvisosPago().then((x) => setD(x.transferencia)).catch(() => {});
+  }, []);
+  if (!d) return null;
+  const set = (k: keyof DatosTransferencia) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value });
+  const guardar = async () => {
+    setAviso(null);
+    try {
+      await adminDatosTransferencia(d);
+      setAviso("Guardado. Los negocios ya los ven en Mi suscripción.");
+    } catch (e) {
+      setAviso(textoError(e));
+    }
+  };
+  return (
+    <div className={`${TARJETA} mt-4 space-y-2`}>
+      <div className="text-sm font-semibold text-white">Datos para transferir</div>
+      <input value={d.alias ?? ""} onChange={set("alias")} placeholder="Alias" className={CAMPO} />
+      <input value={d.cbu ?? ""} onChange={set("cbu")} placeholder="CBU / CVU" inputMode="numeric" className={CAMPO} />
+      <input value={d.titular ?? ""} onChange={set("titular")} placeholder="Titular" className={CAMPO} />
+      <div className="grid grid-cols-2 gap-2">
+        <input value={d.cuit ?? ""} onChange={set("cuit")} placeholder="CUIT" className={CAMPO} />
+        <input value={d.banco ?? ""} onChange={set("banco")} placeholder="Banco o billetera" className={CAMPO} />
+      </div>
+      <input value={d.instrucciones ?? ""} onChange={set("instrucciones")} placeholder="Indicación extra (opcional)" className={CAMPO} />
+      {aviso && <p className="text-sm text-white/70">{aviso}</p>}
+      <button type="button" onClick={guardar} className={`${BOTON} w-full`}>
+        Guardar datos
+      </button>
+    </div>
   );
 }

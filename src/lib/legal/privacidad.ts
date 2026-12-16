@@ -4,8 +4,8 @@ export const PRIVACIDAD: DocumentoLegal = {
   clave: "privacidad",
   titulo: "Política de privacidad",
   descripcion: "Qué información recopila Clippr, para qué la usa, cómo la protege y qué derechos tenés sobre ella.",
-  version: "0.1-borrador",
-  actualizado: "2 de diciembre de 2026",
+  version: "0.2-borrador",
+  actualizado: "16 de diciembre de 2026",
   secciones: [
     {
       titulo: "Responsable del tratamiento",
@@ -31,6 +31,14 @@ export const PRIVACIDAD: DocumentoLegal = {
         "Registros de asistencia (fichaje).",
         "Información técnica y de seguridad: tipo de dispositivo y navegador, y registros de acceso.",
         "Conversaciones con Clippi y con soporte.",
+      ],
+    },
+    {
+      titulo: "Suscripción y programa de embajadores",
+      parrafos: [
+        "De la suscripción de cada negocio guardamos su estado, vencimientos, condiciones comerciales otorgadas, pagos registrados (importe, fecha, medio y referencia) y el historial de cambios, para administrar el servicio y cumplir obligaciones contables.",
+        "De los embajadores guardamos nombre, teléfono, código, negocios recomendados, comisiones y liquidaciones, y los datos de cobro que cargan (titular, CBU o alias y CUIT). Los datos de cobro solo los ve el propio embajador y el equipo de Clippr que liquida, y no se muestran completos en pantalla.",
+        "El embajador solo ve de sus recomendados el nombre del negocio, la cantidad de sucursales y el estado de la suscripción; nunca datos de sus clientes, turnos ni cobros.",
       ],
     },
     {

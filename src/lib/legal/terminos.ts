@@ -4,8 +4,8 @@ export const TERMINOS: DocumentoLegal = {
   clave: "terminos",
   titulo: "Términos y condiciones de uso",
   descripcion: "Las reglas para usar Clippr, la plataforma de gestión para barberías, peluquerías y otros negocios de servicios.",
-  version: "0.1-borrador",
-  actualizado: "2 de diciembre de 2026",
+  version: "0.2-borrador",
+  actualizado: "16 de diciembre de 2026",
   secciones: [
     {
       titulo: "Aceptación de los términos",
@@ -65,9 +65,22 @@ export const TERMINOS: DocumentoLegal = {
     {
       titulo: "Prueba gratuita y suscripciones",
       parrafos: [
-        "Clippr ofrece una prueba gratuita de 30 días. La propuesta comercial es no pedir tarjeta para comenzar la prueba ni generar cobros automáticos sin tu autorización previa.",
-        "Antes de que contrates cualquier plan te informamos el precio, la renovación, los medios de pago y la facturación.",
+        "Cada negocio nuevo tiene una prueba gratuita de 30 días desde su registro. La prueba es una sola por negocio: no se reinicia al agregar sucursales. No pedimos tarjeta para empezar y no hay cobros automáticos al terminar.",
+        "Terminada la prueba, la suscripción se paga por mes y por sucursal activa. El precio vigente se informa en Configuración → Mi suscripción antes de pagar. Una sucursal agregada después se suma a la suscripción y se cobra en forma proporcional hasta el próximo vencimiento del negocio.",
+        "Mientras no haya un medio de pago en línea habilitado, el pago se hace por transferencia a los datos que se muestran en Mi suscripción, y se acredita cuando Clippr lo confirma. Cada pago cubre el período mensual siguiente al vencimiento anterior.",
+        "Si la suscripción vence sin pago, el negocio tiene 7 días de gracia en los que puede seguir usando Clippr con normalidad. Después, la cuenta pasa a modo solo lectura: se pueden ver todos los datos, pero no cargar, modificar ni borrar turnos, cobros u otra información, y la página pública no toma reservas. No se borra ningún dato; al acreditarse el pago, la cuenta vuelve a funcionar normalmente.",
+        "Un cambio de precio se avisa con al menos 30 días de anticipación y rige desde la renovación siguiente. Clippr puede otorgar condiciones particulares (extensión de prueba, descuentos, precios especiales o uso sin cargo) a su criterio; quedan registradas.",
         "Las condiciones de cancelación y reembolso están en la Política de reembolsos y cancelaciones. La administración de la suscripción corresponde al propietario del negocio.",
+      ],
+    },
+    {
+      titulo: "Programa «Recomendá y ganá» (Embajador Clippr)",
+      parrafos: [
+        "Cualquier persona con cuenta en Clippr puede sumarse como embajador y recomendar Clippr con su código o enlace personal. El código se ingresa al registrar el negocio; no se aceptan autorrecomendaciones.",
+        "El embajador recibe una comisión por cada pago de suscripción efectivamente cobrado a un negocio que recomendó: un porcentaje del importe neto, sin el IVA incluido ni el costo del medio de pago. No hay comisión por períodos de prueba, negocios sin cargo, ni pagos pendientes, rechazados o anulados; una anulación o devolución descuenta la comisión correspondiente.",
+        "El porcentaje depende de la categoría del embajador y puede cambiar; un cambio solo afecta a los cobros futuros. Cada comisión queda retenida un plazo antes de estar disponible, y Clippr liquida una vez por mes por transferencia cuando el saldo disponible alcanza el mínimo vigente; lo inferior se acumula. Los plazos y el mínimo vigentes se informan en el panel del embajador.",
+        "Si el embajador se suma después al equipo del negocio que recomendó o pasa a ser su dueño, la recomendación queda en revisión y sus comisiones se retienen hasta que Clippr la confirme o la corrija. Clippr puede corregir recomendaciones y suspender embajadores ante errores, fraude o abuso, con registro del motivo.",
+        "Ser embajador no crea relación laboral ni societaria con Clippr. Cada embajador es responsable de sus obligaciones fiscales sobre lo que cobra y de que sus datos de cobro sean correctos.",
       ],
     },
     {

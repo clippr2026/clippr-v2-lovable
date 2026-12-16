@@ -109,6 +109,8 @@ const ERRORES: Record<string, string> = {
   negocio_inexistente: "El negocio no existe.",
   condicion_inexistente: "La condición ya fue dada de baja.",
   cobro_inexistente: "El cobro ya fue anulado.",
+  aviso_pendiente: "Ya avisaste un pago: Clippr lo está confirmando.",
+  aviso_inexistente: "El aviso ya fue resuelto.",
 };
 export const textoError = (e: unknown) => {
   const m = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
@@ -139,3 +141,19 @@ export const fechaCorta = (iso: string | null | undefined) => {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${d}/${m}/${y}`;
 };
+
+// ── Pago por transferencia con aviso «Ya transferí» ──
+export type DatosTransferencia = { titular: string | null; cuit: string | null; banco: string | null; cbu: string | null; alias: string | null; instrucciones: string | null };
+export type AvisoPago = { id: string; business_id: string; negocio: string; monto: number; meses: number; referencia: string | null; nota: string | null; fecha: string };
+export type PagoNegocio = {
+  transferencia: (DatosTransferencia & { cargados: boolean }) | null;
+  aviso: { id: string; monto: number; meses: number; referencia: string | null; fecha: string } | null;
+};
+export const miSuscripcionPago = (negocio: string) => rpc<PagoNegocio>("mi_suscripcion_pago_v1", { p_business: negocio });
+export const avisarPago = (p: { negocio: string; monto: number; meses: number; referencia?: string }) =>
+  rpc<string>("suscripcion_avisar_pago_v1", { p_business: p.negocio, p_monto: p.monto, p_meses: p.meses, p_referencia: p.referencia ?? null, p_nota: null });
+export const adminAvisosPago = () => rpc<{ transferencia: DatosTransferencia; avisos: AvisoPago[] }>("admin_avisos_pago_v1");
+export const adminRegistrarAviso = (id: string, meses: number, monto: number) => rpc<string>("admin_aviso_registrar_v1", { p_aviso: id, p_meses: meses, p_monto: monto, p_medio: "transferencia" });
+export const adminDescartarAviso = (id: string, motivo: string) => rpc<void>("admin_aviso_descartar_v1", { p_aviso: id, p_motivo: motivo });
+export const adminDatosTransferencia = (d: DatosTransferencia) =>
+  rpc<void>("admin_datos_transferencia_v1", { p_titular: d.titular, p_cuit: d.cuit, p_banco: d.banco, p_cbu: d.cbu, p_alias: d.alias, p_instrucciones: d.instrucciones });

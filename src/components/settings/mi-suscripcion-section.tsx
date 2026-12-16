@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
-import { miSuscripcion, type Suscripcion } from "@/lib/suscripcion-admin";
+import { avisarPago, miSuscripcion, miSuscripcionPago, textoError, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
   PRECIO_BASE,
@@ -231,26 +231,8 @@ export function MiSuscripcionSection() {
         <MessageCircle className="h-4 w-4 shrink-0" /> ¿Dudas con tu suscripción? Clippi te ayuda y, si hace falta, te pasa con una persona de soporte.
       </p>
 
-      {ventana === "activar" ? (
-        <VentanaSuscripcion
-          titulo="Activar suscripción"
-          onCerrar={() => setVentana(null)}
-          pie={
-            <button type="button" onClick={pedirActivacion} className={BOTON}>
-              Activar con Clippi
-            </button>
-          }
-        >
-          <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
-            <Dato titulo="Sucursales" valor={sus?.sucursales ?? "—"} />
-            <Dato titulo="Precio por sucursal" valor={sus ? pesos(sus.precio_sucursal) : "—"} />
-            <Dato titulo="Importe mensual" valor={sus ? pesos(sus.monto_mensual) : "—"} destacado />
-          </div>
-          <p className="text-sm text-white/65">
-            El pago en línea todavía no está habilitado. Clippi toma tu pedido y te pasa con una persona de soporte para activarla. No se cobra nada sin tu autorización.
-          </p>
-          <p className="text-xs text-white/45">Nunca te pedimos datos de tarjeta, contraseñas ni códigos por chat.</p>
-        </VentanaSuscripcion>
+      {ventana === "activar" && businessId && sus ? (
+        <PagarPorTransferencia negocio={businessId} sus={sus} onCerrar={() => setVentana(null)} />
       ) : null}
 
       {ventana === "personalizar" ? (
@@ -429,5 +411,121 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Pagar por transferencia: datos de Clippr para copiar, importe y aviso «Ya transferí» (Clippr lo confirma y acredita). */
+function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; sus: Suscripcion; onCerrar: () => void }) {
+  const [pago, setPago] = React.useState<PagoNegocio | null>(null);
+  const [meses, setMeses] = React.useState(1);
+  const [referencia, setReferencia] = React.useState("");
+  const [enviando, setEnviando] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [copiado, setCopiado] = React.useState<string | null>(null);
+  const cargar = React.useCallback(() => {
+    miSuscripcionPago(negocio).then(setPago).catch((e) => setError(textoError(e)));
+  }, [negocio]);
+  React.useEffect(cargar, [cargar]);
+  const monto = Math.round(sus.monto_mensual * meses);
+  const t = pago?.transferencia;
+  const copiar = (valor: string) => {
+    void navigator.clipboard?.writeText(valor).then(() => {
+      setCopiado(valor);
+      window.setTimeout(() => setCopiado(null), 1500);
+    });
+  };
+  const avisar = async () => {
+    setEnviando(true);
+    setError(null);
+    try {
+      await avisarPago({ negocio, monto, meses, referencia });
+      cargar();
+    } catch (e) {
+      setError(textoError(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
+  const fila = (titulo: string, valor: string | null | undefined, copiable = false) =>
+    valor ? (
+      <div className="flex items-center justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+        <span className="text-sm text-white/60">{titulo}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-right text-base font-semibold">{valor}</span>
+          {copiable ? (
+            <button type="button" onClick={() => copiar(valor)} className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold">
+              {copiado === valor ? "Copiado" : "Copiar"}
+            </button>
+          ) : null}
+        </span>
+      </div>
+    ) : null;
+  const aviso = pago?.aviso;
+  return (
+    <VentanaSuscripcion
+      titulo={sus.estado === "prueba" ? "Activar suscripción" : "Pagar suscripción"}
+      onCerrar={onCerrar}
+      pie={
+        !aviso && t?.cargados ? (
+          <button type="button" onClick={avisar} disabled={enviando} className={BOTON}>
+            {enviando ? "Enviando…" : `Ya transferí ${pesos(monto)}`}
+          </button>
+        ) : null
+      }
+    >
+      {!pago && !error ? <p className="text-sm text-white/65">Cargando…</p> : null}
+      {aviso ? (
+        <div className="cj-tarjeta space-y-1 rounded-2xl px-3.5 py-3">
+          <div className="flex items-center gap-2 text-base font-semibold text-emerald-300">
+            <CheckCircle2 className="h-5 w-5" /> Aviso enviado
+          </div>
+          <p className="text-sm text-white/65">
+            Avisaste una transferencia de {pesos(aviso.monto)} ({aviso.meses} {aviso.meses === 1 ? "mes" : "meses"}). Clippr la confirma y se acredita en tu suscripción.
+          </p>
+        </div>
+      ) : null}
+      {pago && !t?.cargados ? (
+        <p className="text-sm text-white/65">Todavía no hay datos de transferencia cargados. Escribinos por Clippi y te los pasamos.</p>
+      ) : null}
+      {pago && t?.cargados && !aviso ? (
+        <>
+          <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
+            <div className="flex items-center justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+              <span className="text-sm text-white/60">Meses a pagar</span>
+              <span className="flex items-center gap-2">
+                {[1, 3, 6].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={meses === m}
+                    onClick={() => setMeses(m)}
+                    className={`h-9 min-w-9 rounded-full px-3 text-sm font-semibold ${meses === m ? "bg-violet-600 text-white" : "bg-white/10 text-white/70"}`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </span>
+            </div>
+            <Dato titulo="Importe a transferir" valor={pesos(monto)} destacado />
+          </div>
+          <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
+            {fila("Alias", t.alias, true)}
+            {fila("CBU / CVU", t.cbu, true)}
+            {fila("Titular", t.titular)}
+            {fila("CUIT", t.cuit)}
+            {fila("Banco", t.banco)}
+          </div>
+          {t.instrucciones ? <p className="text-sm text-white/65">{t.instrucciones}</p> : null}
+          <input
+            value={referencia}
+            onChange={(e) => setReferencia(e.target.value)}
+            placeholder="Número de operación (opcional)"
+            className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none"
+          />
+          <p className="text-xs text-white/45">Después de transferir, tocá «Ya transferí». Clippr confirma el pago y lo acredita. Nunca te pedimos datos de tarjeta ni contraseñas.</p>
+        </>
+      ) : null}
+      {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+    </VentanaSuscripcion>
   );
 }
