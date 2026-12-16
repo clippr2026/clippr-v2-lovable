@@ -982,7 +982,11 @@ export function BrandingSection() {
     setSaving(true);
     let logo_url = data.logo_url;
     if (logoFile) {
-      const url = await uploadImage(logoFile, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`);
+      // El logo también se achica (antes se subía el archivo original: hasta 2 MB en cada visita).
+      const procesado = await processImage(logoFile, 512, 512, 0.9, { trimTransparent: true }).catch(() => null);
+      const url = procesado
+        ? await uploadBlob(procesado.blob, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`, procesado.type)
+        : await uploadImage(logoFile, `${businessId}/${ramaId ? `${ramaId}/` : ""}logo`);
       if (url) logo_url = url;
     }
 

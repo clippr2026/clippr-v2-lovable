@@ -43,7 +43,9 @@ async function comprimirFoto(file: File): Promise<Blob> {
     const ctx = canvas.getContext("2d");
     if (!ctx) return file;
     ctx.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, destino, destino);
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/webp", 0.85));
+    let blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/webp", 0.85));
+    // Safari/iPhone devuelve PNG sin comprimir en vez de WebP: ahí se guarda JPEG.
+    if (!blob || blob.type !== "image/webp") blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
     return blob ?? file;
   } finally {
     URL.revokeObjectURL(url);
@@ -186,7 +188,7 @@ export function PerfilCabecera() {
     setSubiendo(true);
     try {
       const blob = await comprimirFoto(file);
-      const ext = blob.type === "image/webp" ? "webp" : (file.name.split(".").pop() || "jpg");
+      const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() || "jpg");
       const carpeta = businessId ?? userId;
       const path = `${carpeta}/${employeeId ?? userId}-perfil-${Date.now()}.${ext}`;
       const { error: errSubida } = await supabase.storage
