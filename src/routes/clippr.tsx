@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ModeracionResenas, type ColaModeracion } from "@/components/resenas/moderacion-resenas";
 import { AdminEmbajadores } from "@/components/embajador/admin-embajadores";
+import { AdminNegocios } from "@/components/suscripcion/admin-negocios";
 import { ESTADOS_REEMBOLSO, cambiarEstadoReembolso, reembolsosBandeja, textoMotivo, type EstadoReembolso, type ReembolsoBandeja } from "@/lib/reembolsos";
 import { bandeja, cerrarConsulta, esPedidoDeAsesor, mensajesDe, responder, textoCierre, type ConsultaBandeja, type ConsultaEstado, type ConsultaMensaje } from "@/lib/soporte";
 
@@ -77,19 +78,19 @@ const pedirDenuncias = async () => {
 };
 
 function Secciones() {
-  const [seccion, setSeccion] = React.useState<"consultas" | "denuncias" | "reembolsos" | "embajadores">("consultas");
+  const [seccion, setSeccion] = React.useState<"negocios" | "consultas" | "denuncias" | "reembolsos" | "embajadores">("negocios");
   const denuncias = useActualizado<ColaModeracion>(pedirDenuncias);
   const pendientes = denuncias.dato?.pendientes.length ?? 0;
   return (
     <>
-      <div className="mb-4 grid grid-cols-4 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
-        {(["consultas", "denuncias", "reembolsos", "embajadores"] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={seccion === s} onClick={() => setSeccion(s)} className={`h-10 rounded-full text-xs font-semibold sm:text-sm ${seccion === s ? "bg-violet-600 text-white" : "text-white/60"}`}>
-            {s === "consultas" ? "Consultas" : s === "reembolsos" ? "Reembolsos" : s === "embajadores" ? "Embajadores" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.04] p-1">
+        {(["negocios", "consultas", "denuncias", "reembolsos", "embajadores"] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={seccion === s} onClick={() => setSeccion(s)} className={`h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold sm:text-sm ${seccion === s ? "bg-violet-600 text-white" : "text-white/60"}`}>
+            {s === "negocios" ? "Negocios" : s === "consultas" ? "Consultas" : s === "reembolsos" ? "Reembolsos" : s === "embajadores" ? "Embajadores" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
           </button>
         ))}
       </div>
-      {seccion === "consultas" ? <Consultas /> : seccion === "reembolsos" ? <Reembolsos /> : seccion === "embajadores" ? <AdminEmbajadores /> : <ModeracionResenas cola={denuncias.dato} error={denuncias.error} recargar={() => void denuncias.recargar()} />}
+      {seccion === "negocios" ? <AdminNegocios /> : seccion === "consultas" ? <Consultas /> : seccion === "reembolsos" ? <Reembolsos /> : seccion === "embajadores" ? <AdminEmbajadores /> : <ModeracionResenas cola={denuncias.dato} error={denuncias.error} recargar={() => void denuncias.recargar()} />}
     </>
   );
 }

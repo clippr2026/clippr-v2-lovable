@@ -1,0 +1,141 @@
+// Suscripciones (etapa 2): estado calculado en la base (_suscripcion_estado) y acciones del Panel Clippr.
+// El frontend nunca calcula precios ni vencimientos: solo muestra lo que devuelve el servidor.
+import { supabase } from "@/integrations/supabase/client";
+
+export type EstadoSus = "sin_cargo" | "prueba" | "activa" | "gracia" | "solo_lectura" | "suspendida";
+
+export type Suscripcion = {
+  estado: EstadoSus;
+  hoy: string;
+  sucursales: number;
+  precio_sucursal: number;
+  precio_general: number;
+  bruto: number;
+  descuento: number;
+  monto_mensual: number;
+  prueba_hasta: string;
+  pagado_hasta: string | null;
+  vence: string;
+  gracia_hasta: string;
+  dias_restantes: number;
+  dias_prueba: number;
+  dias_gracia: number;
+  ultimo_cobro: { fecha: string; monto: number; medio: string; hasta: string } | null;
+};
+
+export type ConfigComercial = { precio_sucursal: number; dias_prueba: number; dias_gracia: number; vigente_desde: string };
+
+export type NegocioAdmin = {
+  id: string;
+  nombre: string;
+  slug: string | null;
+  registrado: string;
+  dueno_email: string | null;
+  integrantes: number;
+  suscripcion: Suscripcion;
+};
+
+export type TipoCondicion = "sin_cargo" | "extension_prueba" | "descuento_pct" | "descuento_monto" | "precio_especial" | "suspension";
+
+export type Condicion = {
+  id: string;
+  tipo: TipoCondicion;
+  valor: number | null;
+  desde: string;
+  hasta: string | null;
+  motivo: string;
+  created_at: string;
+  baja_at: string | null;
+  baja_motivo: string | null;
+};
+
+export type CobroSus = {
+  id: string;
+  periodo_desde: string;
+  periodo_hasta: string;
+  meses: number;
+  sucursales: number;
+  monto: number;
+  medio: string;
+  referencia: string | null;
+  notas: string | null;
+  estado: "aprobado" | "anulado";
+  anulado_motivo: string | null;
+  created_at: string;
+};
+
+export type HistorialSus = { id: string; accion: string; detalle: Record<string, unknown>; motivo: string | null; created_at: string };
+
+export type DetalleNegocio = {
+  suscripcion: Suscripcion;
+  sucursales: { id: string; nombre: string; activa: boolean; principal: boolean; desde: string }[];
+  condiciones: Condicion[];
+  cobros: CobroSus[];
+  historial: HistorialSus[];
+};
+
+export const ESTADO_SUS: Record<EstadoSus, { texto: string; clase: string }> = {
+  sin_cargo: { texto: "Sin cargo", clase: "bg-sky-400/15 text-sky-200 ring-sky-300/30" },
+  prueba: { texto: "En prueba", clase: "bg-violet-400/15 text-violet-200 ring-violet-300/30" },
+  activa: { texto: "Al día", clase: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30" },
+  gracia: { texto: "Vencida (gracia)", clase: "bg-amber-400/15 text-amber-200 ring-amber-300/30" },
+  solo_lectura: { texto: "Solo lectura", clase: "bg-rose-400/15 text-rose-200 ring-rose-300/30" },
+  suspendida: { texto: "Suspendida", clase: "bg-zinc-400/15 text-zinc-200 ring-zinc-300/30" },
+};
+
+export const TIPO_CONDICION: Record<TipoCondicion, string> = {
+  sin_cargo: "Sin cargo",
+  extension_prueba: "Extensión de prueba",
+  descuento_pct: "Descuento %",
+  descuento_monto: "Descuento fijo",
+  precio_especial: "Precio especial por sucursal",
+  suspension: "Suspensión",
+};
+
+export const MEDIOS = [
+  { valor: "transferencia", texto: "Transferencia" },
+  { valor: "efectivo", texto: "Efectivo" },
+  { valor: "mercadopago", texto: "Mercado Pago" },
+  { valor: "otro", texto: "Otro" },
+] as const;
+
+const ERRORES: Record<string, string> = {
+  sin_permiso: "No tenés permiso.",
+  motivo_obligatorio: "Escribí el motivo.",
+  dias_invalidos: "Los días tienen que ser entre 1 y 365.",
+  porcentaje_invalido: "El porcentaje tiene que ser entre 1 y 100.",
+  monto_invalido: "Revisá el monto.",
+  meses_invalidos: "Los meses tienen que ser entre 1 y 24.",
+  negocio_inexistente: "El negocio no existe.",
+  condicion_inexistente: "La condición ya fue dada de baja.",
+  cobro_inexistente: "El cobro ya fue anulado.",
+};
+export const textoError = (e: unknown) => {
+  const m = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
+  const clave = Object.keys(ERRORES).find((k) => m.includes(k));
+  return clave ? ERRORES[clave] : "No se pudo guardar. Probá de nuevo.";
+};
+
+const rpc = async <T>(nombre: string, args?: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await (supabase as any).rpc(nombre, args ?? {});
+  if (error) throw new Error(error.message);
+  return data as T;
+};
+
+export const adminNegocios = () => rpc<{ config: ConfigComercial; negocios: NegocioAdmin[] }>("admin_negocios_v1");
+export const adminNegocioDetalle = (id: string) => rpc<DetalleNegocio>("admin_negocio_detalle_v1", { p_business: id });
+export const adminAgregarCondicion = (p: { negocio: string; tipo: TipoCondicion; valor?: number | null; desde?: string | null; hasta?: string | null; motivo: string }) =>
+  rpc<string>("admin_negocio_condicion_v1", { p_business: p.negocio, p_tipo: p.tipo, p_valor: p.valor ?? null, p_desde: p.desde || null, p_hasta: p.hasta || null, p_motivo: p.motivo });
+export const adminBajaCondicion = (id: string, motivo: string) => rpc<void>("admin_negocio_condicion_baja_v1", { p_condicion: id, p_motivo: motivo });
+export const adminRegistrarCobro = (p: { negocio: string; meses: number; monto: number; medio: string; referencia?: string; notas?: string }) =>
+  rpc<string>("admin_registrar_cobro_v1", { p_business: p.negocio, p_meses: p.meses, p_monto: p.monto, p_medio: p.medio, p_referencia: p.referencia ?? null, p_notas: p.notas ?? null });
+export const adminAnularCobro = (id: string, motivo: string) => rpc<void>("admin_anular_cobro_v1", { p_cobro: id, p_motivo: motivo });
+export const adminConfigComercial = (p: { precio: number; prueba: number; gracia: number; desde: string; motivo: string }) =>
+  rpc<string>("admin_config_comercial_v1", { p_precio_sucursal: p.precio, p_dias_prueba: p.prueba, p_dias_gracia: p.gracia, p_vigente_desde: p.desde, p_motivo: p.motivo });
+export const miSuscripcion = (negocio: string) => rpc<Suscripcion | null>("mi_suscripcion_v1", { p_business: negocio });
+
+export const fechaCorta = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+};

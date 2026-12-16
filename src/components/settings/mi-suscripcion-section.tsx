@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
+import { miSuscripcion, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
   PRECIO_BASE,
@@ -121,7 +122,15 @@ export function MiSuscripcionSection() {
   const [versionReembolsos, setVersionReembolsos] = React.useState(0);
   // Sin proveedor de pagos todavía: no hay suscripción paga guardada ni pagos registrados.
   const pagada: SuscripcionPagada | null = null;
-  const hayPagos = false;
+  // Estado, importe y vencimientos: los calcula el servidor (precio por sucursal, condiciones y cobros registrados).
+  const [sus, setSus] = React.useState<Suscripcion | null>(null);
+  React.useEffect(() => {
+    if (!businessId) return;
+    let vigente = true;
+    miSuscripcion(businessId).then((d) => { if (vigente) setSus(d); }).catch(() => {});
+    return () => { vigente = false; };
+  }, [businessId]);
+  const hayPagos = Boolean(sus?.ultimo_cobro);
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -192,53 +201,12 @@ export function MiSuscripcionSection() {
 
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Suscripción actual</div>
-        <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className={`text-xl font-bold ${colorEstado}`}>{textoEstado}</div>
-              {estado?.tipo === "prueba" ? <div className="text-sm text-white/55">Vence el {FECHA.format(estado.vence)}</div> : null}
-              {estado?.tipo === "prueba_vencida" ? <div className="text-sm text-white/55">Terminó el {FECHA.format(estado.vence)}</div> : null}
-            </div>
-            {estado?.tipo === "prueba" ? (
-              <div className="text-right">
-                <div className="font-display text-3xl font-bold tabular-nums">{estado.diasRestantes}</div>
-                <div className="text-xs text-white/55">{estado.diasRestantes === 1 ? "día restante" : "días restantes"}</div>
-              </div>
-            ) : null}
-          </div>
-          {enPrueba ? (
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-violet-400/15">
-              <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500" style={{ width: `${avance}%` }} />
-            </div>
-          ) : null}
-          <div>
-            <Dato titulo={contratado ? "Importe mensual" : "Importe mensual al activar"} valor={pesos(importeActual.total)} />
-            <Dato titulo={contratado ? "Profesionales contratados" : "Profesionales activos"} valor={profesionalesActivos === null && !contratado ? "—" : base.profesionales} />
-            <Dato titulo={contratado ? "Sucursales contratadas" : "Sucursales"} valor={base.sucursales} />
-            <Dato
-              titulo={estado?.tipo === "cancelada" ? "Activa hasta" : "Próxima renovación"}
-              valor={estado?.tipo === "activa" ? FECHA.format(estado.renovacion) : estado?.tipo === "cancelada" ? FECHA.format(estado.hasta) : "Sin renovación automática"}
-            />
-          </div>
-          {enPrueba ? (
-            <>
-              <p className="text-sm text-white/55">
-                {estado?.tipo === "prueba"
-                  ? "Durante la prueba no se cobra nada y no hay cobros automáticos al terminar."
-                  : "Tu prueba gratuita terminó. Activá la suscripción para seguir usando Clippr con normalidad."}
-              </p>
-              <button type="button" onClick={() => setVentana("activar")} className={BOTON}>
-                Activar suscripción
-              </button>
-            </>
-          ) : null}
-        </div>
+        <EstadoActual sus={sus} onActivar={() => setVentana("activar")} />
       </section>
 
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Suscripción</div>
         <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={SlidersHorizontal} titulo="Personalizar suscripción" resumen="Profesionales y sucursales" onClick={abrirPersonalizar} />
           <Fila icono={LayoutGrid} titulo="Funciones incluidas" resumen="Todo Clippr en una sola suscripción" onClick={() => setVentana("funciones")} />
         </div>
       </section>
@@ -253,7 +221,7 @@ export function MiSuscripcionSection() {
         </div>
       </section>
 
-      {estado?.tipo === "activa" ? (
+      {sus?.estado === "activa" ? (
         <div className="cj-tarjeta rounded-2xl px-3.5">
           <Fila icono={XCircle} titulo="Cancelar suscripción" resumen="Sin hablar con soporte" onClick={() => setVentana("cancelar")} peligro />
         </div>
@@ -274,9 +242,9 @@ export function MiSuscripcionSection() {
           }
         >
           <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
-            <Dato titulo="Profesionales" valor={base.profesionales} />
-            <Dato titulo="Sucursales" valor={base.sucursales} />
-            <Dato titulo="Importe mensual" valor={pesos(importeActual.total)} destacado />
+            <Dato titulo="Sucursales" valor={sus?.sucursales ?? "—"} />
+            <Dato titulo="Precio por sucursal" valor={sus ? pesos(sus.precio_sucursal) : "—"} />
+            <Dato titulo="Importe mensual" valor={sus ? pesos(sus.monto_mensual) : "—"} destacado />
           </div>
           <p className="text-sm text-white/65">
             El pago en línea todavía no está habilitado. Clippi toma tu pedido y te pasa con una persona de soporte para activarla. No se cobra nada sin tu autorización.
@@ -395,3 +363,71 @@ export function MiSuscripcionSection() {
   );
 }
 
+
+const FECHA_ISO = (iso: string) => FECHA.format(new Date(`${iso.slice(0, 10)}T12:00:00`));
+
+/** Tarjeta del estado actual: sale de mi_suscripcion_v1 (servidor), igual para todo negocio y sucursal. */
+function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: () => void }) {
+  if (!sus) return <div className="cj-tarjeta rounded-2xl px-3.5 py-3 text-sm text-white/55">Cargando…</div>;
+  const restantes = sus.dias_restantes + 1;
+  const titulo = {
+    sin_cargo: "Sin cargo",
+    prueba: "Prueba gratuita",
+    activa: "Activa",
+    gracia: "Suscripción vencida",
+    solo_lectura: "Solo lectura",
+    suspendida: "Suspendida",
+  }[sus.estado];
+  const color = sus.estado === "prueba" || sus.estado === "activa" || sus.estado === "sin_cargo" ? "text-emerald-300" : sus.estado === "gracia" ? "text-amber-300" : "text-rose-300";
+  const avance = sus.estado === "prueba" ? Math.min(100, Math.max(0, ((sus.dias_prueba - restantes) / Math.max(1, sus.dias_prueba)) * 100)) : 100;
+  const pagar = sus.estado === "prueba" || sus.estado === "gracia" || sus.estado === "solo_lectura" || sus.estado === "activa";
+  return (
+    <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className={`text-xl font-bold ${color}`}>{titulo}</div>
+          {sus.estado === "prueba" ? <div className="text-sm text-white/55">Vence el {FECHA_ISO(sus.vence)}</div> : null}
+          {sus.estado === "activa" ? <div className="text-sm text-white/55">Pagada hasta el {FECHA_ISO(sus.vence)}</div> : null}
+          {sus.estado === "gracia" ? <div className="text-sm text-white/55">Venció el {FECHA_ISO(sus.vence)}</div> : null}
+          {sus.estado === "solo_lectura" ? <div className="text-sm text-white/55">Venció el {FECHA_ISO(sus.vence)}</div> : null}
+        </div>
+        {sus.estado === "prueba" ? (
+          <div className="text-right">
+            <div className="font-display text-3xl font-bold tabular-nums">{restantes}</div>
+            <div className="text-xs text-white/55">{restantes === 1 ? "día restante" : "días restantes"}</div>
+          </div>
+        ) : null}
+      </div>
+      {sus.estado === "prueba" ? (
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-violet-400/15">
+          <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500" style={{ width: `${avance}%` }} />
+        </div>
+      ) : null}
+      {sus.estado !== "sin_cargo" ? (
+        <div>
+          <Dato titulo="Sucursales" valor={sus.sucursales} />
+          <Dato titulo="Precio por sucursal" valor={pesos(sus.precio_sucursal)} />
+          {sus.descuento > 0 ? <Dato titulo="Descuento" valor={`− ${pesos(sus.descuento)}`} /> : null}
+          <Dato titulo="Importe mensual" valor={pesos(sus.monto_mensual)} destacado />
+        </div>
+      ) : (
+        <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo.</p>
+      )}
+      {sus.estado === "prueba" ? <p className="text-sm text-white/55">Durante la prueba no se cobra nada y no hay cobros automáticos al terminar.</p> : null}
+      {sus.estado === "gracia" ? (
+        <p className="text-sm text-amber-200/90">
+          Podés seguir usando Clippr con normalidad hasta el {FECHA_ISO(sus.gracia_hasta)}. Después la cuenta pasa a solo lectura: vas a ver tus datos pero no vas a poder cargar turnos ni cobros. No se borra nada.
+        </p>
+      ) : null}
+      {sus.estado === "solo_lectura" ? (
+        <p className="text-sm text-rose-200/90">Tus datos están guardados. Renová la suscripción para volver a operar con normalidad.</p>
+      ) : null}
+      {sus.estado === "suspendida" ? <p className="text-sm text-white/55">Escribinos por Clippi para reactivarla.</p> : null}
+      {pagar ? (
+        <button type="button" onClick={onActivar} className={BOTON}>
+          {sus.estado === "activa" ? "Pagar por adelantado" : sus.estado === "prueba" ? "Activar suscripción" : "Renovar suscripción"}
+        </button>
+      ) : null}
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppSidebar, useMobileNavItems } from "./app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { ClippiAssistant } from "./clippi/clippi-assistant";
+import { AvisoSuscripcion } from "./suscripcion/aviso-suscripcion";
 
 export function AppShell({
   children,
@@ -163,6 +164,7 @@ export function AppShell({
         }
       >
         <div className="relative z-10">
+          <AvisoSuscripcion />
           {children}
         </div>
       </main>
