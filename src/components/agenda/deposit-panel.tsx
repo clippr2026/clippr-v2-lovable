@@ -14,7 +14,7 @@ import { leerSenasConfig } from "@/lib/config-sucursal";
 
 type DepositRow = {
   id: string;
-  status: "pending" | "review" | "paid" | "applied" | "to_decide" | "returned" | "retained" | "rejected" | "expired" | "anulada";
+  status: "pending" | "review" | "paid" | "applied" | "to_decide" | "returned" | "retained" | "rejected" | "expired";
   amount: number;
   paid_amount: number;
   method: string | null;
@@ -38,7 +38,6 @@ const STATUS_LABEL: Record<DepositRow["status"], { text: string; cls: string }> 
   returned: { text: "🔵 Seña reembolsada", cls: "text-sky-300" },
   retained: { text: "🔴 Seña retenida", cls: "text-rose-300" },
   rejected: { text: "🔴 Comprobante rechazado", cls: "text-rose-300" },
-  anulada: { text: "🔴 Seña anulada", cls: "text-rose-300" },
   expired: { text: "⚪ Seña vencida", cls: "text-muted-foreground" },
 };
 
@@ -297,16 +296,12 @@ export function DepositPanel({
         >
           <Layers className="h-4 w-4" />
         </span>
-        <div className={`text-lg font-bold tracking-tight ${dep.status === "anulada" ? "text-rose-300" : "text-white"}`}>{info.text.replace(/^\S+\s/, "")}</div>
+        <div className={`text-lg font-bold tracking-tight text-white`}>{info.text.replace(/^\S+\s/, "")}</div>
         {dep.status === "paid" && (
           <div className="ml-auto text-lg font-bold tabular-nums text-emerald-300">{money(dep.paid_amount || dep.amount)}</div>
         )}
       </div>
-      {dep.status === "anulada" ? (
-      <div className="text-muted-foreground">
-        Seña solicitada: <span className="font-medium text-foreground">{money(dep.amount)}</span>
-      </div>
-      ) : dep.status !== "paid" && (
+      {dep.status !== "paid" && (
       <div className="text-muted-foreground">
         Seña pedida: <span className="font-medium text-foreground">{money(dep.amount)}</span>
         {dep.paid_amount > 0 && (
@@ -526,13 +521,13 @@ export function DepositPanel({
         title={revirtiendo === "anular" ? `Anular seña de ${money(dep.paid_amount || dep.amount)}` : `Cambiar la seña de ${money(dep.paid_amount || dep.amount)} a ${money(nuevoMontoNum || 0)}`}
         description={
           revirtiendo === "anular"
-            ? "La seña queda anulada y su ingreso se saca de los reportes. El turno sigue vigente y al cobrarlo no se descuenta. No le avisa al cliente ni devuelve plata."
+            ? "Se anula la aprobación y su ingreso se saca de los reportes. La seña vuelve a quedar por revisar, como cuando el cliente envía el comprobante: después la aceptás o la rechazás. No devuelve plata."
             : "La seña queda aprobada con el importe nuevo y los reportes se actualizan."
         }
         confirmLabel={revirtiendo === "anular" ? "Anular" : "Confirmar"}
         onCancel={() => setRevirtiendo(false)}
         onSubmit={async (password, reason) => {
-          const { data, error } = await (supabase.rpc as any)(revirtiendo === "anular" ? "void_deposit_v1" : "reverse_deposit_approval_v1", {
+          const { data, error } = await (supabase.rpc as any)("reverse_deposit_approval_v1", {
             p_deposit_id: dep.id,
             p_password: password,
             p_reason: reason,
@@ -545,9 +540,8 @@ export function DepositPanel({
             if (r.error) throw r.error;
             if (r.data && r.data.ok === false) throw new Error(r.data.error ?? "No se pudo guardar el importe.");
           }
-
           setRevirtiendo(false);
-          toast.success(modo === "anular" ? "Seña anulada." : "Importe de la seña modificado.");
+          toast.success(modo === "anular" ? "Aprobación anulada: la seña quedó por revisar." : "Importe de la seña modificado.");
           setNuevoMonto(null);
           await load();
           onChanged();
@@ -634,12 +628,12 @@ export function DepositPanel({
           )}
         </div>
       )}
-      {(dep.status === "rejected" || dep.status === "anulada") && (
+      {dep.status === "rejected" && (
         <div className="space-y-2.5">
-          {dep.status === "rejected" && <div className="text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             El cliente ya no puede volver a subir el comprobante: se comunica con el negocio. Si te confirma el pago, registrá la seña recibida; si no, cancelá el turno.
-          </div>}
-          {dep.status === "rejected" && !recording && !isPast && onCancelAppointment && (
+          </div>
+          {!recording && !isPast && onCancelAppointment && (
             <button
               type="button"
               disabled={busy}
