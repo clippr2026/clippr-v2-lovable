@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppSidebar, useMobileNavItems } from "./app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { ClippiAssistant } from "./clippi/clippi-assistant";
-import { AvisoSuscripcion } from "./suscripcion/aviso-suscripcion";
+import { AvisoSuscripcion, useCuentaBloqueada } from "./suscripcion/aviso-suscripcion";
 
 export function AppShell({
   children,
@@ -32,6 +32,9 @@ export function AppShell({
   anchoCompleto?: boolean;
 }) {
   const { loading, session, profile } = useAuth();
+  // Cuenta vencida (solo lectura) o suspendida: se puede navegar y ver, pero los botones de las pantallas no
+  // responden; solo «Renovar suscripción». El servidor igual rechaza cualquier cambio.
+  const bloqueada = useCuentaBloqueada();
   const { loading: navLoading, visible: hasBottomNav } = useMobileNavItems();
   const navigate = useNavigate();
 
@@ -165,7 +168,7 @@ export function AppShell({
       >
         <div className="relative z-10">
           <AvisoSuscripcion />
-          {children}
+          <div data-cuenta-bloqueada={bloqueada ? "" : undefined}>{children}</div>
         </div>
       </main>
     </div>

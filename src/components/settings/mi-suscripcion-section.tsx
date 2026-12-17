@@ -430,7 +430,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
         </button>
       ) : null}
       {pagar ? (
-        <button type="button" onClick={onActivar} className={BOTON}>
+        <button type="button" data-libre onClick={onActivar} className={BOTON}>
           {sus.estado === "activa" ? "Pagar por adelantado" : sus.estado === "prueba" ? "Activar suscripción" : "Renovar suscripción"}
         </button>
       ) : null}

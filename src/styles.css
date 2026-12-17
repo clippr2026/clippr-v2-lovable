@@ -2542,3 +2542,10 @@ html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
 /* Bolsa de trabajo (pública): rótulo de cada subtab en franja blanca de ancho completo, igual en claro y oscuro. */
 .bolsa-tab-rotulo { background: #ffffff; color: #4b5563; }
 .bolsa-tab-rotulo[data-activa="true"] { color: #000000; font-weight: 700; }
+
+/* Cuenta vencida o suspendida: se navega y se ve todo, pero los controles de las pantallas no responden
+   (solo «Renovar suscripción», marcado con data-libre). El servidor igual rechaza cualquier cambio. */
+[data-cuenta-bloqueada] :is(button, a, input, select, textarea, label, [role="button"], [role="switch"], [role="tab"], [contenteditable="true"]):not([data-libre]) {
+  pointer-events: none;
+  opacity: 0.55;
+}

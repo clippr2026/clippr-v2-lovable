@@ -5,6 +5,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { fechaCorta, miSuscripcion } from "@/lib/suscripcion-admin";
 
 export function AvisoSuscripcion() {
@@ -15,13 +16,21 @@ export function AvisoSuscripcion() {
     select: (s) => s.location.pathname === "/settings" && ["plan", "cuenta"].includes(String((s.location.search as Record<string, unknown>)?.section ?? "")),
   });
   const propietario = profile?.role === "owner" || profile?.role === "admin_general";
+  const bloqueadaEquipo = useCuentaBloqueada();
   const { data: sus } = useQuery({
     queryKey: ["mi-suscripcion", businessId],
     enabled: Boolean(businessId && propietario),
     staleTime: 10 * 60_000,
     queryFn: () => miSuscripcion(businessId!),
   });
-  if (!sus || !propietario) return null;
+  if (!propietario) {
+    return bloqueadaEquipo ? (
+      <div className="mb-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-white/80">
+        El acceso está pausado. Comunicate con el responsable del negocio.
+      </div>
+    ) : null;
+  }
+  if (!sus) return null;
   // Abre Mi suscripción con la ventana de pago: si ya está abierta, la avisa por evento; si no, la deja pedida.
   const irASuscripcion = () => {
     try { sessionStorage.setItem("clippr:abrir-pago", "1"); } catch { /* sin almacenamiento */ }
@@ -61,4 +70,20 @@ export function AvisoSuscripcion() {
       {texto} <span className="font-semibold underline">Ver suscripción</span>
     </button>
   );
+}
+
+/** ¿El negocio está bloqueado (vencido o suspendido)? Lo pueden consultar todos los integrantes; no dice el motivo. */
+export function useCuentaBloqueada() {
+  const { businessId } = useAuth();
+  const { data } = useQuery({
+    queryKey: ["cuenta-bloqueada", businessId],
+    enabled: Boolean(businessId),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("reservas_publicas_disponibles_v1", { p_business: businessId });
+      if (error) return false;
+      return data === false;
+    },
+  });
+  return Boolean(data);
 }
