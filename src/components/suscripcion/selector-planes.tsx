@@ -97,7 +97,7 @@ export function SelectorPlanes({
             {sus.estado === "sin_cargo" ? (
               <span>
                 <span className="mr-2 text-sm tabular-nums text-white/45 line-through">{pesos(total)}</span>
-                <span className="font-display text-2xl font-bold text-emerald-300">Sin cargo</span>
+                <span className="font-display text-2xl font-bold tabular-nums text-emerald-300">{pesos(0)}</span>
               </span>
             ) : (
               <span className="font-display text-2xl font-bold tabular-nums">{pesos(total)}</span>

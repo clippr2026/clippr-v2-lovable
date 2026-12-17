@@ -377,7 +377,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
   if (!sus) return <div className="cj-tarjeta rounded-2xl px-3.5 py-3 text-sm text-white/55">Cargando…</div>;
   const restantes = sus.dias_restantes + 1;
   const titulo = {
-    sin_cargo: "Sin cargo",
+    sin_cargo: "Suscripción bonificada",
     prueba: "Prueba gratuita",
     activa: "Activa",
     gracia: "Suscripción vencida",
@@ -413,7 +413,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
         <ResumenSucursales sus={sus} />
       ) : (
         <div className="space-y-2">
-          <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo. Este es el plan que le corresponde a cada sucursal, solo como referencia.</p>
+          <p className="text-sm text-white/55">Tu negocio cuenta con una bonificación del 100%.</p>
           <ResumenSucursales sus={sus} sinCargo />
         </div>
       )}

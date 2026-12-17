@@ -33,7 +33,7 @@ export function ResumenSucursales({ sus, sinCargo }: { sus: Suscripcion; sinCarg
         {sinCargo ? (
           <span className="text-right">
             <span className="mr-2 text-sm tabular-nums text-white/45 line-through">{pesos(sus.monto_mensual)}</span>
-            <span className="font-display text-xl font-bold text-emerald-300">Sin cargo</span>
+            <span className="font-display text-xl font-bold tabular-nums text-emerald-300">{pesos(0)}</span>
           </span>
         ) : (
           <span className="font-display text-xl font-bold tabular-nums text-white">{pesos(sus.monto_mensual)}</span>

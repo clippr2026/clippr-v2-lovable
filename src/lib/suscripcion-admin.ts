@@ -87,7 +87,7 @@ export type DetalleNegocio = {
 };
 
 export const ESTADO_SUS: Record<EstadoSus, { texto: string; clase: string }> = {
-  sin_cargo: { texto: "Sin cargo", clase: "bg-sky-400/15 text-sky-200 ring-sky-300/30" },
+  sin_cargo: { texto: "Bonificada", clase: "bg-sky-400/15 text-sky-200 ring-sky-300/30" },
   prueba: { texto: "En prueba", clase: "bg-violet-400/15 text-violet-200 ring-violet-300/30" },
   activa: { texto: "Al día", clase: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30" },
   gracia: { texto: "Vencida (gracia)", clase: "bg-amber-400/15 text-amber-200 ring-amber-300/30" },
@@ -96,7 +96,7 @@ export const ESTADO_SUS: Record<EstadoSus, { texto: string; clase: string }> = {
 };
 
 export const TIPO_CONDICION: Record<TipoCondicion, string> = {
-  sin_cargo: "Sin cargo",
+  sin_cargo: "Bonificada (100%)",
   extension_prueba: "Extensión de prueba",
   descuento_pct: "Descuento %",
   descuento_monto: "Descuento fijo",

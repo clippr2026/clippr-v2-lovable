@@ -44,13 +44,13 @@ const ACCIONES: Record<string, string> = {
   aviso_pago: "El negocio avisó una transferencia",
   aviso_descartado: "Aviso de pago descartado",
   aviso_rechazado: "Comprobante rechazado",
-  condicion_sin_cargo: "Sin cargo",
+  condicion_sin_cargo: "Bonificada",
   condicion_extension_prueba: "Prueba extendida",
   condicion_descuento_pct: "Descuento %",
   condicion_descuento_monto: "Descuento fijo",
   condicion_precio_especial: "Precio especial",
   condicion_suspension: "Suspendido",
-  baja_sin_cargo: "Fin de sin cargo",
+  baja_sin_cargo: "Fin de bonificación",
   baja_extension_prueba: "Extensión quitada",
   baja_descuento_pct: "Descuento quitado",
   baja_descuento_monto: "Descuento quitado",
@@ -64,7 +64,7 @@ function Chip({ estado }: { estado: EstadoSus }) {
 }
 
 function vencimientoTexto(n: NegocioAdmin["suscripcion"]) {
-  if (n.estado === "sin_cargo") return "Sin cargo";
+  if (n.estado === "sin_cargo") return "Bonificada";
   if (n.estado === "suspendida") return "Suspendido";
   if (n.estado === "prueba") return `Prueba hasta ${fechaCorta(n.prueba_hasta)} · ${n.dias_restantes + 1} días`;
   if (n.estado === "activa") return `Pagado hasta ${fechaCorta(n.vence)}`;
@@ -201,7 +201,7 @@ export function AdminNegocios() {
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</span>
                     <span className="shrink-0 text-base font-semibold tabular-nums text-white">
-                      {estado(n) === "sin_cargo" ? "Sin cargo" : `${pesos(n.suscripcion?.monto_mensual ?? 0)}/mes`}
+                      {estado(n) === "sin_cargo" ? "Bonificada" : `${pesos(n.suscripcion?.monto_mensual ?? 0)}/mes`}
                     </span>
                   </div>
                   <div className="mt-0.5 flex items-center justify-between gap-2">
@@ -277,7 +277,7 @@ function FichaNegocio({ negocio, volver }: { negocio: NegocioAdmin; volver: () =
         <div className={`${TARJETA} mt-4 space-y-1.5 text-sm`}>
           <Fila t="Estado" v={vencimientoTexto(s)} />
           <ResumenSucursales sus={s} />
-          {s.estado === "sin_cargo" && <Fila t="Cobro" v="Sin cargo" fuerte />}
+          {s.estado === "sin_cargo" && <Fila t="Cobro" v="Bonificada (100%)" fuerte />}
           <Fila t="Prueba hasta" v={fechaCorta(s.prueba_hasta)} />
           <Fila t="Pagado hasta" v={fechaCorta(s.pagado_hasta)} />
           {s.ultimo_cobro && <Fila t="Último cobro" v={`${pesos(s.ultimo_cobro.monto)} · ${fechaCorta(s.ultimo_cobro.fecha)}`} />}
