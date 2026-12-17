@@ -21,7 +21,7 @@ export function AvisoSuscripcion() {
   const irASuscripcion = () => navigate({ to: "/settings", search: { section: "plan" } as never });
   if (sus.estado === "solo_lectura") {
     return (
-      <div className="mb-2 rounded-2xl bg-rose-800/90 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
+      <div className="mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
         <div className="flex items-start gap-2.5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="min-w-0">
