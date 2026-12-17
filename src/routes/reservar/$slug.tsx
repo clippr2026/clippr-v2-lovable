@@ -31,6 +31,7 @@ import {
   UserRound,
   UsersRound,
   X,
+  CalendarX2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -421,6 +422,19 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   const [recommendedProducts, setRecommendedProducts] = React.useState<RecommendedProduct[]>([]);
   const [selectedProductIds, setSelectedProductIds] = React.useState<string[]>([]);
 
+  // Negocio sin servicio activo (bloqueado): la página sigue visible pero no se puede reservar. No se informa el motivo.
+  const [reservasBloqueadas, setReservasBloqueadas] = React.useState(false);
+  React.useEffect(() => {
+    const bid = business?.id;
+    if (!bid) return;
+    let cancelled = false;
+    void (supabase as any).rpc("reservas_publicas_disponibles_v1", { p_business: bid }).then(({ data, error }: { data: boolean | null; error: unknown }) => {
+      if (!cancelled && !error) setReservasBloqueadas(data === false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [business?.id]);
   const [step, setStep] = React.useState<BookingStep>("services");
   const [calMenuOpen, setCalMenuOpen] = React.useState(false);
   const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>([]);
@@ -1991,6 +2005,23 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
       </section>
 
       <section className={cn("mx-auto max-w-2xl px-4 py-6", step === "products" && "pb-36")}>
+        {reservasBloqueadas ? (
+          <div className="booking-card flex flex-col items-center gap-3 rounded-3xl border border-white/10 bg-white/[0.04] px-6 py-8 text-center text-white">
+            <CalendarX2 className="h-10 w-10" style={{ color: accent }} />
+            <h2 className="text-2xl font-semibold">Reservas temporalmente no disponibles</h2>
+            <p className="text-base text-white/60">Por el momento, este negocio no está recibiendo reservas en línea.</p>
+            {(() => {
+              const tel = (business?.phone ?? "").replace(/\D/g, "");
+              const href = tel ? `https://wa.me/${tel}` : business?.email ? `mailto:${business.email}` : null;
+              return href ? (
+                <a href={href} target="_blank" rel="noreferrer" className="mt-2 inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold text-white" style={{ background: accent }}>
+                  Contactar al negocio
+                </a>
+              ) : null;
+            })()}
+          </div>
+        ) : null}
+        <div className={reservasBloqueadas ? "hidden" : undefined}>
         {/* Resumen "Tu reserva": barra compacta arriba de todo el flujo (no
             más sidebar aparte al costado ni al final) — el cliente ve
             servicio/profesional/horario/total/duración mientras avanza,
@@ -3065,6 +3096,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             </CardContent>
           </Card>
         </div>
+              </div>
       </section>
     </main>
   );
