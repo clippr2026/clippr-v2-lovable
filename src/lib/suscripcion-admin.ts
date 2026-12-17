@@ -170,6 +170,19 @@ export type PagoNegocio = {
   transferencia: (DatosTransferencia & { cargados: boolean }) | null;
   aviso: { id: string; monto: number; meses: number; referencia: string | null; fecha: string } | null;
   rechazo: { fecha: string; motivo: string; monto: number } | null;
+  pagos: PagoHistorial[];
+};
+export type PagoHistorial = {
+  id: string;
+  fecha: string;
+  monto: number;
+  meses: number;
+  medio: string;
+  estado: "aprobado" | "anulado" | "en_revision" | "rechazado";
+  desde: string | null;
+  hasta: string | null;
+  motivo: string | null;
+  comprobante: string | null;
 };
 export const miSuscripcionPago = (negocio: string) => rpc<PagoNegocio>("mi_suscripcion_pago_v1", { p_business: negocio });
 export const avisarPago = (p: { negocio: string; monto: number; meses: number; referencia?: string }) =>

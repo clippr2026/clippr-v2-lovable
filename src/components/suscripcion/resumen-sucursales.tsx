@@ -3,7 +3,7 @@ import { PLANES, fechaCorta, type Suscripcion } from "@/lib/suscripcion-admin";
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 /** Plan y precio de cada sucursal (según sus integrantes), descuento y total mensual. Lo usan Mi suscripción, el pago y el Panel Clippr. */
-export function ResumenSucursales({ sus }: { sus: Suscripcion }) {
+export function ResumenSucursales({ sus, sinCargo }: { sus: Suscripcion; sinCargo?: boolean }) {
   return (
     <div>
       {sus.detalle.map((d) => (
@@ -29,7 +29,14 @@ export function ResumenSucursales({ sus }: { sus: Suscripcion }) {
       ) : null}
       <div className="flex items-baseline justify-between border-t border-white/10 py-2.5">
         <span className="text-sm text-white/70">Total mensual</span>
-        <span className="font-display text-xl font-bold tabular-nums text-white">{pesos(sus.monto_mensual)}</span>
+        {sinCargo ? (
+          <span className="text-right">
+            <span className="mr-2 text-sm tabular-nums text-white/45 line-through">{pesos(sus.monto_mensual)}</span>
+            <span className="font-display text-xl font-bold text-emerald-300">Sin cargo</span>
+          </span>
+        ) : (
+          <span className="font-display text-xl font-bold tabular-nums text-white">{pesos(sus.monto_mensual)}</span>
+        )}
       </div>
     </div>
   );

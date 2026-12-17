@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
 import { ResumenSucursales, TablaPlanes } from "@/components/suscripcion/resumen-sucursales";
-import { enviarComprobante, miSuscripcion, miSuscripcionPago, textoError, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
+import { enviarComprobante, miSuscripcion, miSuscripcionPago, textoError, urlComprobante, type PagoHistorial, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
   PRECIO_BASE,
@@ -129,9 +129,13 @@ export function MiSuscripcionSection() {
     if (!businessId) return;
     let vigente = true;
     miSuscripcion(businessId).then((d) => { if (vigente) setSus(d); }).catch(() => {});
+    miSuscripcionPago(businessId).then((d) => { if (vigente) setPagoInfo(d); }).catch(() => {});
     return () => { vigente = false; };
   }, [businessId]);
+  const [pagoInfo, setPagoInfo] = React.useState<PagoNegocio | null>(null);
+  const historial = pagoInfo?.pagos ?? [];
   const hayPagos = Boolean(sus?.ultimo_cobro);
+  const transf = pagoInfo?.transferencia;
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -215,8 +219,13 @@ export function MiSuscripcionSection() {
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Facturación</div>
         <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={CreditCard} titulo="Medio de pago" resumen="Sin medio de pago cargado" onClick={() => setVentana("medio")} />
-          <Fila icono={Receipt} titulo="Pagos y comprobantes" resumen={hayPagos ? "Ver historial" : "Todavía no hay pagos"} onClick={() => setVentana("pagos")} />
+          <Fila icono={CreditCard} titulo="Medio de pago" resumen="Transferencia bancaria" onClick={() => setVentana("medio")} />
+          <Fila
+            icono={Receipt}
+            titulo="Pagos y comprobantes"
+            resumen={historial.length ? `${historial.length} ${historial.length === 1 ? "registro" : "registros"}` : "Todavía no hay pagos"}
+            onClick={() => setVentana("pagos")}
+          />
           {hayPagos ? <Fila icono={Undo2} titulo="Solicitar reembolso" onClick={() => setPidiendoReembolso(true)} /> : null}
           <Fila icono={FileText} titulo="Política de reembolsos y cancelaciones" onClick={() => setVentana("politica")} />
         </div>
@@ -297,19 +306,37 @@ export function MiSuscripcionSection() {
         <VentanaSuscripcion titulo="Medio de pago" onCerrar={() => setVentana(null)}>
           <div className="flex items-center gap-3">
             <CreditCard className="h-6 w-6 shrink-0 text-violet-300" />
-            <span className="text-base font-semibold">No tenés un medio de pago cargado</span>
+            <span className="text-base font-semibold">Transferencia bancaria</span>
           </div>
-          <p className="text-sm text-white/65">Se agrega al activar la suscripción. Nunca te pedimos datos de tarjeta por chat ni por correo.</p>
+          {transf?.cargados ? (
+            <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
+              {transf.banco ? <Dato titulo="Entidad" valor={transf.banco} /> : null}
+              {transf.titular ? <Dato titulo="Titular" valor={transf.titular} /> : null}
+              {transf.alias ? <Dato titulo="Alias" valor={transf.alias} destacado /> : null}
+              {transf.cbu ? <Dato titulo="CBU / CVU" valor={transf.cbu} /> : null}
+            </div>
+          ) : null}
+          <p className="text-sm text-white/65">
+            Pagás un único importe mensual por todas tus sucursales y adjuntás el comprobante en «Renovar suscripción». Clippr lo revisa y te avisa. Nunca te pedimos datos de tarjeta por chat ni por correo.
+          </p>
         </VentanaSuscripcion>
       ) : null}
 
       {ventana === "pagos" ? (
         <VentanaSuscripcion titulo="Pagos y comprobantes" onCerrar={() => setVentana(null)}>
-          <div className="flex items-center gap-3">
-            <Receipt className="h-6 w-6 shrink-0 text-violet-300" />
-            <span className="text-base font-semibold">Todavía no hay pagos</span>
-          </div>
-          <p className="text-sm text-white/65">Cuando pagues tu suscripción, acá vas a ver cada pago con su comprobante.</p>
+          {historial.length ? (
+            <div className="cj-tarjeta rounded-2xl px-3.5">
+              {historial.map((p) => <FilaPago key={p.id} p={p} />)}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <Receipt className="h-6 w-6 shrink-0 text-violet-300" />
+                <span className="text-base font-semibold">Todavía no hay pagos</span>
+              </div>
+              <p className="text-sm text-white/65">Cuando pagues tu suscripción, acá vas a ver cada pago con su estado y su comprobante.</p>
+            </>
+          )}
           {businessId ? <MisSolicitudesReembolso negocio={businessId} version={versionReembolsos} /> : null}
         </VentanaSuscripcion>
       ) : null}
@@ -346,6 +373,42 @@ export function MiSuscripcionSection() {
   );
 }
 
+
+const ESTADO_PAGO: Record<PagoHistorial["estado"], { texto: string; color: string }> = {
+  aprobado: { texto: "Aprobado", color: "text-emerald-300" },
+  en_revision: { texto: "En revisión", color: "text-amber-300" },
+  rechazado: { texto: "Rechazado", color: "text-rose-300" },
+  anulado: { texto: "Anulado", color: "text-white/50" },
+};
+
+/** Un pago del historial: estado, período cubierto, motivo y comprobante (link temporal, solo el negocio dueño o Clippr). */
+function FilaPago({ p }: { p: PagoHistorial }) {
+  const [abriendo, setAbriendo] = React.useState(false);
+  const e = ESTADO_PAGO[p.estado];
+  const ver = async () => {
+    if (!p.comprobante) return;
+    setAbriendo(true);
+    try { window.open(await urlComprobante(p.comprobante), "_blank", "noopener"); } catch { /* sin acceso */ } finally { setAbriendo(false); }
+  };
+  return (
+    <div className="border-t border-white/10 py-2.5 first:border-t-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-base font-semibold tabular-nums text-white">{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(p.monto)}</span>
+        <span className={`text-sm font-semibold ${e.color}`}>{e.texto}</span>
+      </div>
+      <div className="text-sm text-white/60">
+        {FECHA_ISO(p.fecha)} · {p.medio === "transferencia" ? "Transferencia" : p.medio === "efectivo" ? "Efectivo" : "Otro medio"}
+        {p.desde && p.hasta ? ` · cubre del ${FECHA_ISO(p.desde)} al ${FECHA_ISO(p.hasta)}` : ""}
+      </div>
+      {p.motivo && (p.estado === "rechazado" || p.estado === "anulado") ? <div className="text-sm text-rose-200/90">Motivo: {p.motivo}</div> : null}
+      {p.comprobante ? (
+        <button type="button" disabled={abriendo} onClick={() => void ver()} className="mt-1 text-sm font-semibold text-violet-300 disabled:opacity-50">
+          {abriendo ? "Abriendo…" : "Ver comprobante"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 const FECHA_ISO = (iso: string) => FECHA.format(new Date(`${iso.slice(0, 10)}T12:00:00`));
 
@@ -392,7 +455,10 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
           <TablaPlanes sus={sus} />
         </div>
       ) : (
-        <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo.</p>
+        <div className="space-y-2">
+          <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo. Este es el plan que le corresponde a cada sucursal, solo como referencia.</p>
+          <ResumenSucursales sus={sus} sinCargo />
+        </div>
       )}
       {sus.estado === "prueba" ? <p className="text-sm text-white/55">Durante la prueba no se cobra nada y no hay cobros automáticos al terminar.</p> : null}
       {sus.estado === "gracia" ? (
