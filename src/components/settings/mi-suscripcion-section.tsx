@@ -533,7 +533,7 @@ function PagarPorTransferencia({ negocio, sus, onCerrar, onHistorial, onPolitica
           <label className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-violet-300/40 px-3 py-4 text-center">
             <Upload className="h-5 w-5 text-violet-300" />
             <span className="text-base font-semibold">{archivo ? archivo.name : "Adjuntar comprobante"}</span>
-            <span className="text-xs text-white/50">{archivo ? "Tocá para cambiarlo" : "Imagen o PDF · obligatorio"}</span>
+            {archivo ? <span className="text-xs text-white/50">Tocá para cambiarlo</span> : null}
             <input
               type="file"
               accept="image/*,application/pdf"
@@ -547,17 +547,9 @@ function PagarPorTransferencia({ negocio, sus, onCerrar, onHistorial, onPolitica
             placeholder="Número de operación (opcional)"
             className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none"
           />
-          <p className="text-xs text-white/45">
-            Hacé una sola transferencia por el total y adjuntá el comprobante. Clippr lo revisa y recién entonces se renueva tu suscripción.
-            Nunca te pedimos datos de tarjeta ni contraseñas.
-          </p>
         </>
       ) : null}
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1 text-sm">
-        <button type="button" onClick={onHistorial} className="font-semibold text-violet-300">Historial de pagos</button>
-        <button type="button" onClick={onPolitica} className="font-semibold text-violet-300">Política de reembolsos</button>
-      </div>
     </VentanaSuscripcion>
   );
 }
