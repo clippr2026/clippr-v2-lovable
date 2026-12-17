@@ -91,7 +91,7 @@ export const ESTADO_SUS: Record<EstadoSus, { texto: string; clase: string }> = {
   prueba: { texto: "En prueba", clase: "bg-violet-400/15 text-violet-200 ring-violet-300/30" },
   activa: { texto: "Al día", clase: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30" },
   gracia: { texto: "Vencida (gracia)", clase: "bg-amber-400/15 text-amber-200 ring-amber-300/30" },
-  solo_lectura: { texto: "Solo lectura", clase: "bg-rose-400/15 text-rose-200 ring-rose-300/30" },
+  solo_lectura: { texto: "Suspensión del servicio", clase: "bg-rose-400/15 text-rose-200 ring-rose-300/30" },
   suspendida: { texto: "Suspendida", clase: "bg-zinc-400/15 text-zinc-200 ring-zinc-300/30" },
 };
 

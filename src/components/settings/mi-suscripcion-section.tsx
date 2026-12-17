@@ -381,7 +381,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
     prueba: "Prueba gratuita",
     activa: "Activa",
     gracia: "Suscripción vencida",
-    solo_lectura: "Solo lectura",
+    solo_lectura: "Suspensión del servicio",
     suspendida: "Suspendida",
   }[sus.estado];
   const color = sus.estado === "prueba" || sus.estado === "activa" || sus.estado === "sin_cargo" ? "text-emerald-300" : sus.estado === "gracia" ? "text-amber-300" : "text-rose-300";
@@ -418,11 +418,6 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
         </div>
       )}
       {sus.estado === "prueba" ? <p className="text-sm text-white/55">Durante la prueba no se cobra nada y no hay cobros automáticos al terminar.</p> : null}
-      {sus.estado === "gracia" ? (
-        <p className="text-sm text-amber-200/90">
-          Podés seguir usando Clippr con normalidad hasta el {FECHA_ISO(sus.gracia_hasta)}. Después la cuenta pasa a solo lectura: vas a ver tus datos pero no vas a poder cargar turnos ni cobros. No se borra nada.
-        </p>
-      ) : null}
       {sus.estado === "suspendida" ? <p className="text-sm text-white/55">Escribinos por Clippi para reactivarla.</p> : null}
       {sus.estado !== "suspendida" ? (
         <button type="button" onClick={onPlanes} className="h-12 w-full rounded-full bg-white/[0.06] text-base font-bold text-white ring-1 ring-violet-400/45">

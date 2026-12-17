@@ -363,7 +363,7 @@ function FormCobro({ negocio, sugerido, listo }: { negocio: string; sugerido: nu
   };
   return (
     <div className={`${TARJETA} mt-3 space-y-2`}>
-      <p className="text-sm text-white/60">El período empieza el día siguiente al vencimiento actual (o hoy, si ya está en solo lectura).</p>
+      <p className="text-sm text-white/60">El período empieza el día siguiente al vencimiento actual (o hoy, si el servicio ya está suspendido).</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm text-white/70">
           Meses
