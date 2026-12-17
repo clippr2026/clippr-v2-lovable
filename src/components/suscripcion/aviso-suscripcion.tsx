@@ -66,7 +66,7 @@ export function AvisoSuscripcion() {
   let texto: string | null = null;
   const clase = "border-amber-300/30 bg-amber-400/10 text-amber-100";
   if (sus.estado === "prueba" && restantes <= 5) texto = `Tu prueba gratuita termina en ${restantes} ${restantes === 1 ? "día" : "días"} (${fechaCorta(sus.vence)}).`;
-  else if (sus.estado === "gracia") texto = `Tu suscripción venció. Renovala antes del ${fechaCorta(sus.gracia_hasta)} para no pasar a solo lectura.`;
+  else if (sus.estado === "gracia") texto = `Tu suscripción venció. Renovala antes del ${fechaCorta(sus.gracia_hasta)} para evitar la suspensión del servicio.`;
   if (!texto) return null;
   return (
     <button
@@ -74,7 +74,7 @@ export function AvisoSuscripcion() {
       onClick={irASuscripcion}
       className={`mb-2 block w-full rounded-2xl border px-4 py-2.5 text-left text-sm font-medium ${clase}`}
     >
-      {texto} <span className="font-semibold underline">Ver suscripción</span>
+      {texto} <span className="font-semibold underline">Renovar suscripción</span>
     </button>
   );
 }
