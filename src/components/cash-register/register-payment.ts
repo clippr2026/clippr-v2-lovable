@@ -527,7 +527,11 @@ export async function registerPayment(input: RegisterPaymentInput) {
   });
 
   if (rpcError) {
-    const detail = `${rpcError.code ?? ""} ${rpcError.message} ${rpcError.details ?? ""} ${rpcError.hint ?? ""}`.trim();
+    // P0001: mensaje escrito para la persona (por ejemplo, cuenta en solo lectura): se muestra tal cual, sin códigos.
+    const detail =
+      rpcError.code === "P0001"
+        ? rpcError.message
+        : `${rpcError.code ?? ""} ${rpcError.message} ${rpcError.details ?? ""} ${rpcError.hint ?? ""}`.trim();
     throw new Error(detail || "Error guardando la venta");
   }
 
