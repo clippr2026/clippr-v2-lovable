@@ -19,9 +19,9 @@ export function VistaComprobante({ mime, data }: { mime: string; data: string })
     <div className="flex h-full w-full flex-col items-center gap-3 py-1">
       <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-auto">
         {sinImagen ? (
-          <iframe src={url} title="Comprobante de la seña" className="h-full w-full rounded-xl bg-white" />
+          <iframe src={url} title="Comprobante de la seña" className="h-full w-full rounded-xl bg-[#ffffff]" />
         ) : (
-          <img src={url} alt="Comprobante de la seña" onError={() => setSinImagen(true)} className="max-h-full max-w-full rounded-xl bg-white object-contain" />
+          <img src={url} alt="Comprobante de la seña" onError={() => setSinImagen(true)} className="max-h-full max-w-full rounded-xl bg-[#ffffff] object-contain" />
         )}
       </div>
       <a href={url} target="_blank" rel="noreferrer" className="pr-agregar inline-flex h-10 shrink-0 items-center rounded-full px-5 text-sm font-semibold">
