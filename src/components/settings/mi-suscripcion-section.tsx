@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
-import { ResumenSucursales, TablaPlanes } from "@/components/suscripcion/resumen-sucursales";
+import { ResumenSucursales } from "@/components/suscripcion/resumen-sucursales";
 import { SelectorPlanes } from "@/components/suscripcion/selector-planes";
 import { VentanaSuscripcion } from "@/components/suscripcion/ventana";
 import { enviarComprobante, miSuscripcion, miSuscripcionPago, textoError, urlComprobante, type PagoHistorial, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
@@ -197,40 +197,8 @@ export function MiSuscripcionSection() {
         <EstadoActual sus={sus} onActivar={() => setVentana("activar")} onPlanes={() => setVentana("planes")} />
       </section>
 
-      <section>
-        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Suscripción</div>
-        <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={LayoutGrid} titulo="Funciones incluidas" resumen="Todo Clippr en una sola suscripción" onClick={() => setVentana("funciones")} />
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Facturación</div>
-        <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={CreditCard} titulo="Medio de pago" resumen="Transferencia bancaria" onClick={() => setVentana("medio")} />
-          <Fila
-            icono={Receipt}
-            titulo="Pagos y comprobantes"
-            resumen={historial.length ? `${historial.length} ${historial.length === 1 ? "registro" : "registros"}` : "Todavía no hay pagos"}
-            onClick={() => setVentana("pagos")}
-          />
-          {hayPagos ? <Fila icono={Undo2} titulo="Solicitar reembolso" onClick={() => setPidiendoReembolso(true)} /> : null}
-          <Fila icono={FileText} titulo="Política de reembolsos y cancelaciones" onClick={() => setVentana("politica")} />
-        </div>
-      </section>
-
-      {sus?.estado === "activa" ? (
-        <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={XCircle} titulo="Cancelar suscripción" resumen="Sin hablar con soporte" onClick={() => setVentana("cancelar")} peligro />
-        </div>
-      ) : null}
-
-      <p className="flex items-center gap-2 px-1 text-xs text-white/55">
-        <MessageCircle className="h-4 w-4 shrink-0" /> ¿Dudas con tu suscripción? Clippi te ayuda y, si hace falta, te pasa con una persona de soporte.
-      </p>
-
       {ventana === "activar" && businessId && sus ? (
-        <PagarPorTransferencia negocio={businessId} sus={sus} onCerrar={() => setVentana(null)} />
+        <PagarPorTransferencia negocio={businessId} sus={sus} onCerrar={() => setVentana(null)} onHistorial={() => setVentana("pagos")} onPolitica={() => setVentana("politica")} />
       ) : null}
 
       {ventana === "personalizar" ? (
@@ -442,10 +410,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
         </div>
       ) : null}
       {sus.estado !== "sin_cargo" ? (
-        <div className="space-y-3">
-          <ResumenSucursales sus={sus} />
-          <TablaPlanes sus={sus} />
-        </div>
+        <ResumenSucursales sus={sus} />
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo. Este es el plan que le corresponde a cada sucursal, solo como referencia.</p>
@@ -457,9 +422,6 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
         <p className="text-sm text-amber-200/90">
           Podés seguir usando Clippr con normalidad hasta el {FECHA_ISO(sus.gracia_hasta)}. Después la cuenta pasa a solo lectura: vas a ver tus datos pero no vas a poder cargar turnos ni cobros. No se borra nada.
         </p>
-      ) : null}
-      {sus.estado === "solo_lectura" ? (
-        <p className="text-sm text-rose-200/90">Tus datos están guardados. Renová la suscripción para volver a operar con normalidad.</p>
       ) : null}
       {sus.estado === "suspendida" ? <p className="text-sm text-white/55">Escribinos por Clippi para reactivarla.</p> : null}
       {sus.estado !== "suspendida" ? (
@@ -477,7 +439,7 @@ function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; o
 }
 
 /** Pagar por transferencia: datos de Clippr para copiar, importe y aviso «Ya transferí» (Clippr lo confirma y acredita). */
-function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; sus: Suscripcion; onCerrar: () => void }) {
+function PagarPorTransferencia({ negocio, sus, onCerrar, onHistorial, onPolitica }: { negocio: string; sus: Suscripcion; onCerrar: () => void; onHistorial: () => void; onPolitica: () => void }) {
   const [pago, setPago] = React.useState<PagoNegocio | null>(null);
   const [referencia, setReferencia] = React.useState("");
   const [archivo, setArchivo] = React.useState<File | null>(null);
@@ -592,6 +554,10 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
         </>
       ) : null}
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1 text-sm">
+        <button type="button" onClick={onHistorial} className="font-semibold text-violet-300">Historial de pagos</button>
+        <button type="button" onClick={onPolitica} className="font-semibold text-violet-300">Política de reembolsos</button>
+      </div>
     </VentanaSuscripcion>
   );
 }

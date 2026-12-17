@@ -1,7 +1,7 @@
 // Aviso arriba de la app para el dueño (y admin general): prueba por terminar (últimos 5 días), suscripción vencida
 // (gracia) o en solo lectura. El estado lo calcula el servidor; vale igual para todo negocio.
 import * as React from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,6 +10,10 @@ import { fechaCorta, miSuscripcion } from "@/lib/suscripcion-admin";
 export function AvisoSuscripcion() {
   const { businessId, profile } = useAuth();
   const navigate = useNavigate();
+  // En Mi suscripción el botón de pago ya está en la pantalla: el aviso no lo repite.
+  const enMiSuscripcion = useRouterState({
+    select: (s) => s.location.pathname === "/settings" && ["plan", "cuenta"].includes(String((s.location.search as Record<string, unknown>)?.section ?? "")),
+  });
   const propietario = profile?.role === "owner" || profile?.role === "admin_general";
   const { data: sus } = useQuery({
     queryKey: ["mi-suscripcion", businessId],
@@ -34,9 +38,11 @@ export function AvisoSuscripcion() {
             <p className="mt-1 text-sm text-white/85">Tus datos siguen guardados. Renová tu suscripción para volver a operar con normalidad.</p>
           </div>
         </div>
-        <button type="button" onClick={irASuscripcion} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
-          Renovar suscripción →
-        </button>
+        {enMiSuscripcion ? null : (
+          <button type="button" onClick={irASuscripcion} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
+            Renovar suscripción →
+          </button>
+        )}
       </div>
     );
   }
