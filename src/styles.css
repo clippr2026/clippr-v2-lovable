@@ -1089,6 +1089,8 @@ html.modo-claro body {
 html.modo-claro .public-hero,
 /* La página de reservas trae su propio tema (oscuro o claro, según lo que elija la barbería) y no debe seguir el modo del celular. */
 html.modo-claro .public-booking,
+/* El calendario chico (Nueva reserva y otros formularios) tiene fondo oscuro propio: conserva el texto claro. */
+html.modo-claro .calendario-oscuro,
 html.modo-claro .public-landing {
   --color-white: var(--orig-white);
   --color-violet-50: var(--orig-violet-50);

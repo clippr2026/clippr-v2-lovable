@@ -63,7 +63,7 @@ export function DarkCalendar({
 
   return (
     <div
-      className={grande ? "calendario-grande w-[min(352px,calc(100vw-24px))] rounded-3xl p-4 select-none" : "w-[280px] rounded-2xl p-3 select-none"}
+      className={grande ? "calendario-grande w-[min(352px,calc(100vw-24px))] rounded-3xl p-4 select-none" : "calendario-oscuro w-[280px] rounded-2xl p-3 select-none"}
       style={{
         background: grande
           ? "#15131f"
