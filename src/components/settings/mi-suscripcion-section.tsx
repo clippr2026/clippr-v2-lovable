@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
+import { ResumenSucursales, TablaPlanes } from "@/components/suscripcion/resumen-sucursales";
 import { avisarPago, miSuscripcion, miSuscripcionPago, textoError, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
@@ -386,11 +387,9 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
         </div>
       ) : null}
       {sus.estado !== "sin_cargo" ? (
-        <div>
-          <Dato titulo="Sucursales" valor={sus.sucursales} />
-          <Dato titulo="Precio por sucursal" valor={pesos(sus.precio_sucursal)} />
-          {sus.descuento > 0 ? <Dato titulo="Descuento" valor={`− ${pesos(sus.descuento)}`} /> : null}
-          <Dato titulo="Importe mensual" valor={pesos(sus.monto_mensual)} destacado />
+        <div className="space-y-3">
+          <ResumenSucursales sus={sus} />
+          <TablaPlanes sus={sus} />
         </div>
       ) : (
         <p className="text-sm text-white/55">Tu negocio usa Clippr sin cargo.</p>
@@ -417,7 +416,6 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
 /** Pagar por transferencia: datos de Clippr para copiar, importe y aviso «Ya transferí» (Clippr lo confirma y acredita). */
 function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; sus: Suscripcion; onCerrar: () => void }) {
   const [pago, setPago] = React.useState<PagoNegocio | null>(null);
-  const [meses, setMeses] = React.useState(1);
   const [referencia, setReferencia] = React.useState("");
   const [enviando, setEnviando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -426,7 +424,8 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
     miSuscripcionPago(negocio).then(setPago).catch((e) => setError(textoError(e)));
   }, [negocio]);
   React.useEffect(cargar, [cargar]);
-  const monto = Math.round(sus.monto_mensual * meses);
+  const meses = 1;
+  const monto = Math.round(sus.monto_mensual);
   const t = pago?.transferencia;
   const copiar = (valor: string) => {
     void navigator.clipboard?.writeText(valor).then(() => {
@@ -490,23 +489,7 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
       {pago && t?.cargados && !aviso ? (
         <>
           <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
-            <div className="flex items-center justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
-              <span className="text-sm text-white/60">Meses a pagar</span>
-              <span className="flex items-center gap-2">
-                {[1, 3, 6].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={meses === m}
-                    onClick={() => setMeses(m)}
-                    className={`h-9 min-w-9 rounded-full px-3 text-sm font-semibold ${meses === m ? "bg-violet-600 text-white" : "bg-white/10 text-white/70"}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </span>
-            </div>
-            <Dato titulo="Importe a transferir" valor={pesos(monto)} destacado />
+            <ResumenSucursales sus={sus} />
           </div>
           <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
             {fila("Alias", t.alias, true)}

@@ -8,8 +8,9 @@ export type Suscripcion = {
   estado: EstadoSus;
   hoy: string;
   sucursales: number;
-  precio_sucursal: number;
-  precio_general: number;
+  detalle: SucursalPlan[];
+  precio_especial: number | null;
+  planes: Record<PlanClave, { precio: number; max: number | null }>;
   bruto: number;
   descuento: number;
   monto_mensual: number;
@@ -23,7 +24,17 @@ export type Suscripcion = {
   ultimo_cobro: { fecha: string; monto: number; medio: string; hasta: string } | null;
 };
 
-export type ConfigComercial = { precio_sucursal: number; dias_prueba: number; dias_gracia: number; vigente_desde: string };
+export type PlanClave = "individual" | "equipo" | "negocio";
+export const PLANES: Record<PlanClave, string> = { individual: "Individual", equipo: "Equipo", negocio: "Negocio" };
+/** Plan de cada sucursal: sale de sus integrantes activos (el dueño cuenta en todas). */
+export type SucursalPlan = { id: string | null; nombre: string; principal: boolean; integrantes: number; plan: PlanClave; precio: number; nueva: boolean };
+export const textoIntegrantes = (plan: PlanClave, planes: Suscripcion["planes"]) =>
+  plan === "individual" ? `${planes.individual.max} integrante` : plan === "equipo" ? `Hasta ${planes.equipo.max} integrantes` : "Integrantes ilimitados";
+
+export type ConfigComercial = {
+  dias_prueba: number; dias_gracia: number; vigente_desde: string;
+  precio_individual: number; precio_equipo: number; precio_negocio: number; max_individual: number; max_equipo: number;
+};
 
 export type NegocioAdmin = {
   id: string;
@@ -109,6 +120,7 @@ const ERRORES: Record<string, string> = {
   negocio_inexistente: "El negocio no existe.",
   condicion_inexistente: "La condición ya fue dada de baja.",
   cobro_inexistente: "El cobro ya fue anulado.",
+  config_invalida: "Revisá los precios y los límites de integrantes.",
   aviso_pendiente: "Ya avisaste un pago: Clippr lo está confirmando.",
   aviso_inexistente: "El aviso ya fue resuelto.",
 };
@@ -132,8 +144,11 @@ export const adminBajaCondicion = (id: string, motivo: string) => rpc<void>("adm
 export const adminRegistrarCobro = (p: { negocio: string; meses: number; monto: number; medio: string; referencia?: string; notas?: string }) =>
   rpc<string>("admin_registrar_cobro_v1", { p_business: p.negocio, p_meses: p.meses, p_monto: p.monto, p_medio: p.medio, p_referencia: p.referencia ?? null, p_notas: p.notas ?? null });
 export const adminAnularCobro = (id: string, motivo: string) => rpc<void>("admin_anular_cobro_v1", { p_cobro: id, p_motivo: motivo });
-export const adminConfigComercial = (p: { precio: number; prueba: number; gracia: number; desde: string; motivo: string }) =>
-  rpc<string>("admin_config_comercial_v1", { p_precio_sucursal: p.precio, p_dias_prueba: p.prueba, p_dias_gracia: p.gracia, p_vigente_desde: p.desde, p_motivo: p.motivo });
+export const adminConfigPlanes = (p: { individual: number; equipo: number; negocio: number; maxIndividual: number; maxEquipo: number; prueba: number; gracia: number; desde: string; motivo: string }) =>
+  rpc<string>("admin_config_planes_v1", {
+    p_individual: p.individual, p_equipo: p.equipo, p_negocio: p.negocio, p_max_individual: p.maxIndividual, p_max_equipo: p.maxEquipo,
+    p_dias_prueba: p.prueba, p_dias_gracia: p.gracia, p_vigente_desde: p.desde, p_motivo: p.motivo,
+  });
 export const miSuscripcion = (negocio: string) => rpc<Suscripcion | null>("mi_suscripcion_v1", { p_business: negocio });
 
 export const fechaCorta = (iso: string | null | undefined) => {

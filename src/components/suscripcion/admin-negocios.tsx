@@ -4,6 +4,7 @@
 // Todo cambio pide motivo y queda en el historial; nada se borra.
 import * as React from "react";
 import { ArrowLeft } from "lucide-react";
+import { ResumenSucursales } from "@/components/suscripcion/resumen-sucursales";
 import {
   ESTADO_SUS,
   MEDIOS,
@@ -17,7 +18,7 @@ import {
   type DatosTransferencia,
   adminAnularCobro,
   adminBajaCondicion,
-  adminConfigComercial,
+  adminConfigPlanes,
   adminNegocioDetalle,
   adminNegocios,
   adminRegistrarCobro,
@@ -209,10 +210,8 @@ function FichaNegocio({ negocio, volver }: { negocio: NegocioAdmin; volver: () =
       {s && (
         <div className={`${TARJETA} mt-4 space-y-1.5 text-sm`}>
           <Fila t="Estado" v={vencimientoTexto(s)} />
-          <Fila t="Sucursales" v={String(s.sucursales)} />
-          <Fila t="Precio por sucursal" v={`${pesos(s.precio_sucursal)}${s.precio_sucursal !== s.precio_general ? " (especial)" : ""}`} />
-          {s.descuento > 0 && <Fila t="Descuento" v={`− ${pesos(s.descuento)}`} />}
-          <Fila t="Total mensual" v={s.estado === "sin_cargo" ? "Sin cargo" : pesos(s.monto_mensual)} fuerte />
+          <ResumenSucursales sus={s} />
+          {s.estado === "sin_cargo" && <Fila t="Cobro" v="Sin cargo" fuerte />}
           <Fila t="Prueba hasta" v={fechaCorta(s.prueba_hasta)} />
           <Fila t="Pagado hasta" v={fechaCorta(s.pagado_hasta)} />
           {s.ultimo_cobro && <Fila t="Último cobro" v={`${pesos(s.ultimo_cobro.monto)} · ${fechaCorta(s.ultimo_cobro.fecha)}`} />}
@@ -488,18 +487,40 @@ function CobroFila({ c, listo }: { c: DetalleNegocio["cobros"][number]; listo: (
 
 function Precios({ config, volver }: { config: ConfigComercial; volver: () => void }) {
   const hoy = new Date().toISOString().slice(0, 10);
-  const [precio, setPrecio] = React.useState(String(config.precio_sucursal));
-  const [prueba, setPrueba] = React.useState(String(config.dias_prueba));
-  const [gracia, setGracia] = React.useState(String(config.dias_gracia));
+  const [v, setV] = React.useState({
+    individual: String(config.precio_individual),
+    equipo: String(config.precio_equipo),
+    negocio: String(config.precio_negocio),
+    maxIndividual: String(config.max_individual),
+    maxEquipo: String(config.max_equipo),
+    prueba: String(config.dias_prueba),
+    gracia: String(config.dias_gracia),
+  });
   const [desde, setDesde] = React.useState(hoy);
   const [motivo, setMotivo] = React.useState("");
   const [guardando, setGuardando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const campo = (k: keyof typeof v, titulo: string, modo: "decimal" | "numeric" = "decimal") => (
+    <label className="block text-sm text-white/70">
+      {titulo}
+      <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} inputMode={modo} className={`${CAMPO} mt-1`} />
+    </label>
+  );
   const guardar = async () => {
     setGuardando(true);
     setError(null);
     try {
-      await adminConfigComercial({ precio: Number(precio), prueba: Number(prueba), gracia: Number(gracia), desde, motivo });
+      await adminConfigPlanes({
+        individual: Number(v.individual),
+        equipo: Number(v.equipo),
+        negocio: Number(v.negocio),
+        maxIndividual: Number(v.maxIndividual),
+        maxEquipo: Number(v.maxEquipo),
+        prueba: Number(v.prueba),
+        gracia: Number(v.gracia),
+        desde,
+        motivo,
+      });
       volver();
     } catch (e) {
       setError(textoError(e));
@@ -514,23 +535,21 @@ function Precios({ config, volver }: { config: ConfigComercial; volver: () => vo
       </button>
       <h1 className="font-display text-2xl font-semibold text-white">Precios</h1>
       <DatosTransferenciaForm />
-      <p className="mt-1 text-sm text-white/60">
-        Vigentes desde el {fechaCorta(config.vigente_desde)}. Un cambio rige desde la fecha que elijas y no modifica cobros ya hechos.
+      <p className="mt-4 text-sm text-white/60">
+        Planes por sucursal por mes, vigentes desde el {fechaCorta(config.vigente_desde)}. El plan de cada sucursal sale de sus integrantes
+        activos. Un cambio rige desde la fecha que elijas y no modifica cobros ya hechos.
       </p>
-      <div className={`${TARJETA} mt-4 space-y-2`}>
-        <label className="block text-sm text-white/70">
-          Precio por sucursal por mes
-          <input value={precio} onChange={(e) => setPrecio(e.target.value)} inputMode="decimal" className={`${CAMPO} mt-1`} />
-        </label>
+      <div className={`${TARJETA} mt-3 space-y-2`}>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-sm text-white/70">
-            Días de prueba
-            <input value={prueba} onChange={(e) => setPrueba(e.target.value)} inputMode="numeric" className={`${CAMPO} mt-1`} />
-          </label>
-          <label className="block text-sm text-white/70">
-            Días de gracia
-            <input value={gracia} onChange={(e) => setGracia(e.target.value)} inputMode="numeric" className={`${CAMPO} mt-1`} />
-          </label>
+          {campo("individual", "Individual $")}
+          {campo("maxIndividual", "Hasta integrantes", "numeric")}
+          {campo("equipo", "Equipo $")}
+          {campo("maxEquipo", "Hasta integrantes", "numeric")}
+        </div>
+        {campo("negocio", "Negocio $ (integrantes ilimitados)")}
+        <div className="grid grid-cols-2 gap-2">
+          {campo("prueba", "Días de prueba", "numeric")}
+          {campo("gracia", "Días de gracia", "numeric")}
         </div>
         <label className="block text-sm text-white/70">
           Rige desde
