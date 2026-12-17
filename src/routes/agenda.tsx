@@ -4090,7 +4090,7 @@ const ApptCard = React.memo(function ApptCard({
       )}
       {a.deposit_status === "paid" && (a.status === "pending" || a.status === "confirmed") && (
         <div
-          className="text-[8px] font-bold mt-px px-1 rounded w-fit uppercase tracking-wide"
+          className="chip-sena-paga text-[8px] font-bold mt-px px-1 rounded w-fit uppercase tracking-wide"
           style={{ background: "rgba(139, 92, 246, 0.35)", color: "#DDD6FE" }}
         >
           Seña paga

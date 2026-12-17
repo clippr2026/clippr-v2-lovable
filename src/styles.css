@@ -2558,3 +2558,6 @@ body:has([data-cuenta-bloqueada]) .app-barra { z-index: 65 !important; }
    (cerrar sesión). Los demás botones del encabezado siguen apagados; el menú se abre por encima de todo. */
 body:has([data-cuenta-bloqueada]) .app-encabezado { z-index: 65 !important; }
 body:has([data-cuenta-bloqueada]) [data-radix-popper-content-wrapper] { z-index: 80 !important; }
+
+/* Modo claro: la etiqueta «Seña paga» de los turnos de la agenda, violeta lleno con letra blanca para que se lea. */
+html.modo-claro .chip-sena-paga { background: #7c3aed !important; color: #ffffff !important; }
