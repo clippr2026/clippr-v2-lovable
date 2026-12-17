@@ -398,6 +398,17 @@ export function DepositPanel({
             )}
           </div>
           <div className="space-y-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-sm">
+            {/* Seña ya aprobada: anularla o corregir el monto (vuelve a quedar por revisar; pide contraseña). */}
+            {dep.status === "paid" && puedeRevertir && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => { setShowProof(false); setRevirtiendo(true); }}
+                className="h-12 w-full rounded-full text-base font-semibold text-rose-300 ring-1 ring-rose-400/40 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                Anular o modificar seña
+              </button>
+            )}
 {(dep.status === "review" || dep.status === "pending") && !rejecting && (
               <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
             )}
@@ -452,23 +463,13 @@ export function DepositPanel({
         document.body,
       )}
 
-      {dep.status === "paid" && puedeRevertir && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setRevirtiendo(true)}
-          className="w-full text-center text-xs font-semibold text-white/50 underline-offset-2 transition hover:text-rose-200 hover:underline disabled:opacity-50"
-        >
-          ¿La aprobaste por error? Revertir aprobación
-        </button>
-      )}
       <AuthorizationModal
         open={revirtiendo}
         tone="danger"
         requierePassword={pideClaveAnular}
-        title="Revertir aprobación de seña"
-        description="Solo para una aprobación hecha por error. La seña vuelve a quedar por revisar y su ingreso se anula en los reportes. No devuelve plata: para eso está la devolución de seña."
-        confirmLabel="Revertir"
+        title="Anular o modificar seña"
+        description="La seña vuelve a quedar por revisar y su ingreso se anula en los reportes. Después podés aprobarla con el monto correcto o rechazarla. No devuelve plata: para eso está la devolución de seña."
+        confirmLabel="Continuar"
         onCancel={() => setRevirtiendo(false)}
         onSubmit={async (password, reason) => {
           const { data, error } = await (supabase.rpc as any)("reverse_deposit_approval_v1", {
@@ -479,7 +480,7 @@ export function DepositPanel({
           if (error) throw error;
           if (!data?.ok) throw new Error(data?.error ?? "No se pudo revertir la aprobación.");
           setRevirtiendo(false);
-          toast.success("Aprobación revertida. La seña quedó por revisar.");
+          toast.success("La seña quedó por revisar: aprobala con el monto correcto o rechazala.");
           await load();
           onChanged();
         }}
