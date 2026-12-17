@@ -78,6 +78,7 @@ export function AdminNegocios() {
   const [pestana, setPestana] = React.useState<"resumen" | "negocios" | "pagos">("resumen");
   const [avisos, setAvisos] = React.useState<AvisoPago[]>([]);
   const [busca, setBusca] = React.useState("");
+  const [filtro, setFiltro] = React.useState<{ t: string; estados: string[] } | null>(null);
   const [abierto, setAbierto] = React.useState<string | null>(null);
   const [verPrecios, setVerPrecios] = React.useState(false);
 
@@ -95,7 +96,7 @@ export function AdminNegocios() {
   const negocios = datos?.negocios ?? [];
   const estado = (n: NegocioAdmin) => n.suscripcion?.estado;
   const q = busca.trim().toLowerCase();
-  const lista = negocios.filter((n) => !q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q));
+  const lista = negocios.filter((n) => (!filtro || filtro.estados.includes(estado(n) ?? "")) && (!q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q)));
   // Cobrado: solo cobros aprobados este mes (los comprobantes en revisión no cuentan hasta aprobarlos).
   const mes = new Date().toISOString().slice(0, 7);
   const cobrado = negocios.reduce((s, n) => {
@@ -107,12 +108,15 @@ export function AdminNegocios() {
     .filter((n) => n.suscripcion?.ultimo_cobro)
     .sort((a, b) => String(b.suscripcion.ultimo_cobro!.fecha).localeCompare(String(a.suscripcion.ultimo_cobro!.fecha)));
 
+  // Cada estado cuenta solo sus negocios (los estados no se superponen). Los exentos de pago (sin cargo) no entran en
+  // Vencidos ni Suspendidos. Vencidos = dentro de los 7 días de gracia; Suspendidos = servicio bloqueado.
   const kpis = [
-    { t: "Negocios registrados", v: negocios.length, c: "text-white" },
-    { t: "En prueba", v: negocios.filter((n) => estado(n) === "prueba").length, c: "text-white" },
-    { t: "Al día", v: negocios.filter((n) => estado(n) === "activa").length, c: "text-emerald-300" },
-    { t: "Vencidos", v: negocios.filter((n) => estado(n) === "gracia" || estado(n) === "solo_lectura").length, c: "text-rose-300" },
+    { t: "En prueba", estados: ["prueba"], c: "text-violet-300" },
+    { t: "Al día", estados: ["activa"], c: "text-emerald-300" },
+    { t: "Vencidos", estados: ["gracia"], c: "text-amber-300" },
+    { t: "Suspendidos", estados: ["solo_lectura", "suspendida"], c: "text-rose-300" },
   ];
+  const cuenta = (estados: string[]) => negocios.filter((n) => estados.includes(estado(n) ?? "")).length;
 
   return (
     <section>
@@ -136,7 +140,7 @@ export function AdminNegocios() {
             key={x.v}
             type="button"
             aria-pressed={pestana === x.v}
-            onClick={() => setPestana(x.v)}
+            onClick={() => { setPestana(x.v); if (x.v === "negocios") setFiltro(null); }}
             className={`h-10 rounded-full px-2 text-sm font-semibold ${pestana === x.v ? "bg-violet-600 text-white" : "text-white/70"}`}
           >
             {x.t}
@@ -146,11 +150,20 @@ export function AdminNegocios() {
 
       {pestana === "resumen" ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className={`${TARJETA} col-span-2`}>
+            <div className="text-xs text-white/55">Negocios registrados</div>
+            <div className="font-display text-2xl font-semibold text-white">{datos ? negocios.length : "…"}</div>
+          </div>
           {kpis.map((k) => (
-            <div key={k.t} className={TARJETA}>
+            <button
+              key={k.t}
+              type="button"
+              onClick={() => { setFiltro({ t: k.t, estados: k.estados }); setBusca(""); setPestana("negocios"); }}
+              className={`${TARJETA} text-left`}
+            >
               <div className="text-xs text-white/55">{k.t}</div>
-              <div className={`font-display text-2xl font-semibold ${k.c}`}>{datos ? k.v : "…"}</div>
-            </div>
+              <div className={`font-display text-2xl font-semibold ${k.c}`}>{datos ? cuenta(k.estados) : "…"}</div>
+            </button>
           ))}
           <div className={`${TARJETA} col-span-2`}>
             <div className="text-xs text-white/55">Ingresos cobrados este mes</div>
@@ -174,6 +187,12 @@ export function AdminNegocios() {
       {pestana === "negocios" ? (
         <>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar negocio…" className={`${CAMPO} mt-3`} />
+          {filtro ? (
+            <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+              <span className="text-white/70">Mostrando: <span className="font-semibold text-white">{filtro.t}</span></span>
+              <button type="button" onClick={() => setFiltro(null)} className="font-semibold text-violet-300">Ver todos</button>
+            </div>
+          ) : null}
           <div className="mt-3 space-y-2">
             {datos && lista.length === 0 && <p className="py-4 text-center text-sm text-white/60">No hay negocios para mostrar.</p>}
             {lista.map((n) => (
