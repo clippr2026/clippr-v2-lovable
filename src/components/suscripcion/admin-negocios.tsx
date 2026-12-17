@@ -38,7 +38,6 @@ const TARJETA = "rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3";
 const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-400/60";
 const BOTON = "h-11 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-sm font-bold text-white disabled:opacity-50";
 const BOTON_SUAVE = "h-10 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50";
-type Filtro = "todos" | "revision" | EstadoSus;
 const ACCIONES: Record<string, string> = {
   cobro_registrado: "Cobro registrado",
   cobro_anulado: "Cobro anulado",
@@ -76,8 +75,7 @@ function vencimientoTexto(n: NegocioAdmin["suscripcion"]) {
 export function AdminNegocios() {
   const [datos, setDatos] = React.useState<{ config: ConfigComercial; negocios: NegocioAdmin[] } | null>(null);
   const [error, setError] = React.useState(false);
-  const [filtro, setFiltro] = React.useState<Filtro>("todos");
-  const [pestana, setPestana] = React.useState<"negocios" | "revision">("negocios");
+  const [pestana, setPestana] = React.useState<"resumen" | "negocios" | "pagos">("resumen");
   const [avisos, setAvisos] = React.useState<AvisoPago[]>([]);
   const [busca, setBusca] = React.useState("");
   const [abierto, setAbierto] = React.useState<string | null>(null);
@@ -95,21 +93,26 @@ export function AdminNegocios() {
   if (verPrecios && datos) return <Precios config={datos.config} volver={() => { setVerPrecios(false); cargar(); }} />;
 
   const negocios = datos?.negocios ?? [];
-  const cumple = (n: NegocioAdmin, f: Filtro) =>
-    f === "todos" || (f === "revision" ? enRevision.has(n.id) : f === "gracia" ? n.suscripcion?.estado === "gracia" || n.suscripcion?.estado === "solo_lectura" : n.suscripcion?.estado === f);
-  const cuenta = (f: Filtro) => negocios.filter((n) => cumple(n, f)).length;
+  const estado = (n: NegocioAdmin) => n.suscripcion?.estado;
   const q = busca.trim().toLowerCase();
-  const lista = negocios.filter((n) => cumple(n, filtro) && (!q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q)));
-  // Previsto: lo que deberían pagar por mes los negocios al día o en gracia. Cobrado: cobros aprobados este mes
-  // (los comprobantes en revisión no cuentan hasta aprobarlos).
-  const previsto = negocios
-    .filter((n) => n.suscripcion?.estado === "activa" || n.suscripcion?.estado === "gracia")
-    .reduce((s, n) => s + Number(n.suscripcion.monto_mensual || 0), 0);
+  const lista = negocios.filter((n) => !q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q));
+  // Cobrado: solo cobros aprobados este mes (los comprobantes en revisión no cuentan hasta aprobarlos).
   const mes = new Date().toISOString().slice(0, 7);
   const cobrado = negocios.reduce((s, n) => {
     const c = n.suscripcion?.ultimo_cobro;
     return c && String(c.fecha).slice(0, 7) === mes ? s + Number(c.monto || 0) : s;
   }, 0);
+  // Historial: último pago aprobado de cada negocio; el detalle completo está en la ficha del negocio.
+  const ultimosPagos = negocios
+    .filter((n) => n.suscripcion?.ultimo_cobro)
+    .sort((a, b) => String(b.suscripcion.ultimo_cobro!.fecha).localeCompare(String(a.suscripcion.ultimo_cobro!.fecha)));
+
+  const kpis = [
+    { t: "Negocios registrados", v: negocios.length, c: "text-white" },
+    { t: "En prueba", v: negocios.filter((n) => estado(n) === "prueba").length, c: "text-white" },
+    { t: "Al día", v: negocios.filter((n) => estado(n) === "activa").length, c: "text-emerald-300" },
+    { t: "Vencidos", v: negocios.filter((n) => estado(n) === "gracia" || estado(n) === "solo_lectura").length, c: "text-rose-300" },
+  ];
 
   return (
     <section>
@@ -123,41 +126,11 @@ export function AdminNegocios() {
       </div>
       {error && <p className="mt-3 text-sm text-rose-300">No se pudieron cargar los negocios.</p>}
 
-      {datos && (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {([
-            { f: "prueba", t: "En prueba", c: "text-white" },
-            { f: "activa", t: "Al día", c: "text-emerald-300" },
-            { f: "gracia", t: "Vencidos", c: "text-rose-300" },
-          ] as const).map((k) => (
-            <button
-              key={k.f}
-              type="button"
-              aria-pressed={filtro === k.f}
-              onClick={() => { setFiltro(filtro === k.f ? "todos" : k.f); setPestana("negocios"); }}
-              className={`${TARJETA} text-left ${filtro === k.f ? "ring-1 ring-violet-400/70" : ""}`}
-            >
-              <div className="text-xs text-white/55">{k.t}</div>
-              <div className={`font-display text-2xl font-semibold ${k.c}`}>{cuenta(k.f)}</div>
-            </button>
-          ))}
-          <div className={`${TARJETA} col-span-3 grid grid-cols-2 gap-3`}>
-            <div>
-              <div className="text-xs text-white/55">Cobrado este mes</div>
-              <div className="font-display text-xl font-semibold text-white">{pesos(cobrado)}</div>
-            </div>
-            <div>
-              <div className="text-xs text-white/55">Previsto por mes</div>
-              <div className="font-display text-xl font-semibold text-white/80">{pesos(previsto)}</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
+      <div className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
         {([
+          { v: "resumen", t: "Resumen" },
           { v: "negocios", t: "Negocios" },
-          { v: "revision", t: `Pagos en revisión (${avisos.length})` },
+          { v: "pagos", t: `Pagos (${avisos.length})` },
         ] as const).map((x) => (
           <button
             key={x.v}
@@ -171,21 +144,36 @@ export function AdminNegocios() {
         ))}
       </div>
 
-      {pestana === "revision" ? (
-        <div className="mt-3 space-y-2">
-          {avisos.length === 0 ? <p className="py-4 text-center text-sm text-white/60">No hay pagos en revisión.</p> : null}
-          {avisos.map((a) => (
-            <AvisoFila key={a.id} a={a} listo={cargar} />
+      {pestana === "resumen" ? (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {kpis.map((k) => (
+            <div key={k.t} className={TARJETA}>
+              <div className="text-xs text-white/55">{k.t}</div>
+              <div className={`font-display text-2xl font-semibold ${k.c}`}>{datos ? k.v : "…"}</div>
+            </div>
           ))}
-        </div>
-      ) : (
-        <>
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar negocio…" className={`${CAMPO} mt-3`} />
-          {filtro !== "todos" ? (
-            <button type="button" onClick={() => setFiltro("todos")} className="mt-2 text-sm font-semibold text-violet-300">
-              Ver todos
+          <div className={`${TARJETA} col-span-2`}>
+            <div className="text-xs text-white/55">Ingresos cobrados este mes</div>
+            <div className="font-display text-2xl font-semibold text-white">{pesos(cobrado)}</div>
+          </div>
+          {avisos.length ? (
+            <button
+              type="button"
+              onClick={() => setPestana("pagos")}
+              className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-left"
+            >
+              <span className="text-base font-semibold text-amber-100">
+                {avisos.length} {avisos.length === 1 ? "pago pendiente" : "pagos pendientes"} de revisión
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-amber-200/80" />
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {pestana === "negocios" ? (
+        <>
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar negocio…" className={`${CAMPO} mt-3`} />
           <div className="mt-3 space-y-2">
             {datos && lista.length === 0 && <p className="py-4 text-center text-sm text-white/60">No hay negocios para mostrar.</p>}
             {lista.map((n) => (
@@ -194,13 +182,13 @@ export function AdminNegocios() {
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</span>
                     <span className="shrink-0 text-base font-semibold tabular-nums text-white">
-                      {n.suscripcion?.estado === "sin_cargo" ? "Sin cargo" : `${pesos(n.suscripcion?.monto_mensual ?? 0)}/mes`}
+                      {estado(n) === "sin_cargo" ? "Sin cargo" : `${pesos(n.suscripcion?.monto_mensual ?? 0)}/mes`}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-sm text-white/60">
-                    {n.suscripcion?.sucursales ?? 1} {n.suscripcion?.sucursales === 1 ? "sucursal" : "sucursales"}
-                  </div>
-                  <div className="mt-1.5">
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className="text-sm text-white/60">
+                      {n.suscripcion?.sucursales ?? 1} {n.suscripcion?.sucursales === 1 ? "sucursal" : "sucursales"}
+                    </span>
                     {enRevision.has(n.id) ? (
                       <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30">Pago en revisión</span>
                     ) : n.suscripcion ? (
@@ -213,7 +201,32 @@ export function AdminNegocios() {
             ))}
           </div>
         </>
-      )}
+      ) : null}
+
+      {pestana === "pagos" ? (
+        <div className="mt-3 space-y-2">
+          {avisos.length === 0 ? <p className="py-4 text-center text-sm text-white/60">No hay pagos pendientes de revisión.</p> : null}
+          {avisos.map((a) => (
+            <AvisoFila key={a.id} a={a} listo={cargar} />
+          ))}
+          {ultimosPagos.length ? (
+            <div className="pt-3">
+              <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-white/55">Historial de pagos</div>
+              {ultimosPagos.map((n) => (
+                <button key={n.id} type="button" onClick={() => setAbierto(n.id)} className={`${TARJETA} mb-2 flex w-full items-center gap-3 text-left`}>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</div>
+                    <div className="text-sm text-white/60">
+                      Último pago {fechaCorta(n.suscripcion.ultimo_cobro!.fecha)} · {pesos(n.suscripcion.ultimo_cobro!.monto)}
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-white/40" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
