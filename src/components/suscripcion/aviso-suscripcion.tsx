@@ -25,8 +25,14 @@ export function AvisoSuscripcion() {
   });
   if (!propietario) {
     return bloqueadaEquipo ? (
-      <div className="mb-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-white/80">
-        El acceso está pausado. Comunicate con el responsable del negocio.
+      <div className="sticky top-2 z-40 mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
+        <div className="flex items-start gap-2.5">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-lg font-bold leading-tight">La suscripción del negocio está vencida</div>
+            <p className="mt-1 text-sm text-white/85">Contactá al propietario para volver a operar con normalidad.</p>
+          </div>
+        </div>
       </div>
     ) : null;
   }
@@ -39,7 +45,7 @@ export function AvisoSuscripcion() {
   };
   if (sus.estado === "solo_lectura") {
     return (
-      <div className="mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
+      <div className="sticky top-2 z-40 mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
         <div className="flex items-start gap-2.5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="min-w-0">
@@ -48,7 +54,7 @@ export function AvisoSuscripcion() {
           </div>
         </div>
         {enMiSuscripcion ? null : (
-          <button type="button" onClick={irASuscripcion} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
+          <button type="button" data-libre onClick={irASuscripcion} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
             Renovar suscripción →
           </button>
         )}

@@ -1,6 +1,7 @@
 import { enlaceNegocio } from "@/lib/enlaces-publicos";
 import { PushAvisosButton } from "@/components/push-avisos-button";
 import * as React from "react";
+import { useCuentaBloqueada } from "@/components/suscripcion/aviso-suscripcion";
 import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -199,6 +200,8 @@ function UserMenu() {
   const roleLabel = (profile?.role && ROLE_LABELS[profile.role]) || "Sin rol asignado";
   const negocio = useMiNegocio(userId);
   const [saliendo, setSaliendo] = React.useState(false);
+  // Cuenta vencida: «Recomendá y ganá» queda accesible desde este menú (es de la cuenta personal, no del negocio).
+  const cuentaBloqueada = useCuentaBloqueada();
 
   return (
     <>
@@ -207,6 +210,7 @@ function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button
           aria-label="Cuenta"
+          data-libre
           className="grid h-11 w-11 place-items-center rounded-full transition active:scale-[0.96]"
         >
           {avatar("foto-cabecera h-11 w-11 ring-2 ring-white/15")}
@@ -249,7 +253,7 @@ function UserMenu() {
         ) : null}
         <PushAvisosButton app="clippr" className="w-full" />
         {/* «Recomendá y ganá» para quien no lo tiene en Configuración ni en Mi Panel: el mismo panel. */}
-        {accesoEmbajador({ role: profile?.role, employeeId, permissions }) === "menu" ? (
+        {accesoEmbajador({ role: profile?.role, employeeId, permissions }) === "menu" || cuentaBloqueada ? (
           <DropdownMenuItem asChild className="h-11 cursor-pointer">
             <Link to="/recomenda-y-gana">
               <Gift className="h-4 w-4 mr-2 text-violet-300" /> Recomendá y ganá

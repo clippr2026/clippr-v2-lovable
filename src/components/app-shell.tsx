@@ -32,8 +32,9 @@ export function AppShell({
   anchoCompleto?: boolean;
 }) {
   const { loading, session, profile } = useAuth();
-  // Cuenta vencida (solo lectura) o suspendida: se puede navegar y ver, pero los botones de las pantallas no
-  // responden; solo «Renovar suscripción». El servidor igual rechaza cualquier cambio.
+  // Cuenta vencida (solo lectura) o suspendida: la pantalla queda visible pero todo apagado (menús, navegación y
+  // botones). Solo responden «Renovar suscripción» (propietario) y el menú de la cuenta (cerrar sesión, Recomendá y
+  // ganá). El servidor igual rechaza cualquier cambio.
   const bloqueada = useCuentaBloqueada();
   const { loading: navLoading, visible: hasBottomNav } = useMobileNavItems();
   const navigate = useNavigate();
@@ -138,7 +139,10 @@ export function AppShell({
   if (!session || esPlataforma) return null;
 
   return (
-    <div className={containedScroll ? "flex flex-col h-dvh w-full overflow-hidden" : "flex flex-col min-h-dvh w-full"}>
+    <div
+      data-cuenta-bloqueada={bloqueada ? "" : undefined}
+      className={containedScroll ? "flex flex-col h-dvh w-full overflow-hidden" : "flex flex-col min-h-dvh w-full"}
+    >
       <AppSidebar />
       <ClippiAssistant />
       <main
@@ -168,7 +172,7 @@ export function AppShell({
       >
         <div className="relative z-10">
           <AvisoSuscripcion />
-          <div data-cuenta-bloqueada={bloqueada ? "" : undefined}>{children}</div>
+          {children}
         </div>
       </main>
     </div>
