@@ -86,7 +86,7 @@ function Secciones() {
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.04] p-1">
         {(["negocios", "consultas", "denuncias", "reembolsos", "embajadores"] as const).map((s) => (
           <button key={s} type="button" aria-pressed={seccion === s} onClick={() => setSeccion(s)} className={`h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold sm:text-sm ${seccion === s ? "bg-violet-600 text-white" : "text-white/60"}`}>
-            {s === "negocios" ? "Negocios" : s === "consultas" ? "Consultas" : s === "reembolsos" ? "Reembolsos" : s === "embajadores" ? "Embajadores" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
+            {s === "negocios" ? "Suscripciones" : s === "consultas" ? "Consultas" : s === "reembolsos" ? "Reembolsos" : s === "embajadores" ? "Embajadores" : `Denuncias${pendientes ? ` (${pendientes})` : ""}`}
           </button>
         ))}
       </div>

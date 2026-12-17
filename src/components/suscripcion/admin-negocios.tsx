@@ -38,8 +38,10 @@ const TARJETA = "rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3";
 const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-violet-400/60";
 const BOTON = "h-11 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-sm font-bold text-white disabled:opacity-50";
 const BOTON_SUAVE = "h-10 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50";
-const FILTROS: ({ valor: "todos" | EstadoSus; texto: string })[] = [
+type Filtro = "todos" | "revision" | EstadoSus;
+const FILTROS: { valor: Filtro; texto: string }[] = [
   { valor: "todos", texto: "Todos" },
+  { valor: "revision", texto: "Pago en revisión" },
   { valor: "prueba", texto: "En prueba" },
   { valor: "activa", texto: "Al día" },
   { valor: "gracia", texto: "Vencidos" },
@@ -84,13 +86,15 @@ function vencimientoTexto(n: NegocioAdmin["suscripcion"]) {
 export function AdminNegocios() {
   const [datos, setDatos] = React.useState<{ config: ConfigComercial; negocios: NegocioAdmin[] } | null>(null);
   const [error, setError] = React.useState(false);
-  const [filtro, setFiltro] = React.useState<"todos" | EstadoSus>("todos");
+  const [filtro, setFiltro] = React.useState<Filtro>("todos");
+  const [enRevision, setEnRevision] = React.useState<Set<string>>(new Set());
   const [busca, setBusca] = React.useState("");
   const [abierto, setAbierto] = React.useState<string | null>(null);
   const [verPrecios, setVerPrecios] = React.useState(false);
 
   const cargar = React.useCallback(() => {
     adminNegocios().then((d) => { setDatos(d); setError(false); }).catch(() => setError(true));
+    adminAvisosPago().then((d) => setEnRevision(new Set(d.avisos.map((a) => a.business_id)))).catch(() => {});
   }, []);
   React.useEffect(cargar, [cargar]);
 
@@ -99,11 +103,12 @@ export function AdminNegocios() {
   if (verPrecios && datos) return <Precios config={datos.config} volver={() => { setVerPrecios(false); cargar(); }} />;
 
   const negocios = datos?.negocios ?? [];
-  const cuenta = (e: EstadoSus) => negocios.filter((n) => n.suscripcion?.estado === e).length;
+  const cumple = (n: NegocioAdmin, f: Filtro) => f === "todos" || (f === "revision" ? enRevision.has(n.id) : n.suscripcion?.estado === f);
+  const cuenta = (f: Filtro) => negocios.filter((n) => cumple(n, f)).length;
   const q = busca.trim().toLowerCase();
   const lista = negocios.filter(
     (n) =>
-      (filtro === "todos" || n.suscripcion?.estado === filtro) &&
+      cumple(n, filtro) &&
       (!q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q)),
   );
   const ingresoMensual = negocios
@@ -114,7 +119,7 @@ export function AdminNegocios() {
     <section>
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-white">Negocios</h1>
+          <h1 className="font-display text-2xl font-semibold text-white">Suscripciones y pagos</h1>
           <p className="mt-1 text-sm text-white/60">{datos ? `${negocios.length} registrados` : "Cargando…"}</p>
         </div>
         {datos && (
@@ -167,7 +172,12 @@ export function AdminNegocios() {
           <button key={n.id} type="button" onClick={() => setAbierto(n.id)} className={`${TARJETA} block w-full text-left`}>
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</span>
-              {n.suscripcion && <Chip estado={n.suscripcion.estado} />}
+              <span className="flex shrink-0 items-center gap-1.5">
+                {enRevision.has(n.id) && (
+                  <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30">En revisión</span>
+                )}
+                {n.suscripcion && <Chip estado={n.suscripcion.estado} />}
+              </span>
             </div>
             <div className="mt-0.5 truncate text-sm text-white/70">{n.suscripcion ? vencimientoTexto(n.suscripcion) : "—"}</div>
             <div className="mt-0.5 truncate text-xs text-white/45">
@@ -180,6 +190,18 @@ export function AdminNegocios() {
                 .filter(Boolean)
                 .join(" · ")}
             </div>
+            {n.suscripcion?.detalle?.length ? (
+              <div className="mt-1.5 space-y-0.5 border-t border-white/10 pt-1.5 text-xs text-white/60">
+                {n.suscripcion.detalle.map((d) => (
+                  <div key={d.id ?? d.nombre} className="flex justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {d.nombre} · {PLANES[d.plan]} · {d.integrantes} {d.integrantes === 1 ? "integrante" : "integrantes"}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{pesos(d.precio)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </button>
         ))}
       </div>
