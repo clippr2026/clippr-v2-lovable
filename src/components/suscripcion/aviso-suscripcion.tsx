@@ -104,6 +104,14 @@ export function BloqueoCuenta() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const propietario = profile?.role === "owner" || profile?.role === "admin_general";
+  // El aviso va debajo del encabezado: la foto de perfil queda a la vista para abrir el menú y cerrar sesión.
+  const [arriba, setArriba] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const medir = () => setArriba(Math.max(0, document.querySelector(".app-encabezado")?.getBoundingClientRect().bottom ?? 0));
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
   const renovar = () => {
     try { sessionStorage.setItem("clippr:abrir-pago", "1"); } catch { /* sin almacenamiento */ }
     window.dispatchEvent(new Event("clippr:abrir-pago"));
@@ -112,7 +120,7 @@ export function BloqueoCuenta() {
   return (
     <>
       <div className="fixed inset-0 z-[60] bg-black/25" aria-hidden />
-      <div className="fixed inset-x-0 top-0 z-[70] px-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+      <div className="fixed inset-x-0 z-[70] px-3 pt-2" style={{ top: arriba }}>
         <div className="mx-auto max-w-2xl rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_10px_40px_rgba(0,0,0,0.35)]">
           <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />

@@ -2553,3 +2553,8 @@ html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
 /* Cuenta bloqueada: la barra de abajo queda por encima de la capa de bloqueo para poder moverse entre secciones
    (Inicio, Agenda, etc.); dentro de cada pantalla nada responde. */
 body:has([data-cuenta-bloqueada]) .app-barra { z-index: 65 !important; }
+
+/* Cuenta bloqueada: el encabezado queda por encima de la capa para que la foto de perfil abra el menú de la cuenta
+   (cerrar sesión). Los demás botones del encabezado siguen apagados; el menú se abre por encima de todo. */
+body:has([data-cuenta-bloqueada]) .app-encabezado { z-index: 65 !important; }
+body:has([data-cuenta-bloqueada]) [data-radix-popper-content-wrapper] { z-index: 80 !important; }
