@@ -541,12 +541,6 @@ function PagarPorTransferencia({ negocio, sus, onCerrar, onHistorial, onPolitica
               onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
             />
           </label>
-          <input
-            value={referencia}
-            onChange={(e) => setReferencia(e.target.value)}
-            placeholder="Número de operación (opcional)"
-            className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none"
-          />
         </>
       ) : null}
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
