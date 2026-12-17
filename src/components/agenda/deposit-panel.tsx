@@ -162,7 +162,8 @@ export function DepositPanel({
   // Reembolso: primero se elige de dónde sale la plata (caja o fondos externos).
   const [refunding, setRefunding] = React.useState(false);
   // Revertir una aprobación hecha por error: pide la contraseña de autorización (la valida la base).
-  const [revirtiendo, setRevirtiendo] = React.useState(false);
+  // Seña aprobada: "modificar" (vuelve a revisión para corregir el importe) o "anular" (vuelve a revisión y se rechaza).
+  const [revirtiendo, setRevirtiendo] = React.useState<false | "modificar" | "anular">(false);
   const { profile, businessId: negocioActual } = useAuth();
   const pideClaveAnular = useAutorizacionActiva(businessId ?? negocioActual, "void") !== false;
   const puedeRevertir = Boolean(profile?.role) && profile?.role !== "profesional";
@@ -400,14 +401,24 @@ export function DepositPanel({
           <div className="space-y-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-sm">
             {/* Seña ya aprobada: anularla o corregir el monto (vuelve a quedar por revisar; pide contraseña). */}
             {dep.status === "paid" && puedeRevertir && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => { setShowProof(false); setRevirtiendo(true); }}
-                className="h-12 w-full rounded-full text-base font-semibold text-rose-300 ring-1 ring-rose-400/40 transition active:scale-[0.98] disabled:opacity-50"
-              >
-                Anular o modificar seña
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setShowProof(false); setRevirtiendo("modificar"); }}
+                  className="h-12 w-full rounded-full text-base font-semibold text-violet-200 ring-1 ring-violet-400/40 transition active:scale-[0.98] disabled:opacity-50"
+                >
+                  Modificar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setShowProof(false); setRevirtiendo("anular"); }}
+                  className="h-12 w-full rounded-full text-base font-semibold text-rose-300 ring-1 ring-rose-400/40 transition active:scale-[0.98] disabled:opacity-50"
+                >
+                  Anular
+                </button>
+              </div>
             )}
 {(dep.status === "review" || dep.status === "pending") && !rejecting && (
               <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
@@ -464,12 +475,16 @@ export function DepositPanel({
       )}
 
       <AuthorizationModal
-        open={revirtiendo}
+        open={Boolean(revirtiendo)}
         tone="danger"
         requierePassword={pideClaveAnular}
-        title="Anular o modificar seña"
-        description="La seña vuelve a quedar por revisar y su ingreso se anula en los reportes. Después podés aprobarla con el monto correcto o rechazarla. No devuelve plata: para eso está la devolución de seña."
-        confirmLabel="Continuar"
+        title={revirtiendo === "anular" ? "Anular seña" : "Modificar importe de la seña"}
+        description={
+          revirtiendo === "anular"
+            ? "La seña queda anulada (rechazada) y su ingreso se saca de los reportes. No devuelve plata: para eso está la devolución de seña."
+            : "Después de confirmar, cargás el importe correcto y la volvés a aprobar. Mientras tanto su ingreso no cuenta en los reportes."
+        }
+        confirmLabel={revirtiendo === "anular" ? "Anular" : "Continuar"}
         onCancel={() => setRevirtiendo(false)}
         onSubmit={async (password, reason) => {
           const { data, error } = await (supabase.rpc as any)("reverse_deposit_approval_v1", {
@@ -479,10 +494,16 @@ export function DepositPanel({
           });
           if (error) throw error;
           if (!data?.ok) throw new Error(data?.error ?? "No se pudo revertir la aprobación.");
+          const modo = revirtiendo;
+          if (modo === "anular") {
+            const r = await (supabase.rpc as any)("review_deposit_v1", { p_deposit_id: dep.id, p_approve: false, p_amount: null, p_note: reason?.trim() || "Seña anulada" });
+            if (r.error) throw r.error;
+          }
           setRevirtiendo(false);
-          toast.success("La seña quedó por revisar: aprobala con el monto correcto o rechazala.");
+          toast.success(modo === "anular" ? "Seña anulada." : "Cargá el importe correcto y aprobala.");
           await load();
           onChanged();
+          if (modo === "modificar") setShowProof(true);
         }}
       />
 
