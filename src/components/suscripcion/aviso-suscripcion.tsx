@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { fechaCorta, miSuscripcion } from "@/lib/suscripcion-admin";
 
@@ -17,20 +18,33 @@ export function AvisoSuscripcion() {
     queryFn: () => miSuscripcion(businessId!),
   });
   if (!sus || !propietario) return null;
+  const irASuscripcion = () => navigate({ to: "/settings", search: { section: "plan" } as never });
+  if (sus.estado === "solo_lectura") {
+    return (
+      <div className="mb-2 rounded-2xl bg-rose-800/90 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
+        <div className="flex items-start gap-2.5">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-lg font-bold leading-tight">Tu suscripción está vencida</div>
+            <p className="mt-1 text-sm text-white/85">Tus datos siguen guardados. Renová tu suscripción para volver a operar con normalidad.</p>
+          </div>
+        </div>
+        <button type="button" onClick={irASuscripcion} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
+          Renovar suscripción →
+        </button>
+      </div>
+    );
+  }
   const restantes = sus.dias_restantes + 1;
   let texto: string | null = null;
-  let clase = "border-amber-300/30 bg-amber-400/10 text-amber-100";
+  const clase = "border-amber-300/30 bg-amber-400/10 text-amber-100";
   if (sus.estado === "prueba" && restantes <= 5) texto = `Tu prueba gratuita termina en ${restantes} ${restantes === 1 ? "día" : "días"} (${fechaCorta(sus.vence)}).`;
   else if (sus.estado === "gracia") texto = `Tu suscripción venció. Renovala antes del ${fechaCorta(sus.gracia_hasta)} para no pasar a solo lectura.`;
-  else if (sus.estado === "solo_lectura") {
-    texto = "Tu suscripción está vencida: la cuenta está en solo lectura. Renovala para volver a operar.";
-    clase = "border-rose-300/30 bg-rose-400/10 text-rose-100";
-  }
   if (!texto) return null;
   return (
     <button
       type="button"
-      onClick={() => navigate({ to: "/settings", search: { section: "plan" } as never })}
+      onClick={irASuscripcion}
       className={`mb-2 block w-full rounded-2xl border px-4 py-2.5 text-left text-sm font-medium ${clase}`}
     >
       {texto} <span className="font-semibold underline">Ver suscripción</span>

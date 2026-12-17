@@ -123,6 +123,8 @@ const ERRORES: Record<string, string> = {
   config_invalida: "Revisá los precios y los límites de integrantes.",
   aviso_pendiente: "Ya avisaste un pago: Clippr lo está confirmando.",
   aviso_inexistente: "El aviso ya fue resuelto.",
+  comprobante_obligatorio: "Adjuntá el comprobante de la transferencia.",
+  comprobante_repetido: "Ese comprobante ya fue enviado antes.",
 };
 export const textoError = (e: unknown) => {
   const m = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
@@ -159,10 +161,15 @@ export const fechaCorta = (iso: string | null | undefined) => {
 
 // ── Pago por transferencia con aviso «Ya transferí» ──
 export type DatosTransferencia = { titular: string | null; cuit: string | null; banco: string | null; cbu: string | null; alias: string | null; instrucciones: string | null };
-export type AvisoPago = { id: string; business_id: string; negocio: string; monto: number; meses: number; referencia: string | null; nota: string | null; fecha: string };
+export type AvisoPago = {
+  id: string; business_id: string; negocio: string; monto: number; meses: number; referencia: string | null; nota: string | null; fecha: string;
+  comprobante_path: string | null;
+  detalle: { sucursales: SucursalPlan[]; descuento: number; vence: string } | null;
+};
 export type PagoNegocio = {
   transferencia: (DatosTransferencia & { cargados: boolean }) | null;
   aviso: { id: string; monto: number; meses: number; referencia: string | null; fecha: string } | null;
+  rechazo: { fecha: string; motivo: string; monto: number } | null;
 };
 export const miSuscripcionPago = (negocio: string) => rpc<PagoNegocio>("mi_suscripcion_pago_v1", { p_business: negocio });
 export const avisarPago = (p: { negocio: string; monto: number; meses: number; referencia?: string }) =>
@@ -172,3 +179,22 @@ export const adminRegistrarAviso = (id: string, meses: number, monto: number) =>
 export const adminDescartarAviso = (id: string, motivo: string) => rpc<void>("admin_aviso_descartar_v1", { p_aviso: id, p_motivo: motivo });
 export const adminDatosTransferencia = (d: DatosTransferencia) =>
   rpc<void>("admin_datos_transferencia_v1", { p_titular: d.titular, p_cuit: d.cuit, p_banco: d.banco, p_cbu: d.cbu, p_alias: d.alias, p_instrucciones: d.instrucciones });
+
+/** Sube el comprobante (carpeta del negocio, bucket privado) y crea la solicitud; el servidor calcula el importe. */
+export async function enviarComprobante(p: { negocio: string; archivo: File; referencia?: string }) {
+  const buf = await p.archivo.arrayBuffer();
+  const dig = await crypto.subtle.digest("SHA-256", buf);
+  const hash = Array.from(new Uint8Array(dig), (b) => b.toString(16).padStart(2, "0")).join("");
+  const ext = (p.archivo.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+  const path = `${p.negocio}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("comprobantes-suscripcion").upload(path, p.archivo, { contentType: p.archivo.type || undefined });
+  if (error) throw new Error("No se pudo subir el comprobante. Probá con una imagen o PDF de hasta 10 MB.");
+  return rpc<string>("suscripcion_enviar_comprobante_v1", { p_business: p.negocio, p_path: path, p_hash: hash, p_referencia: p.referencia || null });
+}
+
+/** Link temporal para ver un comprobante (solo Clippr o el negocio dueño). */
+export async function urlComprobante(path: string) {
+  const { data, error } = await supabase.storage.from("comprobantes-suscripcion").createSignedUrl(path, 300);
+  if (error || !data) throw new Error("No se pudo abrir el comprobante.");
+  return data.signedUrl;
+}

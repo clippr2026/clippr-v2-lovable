@@ -14,6 +14,8 @@ import {
   adminDatosTransferencia,
   adminDescartarAviso,
   adminRegistrarAviso,
+  PLANES,
+  urlComprobante,
   type AvisoPago,
   type DatosTransferencia,
   adminAnularCobro,
@@ -50,6 +52,7 @@ const ACCIONES: Record<string, string> = {
   cobro_anulado: "Cobro anulado",
   aviso_pago: "El negocio avisó una transferencia",
   aviso_descartado: "Aviso de pago descartado",
+  aviso_rechazado: "Comprobante rechazado",
   condicion_sin_cargo: "Sin cargo",
   condicion_extension_prueba: "Prueba extendida",
   condicion_descuento_pct: "Descuento %",
@@ -575,7 +578,7 @@ function AvisosPago({ alResolver }: { alResolver: () => void }) {
   if (!avisos.length) return null;
   return (
     <div className="mt-4 space-y-2">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Avisos de pago ({avisos.length})</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Pagos en revisión ({avisos.length})</h2>
       {avisos.map((a) => (
         <AvisoFila key={a.id} a={a} listo={() => { cargar(); alResolver(); }} />
       ))}
@@ -609,16 +612,47 @@ function AvisoFila({ a, listo }: { a: AvisoPago; listo: () => void }) {
       <div className="mt-0.5 text-white/60">
         {[`${a.meses} ${a.meses === 1 ? "mes" : "meses"}`, fechaCorta(a.fecha), a.referencia ? `op. ${a.referencia}` : null].filter(Boolean).join(" · ")}
       </div>
+      {a.detalle?.sucursales?.length ? (
+        <div className="mt-1.5 space-y-0.5 text-white/70">
+          {a.detalle.sucursales.map((d) => (
+            <div key={d.id ?? d.nombre} className="flex justify-between gap-2">
+              <span className="min-w-0 truncate">
+                {d.nombre} · {PLANES[d.plan]}
+              </span>
+              <span className="shrink-0 tabular-nums">{pesos(d.precio)}</span>
+            </div>
+          ))}
+          {a.detalle.descuento > 0 && <div className="text-right">Descuento − {pesos(a.detalle.descuento)}</div>}
+        </div>
+      ) : null}
       {!modo && (
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
+          {a.comprobante_path && (
+            <button
+              type="button"
+              onClick={() => {
+                const w = window.open("", "_blank");
+                urlComprobante(a.comprobante_path!)
+                  .then((u) => (w ? (w.location.href = u) : window.location.assign(u)))
+                  .catch((e) => {
+                    w?.close();
+                    setError(textoError(e));
+                  });
+              }}
+              className="h-9 rounded-full bg-white/10 px-3 text-xs font-semibold text-white"
+            >
+              Ver comprobante
+            </button>
+          )}
           <button type="button" onClick={() => setModo("registrar")} className="h-9 rounded-full bg-emerald-500/20 px-3 text-xs font-semibold text-emerald-200">
-            Confirmar y registrar
+            Aprobar
           </button>
           <button type="button" onClick={() => setModo("descartar")} className="h-9 rounded-full bg-rose-500/15 px-3 text-xs font-semibold text-rose-200">
-            Descartar
+            Rechazar
           </button>
         </div>
       )}
+      {!modo && error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
       {modo && (
         <div className="mt-2 space-y-2 border-t border-white/10 pt-2">
           {modo === "registrar" ? (
@@ -636,7 +670,7 @@ function AvisoFila({ a, listo }: { a: AvisoPago; listo: () => void }) {
             disabled={modo === "descartar" ? !motivo.trim() : !(Number(meses) >= 1) || !(Number(monto) > 0)}
             className={`${BOTON} w-full`}
           >
-            {modo === "registrar" ? "Registrar cobro" : "Descartar aviso"}
+            {modo === "registrar" ? "Aprobar y renovar" : "Rechazar comprobante"}
           </button>
         </div>
       )}

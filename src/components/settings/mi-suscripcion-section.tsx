@@ -1,13 +1,13 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, ChevronRight, CreditCard, FileText, LayoutGrid, MessageCircle, Receipt, SlidersHorizontal, Undo2, X, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Upload, ChevronRight, CreditCard, FileText, LayoutGrid, MessageCircle, Receipt, SlidersHorizontal, Undo2, X, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
 import { ResumenSucursales, TablaPlanes } from "@/components/suscripcion/resumen-sucursales";
-import { avisarPago, miSuscripcion, miSuscripcionPago, textoError, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
+import { enviarComprobante, miSuscripcion, miSuscripcionPago, textoError, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
   PRECIO_BASE,
@@ -417,6 +417,7 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
 function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; sus: Suscripcion; onCerrar: () => void }) {
   const [pago, setPago] = React.useState<PagoNegocio | null>(null);
   const [referencia, setReferencia] = React.useState("");
+  const [archivo, setArchivo] = React.useState<File | null>(null);
   const [enviando, setEnviando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [copiado, setCopiado] = React.useState<string | null>(null);
@@ -424,8 +425,6 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
     miSuscripcionPago(negocio).then(setPago).catch((e) => setError(textoError(e)));
   }, [negocio]);
   React.useEffect(cargar, [cargar]);
-  const meses = 1;
-  const monto = Math.round(sus.monto_mensual);
   const t = pago?.transferencia;
   const copiar = (valor: string) => {
     void navigator.clipboard?.writeText(valor).then(() => {
@@ -433,11 +432,12 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
       window.setTimeout(() => setCopiado(null), 1500);
     });
   };
-  const avisar = async () => {
+  const enviar = async () => {
+    if (!archivo) return;
     setEnviando(true);
     setError(null);
     try {
-      await avisarPago({ negocio, monto, meses, referencia });
+      await enviarComprobante({ negocio, archivo, referencia });
       cargar();
     } catch (e) {
       setError(textoError(e));
@@ -460,27 +460,33 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
       </div>
     ) : null;
   const aviso = pago?.aviso;
+  const rechazo = !aviso ? pago?.rechazo : null;
   return (
     <VentanaSuscripcion
-      titulo={sus.estado === "prueba" ? "Activar suscripción" : "Pagar suscripción"}
+      titulo={sus.estado === "prueba" ? "Activar suscripción" : "Renovar suscripción"}
       onCerrar={onCerrar}
       pie={
         !aviso && t?.cargados ? (
-          <button type="button" onClick={avisar} disabled={enviando} className={BOTON}>
-            {enviando ? "Enviando…" : `Ya transferí ${pesos(monto)}`}
+          <button type="button" onClick={enviar} disabled={enviando || !archivo} className={BOTON}>
+            {enviando ? "Enviando…" : "Enviar comprobante"}
           </button>
         ) : null
       }
     >
       {!pago && !error ? <p className="text-sm text-white/65">Cargando…</p> : null}
       {aviso ? (
-        <div className="cj-tarjeta space-y-1 rounded-2xl px-3.5 py-3">
-          <div className="flex items-center gap-2 text-base font-semibold text-emerald-300">
-            <CheckCircle2 className="h-5 w-5" /> Aviso enviado
-          </div>
+        <div className="cj-tarjeta space-y-1 rounded-2xl px-3.5 py-4 text-center">
+          <Clock className="mx-auto h-7 w-7 text-amber-300" />
+          <div className="text-lg font-semibold">Tu pago está en revisión</div>
           <p className="text-sm text-white/65">
-            Avisaste una transferencia de {pesos(aviso.monto)} ({aviso.meses} {aviso.meses === 1 ? "mes" : "meses"}). Clippr la confirma y se acredita en tu suscripción.
+            Recibimos tu comprobante por {pesos(aviso.monto)}. Te avisamos cuando hayamos verificado el pago.
           </p>
+        </div>
+      ) : null}
+      {rechazo ? (
+        <div className="rounded-2xl border border-rose-300/30 bg-rose-400/10 px-3.5 py-3 text-sm text-rose-100">
+          <div className="font-semibold">Comprobante rechazado</div>
+          <div className="text-rose-100/80">{rechazo.motivo}. Podés adjuntar uno nuevo.</div>
         </div>
       ) : null}
       {pago && !t?.cargados ? (
@@ -492,20 +498,34 @@ function PagarPorTransferencia({ negocio, sus, onCerrar }: { negocio: string; su
             <ResumenSucursales sus={sus} />
           </div>
           <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
+            {fila("Entidad", t.banco)}
+            {fila("Titular", t.titular)}
             {fila("Alias", t.alias, true)}
             {fila("CBU / CVU", t.cbu, true)}
-            {fila("Titular", t.titular)}
             {fila("CUIT", t.cuit)}
-            {fila("Banco", t.banco)}
           </div>
           {t.instrucciones ? <p className="text-sm text-white/65">{t.instrucciones}</p> : null}
+          <label className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-violet-300/40 px-3 py-4 text-center">
+            <Upload className="h-5 w-5 text-violet-300" />
+            <span className="text-base font-semibold">{archivo ? archivo.name : "Adjuntar comprobante"}</span>
+            <span className="text-xs text-white/50">{archivo ? "Tocá para cambiarlo" : "Imagen o PDF · obligatorio"}</span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              className="hidden"
+              onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+            />
+          </label>
           <input
             value={referencia}
             onChange={(e) => setReferencia(e.target.value)}
             placeholder="Número de operación (opcional)"
             className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none"
           />
-          <p className="text-xs text-white/45">Después de transferir, tocá «Ya transferí». Clippr confirma el pago y lo acredita. Nunca te pedimos datos de tarjeta ni contraseñas.</p>
+          <p className="text-xs text-white/45">
+            Hacé una sola transferencia por el total y adjuntá el comprobante. Clippr lo revisa y recién entonces se renueva tu suscripción.
+            Nunca te pedimos datos de tarjeta ni contraseñas.
+          </p>
         </>
       ) : null}
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
