@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppSidebar, useMobileNavItems } from "./app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { ClippiAssistant } from "./clippi/clippi-assistant";
-import { AvisoSuscripcion, useCuentaBloqueada } from "./suscripcion/aviso-suscripcion";
+import { AvisoSuscripcion, BloqueoCuenta, useCuentaBloqueada } from "./suscripcion/aviso-suscripcion";
 
 export function AppShell({
   children,
@@ -145,6 +145,7 @@ export function AppShell({
     >
       <AppSidebar />
       <ClippiAssistant />
+      {bloqueada ? <BloqueoCuenta /> : null}
       <main
         data-app-scroll
         className={

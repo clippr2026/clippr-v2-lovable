@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Gift, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fechaCorta, miSuscripcion } from "@/lib/suscripcion-admin";
@@ -23,6 +23,7 @@ export function AvisoSuscripcion() {
     staleTime: 10 * 60_000,
     queryFn: () => miSuscripcion(businessId!),
   });
+  if (bloqueadaEquipo) return null;
   if (!propietario) {
     return bloqueadaEquipo ? (
       <div className="sticky top-2 z-40 mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
@@ -92,4 +93,54 @@ export function useCuentaBloqueada() {
     },
   });
   return Boolean(data);
+}
+
+/**
+ * Cuenta bloqueada (vencida tras la gracia, o suspendida): una capa tapa toda la app (nada se puede tocar ni abrir)
+ * y arriba queda fijo el aviso rojo. El propietario puede «Renovar suscripción»; todos pueden ir a «Recomendá y ganá»
+ * (es de su cuenta personal) y cerrar sesión. El servidor igual rechaza cualquier cambio. Vale para todo negocio.
+ */
+export function BloqueoCuenta() {
+  const { profile, signOut } = useAuth();
+  const navigate = useNavigate();
+  const propietario = profile?.role === "owner" || profile?.role === "admin_general";
+  const renovar = () => {
+    try { sessionStorage.setItem("clippr:abrir-pago", "1"); } catch { /* sin almacenamiento */ }
+    window.dispatchEvent(new Event("clippr:abrir-pago"));
+    void navigate({ to: "/settings", search: { section: "plan" } as never });
+  };
+  const secundario = "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-white/15 text-sm font-semibold text-white";
+  return (
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/25" aria-hidden />
+      <div className="fixed inset-x-0 top-0 z-[70] px-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+        <div className="mx-auto max-w-2xl rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_10px_40px_rgba(0,0,0,0.35)]">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-lg font-bold leading-tight">{propietario ? "Tu suscripción está vencida" : "La suscripción del negocio está vencida"}</div>
+              <p className="mt-1 text-sm text-white/85">
+                {propietario
+                  ? "Tus datos siguen guardados. Renová tu suscripción para volver a operar con normalidad."
+                  : "Contactá al propietario para volver a operar con normalidad."}
+              </p>
+            </div>
+          </div>
+          {propietario ? (
+            <button type="button" data-libre onClick={renovar} className="mt-3 h-11 w-full rounded-full bg-white text-base font-semibold text-rose-800">
+              Renovar suscripción →
+            </button>
+          ) : null}
+          <div className="mt-2 flex gap-2">
+            <button type="button" data-libre onClick={() => void navigate({ to: "/recomenda-y-gana" as never })} className={secundario}>
+              <Gift className="h-4 w-4" /> Recomendá y ganá
+            </button>
+            <button type="button" data-libre onClick={() => void signOut()} className={secundario}>
+              <LogOut className="h-4 w-4" /> Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
 }
