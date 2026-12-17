@@ -111,6 +111,18 @@ export function MiSuscripcionSection() {
   const [pagoInfo, setPagoInfo] = React.useState<PagoNegocio | null>(null);
   const historial = pagoInfo?.pagos ?? [];
   const hayPagos = Boolean(sus?.ultimo_cobro);
+  // El cartel de arriba («Renovar suscripción») pide abrir directamente la ventana de pago.
+  React.useEffect(() => {
+    const abrir = () => {
+      try { sessionStorage.removeItem("clippr:abrir-pago"); } catch { /* sin almacenamiento */ }
+      setVentana("activar");
+    };
+    let pedido = false;
+    try { pedido = sessionStorage.getItem("clippr:abrir-pago") === "1"; } catch { /* sin almacenamiento */ }
+    if (pedido) abrir();
+    window.addEventListener("clippr:abrir-pago", abrir);
+    return () => window.removeEventListener("clippr:abrir-pago", abrir);
+  }, []);
   const transf = pagoInfo?.transferencia;
 
   React.useEffect(() => {

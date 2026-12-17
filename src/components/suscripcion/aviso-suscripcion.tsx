@@ -18,7 +18,12 @@ export function AvisoSuscripcion() {
     queryFn: () => miSuscripcion(businessId!),
   });
   if (!sus || !propietario) return null;
-  const irASuscripcion = () => navigate({ to: "/settings", search: { section: "plan" } as never });
+  // Abre Mi suscripción con la ventana de pago: si ya está abierta, la avisa por evento; si no, la deja pedida.
+  const irASuscripcion = () => {
+    try { sessionStorage.setItem("clippr:abrir-pago", "1"); } catch { /* sin almacenamiento */ }
+    window.dispatchEvent(new Event("clippr:abrir-pago"));
+    void navigate({ to: "/settings", search: { section: "plan" } as never });
+  };
   if (sus.estado === "solo_lectura") {
     return (
       <div className="mb-2 rounded-2xl bg-rose-600 px-4 py-4 text-white shadow-[0_0_24px_rgba(225,29,72,0.25)]">
