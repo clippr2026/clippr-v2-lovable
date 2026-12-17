@@ -3,7 +3,7 @@
 // (cobro manual, extender prueba, sin cargo, descuento, precio especial, suspender) y precios generales.
 // Todo cambio pide motivo y queda en el historial; nada se borra.
 import * as React from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { ResumenSucursales } from "@/components/suscripcion/resumen-sucursales";
 import {
   ESTADO_SUS,
@@ -39,16 +39,6 @@ const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-
 const BOTON = "h-11 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 text-sm font-bold text-white disabled:opacity-50";
 const BOTON_SUAVE = "h-10 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50";
 type Filtro = "todos" | "revision" | EstadoSus;
-const FILTROS: { valor: Filtro; texto: string }[] = [
-  { valor: "todos", texto: "Todos" },
-  { valor: "revision", texto: "Pago en revisión" },
-  { valor: "prueba", texto: "En prueba" },
-  { valor: "activa", texto: "Al día" },
-  { valor: "gracia", texto: "Vencidos" },
-  { valor: "solo_lectura", texto: "Solo lectura" },
-  { valor: "sin_cargo", texto: "Sin cargo" },
-  { valor: "suspendida", texto: "Suspendidos" },
-];
 const ACCIONES: Record<string, string> = {
   cobro_registrado: "Cobro registrado",
   cobro_anulado: "Cobro anulado",
@@ -87,41 +77,44 @@ export function AdminNegocios() {
   const [datos, setDatos] = React.useState<{ config: ConfigComercial; negocios: NegocioAdmin[] } | null>(null);
   const [error, setError] = React.useState(false);
   const [filtro, setFiltro] = React.useState<Filtro>("todos");
-  const [enRevision, setEnRevision] = React.useState<Set<string>>(new Set());
+  const [pestana, setPestana] = React.useState<"negocios" | "revision">("negocios");
+  const [avisos, setAvisos] = React.useState<AvisoPago[]>([]);
   const [busca, setBusca] = React.useState("");
   const [abierto, setAbierto] = React.useState<string | null>(null);
   const [verPrecios, setVerPrecios] = React.useState(false);
 
   const cargar = React.useCallback(() => {
     adminNegocios().then((d) => { setDatos(d); setError(false); }).catch(() => setError(true));
-    adminAvisosPago().then((d) => setEnRevision(new Set(d.avisos.map((a) => a.business_id)))).catch(() => {});
+    adminAvisosPago().then((d) => setAvisos(d.avisos)).catch(() => {});
   }, []);
   React.useEffect(cargar, [cargar]);
+  const enRevision = React.useMemo(() => new Set(avisos.map((a) => a.business_id)), [avisos]);
 
   const elegido = datos?.negocios.find((n) => n.id === abierto);
   if (elegido) return <FichaNegocio negocio={elegido} volver={() => { setAbierto(null); cargar(); }} />;
   if (verPrecios && datos) return <Precios config={datos.config} volver={() => { setVerPrecios(false); cargar(); }} />;
 
   const negocios = datos?.negocios ?? [];
-  const cumple = (n: NegocioAdmin, f: Filtro) => f === "todos" || (f === "revision" ? enRevision.has(n.id) : n.suscripcion?.estado === f);
+  const cumple = (n: NegocioAdmin, f: Filtro) =>
+    f === "todos" || (f === "revision" ? enRevision.has(n.id) : f === "gracia" ? n.suscripcion?.estado === "gracia" || n.suscripcion?.estado === "solo_lectura" : n.suscripcion?.estado === f);
   const cuenta = (f: Filtro) => negocios.filter((n) => cumple(n, f)).length;
   const q = busca.trim().toLowerCase();
-  const lista = negocios.filter(
-    (n) =>
-      cumple(n, filtro) &&
-      (!q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q)),
-  );
-  const ingresoMensual = negocios
+  const lista = negocios.filter((n) => cumple(n, filtro) && (!q || `${n.nombre} ${n.dueno_email ?? ""} ${n.slug ?? ""}`.toLowerCase().includes(q)));
+  // Previsto: lo que deberían pagar por mes los negocios al día o en gracia. Cobrado: cobros aprobados este mes
+  // (los comprobantes en revisión no cuentan hasta aprobarlos).
+  const previsto = negocios
     .filter((n) => n.suscripcion?.estado === "activa" || n.suscripcion?.estado === "gracia")
     .reduce((s, n) => s + Number(n.suscripcion.monto_mensual || 0), 0);
+  const mes = new Date().toISOString().slice(0, 7);
+  const cobrado = negocios.reduce((s, n) => {
+    const c = n.suscripcion?.ultimo_cobro;
+    return c && String(c.fecha).slice(0, 7) === mes ? s + Number(c.monto || 0) : s;
+  }, 0);
 
   return (
     <section>
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-white">Suscripciones y pagos</h1>
-          <p className="mt-1 text-sm text-white/60">{datos ? `${negocios.length} registrados` : "Cargando…"}</p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-semibold text-white">Suscripciones</h1>
         {datos && (
           <button type="button" onClick={() => setVerPrecios(true)} className={BOTON_SUAVE}>
             Precios
@@ -129,82 +122,98 @@ export function AdminNegocios() {
         )}
       </div>
       {error && <p className="mt-3 text-sm text-rose-300">No se pudieron cargar los negocios.</p>}
-      <AvisosPago alResolver={cargar} />
 
       {datos && (
         <div className="mt-4 grid grid-cols-3 gap-2">
-          {[
-            { t: "En prueba", v: cuenta("prueba") },
-            { t: "Al día", v: cuenta("activa") },
-            { t: "Vencidos", v: cuenta("gracia") + cuenta("solo_lectura") },
-          ].map((k) => (
-            <div key={k.t} className={TARJETA}>
+          {([
+            { f: "prueba", t: "En prueba", c: "text-white" },
+            { f: "activa", t: "Al día", c: "text-emerald-300" },
+            { f: "gracia", t: "Vencidos", c: "text-rose-300" },
+          ] as const).map((k) => (
+            <button
+              key={k.f}
+              type="button"
+              aria-pressed={filtro === k.f}
+              onClick={() => { setFiltro(filtro === k.f ? "todos" : k.f); setPestana("negocios"); }}
+              className={`${TARJETA} text-left ${filtro === k.f ? "ring-1 ring-violet-400/70" : ""}`}
+            >
               <div className="text-xs text-white/55">{k.t}</div>
-              <div className="font-display text-2xl font-semibold text-white">{k.v}</div>
-            </div>
+              <div className={`font-display text-2xl font-semibold ${k.c}`}>{cuenta(k.f)}</div>
+            </button>
           ))}
-          <div className={`${TARJETA} col-span-3 flex items-center justify-between`}>
-            <span className="text-sm text-white/60">Ingreso mensual (al día y en gracia)</span>
-            <span className="font-display text-lg font-semibold text-white">{pesos(ingresoMensual)}</span>
+          <div className={`${TARJETA} col-span-3 grid grid-cols-2 gap-3`}>
+            <div>
+              <div className="text-xs text-white/55">Cobrado este mes</div>
+              <div className="font-display text-xl font-semibold text-white">{pesos(cobrado)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-white/55">Previsto por mes</div>
+              <div className="font-display text-xl font-semibold text-white/80">{pesos(previsto)}</div>
+            </div>
           </div>
         </div>
       )}
 
-      <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1">
-        {FILTROS.map((f) => (
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
+        {([
+          { v: "negocios", t: "Negocios" },
+          { v: "revision", t: `Pagos en revisión (${avisos.length})` },
+        ] as const).map((x) => (
           <button
-            key={f.valor}
+            key={x.v}
             type="button"
-            aria-pressed={filtro === f.valor}
-            onClick={() => setFiltro(f.valor)}
-            className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold ring-1 ${filtro === f.valor ? "bg-violet-600 text-white ring-violet-500" : "bg-white/[0.03] text-white/65 ring-white/10"}`}
+            aria-pressed={pestana === x.v}
+            onClick={() => setPestana(x.v)}
+            className={`h-10 rounded-full px-2 text-sm font-semibold ${pestana === x.v ? "bg-violet-600 text-white" : "text-white/70"}`}
           >
-            {f.texto}
-            {f.valor !== "todos" && datos ? ` (${cuenta(f.valor)})` : ""}
+            {x.t}
           </button>
         ))}
       </div>
-      <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre, correo o enlace" className={`${CAMPO} mt-3`} />
 
-      <div className="mt-3 space-y-2">
-        {datos && lista.length === 0 && <p className="py-4 text-center text-sm text-white/60">No hay negocios con ese filtro.</p>}
-        {lista.map((n) => (
-          <button key={n.id} type="button" onClick={() => setAbierto(n.id)} className={`${TARJETA} block w-full text-left`}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {enRevision.has(n.id) && (
-                  <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30">En revisión</span>
-                )}
-                {n.suscripcion && <Chip estado={n.suscripcion.estado} />}
-              </span>
-            </div>
-            <div className="mt-0.5 truncate text-sm text-white/70">{n.suscripcion ? vencimientoTexto(n.suscripcion) : "—"}</div>
-            <div className="mt-0.5 truncate text-xs text-white/45">
-              {[
-                `${n.suscripcion?.sucursales ?? 1} ${n.suscripcion?.sucursales === 1 ? "sucursal" : "sucursales"}`,
-                n.suscripcion && n.suscripcion.estado !== "sin_cargo" ? `${pesos(n.suscripcion.monto_mensual)}/mes` : null,
-                n.dueno_email,
-                `alta ${fechaCorta(n.registrado)}`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
-            {n.suscripcion?.detalle?.length ? (
-              <div className="mt-1.5 space-y-0.5 border-t border-white/10 pt-1.5 text-xs text-white/60">
-                {n.suscripcion.detalle.map((d) => (
-                  <div key={d.id ?? d.nombre} className="flex justify-between gap-2">
-                    <span className="min-w-0 truncate">
-                      {d.nombre} · {PLANES[d.plan]} · {d.integrantes} {d.integrantes === 1 ? "integrante" : "integrantes"}
+      {pestana === "revision" ? (
+        <div className="mt-3 space-y-2">
+          {avisos.length === 0 ? <p className="py-4 text-center text-sm text-white/60">No hay pagos en revisión.</p> : null}
+          {avisos.map((a) => (
+            <AvisoFila key={a.id} a={a} listo={cargar} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar negocio…" className={`${CAMPO} mt-3`} />
+          {filtro !== "todos" ? (
+            <button type="button" onClick={() => setFiltro("todos")} className="mt-2 text-sm font-semibold text-violet-300">
+              Ver todos
+            </button>
+          ) : null}
+          <div className="mt-3 space-y-2">
+            {datos && lista.length === 0 && <p className="py-4 text-center text-sm text-white/60">No hay negocios para mostrar.</p>}
+            {lista.map((n) => (
+              <button key={n.id} type="button" onClick={() => setAbierto(n.id)} className={`${TARJETA} flex w-full items-center gap-3 text-left`}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-base font-semibold text-white">{n.nombre || "Sin nombre"}</span>
+                    <span className="shrink-0 text-base font-semibold tabular-nums text-white">
+                      {n.suscripcion?.estado === "sin_cargo" ? "Sin cargo" : `${pesos(n.suscripcion?.monto_mensual ?? 0)}/mes`}
                     </span>
-                    <span className="shrink-0 tabular-nums">{pesos(d.precio)}</span>
                   </div>
-                ))}
-              </div>
-            ) : null}
-          </button>
-        ))}
-      </div>
+                  <div className="mt-0.5 text-sm text-white/60">
+                    {n.suscripcion?.sucursales ?? 1} {n.suscripcion?.sucursales === 1 ? "sucursal" : "sucursales"}
+                  </div>
+                  <div className="mt-1.5">
+                    {enRevision.has(n.id) ? (
+                      <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30">Pago en revisión</span>
+                    ) : n.suscripcion ? (
+                      <Chip estado={n.suscripcion.estado} />
+                    ) : null}
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 shrink-0 text-white/40" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -591,23 +600,6 @@ function Precios({ config, volver }: { config: ConfigComercial; volver: () => vo
 }
 
 /** Avisos «Ya transferí» de los negocios: registrar como cobro (se puede ajustar meses e importe) o descartar con motivo. */
-function AvisosPago({ alResolver }: { alResolver: () => void }) {
-  const [avisos, setAvisos] = React.useState<AvisoPago[]>([]);
-  const cargar = React.useCallback(() => {
-    adminAvisosPago().then((d) => setAvisos(d.avisos)).catch(() => {});
-  }, []);
-  React.useEffect(cargar, [cargar]);
-  if (!avisos.length) return null;
-  return (
-    <div className="mt-4 space-y-2">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Pagos en revisión ({avisos.length})</h2>
-      {avisos.map((a) => (
-        <AvisoFila key={a.id} a={a} listo={() => { cargar(); alResolver(); }} />
-      ))}
-    </div>
-  );
-}
-
 function AvisoFila({ a, listo }: { a: AvisoPago; listo: () => void }) {
   const [modo, setModo] = React.useState<"registrar" | "descartar" | null>(null);
   const [meses, setMeses] = React.useState(String(a.meses));
