@@ -164,6 +164,10 @@ export function DepositPanel({
   // Revertir una aprobación hecha por error: pide la contraseña de autorización (la valida la base).
   // Seña aprobada: "modificar" (vuelve a revisión para corregir el importe) o "anular" (vuelve a revisión y se rechaza).
   const [revirtiendo, setRevirtiendo] = React.useState<false | "modificar" | "anular">(false);
+  // Importe nuevo al modificar una seña ya aprobada (se escribe primero y se confirma con contraseña).
+  const [nuevoMonto, setNuevoMonto] = React.useState<string | null>(null);
+  const nuevoMontoNum = Number(nuevoMonto ?? "");
+  const nuevoMontoOk = nuevoMonto !== null && Number.isFinite(nuevoMontoNum) && nuevoMontoNum > 0;
   const { profile, businessId: negocioActual } = useAuth();
   const pideClaveAnular = useAutorizacionActiva(businessId ?? negocioActual, "void") !== false;
   const puedeRevertir = Boolean(profile?.role) && profile?.role !== "profesional";
@@ -407,11 +411,40 @@ export function DepositPanel({
               </div>
             )}
             {dep.status === "paid" && puedeRevertir && (
+              nuevoMonto !== null ? (
+              <div className="space-y-2.5">
+                <label className="block">
+                  <span className="text-xs text-white/60">Importe recibido correcto ($)</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    autoFocus
+                    value={nuevoMonto}
+                    onChange={(e) => setNuevoMonto(e.target.value)}
+                    className="mt-1 h-12 w-full rounded-xl bg-white/5 px-3 text-lg font-semibold tabular-nums text-white ring-1 ring-white/15 outline-none focus:ring-violet-400/60"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button type="button" onClick={() => setNuevoMonto(null)} className="h-12 w-full rounded-full text-base font-semibold text-white/80 ring-1 ring-white/15">
+                    Volver
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !nuevoMontoOk}
+                    onClick={() => { setShowProof(false); setRevirtiendo("modificar"); }}
+                    className="h-12 w-full rounded-full bg-violet-600 text-base font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                  >
+                    Confirmar
+                  </button>
+                </div>
+              </div>
+              ) : (
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => { setShowProof(false); setRevirtiendo("modificar"); }}
+                  onClick={() => setNuevoMonto(String(Math.round(dep.paid_amount || dep.amount)))}
                   className="h-12 w-full rounded-full text-base font-semibold text-violet-200 ring-1 ring-violet-400/40 transition active:scale-[0.98] disabled:opacity-50"
                 >
                   Modificar
@@ -425,6 +458,7 @@ export function DepositPanel({
                   Anular
                 </button>
               </div>
+              )
             )}
 {(dep.status === "review" || dep.status === "pending") && !rejecting && (
               <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
@@ -484,13 +518,13 @@ export function DepositPanel({
         open={Boolean(revirtiendo)}
         tone="danger"
         requierePassword={pideClaveAnular}
-        title={revirtiendo === "anular" ? `Anular seña de ${money(dep.paid_amount || dep.amount)}` : `Modificar importe de la seña (${money(dep.paid_amount || dep.amount)})`}
+        title={revirtiendo === "anular" ? `Anular seña de ${money(dep.paid_amount || dep.amount)}` : `Cambiar la seña de ${money(dep.paid_amount || dep.amount)} a ${money(nuevoMontoNum || 0)}`}
         description={
           revirtiendo === "anular"
             ? "La seña queda anulada (rechazada) y su ingreso se saca de los reportes. No devuelve plata: para eso está la devolución de seña."
-            : "Después de confirmar, cargás el importe correcto y la volvés a aprobar. Mientras tanto su ingreso no cuenta en los reportes."
+            : "La seña queda aprobada con el importe nuevo y los reportes se actualizan."
         }
-        confirmLabel={revirtiendo === "anular" ? "Anular" : "Continuar"}
+        confirmLabel={revirtiendo === "anular" ? "Anular" : "Confirmar"}
         onCancel={() => setRevirtiendo(false)}
         onSubmit={async (password, reason) => {
           const { data, error } = await (supabase.rpc as any)("reverse_deposit_approval_v1", {
@@ -501,15 +535,20 @@ export function DepositPanel({
           if (error) throw error;
           if (!data?.ok) throw new Error(data?.error ?? "No se pudo revertir la aprobación.");
           const modo = revirtiendo;
+          if (modo === "modificar") {
+            const r = await (supabase.rpc as any)("review_deposit_v1", { p_deposit_id: dep.id, p_approve: true, p_amount: nuevoMontoNum, p_note: null });
+            if (r.error) throw r.error;
+            if (r.data && r.data.ok === false) throw new Error(r.data.error ?? "No se pudo guardar el importe.");
+          }
           if (modo === "anular") {
             const r = await (supabase.rpc as any)("review_deposit_v1", { p_deposit_id: dep.id, p_approve: false, p_amount: null, p_note: reason?.trim() || "Seña anulada" });
             if (r.error) throw r.error;
           }
           setRevirtiendo(false);
-          toast.success(modo === "anular" ? "Seña anulada." : "Cargá el importe correcto y aprobala.");
+          toast.success(modo === "anular" ? "Seña anulada." : "Importe de la seña modificado.");
+          setNuevoMonto(null);
           await load();
           onChanged();
-          if (modo === "modificar") setShowProof(true);
         }}
       />
 
