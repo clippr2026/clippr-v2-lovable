@@ -11,6 +11,7 @@ export type Suscripcion = {
   detalle: SucursalPlan[];
   precio_especial: number | null;
   planes: Record<PlanClave, { precio: number; max: number | null }>;
+  cupos: Record<PlanClave, number>;
   bruto: number;
   descuento: number;
   monto_mensual: number;
@@ -26,8 +27,8 @@ export type Suscripcion = {
 
 export type PlanClave = "individual" | "equipo" | "negocio";
 export const PLANES: Record<PlanClave, string> = { individual: "Individual", equipo: "Equipo", negocio: "Negocio" };
-/** Plan de cada sucursal: sale de sus integrantes activos (el dueño cuenta en todas). */
-export type SucursalPlan = { id: string | null; nombre: string; principal: boolean; integrantes: number; plan: PlanClave; precio: number; nueva: boolean };
+/** Plan de cada sucursal (elegido por el negocio) y lugares reservados (planes contratados de más, sin sucursal todavía). */
+export type SucursalPlan = { id: string | null; nombre: string; principal: boolean; integrantes: number; plan: PlanClave; precio: number; nueva: boolean; reservado?: boolean; excede?: boolean };
 export const textoIntegrantes = (plan: PlanClave, planes: Suscripcion["planes"]) =>
   plan === "individual" ? `${planes.individual.max} integrante` : plan === "equipo" ? `Hasta ${planes.equipo.max} integrantes` : "Integrantes ilimitados";
 
@@ -137,6 +138,17 @@ const rpc = async <T>(nombre: string, args?: Record<string, unknown>): Promise<T
   if (error) throw new Error(error.message);
   return data as T;
 };
+
+/** Guarda cuántos planes contrata el negocio y el plan de cada sucursal; devuelve el nuevo estado. */
+export async function guardarPlanes(negocio: string, cupos: Record<PlanClave, number>, asignacion: Record<string, PlanClave>) {
+  const { data, error } = await (supabase as any).rpc("suscripcion_guardar_planes_v1", { p_business: negocio, p_cupos: cupos, p_asignacion: asignacion });
+  if (!error) return data as Suscripcion;
+  const m = String(error.message ?? "");
+  if (m.includes("faltan_planes")) throw new Error("No podés tener menos planes que sucursales activas. Primero deshabilitá una sucursal desde Configuración → Sucursales.");
+  if (m.includes("plan_chico")) throw new Error(String(error.details ?? "El plan elegido no alcanza para los integrantes de esa sucursal."));
+  if (m.includes("sin_permiso")) throw new Error("Solo el dueño del negocio puede cambiar los planes.");
+  throw new Error("No se pudo guardar. Probá de nuevo.");
+}
 
 export const adminNegocios = () => rpc<{ config: ConfigComercial; negocios: NegocioAdmin[] }>("admin_negocios_v1");
 export const adminNegocioDetalle = (id: string) => rpc<DetalleNegocio>("admin_negocio_detalle_v1", { p_business: id });

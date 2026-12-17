@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { SucursalUbicacion, geocodeAddress } from "@/components/settings/sucursal-ubicacion-card";
 import { cn } from "@/lib/utils";
 import { cambiarConfig } from "@/lib/config-sucursal";
+import { SelectorPlanes } from "@/components/suscripcion/selector-planes";
+import { miSuscripcion, type Suscripcion } from "@/lib/suscripcion-admin";
 
 // Tablas con datos operativos reales de una sucursal — si cualquiera tiene
 // filas con este branch_id, "Eliminar definitivamente" queda bloqueado y
@@ -62,7 +64,10 @@ function suggestBranchName(branches: Branch[]): string {
 }
 
 export function SucursalesSection() {
-  const { businessId, branches, branchesLoading, reloadBranches } = useAuth();
+  const { businessId, branches, branchesLoading, reloadBranches, profile } = useAuth();
+  // Al crear una sucursal, el dueño elige su plan (el servidor ya le dio uno: un lugar reservado libre o el que corresponde).
+  const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
+  const [planNueva, setPlanNueva] = React.useState<{ id: string; sus: Suscripcion } | null>(null);
 
   const [addOpen, setAddOpen] = React.useState(false);
   const [name, setName] = React.useState("");
@@ -172,6 +177,10 @@ export function SucursalesSection() {
     setAddOpen(false);
     reportSaveStatus("saved");
     await reloadBranches();
+    if (esPropietario) {
+      const s = await miSuscripcion(businessId).catch(() => null);
+      if (s) setPlanNueva({ id: nueva.id, sus: s });
+    }
   }
 
   function startEdit(b: Branch) {
@@ -540,7 +549,15 @@ export function SucursalesSection() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+      {planNueva && businessId ? (
+        <SelectorPlanes
+          negocio={businessId}
+          sus={planNueva.sus}
+          nuevaSucursal={planNueva.id}
+          onCerrar={() => setPlanNueva(null)}
+          onGuardado={() => setPlanNueva(null)}
+        />
+      ) : null}
     </div>
   );
 }
-

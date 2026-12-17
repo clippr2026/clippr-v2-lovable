@@ -6,13 +6,14 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 export function ResumenSucursales({ sus, sinCargo }: { sus: Suscripcion; sinCargo?: boolean }) {
   return (
     <div>
-      {sus.detalle.map((d) => (
-        <div key={d.id ?? d.nombre} className="flex items-start justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+      {sus.detalle.map((d, i) => (
+        <div key={d.id ?? `r${i}`} className="flex items-start justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
           <div className="min-w-0">
             <div className="truncate text-base font-semibold text-white">{d.nombre}</div>
             <div className="text-sm text-white/60">
-              Plan {PLANES[d.plan]} · {d.integrantes} {d.integrantes === 1 ? "integrante" : "integrantes"}
+              Plan {PLANES[d.plan]} · {d.reservado ? "para tu próxima sucursal" : `${d.integrantes} ${d.integrantes === 1 ? "integrante" : "integrantes"}`}
             </div>
+            {d.excede ? <div className="text-xs text-amber-300/90">Tiene más integrantes de los que permite su plan</div> : null}
             {d.nueva ? <div className="text-xs text-emerald-300/90">Sucursal nueva: sin cargo hasta el {fechaCorta(sus.vence)}</div> : null}
           </div>
           <div className="shrink-0 text-right text-base font-semibold tabular-nums text-white">
@@ -69,7 +70,7 @@ export function TablaPlanes({ sus }: { sus: Suscripcion }) {
         </div>
       ))}
       <p className="text-sm text-white/60">
-        El plan de cada sucursal se asigna solo según sus integrantes activos. ¿Tenés varias sucursales? Cada una paga su plan y abonás todas en un único pago mensual.
+        Cada sucursal tiene su plan según cuántos integrantes necesita. Podés cambiarlo cuando quieras con «Cambiar planes»; abonás todas en un único pago mensual.
       </p>
     </div>
   );

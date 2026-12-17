@@ -1,12 +1,13 @@
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, Clock, Upload, ChevronRight, CreditCard, FileText, LayoutGrid, MessageCircle, Receipt, SlidersHorizontal, Undo2, X, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Upload, ChevronRight, CreditCard, FileText, LayoutGrid, MessageCircle, Receipt, SlidersHorizontal, Undo2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { abrirClippi } from "@/lib/clippi-burbuja";
 import { MisSolicitudesReembolso, SolicitudReembolso } from "@/components/settings/solicitud-reembolso";
 import { ResumenSucursales, TablaPlanes } from "@/components/suscripcion/resumen-sucursales";
+import { SelectorPlanes } from "@/components/suscripcion/selector-planes";
+import { VentanaSuscripcion } from "@/components/suscripcion/ventana";
 import { enviarComprobante, miSuscripcion, miSuscripcionPago, textoError, urlComprobante, type PagoHistorial, type PagoNegocio, type Suscripcion } from "@/lib/suscripcion-admin";
 import {
   DIAS_PRUEBA,
@@ -38,7 +39,7 @@ const FUNCIONES = [
   "Asistente Clippi",
 ];
 
-type Ventana = "personalizar" | "funciones" | "medio" | "pagos" | "politica" | "activar" | "cancelar";
+type Ventana = "personalizar" | "funciones" | "medio" | "pagos" | "politica" | "activar" | "cancelar" | "planes";
 
 function Fila({ icono: Icono, titulo, resumen, onClick, peligro }: { icono: React.ComponentType<{ className?: string }>; titulo: string; resumen?: string; onClick: () => void; peligro?: boolean }) {
   return (
@@ -59,31 +60,6 @@ function Dato({ titulo, valor, destacado }: { titulo: string; valor: React.React
       <span className="text-base text-white/70">{titulo}</span>
       <span className={`text-right text-base font-semibold tabular-nums ${destacado ? "text-emerald-300" : ""}`}>{valor}</span>
     </div>
-  );
-}
-
-function VentanaSuscripcion({ titulo, onCerrar, pie, children }: { titulo: string; onCerrar: () => void; pie?: React.ReactNode; children: React.ReactNode }) {
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
-      onClick={onCerrar}
-    >
-      <div
-        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex shrink-0 items-center gap-2 border-b border-white/5 px-5 py-3.5">
-          <h3 className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{titulo}</h3>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-white/70">
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
-        {pie ? <div className="shrink-0 space-y-2 border-t border-white/5 px-5 py-4">{pie}</div> : null}
-      </div>
-    </div>,
-    document.body,
   );
 }
 
@@ -206,7 +182,7 @@ export function MiSuscripcionSection() {
 
       <section>
         <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Suscripción actual</div>
-        <EstadoActual sus={sus} onActivar={() => setVentana("activar")} />
+        <EstadoActual sus={sus} onActivar={() => setVentana("activar")} onPlanes={() => setVentana("planes")} />
       </section>
 
       <section>
@@ -366,6 +342,10 @@ export function MiSuscripcionSection() {
         </VentanaSuscripcion>
       ) : null}
 
+      {ventana === "planes" && sus && businessId ? (
+        <SelectorPlanes negocio={businessId} sus={sus} onCerrar={() => setVentana(null)} onGuardado={(s) => { setSus(s); setVentana(null); }} />
+      ) : null}
+
       {pidiendoReembolso && businessId ? (
         <SolicitudReembolso negocio={businessId} onCerrar={() => setPidiendoReembolso(false)} onEnviada={() => setVersionReembolsos((n) => n + 1)} />
       ) : null}
@@ -413,7 +393,7 @@ function FilaPago({ p }: { p: PagoHistorial }) {
 const FECHA_ISO = (iso: string) => FECHA.format(new Date(`${iso.slice(0, 10)}T12:00:00`));
 
 /** Tarjeta del estado actual: sale de mi_suscripcion_v1 (servidor), igual para todo negocio y sucursal. */
-function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: () => void }) {
+function EstadoActual({ sus, onActivar, onPlanes }: { sus: Suscripcion | null; onActivar: () => void; onPlanes: () => void }) {
   if (!sus) return <div className="cj-tarjeta rounded-2xl px-3.5 py-3 text-sm text-white/55">Cargando…</div>;
   const restantes = sus.dias_restantes + 1;
   const titulo = {
@@ -470,6 +450,11 @@ function EstadoActual({ sus, onActivar }: { sus: Suscripcion | null; onActivar: 
         <p className="text-sm text-rose-200/90">Tus datos están guardados. Renová la suscripción para volver a operar con normalidad.</p>
       ) : null}
       {sus.estado === "suspendida" ? <p className="text-sm text-white/55">Escribinos por Clippi para reactivarla.</p> : null}
+      {sus.estado !== "suspendida" ? (
+        <button type="button" onClick={onPlanes} className="h-12 w-full rounded-full bg-white/[0.06] text-base font-bold text-white ring-1 ring-violet-400/45">
+          Cambiar planes
+        </button>
+      ) : null}
       {pagar ? (
         <button type="button" onClick={onActivar} className={BOTON}>
           {sus.estado === "activa" ? "Pagar por adelantado" : sus.estado === "prueba" ? "Activar suscripción" : "Renovar suscripción"}
