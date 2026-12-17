@@ -2549,3 +2549,7 @@ html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
   pointer-events: none;
   opacity: 0.55;
 }
+
+/* Cuenta bloqueada: la barra de abajo queda por encima de la capa de bloqueo para poder moverse entre secciones
+   (Inicio, Agenda, etc.); dentro de cada pantalla nada responde. */
+body:has([data-cuenta-bloqueada]) .app-barra { z-index: 65 !important; }
