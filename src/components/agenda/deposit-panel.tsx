@@ -401,6 +401,12 @@ export function DepositPanel({
           <div className="space-y-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-sm">
             {/* Seña ya aprobada: anularla o corregir el monto (vuelve a quedar por revisar; pide contraseña). */}
             {dep.status === "paid" && puedeRevertir && (
+              <div className="flex items-baseline justify-between gap-3 px-1">
+                <span className="text-sm text-white/70">Seña recibida</span>
+                <span className="text-lg font-bold tabular-nums text-emerald-300">{money(dep.paid_amount || dep.amount)}</span>
+              </div>
+            )}
+            {dep.status === "paid" && puedeRevertir && (
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
@@ -478,7 +484,7 @@ export function DepositPanel({
         open={Boolean(revirtiendo)}
         tone="danger"
         requierePassword={pideClaveAnular}
-        title={revirtiendo === "anular" ? "Anular seña" : "Modificar importe de la seña"}
+        title={revirtiendo === "anular" ? `Anular seña de ${money(dep.paid_amount || dep.amount)}` : `Modificar importe de la seña (${money(dep.paid_amount || dep.amount)})`}
         description={
           revirtiendo === "anular"
             ? "La seña queda anulada (rechazada) y su ingreso se saca de los reportes. No devuelve plata: para eso está la devolución de seña."
