@@ -317,7 +317,8 @@ export function DepositPanel({
       {dep.status !== "paid" && (
       <div className="text-muted-foreground">
         Seña pedida: <span className="font-medium text-foreground">{money(dep.amount)}</span>
-        {dep.paid_amount > 0 && (
+        {/* «Recibida» solo una vez aprobada: por revisar todavía no se recibió nada. */}
+        {dep.paid_amount > 0 && dep.status !== "review" && dep.status !== "pending" && (
           <>
             {" · "}Recibida: <span className="font-medium text-foreground">{money(dep.paid_amount)}</span>
           </>
