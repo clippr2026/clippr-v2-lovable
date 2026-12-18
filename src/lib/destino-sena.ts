@@ -25,6 +25,10 @@ export function diaCorto(fecha: string): string {
 }
 
 /** Aviso al aprobar una seña: siempre el mismo texto, con la fecha en que se envió. */
-export function destinoSena({ fecha }: EstadoDia): { alerta: boolean; texto: string | null } {
-  return { alerta: false, texto: `La seña se envió el ${diaCorto(fecha)}. Al aprobarla, el ingreso quedará registrado en esa fecha.` };
+export function destinoSena({ fecha, hoy }: EstadoDia): { alerta: boolean; texto: string | null } {
+  const texto =
+    fecha >= hoy
+      ? `Seña del ${diaCorto(fecha)}: al aprobarla, el ingreso se registrará en la caja de hoy.`
+      : `Seña del ${diaCorto(fecha)}: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.`;
+  return { alerta: false, texto };
 }

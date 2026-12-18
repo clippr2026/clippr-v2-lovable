@@ -11,11 +11,14 @@ describe("caja de un día", () => {
 });
 
 describe("destino de la seña", () => {
-  it("siempre el mismo texto, con la fecha en que se envió", () => {
-    const texto = "La seña se envió el 17/12. Al aprobarla, el ingreso quedará registrado en esa fecha.";
+  it("día anterior u hoy, con la caja abierta o cerrada", () => {
     for (const cerrada of [false, true]) {
-      expect(destinoSena({ fecha: "2026-12-17", hoy: "2026-12-18", cerrada }).texto).toBe(texto);
-      expect(destinoSena({ fecha: "2026-12-17", hoy: "2026-12-17", cerrada }).texto).toBe(texto);
+      expect(destinoSena({ fecha: "2026-12-07", hoy: "2026-12-18", cerrada }).texto).toBe(
+        "Seña del 07/12: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.",
+      );
+      expect(destinoSena({ fecha: "2026-12-18", hoy: "2026-12-18", cerrada }).texto).toBe(
+        "Seña del 18/12: al aprobarla, el ingreso se registrará en la caja de hoy.",
+      );
     }
   });
 });
