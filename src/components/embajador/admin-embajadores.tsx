@@ -29,7 +29,7 @@ const ACCIONES: Record<string, string> = {
   liquidacion_pagada: "Liquidación transferida",
   liquidacion_anulada: "Liquidación anulada",
   config_comisiones: "Plazos de comisiones",
-  embajador_actualizado: "Embajador actualizado",
+  embajador_actualizado: "Participante actualizado",
   porcentaje_categoria: "Porcentaje de categoría",
   configuracion: "Configuración del programa",
   atribucion: "Negocio registrado con código",
@@ -79,14 +79,14 @@ export function AdminEmbajadores() {
   return (
     <section>
       <AdminComisiones />
-      <h1 className="font-display text-2xl font-semibold text-white">Embajadores</h1>
+      <h1 className="font-display text-2xl font-semibold text-white">Programa de referidos</h1>
       <p className="mt-1 text-sm text-white/60">
         Programa Recomendá y ganá · {datos.embajadores.length} {datos.embajadores.length === 1 ? "embajador" : "embajadores"} ·{" "}
         {datos.negocios.filter((n) => n.embajador_id).length} negocios recomendados
       </p>
       {datos.negocios.some((n) => n.revision === "pendiente") ? (
         <button type="button" onClick={() => setVista("negocios")} className="mt-3 w-full rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-left text-sm text-amber-200">
-          {datos.negocios.filter((n) => n.revision === "pendiente").length} para revisar: el embajador se sumó al equipo del negocio que recomendó.
+          {datos.negocios.filter((n) => n.revision === "pendiente").length} para revisar: quien lo recomendó se sumó al equipo de ese negocio.
         </button>
       ) : null}
       <div className="my-4 grid grid-cols-4 gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
@@ -119,7 +119,7 @@ function Personas({ datos, onCambio }: { datos: AdminEmbajadoresDatos; onCambio:
   return (
     <div className="space-y-2">
       <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre, correo o código" className={CAMPO} />
-      {lista.length === 0 ? <p className="py-4 text-center text-sm text-white/60">No hay embajadores.</p> : null}
+      {lista.length === 0 ? <p className="py-4 text-center text-sm text-white/60">No hay participantes.</p> : null}
       {lista.map((e) => (
         <div key={e.id} className={TARJETA}>
           <button type="button" onClick={() => setAbierto(abierto === e.id ? null : e.id)} className="block w-full text-left">
@@ -226,10 +226,10 @@ function Negocios({ datos, onCambio }: { datos: AdminEmbajadoresDatos; onCambio:
                 <span className="shrink-0 text-xs text-white/45">{FECHA.format(new Date(n.registrado))}</span>
               </div>
               <div className="mt-0.5 truncate text-sm text-white/70">
-                {emb ? `${emb.nombre} · ${n.codigo}${n.origen === "correccion" ? " · corregido" : ""}${n.revision === "confirmada" ? " · confirmada" : ""}` : "Sin embajador"}
+                {emb ? `${emb.nombre} · ${n.codigo}${n.origen === "correccion" ? " · corregido" : ""}${n.revision === "confirmada" ? " · confirmada" : ""}` : "Sin recomendación"}
               </div>
               {n.revision === "pendiente" ? (
-                <div className="mt-1 text-xs font-semibold text-amber-300">Para revisar: {emb?.nombre ?? "el embajador"} se sumó al equipo de este negocio</div>
+                <div className="mt-1 text-xs font-semibold text-amber-300">Para revisar: {emb?.nombre ?? "quien lo recomendó"} se sumó al equipo de este negocio</div>
               ) : null}
             </button>
             {abierto === n.id ? <CorregirAtribucion negocio={n} datos={datos} onListo={() => { setAbierto(null); onCambio(); }} /> : null}
@@ -278,7 +278,7 @@ function CorregirAtribucion({ negocio, datos, onListo }: { negocio: AdminNegocio
         </p>
       ) : null}
       <select value={embajador} onChange={(e) => setEmbajador(e.target.value)} className={CAMPO}>
-        <option value="">Sin embajador</option>
+        <option value="">Sin recomendación</option>
         {datos.embajadores.map((e) => (
           <option key={e.id} value={e.id}>
             {e.nombre} · {e.codigo}
@@ -306,7 +306,7 @@ function Programa({ datos, onCambio }: { datos: AdminEmbajadoresDatos; onCambio:
       {datos.categorias.map((c) => (
         <EditarCategoria key={c.id} id={c.id} nombre={c.nombre} porcentaje={c.porcentaje} soloAdmin={c.solo_admin} predeterminada={c.es_predeterminada} onListo={onCambio} />
       ))}
-      <Titulo detalle="Cuántos días recuerda el navegador el código de quien abrió un enlace de embajador.">Enlace de recomendación</Titulo>
+      <Titulo detalle="Cuántos días recuerda el navegador el código de quien abrió un enlace de recomendación.">Enlace de recomendación</Titulo>
       <EditarVigencia dias={datos.config.dias_vigencia_enlace} onListo={onCambio} />
     </div>
   );
@@ -406,7 +406,7 @@ function Historial({ items, datos }: { items: AdminHistorial[] | null; datos: Ad
     if (h.accion === "porcentaje_categoria") return `${cat(h.categoria_id)}: ${a.porcentaje}% → ${d.porcentaje}%`;
     if (h.accion === "configuracion") return `Vigencia del enlace: ${a.dias_vigencia_enlace} → ${d.dias_vigencia_enlace} días`;
     if (h.accion === "atribucion_rechazada") return `${String(d.codigo ?? "")} · ${MOTIVOS_RECHAZO[h.motivo ?? ""] ?? h.motivo ?? ""}`;
-    if (h.accion === "atribucion_corregida") return `${String(a.codigo ?? "sin embajador")} → ${String(d.codigo ?? "sin embajador")}`;
+    if (h.accion === "atribucion_corregida") return `${String(a.codigo ?? "sin recomendación")} → ${String(d.codigo ?? "sin recomendación")}`;
     if (h.accion === "atribucion") return String(d.codigo ?? "");
     if (h.accion === "atribucion_en_revision") return `rol: ${String(d.rol ?? "")}`;
     return "";

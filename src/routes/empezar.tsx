@@ -7,7 +7,7 @@ export const Route = createFileRoute("/empezar")({
   head: () => ({
     meta: [
       { title: "Empezar — Clippr" },
-      { name: "description", content: "Creá tu negocio, tu perfil de profesional o sumate como embajador de Clippr." },
+      { name: "description", content: "Creá tu negocio, tu perfil de profesional o sumate a Recomendá y ganá." },
     ],
   }),
   component: EmpezarPage,
@@ -29,8 +29,8 @@ const OPTIONS = [
   {
     tipo: "embajador",
     icon: Gift,
-    title: "Quiero ser embajador",
-    desc: "Recomendá Clippr y ganá recompensas.",
+    title: "Recomendá y ganá",
+    desc: "Recomendá Clippr y ganá dinero todos los meses.",
   },
 ] as const;
 

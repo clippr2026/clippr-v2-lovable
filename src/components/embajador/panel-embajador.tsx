@@ -105,7 +105,7 @@ function Sumarse({ onListo }: { onListo: () => void }) {
         <Gift className="h-7 w-7" />
       </div>
       <div className="text-center">
-        <div className="font-display text-2xl font-bold leading-tight">Convertite en Embajador Clippr</div>
+        <div className="font-display text-2xl font-bold leading-tight">Recomendá y ganá</div>
         <p className="mt-1 text-base text-white/65">Recomendá Clippr y ganá dinero todos los meses.</p>
       </div>
       {porcentaje != null ? (
@@ -134,7 +134,7 @@ function Sumarse({ onListo }: { onListo: () => void }) {
       </label>
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
       <button type="button" disabled={!acepto || enviando} onClick={() => void sumarme()} className={BOTON}>
-        {enviando ? "Activando…" : "Quiero ser embajador"}
+        {enviando ? "Activando…" : "Quiero participar"}
       </button>
       {condiciones ? <Condiciones porcentaje={porcentaje ?? undefined} onCerrar={() => setCondiciones(false)} /> : null}
     </div>
@@ -145,14 +145,14 @@ function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaj
   return (
     <Ventana titulo="Condiciones del programa" onCerrar={onCerrar}>
       <ul className="list-disc space-y-2 pl-5 text-base text-white/80">
-        <li>Cada persona tiene un único perfil de Embajador Clippr, con un código y un enlace personales.</li>
+        <li>Cada persona tiene un único código y un enlace de recomendación personales.</li>
         <li>Un negocio queda asociado a tu código solo si lo ingresa al registrarse (o entra con tu enlace). Vale para todas sus sucursales, actuales y futuras.</li>
         <li>No se puede recomendar un negocio propio ni uno del que formes parte.</li>
         <li>
           La comisión es un porcentaje{porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} del importe neto efectivamente cobrado a cada sucursal recomendada: sin impuestos incluidos ni costos del medio de pago.
         </li>
         <li>No hay comisión por períodos de prueba, pagos pendientes ni rechazados. Las devoluciones ajustan la comisión.</li>
-        <li>Usás tu misma cuenta. Ser embajador no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.</li>
+        <li>Usás tu misma cuenta. Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.</li>
         <li>Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.</li>
         <li>Cada comisión queda retenida un plazo antes de estar disponible. Clippr liquida una vez por mes, por transferencia, cuando el saldo disponible alcanza el mínimo; lo inferior se acumula.</li>
       </ul>
@@ -258,8 +258,8 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
 
   const encabezado = titulo ? (
     <div className="hidden lg:block">
-      <h2 className="font-display text-xl font-semibold">Recomendá y ganá</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Programa Embajador Clippr: tu código, tus recomendados y tus comisiones.</p>
+      <h2 className="font-display text-xl font-semibold">{datos ? "Mis recomendaciones" : "Recomendá y ganá"}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{datos ? "Tu código, tus recomendados y tus comisiones." : "Recomendá Clippr y ganá dinero todos los meses."}</p>
     </div>
   ) : null;
 
@@ -304,12 +304,11 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         </div>
       ) : null}
 
-      <Seccion titulo="Tu código">
+      <Seccion titulo="Mi código de recomendación">
         <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-3">
           {/* El código nunca se corta: si no entra al lado, la categoría pasa abajo. */}
           <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
-              <div className="text-sm text-white/55">Embajador Clippr</div>
               <div className="whitespace-nowrap font-display text-2xl font-bold tracking-wide sm:text-3xl">{datos.codigo}</div>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-300 ring-1 ring-violet-300/30">

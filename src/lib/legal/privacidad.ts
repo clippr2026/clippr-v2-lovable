@@ -34,11 +34,11 @@ export const PRIVACIDAD: DocumentoLegal = {
       ],
     },
     {
-      titulo: "Suscripción y programa de embajadores",
+      titulo: "Suscripción y programa Recomendá y ganá",
       parrafos: [
         "De la suscripción de cada negocio guardamos su estado, vencimientos, condiciones comerciales otorgadas, pagos registrados (importe, fecha, medio y referencia) y el historial de cambios, para administrar el servicio y cumplir obligaciones contables.",
-        "De los embajadores guardamos nombre, teléfono, código, negocios recomendados, comisiones y liquidaciones, y los datos de cobro que cargan (titular, CBU o alias y CUIT). Los datos de cobro solo los ve el propio embajador y el equipo de Clippr que liquida, y no se muestran completos en pantalla.",
-        "El embajador solo ve de sus recomendados el nombre del negocio, la cantidad de sucursales y el estado de la suscripción; nunca datos de sus clientes, turnos ni cobros.",
+        "De quienes participan en Recomendá y ganá guardamos nombre, teléfono, código, negocios recomendados, comisiones y liquidaciones, y los datos de cobro que cargan (titular, CBU o alias y CUIT). Los datos de cobro solo los ve la propia persona y el equipo de Clippr que liquida, y no se muestran completos en pantalla.",
+        "Quien participa solo ve de sus recomendados el nombre del negocio, la cantidad de sucursales y el estado de la suscripción; nunca datos de sus clientes, turnos ni cobros.",
       ],
     },
     {

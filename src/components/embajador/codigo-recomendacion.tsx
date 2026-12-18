@@ -48,11 +48,11 @@ export function CodigoRecomendacion({ className, onValido }: { className: string
           onChange={(e) => setCodigo(e.target.value.toUpperCase())}
           autoComplete="off"
           autoCapitalize="characters"
-          placeholder="Código de embajador"
+          placeholder="Código de recomendación"
           className={className}
         />
       </span>
-      {estado.tipo === "valido" ? <span className="mt-1.5 block text-sm font-semibold text-emerald-300">Te recomendó {estado.nombre || "un Embajador Clippr"}</span> : null}
+      {estado.tipo === "valido" ? <span className="mt-1.5 block text-sm font-semibold text-emerald-300">Te recomendó {estado.nombre || "un usuario de Clippr"}</span> : null}
       {estado.tipo === "invalido" ? <span className="mt-1.5 block text-sm text-rose-300">Ese código no existe o no está activo.</span> : null}
     </label>
   );

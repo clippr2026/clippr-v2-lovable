@@ -32,7 +32,7 @@ export function CrearMiNegocio() {
       </div>
       <div className="text-center">
         <div className="font-display text-xl font-bold">Creá tu negocio</div>
-        <p className="mt-1 text-base text-white/65">Con tu misma cuenta. Seguís siendo Embajador Clippr con tu código, tus recomendados y tu historial.</p>
+        <p className="mt-1 text-base text-white/65">Con tu misma cuenta. Seguís en Recomendá y ganá con tu código, tus recomendados y tu historial.</p>
       </div>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold">Nombre del negocio</span>
