@@ -8387,6 +8387,21 @@ function CierreMovimientosDetalleList({
             ) : (
               productosVisibles.map((it: any) => {
                 const { monto: montoMostrado } = montoParaMedio(Number(it.monto ?? 0), 0, it.metodo, it.splits, medioFiltro);
+                if (tarjetas)
+                  return (
+                    <TarjetaMov
+                      key={it.key}
+                      onClick={it.id && onRowClick ? () => onRowClick(it.id as string) : undefined}
+                      hora={it.hora ?? "—"}
+                      tipo="Venta de producto"
+                      monto={`+${money(montoMostrado)}`}
+                      tono="verde"
+                      titulo={`${it.nombre ?? "Producto"}${it.cantidad > 1 ? ` x${it.cantidad}` : ""}`}
+                      sub={it.cliente ?? "Cliente"}
+                      linea={[it.profesional, medioFiltro === "todos" ? paymentMethodLabel(it.metodo ?? "cash") : null].filter(Boolean).join(" · ")}
+                      pie={it.usuario ? autorMov(quien(it.usuario), "Cobrado por") : null}
+                    />
+                  );
                 return (
                   <div
                     key={it.key}
