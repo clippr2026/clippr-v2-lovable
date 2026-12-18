@@ -8820,7 +8820,11 @@ function CierreRevisionDetalle({
         <div className="cj-texto flex items-center gap-1.5 text-sm font-semibold">
           {args.icono} {args.titulo}
         </div>
-        <span className={cn("text-xs font-semibold tabular-nums", claseDif(args.dif))}>{estadoDif(args.dif)}</span>
+        {args.valor.trim() === "" ? (
+          <span className="cj-suave text-xs font-semibold">Falta cargar</span>
+        ) : (
+          <span className={cn("text-xs font-semibold tabular-nums", claseDif(args.dif))}>{estadoDif(args.dif)}</span>
+        )}
       </div>
       {/* Mismo alto en las dos columnas: etiqueta arriba y el valor centrado en una fila de 40 px, igual que el campo. */}
       <div className="grid grid-cols-2 items-start gap-3">
@@ -8838,6 +8842,7 @@ function CierreRevisionDetalle({
               value={args.valor}
               // Un signo menos adelante: tras anular o corregir a la baja ventas de días cerrados el saldo puede ser negativo.
               onChange={(e) => args.onChange(e.target.value.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, ""))}
+              placeholder="0"
               className="w-full min-w-0 bg-transparent text-base font-semibold outline-none tabular-nums"
             />
           </span>
@@ -8884,8 +8889,8 @@ function CierreRevisionDetalle({
         value={observacion}
         onChange={(e) => onObservacionChange(e.target.value)}
         aria-label="Observación"
-        placeholder={diferencia !== 0 ? "Observación obligatoria: ¿qué pasó con la diferencia?" : "Observación (opcional)"}
-        className={cn("asis-campo h-11 w-full rounded-xl px-4 text-sm outline-none", diferencia !== 0 && !observacion.trim() && "!border-amber-400/60")}
+        placeholder={diferencia !== 0 && efectivoContado.trim() !== "" ? "Observación obligatoria: ¿qué pasó con la diferencia?" : "Observación (opcional)"}
+        className={cn("asis-campo h-11 w-full rounded-xl px-4 text-sm outline-none", diferencia !== 0 && efectivoContado.trim() !== "" && !observacion.trim() && "!border-amber-400/60")}
       />
 
       {/* Detalle de servicios, productos, gastos, retiros y adelantos de la
@@ -9100,26 +9105,15 @@ function CierreCajaBtn({
 
   const expected = preview?.expected ?? { cashExpected: 0, cashOutflows: 0, cashInflows: 0, digitalExpected: 0, digitalOutflows: 0 };
 
-  // Precarga "Efectivo contado"/"Saldo real en cuenta" con lo esperado
-  // apenas se conoce, pero solo una vez — si el usuario ya escribió algo
-  // (contadoTouched/saldoRealTouched), no se le pisa lo que tipeó cada vez
-  // que expected se recalcula (ej. llega un cobro nuevo mientras el modal
-  // está abierto).
-  useEffect(() => {
-    if (!open || contadoTouched || !preview) return;
-    setEfectivoContado(String(Math.round(expected.cashExpected)));
-  }, [open, contadoTouched, preview, expected.cashExpected]);
-
-  useEffect(() => {
-    if (!open || saldoRealTouched || !preview) return;
-    setSaldoReal(String(Math.round(expected.digitalExpected)));
-  }, [open, saldoRealTouched, preview, expected.digitalExpected]);
+  // «Efectivo contado» y «Saldo real» arrancan vacíos: hay que contar la caja y mirar el banco para que el arqueo
+  // detecte faltantes o sobrantes (antes se completaban con lo esperado y la diferencia daba siempre $0).
 
   const efectivoContadoNum = parseMoneyInput(efectivoContado);
   const diferencia = efectivoContadoNum - expected.cashExpected;
   const saldoRealNum = parseMoneyInput(saldoReal);
   const ajusteCuenta = saldoRealNum - expected.digitalExpected;
-  const obsRequeridaFalta = diferencia !== 0 && !obs.trim();
+  const faltanMontos = efectivoContado.trim() === "" || saldoReal.trim() === "";
+  const obsRequeridaFalta = !faltanMontos && diferencia !== 0 && !obs.trim();
 
   function cerrarModal() {
     setOpen(false);
@@ -9246,8 +9240,8 @@ function CierreCajaBtn({
                   <button
                     type="button"
                     onClick={() => setPrereqStep(true)}
-                    disabled={obsRequeridaFalta || senasBloquean}
-                    title={senasBloquean ? "Revisá las señas pendientes antes de cerrar" : obsRequeridaFalta ? "Contá qué pasó con la diferencia antes de continuar" : undefined}
+                    disabled={faltanMontos || obsRequeridaFalta || senasBloquean}
+                    title={faltanMontos ? "Cargá el efectivo contado y el saldo real" : senasBloquean ? "Revisá las señas pendientes antes de cerrar" : obsRequeridaFalta ? "Contá qué pasó con la diferencia antes de continuar" : undefined}
                     className="w-full inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold bg-gradient-to-b from-blue-400 to-violet-500 text-white hover:brightness-105 disabled:opacity-50 transition-all"
                   >
                     Continuar
@@ -9406,22 +9400,14 @@ function CerrarDiaAnteriorCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId, branchId, selectedDate, !!preview, yaCerrado]);
 
-  // Precarga el efectivo/saldo contado con lo esperado, igual que
-  // CierreCajaBtn — una sola vez, sin pisar lo que el usuario ya escribió.
-  useEffect(() => {
-    if (contadoTouched || !preview) return;
-    setEfectivoContado(String(Math.round(preview.expected.cashExpected)));
-  }, [contadoTouched, preview]);
-  useEffect(() => {
-    if (saldoRealTouched || !preview) return;
-    setSaldoReal(String(Math.round(preview.expected.digitalExpected)));
-  }, [saldoRealTouched, preview]);
+  // Contado y saldo real arrancan vacíos (igual que CierreCajaBtn).
 
   const efectivoContadoNum = parseMoneyInput(efectivoContado);
   const diferencia = preview ? efectivoContadoNum - preview.expected.cashExpected : 0;
   const saldoRealNum = parseMoneyInput(saldoReal);
   const ajusteCuenta = preview ? saldoRealNum - preview.expected.digitalExpected : 0;
-  const obsRequeridaFalta = diferencia !== 0 && !obs.trim();
+  const faltanMontos = efectivoContado.trim() === "" || saldoReal.trim() === "";
+  const obsRequeridaFalta = !faltanMontos && diferencia !== 0 && !obs.trim();
 
   async function confirmarCierre() {
     if (!businessId || !selectedDate || !preview) return;
@@ -9554,8 +9540,8 @@ function CerrarDiaAnteriorCard({
                 />
                 <button
                   type="button"
-                  disabled={obsRequeridaFalta || senasBloquean}
-                  title={senasBloquean ? "Revisá las señas pendientes antes de cerrar" : obsRequeridaFalta ? "Contá qué pasó con la diferencia antes de continuar" : undefined}
+                  disabled={faltanMontos || obsRequeridaFalta || senasBloquean}
+                  title={faltanMontos ? "Cargá el efectivo contado y el saldo real" : senasBloquean ? "Revisá las señas pendientes antes de cerrar" : obsRequeridaFalta ? "Contá qué pasó con la diferencia antes de continuar" : undefined}
                   onClick={() => setPrereqStep(true)}
                   className="mt-4 h-12 w-full rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition-all hover:brightness-105 disabled:opacity-50"
                 >
