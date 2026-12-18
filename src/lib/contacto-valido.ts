@@ -6,10 +6,23 @@ export function limpiarTelefono(valor: string): string {
   return valor.replace(/[^0-9+()\s-]/g, "");
 }
 
-/** Teléfono válido: entre 8 y 15 números (sin contar espacios, + ni guiones). */
+/** Teléfono válido: entre 8 y 15 números (sin contar espacios, + ni guiones) y que no sea de relleno (1111111111, 12345678). */
 export function telefonoValido(valor: string): boolean {
   const digitos = valor.replace(/\D/g, "");
-  return digitos.length >= 8 && digitos.length <= 15;
+  return digitos.length >= 8 && digitos.length <= 15 && !telefonoDeRelleno(digitos);
+}
+
+/** Número de relleno: todos los dígitos iguales (1111111111) o una escalera (12345678, 98765432).
+ * Misma regla que la base (_telefono_de_relleno), sin contar +54, 9 ni ceros de adelante. */
+export function telefonoDeRelleno(valor: string): boolean {
+  let d = valor.replace(/\D/g, "").replace(/^0+/, "");
+  if (d.startsWith("549") && d.length >= 12) d = d.slice(3);
+  else if (d.startsWith("54") && d.length >= 12) d = d.slice(2);
+  else if (d.startsWith("9") && d.length === 11) d = d.slice(1);
+  d = d.replace(/^0+/, "");
+  if (d.length === 0) return false;
+  if (/^(\d)\1+$/.test(d)) return true;
+  return d.length >= 8 && ("01234567890123456789".includes(d) || "98765432109876543210".includes(d));
 }
 
 /** Correo válido: algo@dominio.ext, sin espacios. */
