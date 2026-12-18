@@ -1,4 +1,6 @@
 import * as React from "react";
+import { AcquisitionSourceField } from "@/components/acquisition-source-field";
+import { acquisitionChannelRequiresText } from "@/lib/acquisition-channels";
 import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { prepareProof } from "@/lib/comprobante";
 import { createPortal } from "react-dom";
@@ -415,6 +417,9 @@ export function AppointmentDialog({
   const [clientLastName, setClientLastName] = React.useState("");
   // Email opcional del cliente: solo sirve para mandarle la confirmación del turno.
   const [clientEmail, setClientEmail] = React.useState("");
+  // «¿Cómo nos conoció?» opcional al dar de alta un cliente (mismas opciones que la reserva online).
+  const [clientOrigen, setClientOrigen] = React.useState("");
+  const [clientOrigenOtro, setClientOrigenOtro] = React.useState("");
   // Buscar cliente / Agregar cliente — ver sección Cliente más abajo:
   // primero se busca entre los existentes, los campos de alta (Teléfono/
   // Nombre/Apellido, los tres obligatorios) solo aparecen si se toca
@@ -545,6 +550,8 @@ export function AppointmentDialog({
       setClientId("");
       setClientPhone("");
       setClientEmail("");
+    setClientOrigen("");
+    setClientOrigenOtro("");
       setClientFirstName("");
       setClientLastName("");
       setClientSearchQuery("");
@@ -665,6 +672,8 @@ export function AppointmentDialog({
     setClientId("");
     setClientPhone("");
     setClientEmail("");
+    setClientOrigen("");
+    setClientOrigenOtro("");
     setClientFirstName("");
     setClientLastName("");
   };
@@ -675,6 +684,8 @@ export function AppointmentDialog({
     setClientId("");
     setClientPhone("");
     setClientEmail("");
+    setClientOrigen("");
+    setClientOrigenOtro("");
     setClientFirstName("");
     setClientLastName("");
     setShowNewClientForm(false);
@@ -801,6 +812,8 @@ export function AppointmentDialog({
     setClientLastName("");
     setClientPhone("");
     setClientEmail("");
+    setClientOrigen("");
+    setClientOrigenOtro("");
     setClientSearchQuery("");
     setShowNewClientForm(false);
     setServiceId("");
@@ -855,6 +868,8 @@ export function AppointmentDialog({
       nombre: fullName,
       telefono: phone,
       email: EMAIL_OK.test(clientEmail.trim()) ? clientEmail.trim() : null,
+      origen: clientOrigen || null,
+      origenOtro: acquisitionChannelRequiresText(clientOrigen) ? clientOrigenOtro.trim() || null : null,
     });
     return r.id;
   };
@@ -1404,6 +1419,16 @@ export function AppointmentDialog({
                       value={clientEmail}
                       onChange={(e) => setClientEmail(e.target.value)}
                       placeholder="Email (opcional, para enviarle la confirmación)"
+                    />
+                    <AcquisitionSourceField
+                      value={clientOrigen}
+                      onChange={setClientOrigen}
+                      customValue={clientOrigenOtro}
+                      onCustomChange={setClientOrigenOtro}
+                      questionLabel="¿Cómo nos conoció? (opcional)"
+                      otroBelow
+                      triggerClassName="h-8 text-sm"
+                      inputClassName="h-8 text-sm"
                     />
                   </div>
                 )}

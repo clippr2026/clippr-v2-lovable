@@ -14,8 +14,11 @@ export async function registrarCliente(p: {
   email?: string | null;
   nacimiento?: string | null;
   notas?: string | null;
+  /** «¿Cómo nos conoció?»: id del canal (acquisition-channels.ts) y texto libre si es «Otro». Opcional. */
+  origen?: string | null;
+  origenOtro?: string | null;
 }): Promise<ClienteRegistrado> {
-  const { data, error } = await supabase.rpc("clientes_registrar_v1" as never, {
+  const { data, error } = await supabase.rpc("clientes_registrar_v2" as never, {
     p_business: p.businessId,
     p_branch: p.branchId,
     p_nombre: p.nombre,
@@ -23,6 +26,8 @@ export async function registrarCliente(p: {
     p_email: p.email ?? null,
     p_nacimiento: p.nacimiento || null,
     p_notas: p.notas ?? null,
+    p_origen: p.origen || null,
+    p_origen_otro: p.origenOtro || null,
   } as never);
   if (error) {
     if ((error.message ?? "").includes("sin_permiso_registrar_clientes")) {
