@@ -185,7 +185,7 @@ export function DepositPanel({
   const montoAprobado = dep && montoValido && Math.round(recibidoNum) !== Math.round(dep.amount) ? recibidoNum : null;
   const campoMonto = dep ? (
     <label className="block space-y-1">
-      <span className="text-xs text-white/60">Monto recibido ($) — seña pedida {money(dep.amount)}</span>
+      <span className="text-xs text-white/60">Monto recibido ($)</span>
       <input
         type="number"
         inputMode="decimal"
