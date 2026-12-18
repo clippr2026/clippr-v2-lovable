@@ -16804,13 +16804,8 @@ export function NuevaVentaTab({
         return;
       }
       if (receivedAmount > finalTotal + 0.01) {
-        // Recibió de más: sin efectivo la diferencia es propina y se cobra directo; en efectivo se
-        // pregunta si es vuelto.
-        if (method !== "cash") {
-          setTipAmountInput(String((Number(tipAmountInput) || 0) + Math.round(receivedAmount - finalTotal)));
-          setResubmitTick((n) => n + 1);
-          return;
-        }
+        // Recibió de más: se pregunta siempre. Sin efectivo, si la diferencia es propina o se corrige
+        // el monto (por ejemplo, cuando la seña ya cubría el total); en efectivo, además, si es vuelto.
         if (!overpayAsChangeRef.current) {
           setOverpay({ diff: Math.round(receivedAmount - finalTotal) });
           return;
@@ -16847,9 +16842,8 @@ export function NuevaVentaTab({
           return;
         }
         if (Math.round(splitsTotal) > Math.round(finalTotal - depositApplied)) {
-          // Los métodos suman de más: la diferencia es propina y se cobra directo.
-          setTipAmountInput(String((Number(tipAmountInput) || 0) + Math.round(splitsTotal - (finalTotal - depositApplied))));
-          setResubmitTick((n) => n + 1);
+          // Los métodos suman de más: se pregunta si la diferencia es propina o se corrige el monto.
+          setOverpay({ diff: Math.round(splitsTotal - (finalTotal - depositApplied)) });
           return;
         }
         if (Math.round(splitsTotal) !== Math.round(finalTotal - depositApplied)) {
