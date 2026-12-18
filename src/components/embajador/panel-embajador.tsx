@@ -9,6 +9,7 @@ import {
   miPanelEmbajador,
   pesos,
   porcentajeTexto,
+  porcentajePredeterminado,
   misComisiones,
   type ComisionEmbajador,
   sumarmeComoEmbajador,
@@ -75,16 +76,20 @@ function Ventana({ titulo, onCerrar, pie, children }: { titulo: string; onCerrar
 
 function Sumarse({ onListo }: { onListo: () => void }) {
   const [acepto, setAcepto] = React.useState(false);
-  const [telefono, setTelefono] = React.useState("");
   const [enviando, setEnviando] = React.useState(false);
   const [error, setError] = React.useState("");
   const [condiciones, setCondiciones] = React.useState(false);
+  const [porcentaje, setPorcentaje] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    void porcentajePredeterminado().then(setPorcentaje);
+  }, []);
 
   async function sumarme() {
     setEnviando(true);
     setError("");
     try {
-      await sumarmeComoEmbajador({ acepto, telefono: telefono.trim() || undefined });
+      await sumarmeComoEmbajador({ acepto });
       onListo();
     } catch (e) {
       setError((e as Error).message);
@@ -93,47 +98,45 @@ function Sumarse({ onListo }: { onListo: () => void }) {
     }
   }
 
+  // Corta y vendedora: cuánto se gana y sumarse en segundos. Las aclaraciones quedan en las condiciones.
   return (
-    <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-4">
-      <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-violet-500/20 text-violet-300 ring-1 ring-violet-300/25">
-        <Gift className="h-8 w-8" />
+    <div className="cj-tarjeta space-y-4 rounded-2xl px-4 py-5">
+      <div className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-violet-500/20 text-violet-300 ring-1 ring-violet-300/25">
+        <Gift className="h-7 w-7" />
       </div>
       <div className="text-center">
-        <div className="font-display text-xl font-bold">Sumate como Embajador Clippr</div>
-        <p className="mt-1 text-base text-white/65">
-          Recomendá Clippr con tu código personal. Cuando se habiliten los cobros de suscripciones, vas a ganar un porcentaje de lo que paguen los negocios que se registren con tu código, todos los meses mientras sigan suscriptos.
-        </p>
+        <div className="font-display text-2xl font-bold leading-tight">Convertite en Embajador Clippr</div>
+        <p className="mt-1 text-base text-white/65">Recomendá Clippr y ganá dinero todos los meses.</p>
       </div>
-      <ul className="space-y-1.5 text-base">
-        {[
-          "Usás tu misma cuenta: no cambia nada de tu trabajo ni de tus permisos",
-          "Tu código vale para todas las sucursales del negocio que recomendás",
-          "Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo",
-        ].map((t) => (
+      {porcentaje != null ? (
+        <div className="text-center">
+          <div className="font-display text-5xl font-bold text-emerald-300 tabular-nums">{porcentajeTexto(porcentaje)}</div>
+          <p className="mt-1 text-sm text-white/65">Sobre cada suscripción neta abonada por los negocios que recomiendes.</p>
+        </div>
+      ) : null}
+      <ul className="space-y-2 border-t border-white/10 pt-4 text-base">
+        {["Tu propio código de recomendación.", "Comisiones mensuales recurrentes.", "Sin costo y con tu misma cuenta."].map((t) => (
           <li key={t} className="flex items-start gap-2">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
             <span>{t}</span>
           </li>
         ))}
       </ul>
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold">Teléfono (opcional)</span>
-        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="Ej.: 11 2345 6789" className={CAMPO} />
-      </label>
       <label className="flex items-start gap-2 text-sm text-white/65">
         <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-1" />
         <span>
           Acepto las{" "}
           <button type="button" onClick={() => setCondiciones(true)} className="font-semibold text-violet-300 underline">
-            Condiciones del programa Recomendá y ganá
+            condiciones del programa
           </button>
+          .
         </span>
       </label>
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
       <button type="button" disabled={!acepto || enviando} onClick={() => void sumarme()} className={BOTON}>
         {enviando ? "Activando…" : "Quiero ser embajador"}
       </button>
-      {condiciones ? <Condiciones onCerrar={() => setCondiciones(false)} /> : null}
+      {condiciones ? <Condiciones porcentaje={porcentaje ?? undefined} onCerrar={() => setCondiciones(false)} /> : null}
     </div>
   );
 }
@@ -149,7 +152,8 @@ function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaj
           La comisión es un porcentaje{porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} del importe neto efectivamente cobrado a cada sucursal recomendada: sin impuestos incluidos ni costos del medio de pago.
         </li>
         <li>No hay comisión por períodos de prueba, pagos pendientes ni rechazados. Las devoluciones ajustan la comisión.</li>
-        <li>Ser embajador no te da acceso a la información de los negocios que recomendás ni cambia tus permisos.</li>
+        <li>Usás tu misma cuenta. Ser embajador no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.</li>
+        <li>Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.</li>
         <li>Cada comisión queda retenida un plazo antes de estar disponible. Clippr liquida una vez por mes, por transferencia, cuando el saldo disponible alcanza el mínimo; lo inferior se acumula.</li>
       </ul>
     </Ventana>

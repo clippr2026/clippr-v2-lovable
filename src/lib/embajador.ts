@@ -59,6 +59,12 @@ export async function sumarmeComoEmbajador(input: { acepto: boolean; nombre?: st
   if (error) throw new Error(error.message || "No se pudo completar. Probá de nuevo.");
 }
 
+/** Porcentaje de la categoría predeterminada (el que recibe quien se suma). null si no se pudo leer. */
+export async function porcentajePredeterminado(): Promise<number | null> {
+  const { data, error } = await rpc("embajador_porcentaje_predeterminado_v1", {});
+  return error || data == null ? null : Number(data);
+}
+
 export async function guardarDatosCobro(input: { titular: string; cuenta: string; cuit?: string }) {
   const { error } = await rpc("embajador_guardar_datos_cobro_v1", { p_titular: input.titular, p_cbu_alias: input.cuenta, p_cuit: input.cuit || null });
   if (error) throw new Error(error.message || "No se pudo guardar.");
