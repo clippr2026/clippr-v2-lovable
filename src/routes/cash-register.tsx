@@ -16511,9 +16511,37 @@ export function NuevaVentaTab({
   const [senaRefresh, setSenaRefresh] = React.useState(0);
   const depositCredit = useDepositCredit(pendingCharge?.id, senaRefresh);
   const depositApplied = isManualFlow ? 0 : Math.min(depositCredit, subtotalAfterDiscount);
+  // La seña cubre todo el servicio: ya está pagado. No se pide monto (escribir el precio igual
+  // lo sumaba a la seña y la diferencia quedaba como propina falsa).
+  const cubiertoPorSena = depositApplied > 0 && depositApplied >= subtotalAfterDiscount - 0.01;
+  // Seña con comprobante por revisar: primero se acepta o rechaza en la Agenda, después se cobra.
+  const navigate = useNavigate();
+  const [senaPorRevisar, setSenaPorRevisar] = React.useState(false);
+  React.useEffect(() => {
+    setSenaPorRevisar(false);
+    const id = pendingCharge?.id;
+    if (!id || id.startsWith("__")) return;
+    let off = false;
+    void (async () => {
+      const { data: dep } = await (supabase.from("appointment_deposits" as any) as any)
+        .select("status")
+        .eq("appointment_id", id)
+        .maybeSingle();
+      if (!off) setSenaPorRevisar(dep?.status === "review");
+    })();
+    return () => {
+      off = true;
+    };
+  }, [pendingCharge?.id, senaRefresh]);
+  const irARevisarSena = () => {
+    if (!pendingCharge) return;
+    const d = new Date(pendingCharge.starts_at);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    navigate({ to: "/agenda", search: { date, turno: pendingCharge.id } as never });
+  };
   // Con pago en varios métodos manda la suma de los renglones, no un «monto recibido» que
   // haya quedado tipeado antes (si no, un cobro completo se registraba como parcial).
-  const receivedEfectivo = paymentMode === "multiple" ? "" : received;
+  const receivedEfectivo = paymentMode === "multiple" || cubiertoPorSena ? "" : received;
   const typedAmount = receivedEfectivo === "" ? subtotalAfterDiscount : Number(receivedEfectivo) || 0;
   const receivedAmount =
     receivedEfectivo === "" || depositApplied <= 0
@@ -16754,6 +16782,11 @@ export function NuevaVentaTab({
 
     if (!data.businessId) {
       toast.error("No se pudo identificar el negocio.");
+      return;
+    }
+    if (senaPorRevisar && !isManualFlow) {
+      toast.error("La seña de este turno está por revisar. Aceptala o rechazala en la Agenda y después cobrá.");
+      irARevisarSena();
       return;
     }
     if (!employeeId) {
@@ -18267,6 +18300,18 @@ export function NuevaVentaTab({
                   />
                 </div>
               )}
+              {senaPorRevisar && !isManualFlow && (
+                <div className="mb-2 rounded-2xl border border-amber-300/35 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+                  <p>La seña de este turno está por revisar. Aceptala o rechazala en la Agenda antes de cobrar.</p>
+                  <button
+                    type="button"
+                    onClick={irARevisarSena}
+                    className="mt-1.5 inline-flex h-9 items-center rounded-full bg-amber-400/90 px-4 text-xs font-bold text-black"
+                  >
+                    Revisar seña en la Agenda
+                  </button>
+                </div>
+              )}
               {depositApplied > 0 && (
                 <div className="mb-1.5 space-y-0.5 px-1 text-xs">
                   <div className="flex items-center justify-between text-white/70">
@@ -18409,6 +18454,8 @@ export function NuevaVentaTab({
                     />
                     {isSinCargo ? (
                       <div className="flex h-12 items-center justify-end rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 text-base font-bold text-emerald-200">$0</div>
+                    ) : cubiertoPorSena ? (
+                      <div className="flex h-12 items-center justify-end rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 text-sm font-bold text-emerald-200">Pagado con seña</div>
                     ) : (
                     <input
                       value={received ? Number(received).toLocaleString("es-AR") : ""}
@@ -18431,7 +18478,7 @@ export function NuevaVentaTab({
                     />
                     )}
                   </div>
-                  {!isSinCargo && (
+                  {!isSinCargo && !cubiertoPorSena && (
                   <div className="flex items-center justify-between gap-2 rounded-full border border-blue-300/20 bg-black/35 py-1.5 pl-2.5 pr-4">
                     <button
                       type="button"
