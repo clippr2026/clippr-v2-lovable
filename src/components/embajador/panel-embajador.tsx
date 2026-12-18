@@ -2,7 +2,7 @@
 // registro público (bienvenida), Configuración y Mi Panel. No depende del rol ni de los permisos de la persona en un negocio.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Banknote, Check, ChevronRight, Copy, FileText, Gift, History, Link2, ListChecks, Share2, Sparkles, X } from "lucide-react";
+import { Banknote, Check, ChevronRight, Copy, FileText, Gift, History, Link2, ListChecks, Store, X } from "lucide-react";
 import {
   enlaceDeCodigo,
   guardarDatosCobro,
@@ -17,7 +17,6 @@ import {
 } from "@/lib/embajador";
 
 const BOTON = "h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50";
-const SECUNDARIO = "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-violet-400/45 bg-violet-500/15 text-sm font-semibold";
 const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base outline-none focus:border-violet-400/60";
 const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit" });
 const ESTADO_RECOMENDADO = {
@@ -36,15 +35,6 @@ function Fila({ icono: Icono, titulo, resumen, onClick }: { icono: React.Compone
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-white/45" />
     </button>
-  );
-}
-
-function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">{titulo}</div>
-      {children}
-    </section>
   );
 }
 
@@ -142,20 +132,48 @@ function Sumarse({ onListo }: { onListo: () => void }) {
 }
 
 function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaje?: number }) {
+  const apartados: [string, string[]][] = [
+    ["Cómo participar", [
+      "Participás con tu misma cuenta y tenés un único código y enlace de recomendación.",
+      "Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.",
+      "Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.",
+    ]],
+    ["Cómo funcionan las recomendaciones", [
+      "Un negocio queda asociado a tu código solo si lo ingresa al registrarse o entra con tu enlace.",
+      "La recomendación vale para todas sus sucursales, actuales y futuras.",
+      "No podés recomendar un negocio propio ni uno del que formes parte. Si después te sumás a su equipo, la recomendación queda en revisión.",
+    ]],
+    ["Cómo se calculan las comisiones", [
+      `Ganás un porcentaje${porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} de lo que paga cada negocio recomendado por su suscripción, todos los meses mientras siga suscripto.`,
+      "Solo se descuentan el costo real del medio de pago y los impuestos aplicables, si corresponden. Nunca gastos de Clippr. Sin descuentos, se calcula sobre el total.",
+      "Cada comisión muestra su desglose en Mis comisiones.",
+    ]],
+    ["Cuándo y cómo cobrás", [
+      "Cada comisión queda pendiente un plazo antes de estar disponible para cobrar.",
+      "Clippr transfiere una vez por mes a tus datos bancarios cuando lo disponible alcanza el mínimo. Si no llega, se acumula para el mes siguiente.",
+    ]],
+    ["Devoluciones y ajustes", [
+      "No hay comisión por períodos de prueba ni por pagos pendientes o rechazados.",
+      "Si un pago se anula o se devuelve, se descuenta la comisión correspondiente.",
+    ]],
+    ["Privacidad y restricciones", [
+      "De tus recomendados solo ves el nombre del negocio, la cantidad de sucursales y el estado de su suscripción.",
+      "Tus datos bancarios son privados y se usan solo para transferirte.",
+      "Clippr puede corregir recomendaciones y suspender códigos ante errores, fraude o abuso.",
+    ]],
+  ];
   return (
     <Ventana titulo="Condiciones del programa" onCerrar={onCerrar}>
-      <ul className="list-disc space-y-2 pl-5 text-base text-white/80">
-        <li>Cada persona tiene un único código y un enlace de recomendación personales.</li>
-        <li>Un negocio queda asociado a tu código solo si lo ingresa al registrarse (o entra con tu enlace). Vale para todas sus sucursales, actuales y futuras.</li>
-        <li>No se puede recomendar un negocio propio ni uno del que formes parte.</li>
-        <li>
-          La comisión es un porcentaje{porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} del importe efectivamente cobrado a cada sucursal recomendada. Solo se descuentan el costo real del medio de pago y los impuestos directamente aplicables, si corresponden; nunca gastos operativos de Clippr. Si no hay descuentos, se calcula sobre el total abonado. Cada comisión muestra su desglose.
-        </li>
-        <li>No hay comisión por períodos de prueba, pagos pendientes ni rechazados. Las devoluciones ajustan la comisión.</li>
-        <li>Usás tu misma cuenta. Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.</li>
-        <li>Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.</li>
-        <li>Cada comisión queda retenida un plazo antes de estar disponible. Clippr liquida una vez por mes, por transferencia, cuando el saldo disponible alcanza el mínimo; lo inferior se acumula.</li>
-      </ul>
+      {apartados.map(([titulo, items]) => (
+        <section key={titulo}>
+          <h4 className="mb-1 text-base font-bold text-white">{titulo}</h4>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-white/75">
+            {items.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </Ventana>
   );
 }
@@ -182,11 +200,11 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
 
   return (
     <Ventana
-      titulo="Mis datos de cobro"
+      titulo="Mis datos bancarios"
       onCerrar={onCerrar}
       pie={
         <button type="button" disabled={guardando || !titular.trim() || !cuenta.trim()} onClick={() => void guardar()} className={BOTON}>
-          {guardando ? "Guardando…" : datos ? "Actualizar datos" : "Guardar datos"}
+          {guardando ? "Guardando…" : "Guardar datos"}
         </button>
       }
     >
@@ -196,7 +214,7 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
           <div className="text-sm text-white/55">{datos.cuenta}{datos.cuit_cargado ? " · CUIT/CUIL cargado" : ""}</div>
         </div>
       ) : null}
-      <p className="text-sm text-white/65">Son privados: solo vos los cargás y actualizás. Clippr los usa únicamente para transferirte tus comisiones. Por seguridad, no se vuelven a mostrar completos.</p>
+      <p className="text-sm text-white/65">Utilizamos estos datos únicamente para transferirte tus comisiones.</p>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold">Titular de la cuenta</span>
         <input value={titular} onChange={(e) => setTitular(e.target.value)} autoComplete="name" className={CAMPO} />
@@ -258,8 +276,9 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
 
   const encabezado = titulo ? (
     <div className="hidden lg:block">
-      <h2 className="font-display text-xl font-semibold">{datos ? "Mis recomendaciones" : "Recomendá y ganá"}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{datos ? "Tu código, tus recomendados y tus comisiones." : "Recomendá Clippr y ganá dinero todos los meses."}</p>
+      <h2 className="flex items-center gap-2 font-display text-2xl font-bold">
+        <Gift className="h-6 w-6 text-violet-300" /> Recomendá y ganá
+      </h2>
     </div>
   ) : null;
 
@@ -304,92 +323,91 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         </div>
       ) : null}
 
-      <Seccion titulo="Mi código de recomendación">
-        <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-3">
-          {/* El código nunca se corta: si no entra al lado, la categoría pasa abajo. */}
-          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-            <div className="min-w-0">
-              <div className="whitespace-nowrap font-display text-2xl font-bold tracking-wide sm:text-3xl">{datos.codigo}</div>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-300 ring-1 ring-violet-300/30">
-              <Sparkles className="h-4 w-4" /> {datos.categoria.id === "comun" ? "Común" : datos.categoria.nombre} · {porcentajeTexto(datos.porcentaje)}
-            </span>
+      {/* 1. Mi código */}
+      <div className="cj-tarjeta space-y-3 rounded-2xl px-4 py-4">
+        {/* El código nunca se corta: si no entra al lado, el porcentaje pasa abajo. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0">
+            <div className="text-sm text-white/55">Mi código</div>
+            <div className="whitespace-nowrap font-display text-3xl font-bold tracking-wide">{datos.codigo}</div>
           </div>
-          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm">
-            <Link2 className="h-4 w-4 shrink-0 text-violet-300" />
-            <span className="min-w-0 flex-1 truncate">{enlaceVisible}</span>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => void copiar(enlace)} className={SECUNDARIO}>
-              <Copy className="h-4 w-4" /> {aviso || "Copiar"}
-            </button>
-            <button type="button" onClick={() => void compartir(enlace, datos.codigo)} className={SECUNDARIO}>
-              <Share2 className="h-4 w-4" /> Compartir
-            </button>
-          </div>
+          <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-400/15 px-3 py-1 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-300/25">
+            {porcentajeTexto(datos.porcentaje)} de comisión
+          </span>
         </div>
-      </Seccion>
-
-      <Seccion titulo="Tus comisiones">
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              ["Pendiente", datos.saldos.pendiente, "text-amber-300"],
-              ["Disponible", datos.saldos.disponible, "text-emerald-300"],
-              ["Liquidado", datos.saldos.liquidado, "text-sky-300"],
-            ] as const
-          ).map(([t, v, c]) => (
-            <div key={t} className="cj-tarjeta rounded-2xl px-2.5 py-3 text-center">
-              <div className="text-xs text-white/55">{t}</div>
-              <div className={`mt-0.5 font-display text-lg font-bold tabular-nums ${c}`}>{pesos(v)}</div>
-            </div>
-          ))}
+        <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-3 text-base">
+          <Link2 className="h-4 w-4 shrink-0 text-white/70" />
+          <span className="min-w-0 flex-1 truncate">{enlaceVisible}</span>
         </div>
-        <p className="mt-2 px-1 text-sm text-white/55">Pendiente: en plazo de retención. Disponible: lista para tu próxima liquidación mensual.</p>
-      </Seccion>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void copiar(enlace)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-white/25 text-sm font-semibold">
+            <Copy className="h-4 w-4" /> {aviso || "Copiar enlace"}
+          </button>
+          <button type="button" onClick={() => void compartir(enlace, datos.codigo)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-violet-600 text-base font-bold text-white">
+            Compartir
+          </button>
+        </div>
+      </div>
 
-      <Seccion titulo="Tus recomendados">
-        <div className="cj-tarjeta rounded-2xl px-3.5">
-          {datos.recomendados.length === 0 ? (
-            <p className="py-3 text-sm text-white/55">Todavía no se registró ningún negocio con tu código. Compartí tu enlace para empezar.</p>
-          ) : (
-            datos.recomendados.map((r, i) => {
-              const est = ESTADO_RECOMENDADO[r.estado] ?? ESTADO_RECOMENDADO.sin_suscripcion;
-              return (
-                <div key={`${r.nombre}-${i}`} className="flex items-center gap-3 border-t border-white/10 py-3 first:border-t-0">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-base font-semibold leading-tight">{r.nombre}</span>
-                    <span className="block truncate text-sm text-white/55">
-                      {r.sucursales} {r.sucursales === 1 ? "sucursal" : "sucursales"} ·{" "}
-                      {r.estado === "en_prueba" ? `Prueba hasta el ${FECHA.format(new Date(r.prueba_hasta))}` : `Desde el ${FECHA.format(new Date(r.registrado))}`}
-                    </span>
+      {/* 2. Mis ganancias: tocar un saldo abre el detalle. */}
+      <div className="cj-tarjeta rounded-2xl px-4 py-4">
+        <div className="font-display text-lg font-bold">Mis ganancias</div>
+        <button type="button" onClick={() => setVentana("comisiones")} className="mt-2 block w-full text-center">
+          <span className="block text-sm text-white/60">Disponible para cobrar</span>
+          <span className="block font-display text-4xl font-bold tabular-nums text-emerald-300">{pesos(datos.saldos.disponible)}</span>
+        </button>
+        <div className="mt-3 grid grid-cols-2 border-t border-white/10 pt-3 text-center">
+          <button type="button" onClick={() => setVentana("comisiones")}>
+            <span className="block text-sm text-white/60">Pendiente</span>
+            <span className="block font-display text-2xl font-bold tabular-nums text-amber-300">{pesos(datos.saldos.pendiente)}</span>
+          </button>
+          <button type="button" onClick={() => setVentana("liquidaciones")}>
+            <span className="block text-sm text-white/60">Cobrado</span>
+            <span className="block font-display text-2xl font-bold tabular-nums text-sky-300">{pesos(datos.saldos.liquidado)}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Negocios recomendados */}
+      <div className="cj-tarjeta rounded-2xl px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Store className="h-5 w-5 shrink-0 text-violet-300" />
+          <span className="flex-1 font-display text-lg font-bold">Negocios recomendados</span>
+          <span className="font-display text-xl font-bold tabular-nums">{datos.recomendados.length}</span>
+        </div>
+        {datos.recomendados.length === 0 ? (
+          <p className="mt-1 text-sm text-white/55">Todavía no tenés negocios recomendados.</p>
+        ) : (
+          datos.recomendados.map((r, i) => {
+            const est = ESTADO_RECOMENDADO[r.estado] ?? ESTADO_RECOMENDADO.sin_suscripcion;
+            return (
+              <div key={`${r.nombre}-${i}`} className="mt-2 flex items-center gap-3 border-t border-white/10 pt-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base font-semibold leading-tight">{r.nombre}</span>
+                  <span className="block truncate text-sm text-white/55">
+                    {r.sucursales} {r.sucursales === 1 ? "sucursal" : "sucursales"} ·{" "}
+                    {r.estado === "en_prueba" ? `Prueba hasta el ${FECHA.format(new Date(r.prueba_hasta))}` : `Desde el ${FECHA.format(new Date(r.registrado))}`}
                   </span>
-                  {r.en_revision ? (
-                    // Se sumó al equipo de este negocio: la recomendación sigue, a la espera de que Clippr la confirme.
-                    <span className="shrink-0 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-300 ring-1 ring-amber-300/30">En revisión</span>
-                  ) : (
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${est.clase}`}>{est.texto}</span>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Seccion>
+                </span>
+                {r.en_revision ? (
+                  // Se sumó al equipo de este negocio: la recomendación sigue, a la espera de que Clippr la confirme.
+                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-300 ring-1 ring-amber-300/30">En revisión</span>
+                ) : (
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${est.clase}`}>{est.texto}</span>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
 
-      <Seccion titulo="Detalle">
-        <div className="cj-tarjeta rounded-2xl px-3.5">
-          <Fila icono={ListChecks} titulo="Detalle de comisiones" resumen="Cada cobro y cada ajuste" onClick={() => setVentana("comisiones")} />
-          <Fila icono={History} titulo="Historial de liquidaciones" resumen="Todavía no hay liquidaciones" onClick={() => setVentana("liquidaciones")} />
-          <Fila
-            icono={Banknote}
-            titulo="Mis datos de cobro"
-            resumen={datos.datos_cobro ? datos.datos_cobro.cuenta : "Para transferirte tus comisiones"}
-            onClick={() => setVentana("cobro")}
-          />
-          <Fila icono={FileText} titulo="Condiciones del programa" onClick={() => setVentana("condiciones")} />
-        </div>
-      </Seccion>
+      {/* 4. Accesos */}
+      <div className="cj-tarjeta rounded-2xl px-4">
+        <Fila icono={ListChecks} titulo="Mis comisiones" onClick={() => setVentana("comisiones")} />
+        <Fila icono={History} titulo="Historial de cobros" onClick={() => setVentana("liquidaciones")} />
+        <Fila icono={Banknote} titulo="Mis datos bancarios" onClick={() => setVentana("cobro")} />
+        <Fila icono={FileText} titulo="Condiciones del programa" onClick={() => setVentana("condiciones")} />
+      </div>
 
       {ventana === "comisiones" || ventana === "liquidaciones" ? (
         <DetalleDinero vista={ventana} onCerrar={() => setVentana(null)} />
@@ -410,7 +428,7 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
 }
 
 const FECHA_CORTA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
-const ESTADO_COMISION: Record<ComisionEmbajador["estado"], string> = { en_revision: "En revisión", retenida: "Retenida", liquidada: "Liquidada" };
+const ESTADO_COMISION: Record<ComisionEmbajador["estado"], string> = { en_revision: "En revisión", retenida: "Retenida", liquidada: "Cobrada" };
 
 /** Detalle de comisiones (cobrado, IVA, medio de pago, neto, %, comisión) y liquidaciones. Datos del servidor. */
 function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidaciones"; onCerrar: () => void }) {
@@ -421,7 +439,7 @@ function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidacion
   const hoy = new Date().toISOString().slice(0, 10);
   if (vista === "comisiones") {
     return (
-      <Ventana titulo="Detalle de comisiones" onCerrar={onCerrar}>
+      <Ventana titulo="Mis comisiones" onCerrar={onCerrar}>
         {d === undefined ? <p className="text-sm text-white/65">Cargando…</p> : null}
         {d && d.comisiones.length === 0 ? (
           <div className="flex items-center gap-3">
@@ -460,15 +478,15 @@ function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidacion
     );
   }
   return (
-    <Ventana titulo="Historial de liquidaciones" onCerrar={onCerrar}>
+    <Ventana titulo="Historial de cobros" onCerrar={onCerrar}>
       {d === undefined ? <p className="text-sm text-white/65">Cargando…</p> : null}
       {d && d.liquidaciones.length === 0 ? (
         <>
           <div className="flex items-center gap-3">
             <History className="h-6 w-6 shrink-0 text-violet-300" />
-            <span className="text-base font-semibold">Todavía no hay liquidaciones</span>
+            <span className="text-base font-semibold">Todavía no cobraste comisiones</span>
           </div>
-          <p className="text-sm text-white/65">Cuando Clippr te transfiera tus comisiones, acá vas a ver cada liquidación.</p>
+          <p className="text-sm text-white/65">Cuando Clippr te transfiera tus comisiones, acá vas a ver cada transferencia.</p>
         </>
       ) : null}
       {d?.liquidaciones.map((l) => (
