@@ -9818,7 +9818,13 @@ function CierreDetalleView({
             digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
           />
           <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
-          <CierreAjustesNota businessId={businessId} branchId={branchId} fecha={fecha} cuentaEsperada={cuentaEsperada} />
+          <CierreAjustesNota
+            businessId={businessId}
+            branchId={branchId}
+            fecha={fecha}
+            efectivo={{ contado: efectivoContadoNum ?? efectivoEsperado, diferencia: diferenciaCierre ?? 0 }}
+            digital={{ contado: cuentaReal ?? cuentaEsperada, diferencia: cuentaAjuste ?? 0 }}
+          />
 
           {observacion && (
             <div className="cj-tarjeta px-4 py-3">

@@ -76,7 +76,7 @@ function Lista({ rows }: { rows: AjustePosterior[] }) {
               {r.tipo === "reversion" ? "Reversión" : "Seña"} · {r.cliente ?? "Cliente"}
             </div>
             <div className="truncate text-[11px] text-white/55">
-              {r.servicio ?? "Turno"} · {r.metodo === "efectivo" ? "Efectivo" : "Dinero digital"}
+              {r.servicio ?? "Turno"} · {r.metodo === "efectivo" ? "Efectivo" : "Transferencia"}
             </div>
             <div className="text-[11px] text-white/45">
               {r.tipo === "reversion"
@@ -102,51 +102,54 @@ export function CierreAjustesNota({
   businessId,
   branchId,
   fecha,
-  cuentaEsperada,
+  efectivo: ef,
+  digital,
   className,
 }: {
   businessId: string | null | undefined;
   branchId: string | null | undefined;
   fecha: string | null | undefined;
-  /** Dinero digital esperado del cierre original. */
-  cuentaEsperada: number;
+  /** Cómo cerró la caja original (contado y diferencia). */
+  efectivo: { contado: number; diferencia: number };
+  digital: { contado: number; diferencia: number };
   className?: string;
 }) {
   const { rows } = useAjustesPosteriores(businessId, branchId, fecha ?? "0001-01-01");
   if (!fecha || rows.length === 0) return null;
   const { cuenta, efectivo } = totalesAjustes(rows);
+  const dif = (n: number) => `dif ${n > 0 ? "+" : ""}${money(n)}`;
+  const Fila = ({ label, valor, nota, resalta }: { label: string; valor: number; nota?: string; resalta?: boolean }) => (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-white/60">{label}</dt>
+      <dd className={`text-right font-semibold tabular-nums ${resalta ? "text-sky-300" : "text-white"}`}>
+        {money(valor)}
+        {nota && <span className="ml-1.5 text-[11px] font-medium text-white/45">({nota})</span>}
+      </dd>
+    </div>
+  );
   return (
     <section className={`${TARJETA} ${className ?? ""}`}>
-      <div className="text-sm font-semibold text-white">Ajustes posteriores al cierre</div>
+      <div className="text-sm font-semibold text-white">Extensión de caja</div>
       <p className="mt-0.5 text-[11px] leading-snug text-white/55">
-        Señas de este día que se aprobaron con la caja ya cerrada. El cierre original no cambia.
+        Señas de este día aprobadas con la caja ya cerrada. El cierre original no cambia.
       </p>
       <div className="mt-2">
         <Lista rows={rows} />
       </div>
-      <dl className="mt-2 space-y-1.5 border-t border-white/[0.07] pt-3 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-white/60">Dinero digital del cierre original</dt>
-          <dd className="font-semibold tabular-nums text-white">{money(cuentaEsperada)}</dd>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-white/60">Ajustes posteriores en banco</dt>
-          <dd className="font-semibold tabular-nums text-amber-200">{cuenta >= 0 ? "+" : ""}{money(cuenta)}</dd>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2">
-          <dt className="font-semibold text-white">Total ajustado en banco</dt>
-          <dd className="text-base font-bold tabular-nums text-sky-300">{money(cuentaEsperada + cuenta)}</dd>
-        </div>
-        {efectivo !== 0 && (
-          <div className="flex items-start justify-between gap-3 pt-1">
-            <dt className="text-white/60">
-              Efectivo a conciliar
-              <span className="block text-[11px] text-white/45">Es plata física que no entró en el conteo. El efectivo contado no cambia.</span>
-            </dt>
-            <dd className="font-semibold tabular-nums text-amber-200">{money(efectivo)}</dd>
-          </div>
-        )}
-      </dl>
+      <div className="mt-2 border-t border-white/[0.07] pt-3">
+        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/45">Cierre original</div>
+        <dl className="space-y-1.5 text-sm">
+          <Fila label="Efectivo" valor={ef.contado} nota={dif(ef.diferencia)} />
+          <Fila label="Transferencias" valor={digital.contado} nota={dif(digital.diferencia)} />
+        </dl>
+      </div>
+      <div className="mt-3 border-t border-white/[0.07] pt-3">
+        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-200/80">Cierre con la extensión</div>
+        <dl className="space-y-1.5 text-sm">
+          <Fila label="Efectivo" valor={ef.contado + efectivo} resalta={efectivo !== 0} nota={efectivo !== 0 ? `${efectivo > 0 ? "+" : ""}${money(efectivo)}` : undefined} />
+          <Fila label="Transferencias" valor={digital.contado + cuenta} resalta={cuenta !== 0} nota={cuenta !== 0 ? `${cuenta > 0 ? "+" : ""}${money(cuenta)}` : undefined} />
+        </dl>
+      </div>
     </section>
   );
 }
