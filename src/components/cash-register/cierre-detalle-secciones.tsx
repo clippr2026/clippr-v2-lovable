@@ -65,20 +65,7 @@ export function ResumenDelCierre({
       <div className="cj-linea mt-3 border-t pt-3">
         {hayAjustes ? (
           <>
-            <dl className="space-y-1 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="cj-suave">Cierre original</dt>
-                <dd className="cj-texto font-semibold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="cj-suave">Ajustes posteriores</dt>
-                <dd className={cn("font-semibold tabular-nums", ajustes < 0 ? "cj-rojo" : "cj-verde")}>
-                  {ajustes > 0 ? "+" : ""}
-                  {pesos(ajustes)}
-                </dd>
-              </div>
-            </dl>
-            <div className="cj-linea mt-2 border-t pt-2">
+            <div>
               <div className="cj-suave text-[12.5px]">Total actualizado</div>
               <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital) + ajustes)}</div>
             </div>
@@ -133,6 +120,12 @@ export function ResumenDelCierre({
               )}
             </dl>
           ))}
+          {hayAjustes && (
+            <div className="cj-linea flex items-center justify-between gap-3 border-t pt-3 text-sm sm:col-span-2">
+              <span className="cj-texto font-semibold">Cierre original</span>
+              <span className="cj-texto font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</span>
+            </div>
+          )}
           {!sinDatos && (
             <div
               className={cn(
@@ -157,7 +150,18 @@ export function ResumenDelCierre({
             Ver ajustes posteriores
             <ChevronDown className={cn("size-5 transition-transform", verAjustes && "rotate-180")} />
           </button>
-          {verAjustes && <div className="mt-1">{ajustesDetalle}</div>}
+          {verAjustes && (
+            <div className="mt-1">
+              {ajustesDetalle}
+              <div className="cj-linea mt-3 flex items-center justify-between gap-3 border-t pt-3 text-sm">
+                <span className="cj-texto font-semibold">Total de ajustes</span>
+                <span className={cn("font-bold tabular-nums", ajustes < 0 ? "cj-rojo" : "cj-verde")}>
+                  {ajustes > 0 ? "+" : ""}
+                  {pesos(ajustes)}
+                </span>
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>
