@@ -53,6 +53,7 @@ import { Route as ApiPushTestRouteImport } from './routes/api/push-test'
 import { Route as ApiPwaIconRouteImport } from './routes/api/pwa-icon'
 import { Route as ApiPwaManifestRouteImport } from './routes/api/pwa-manifest'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
+import { Route as ApiZonaRouteImport } from './routes/api/zona'
 import { Route as FichajeKioscoBranchIdRouteImport } from './routes/fichaje-kiosco/$branchId'
 import { Route as FicharBranchIdRouteImport } from './routes/fichar/$branchId'
 import { Route as FidelizacionSlugRouteImport } from './routes/fidelizacion/$slug'
@@ -283,6 +284,11 @@ const ApiVersionRoute = ApiVersionRouteImport.update({
   path: '/api/version',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiZonaRoute = ApiZonaRouteImport.update({
+  id: '/api/zona',
+  path: '/api/zona',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FichajeKioscoBranchIdRoute = FichajeKioscoBranchIdRouteImport.update({
   id: '/fichaje-kiosco/$branchId',
   path: '/fichaje-kiosco/$branchId',
@@ -364,6 +370,7 @@ export interface FileRoutesByFullPath {
   '/api/pwa-icon': typeof ApiPwaIconRoute
   '/api/pwa-manifest': typeof ApiPwaManifestRoute
   '/api/version': typeof ApiVersionRoute
+  '/api/zona': typeof ApiZonaRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
@@ -417,6 +424,7 @@ export interface FileRoutesByTo {
   '/api/pwa-icon': typeof ApiPwaIconRoute
   '/api/pwa-manifest': typeof ApiPwaManifestRoute
   '/api/version': typeof ApiVersionRoute
+  '/api/zona': typeof ApiZonaRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
@@ -471,6 +479,7 @@ export interface FileRoutesById {
   '/api/pwa-icon': typeof ApiPwaIconRoute
   '/api/pwa-manifest': typeof ApiPwaManifestRoute
   '/api/version': typeof ApiVersionRoute
+  '/api/zona': typeof ApiZonaRoute
   '/fichaje-kiosco/$branchId': typeof FichajeKioscoBranchIdRoute
   '/fichar/$branchId': typeof FicharBranchIdRoute
   '/fidelizacion/$slug': typeof FidelizacionSlugRoute
@@ -526,6 +535,7 @@ export interface FileRouteTypes {
     | '/api/pwa-icon'
     | '/api/pwa-manifest'
     | '/api/version'
+    | '/api/zona'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
@@ -579,6 +589,7 @@ export interface FileRouteTypes {
     | '/api/pwa-icon'
     | '/api/pwa-manifest'
     | '/api/version'
+    | '/api/zona'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
@@ -632,6 +643,7 @@ export interface FileRouteTypes {
     | '/api/pwa-icon'
     | '/api/pwa-manifest'
     | '/api/version'
+    | '/api/zona'
     | '/fichaje-kiosco/$branchId'
     | '/fichar/$branchId'
     | '/fidelizacion/$slug'
@@ -686,6 +698,7 @@ export interface RootRouteChildren {
   ApiPwaIconRoute: typeof ApiPwaIconRoute
   ApiPwaManifestRoute: typeof ApiPwaManifestRoute
   ApiVersionRoute: typeof ApiVersionRoute
+  ApiZonaRoute: typeof ApiZonaRoute
   FichajeKioscoBranchIdRoute: typeof FichajeKioscoBranchIdRoute
   FicharBranchIdRoute: typeof FicharBranchIdRoute
   FidelizacionSlugRoute: typeof FidelizacionSlugRoute
@@ -1005,6 +1018,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/zona': {
+      id: '/api/zona'
+      path: '/api/zona'
+      fullPath: '/api/zona'
+      preLoaderRoute: typeof ApiZonaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fichaje-kiosco/$branchId': {
       id: '/fichaje-kiosco/$branchId'
       path: '/fichaje-kiosco/$branchId'
@@ -1103,6 +1123,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPwaIconRoute: ApiPwaIconRoute,
   ApiPwaManifestRoute: ApiPwaManifestRoute,
   ApiVersionRoute: ApiVersionRoute,
+  ApiZonaRoute: ApiZonaRoute,
   FichajeKioscoBranchIdRoute: FichajeKioscoBranchIdRoute,
   FicharBranchIdRoute: FicharBranchIdRoute,
   FidelizacionSlugRoute: FidelizacionSlugRoute,

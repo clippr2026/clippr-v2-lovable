@@ -56,6 +56,8 @@ export type ClientAppointment = {
   service: string;
   status: string;
   employeeName?: string | null;
+  /** Zona aproximada desde donde se reservó online (pista, no dato exacto). */
+  zona?: string | null;
   price?: number | null;
   promotionName?: string | null;
   discountType?: string | null;
@@ -593,7 +595,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     // Turnos: TODOS los estados y fechas, para la pestaña "Historial".
     supabase
       .from("appointments")
-      .select("id,service_name,employee_id,starts_at,status,service_price,promotion_snapshot")
+      .select("id,service_name,employee_id,starts_at,status,service_price,promotion_snapshot,zona_reserva" as "*")
       .eq("business_id", businessId)
       .eq("client_id", clientId)
       .order("starts_at", { ascending: false }),
@@ -712,6 +714,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
       service: a.service_name || "Servicio",
       status: a.status || "pending",
       employeeName: a.employee_id ? employeeNameById.get(a.employee_id) ?? null : null,
+      zona: (a as { zona_reserva?: string | null }).zona_reserva ?? null,
       price: a.service_price != null ? Number(a.service_price) : null,
       promotionName: promo?.name ?? null,
       discountType: promo?.discountType ?? null,

@@ -10,6 +10,7 @@ import { FilaCliente } from "@/components/clientes/fila-cliente";
 import { ListadoGrupo } from "@/components/clientes/listado-grupo";
 import { ClasificacionClientes } from "@/components/clientes/clasificacion-clientes";
 import { ComoNosConocieron } from "@/components/clientes/como-nos-conocieron";
+import { ZonaAproximada } from "@/components/clientes/zona-aproximada";
 import { SelectorOrden } from "@/components/clientes/selector-orden";
 import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
 import { estadoDeHistorial, textoUltimaVisita, textoVisitas } from "@/lib/clientes-vista";
@@ -1005,6 +1006,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                           {formatApptDateTime(r.date)}
                           {r.employeeName ? ` · ${r.employeeName}` : ""}
                         </div>
+                        {r.zona && <div className="cj-suave text-[12.5px]">Zona aprox.: {r.zona}</div>}
                       </div>
                       <div className="shrink-0 text-right">
                         {cobrado != null && (
@@ -1314,6 +1316,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const [segmentModal, setSegmentModal] = useState<{ grupo: ClientGrupo; clients: ClientListRow[]; loading?: boolean } | null>(null);
   const [verClasificaciones, setVerClasificaciones] = useState(false);
   const [acquisitionModalOpen, setAcquisitionModalOpen] = useState(false);
+  const [zonaAbierta, setZonaAbierta] = useState(false);
   // Debounce the search so we don't hit the server on every keystroke.
   const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
@@ -1500,6 +1503,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
             onGrupo={showGroup}
             onInfo={() => setVerClasificaciones(true)}
             onOrigen={() => setAcquisitionModalOpen(true)}
+            onZona={() => setZonaAbierta(true)}
           />
           <div className="flex min-h-0 flex-col gap-2 lg:flex-1 lg:overflow-hidden">
             <div className="relative">
@@ -1593,6 +1597,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
       {modalFicha}
 
       <ComoNosConocieron businessId={businessId} abierta={acquisitionModalOpen} onClose={() => setAcquisitionModalOpen(false)} onCliente={setSelected} />
+      <ZonaAproximada businessId={businessId} abierta={zonaAbierta} onClose={() => setZonaAbierta(false)} onCliente={setSelected} />
 
       <ClasificacionClientes abierta={verClasificaciones} onClose={() => setVerClasificaciones(false)} />
 

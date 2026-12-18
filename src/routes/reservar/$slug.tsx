@@ -1687,6 +1687,20 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         return;
       }
 
+      // Zona aproximada de la conexión (pista para el negocio). Si falla, la reserva sigue igual.
+      const zonaPromise: Promise<string | null> = fetch("/api/zona", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((j) => (typeof j?.zona === "string" ? j.zona : null))
+        .catch(() => null);
+      const guardarZona = (data: unknown) => {
+        const b = (Array.isArray(data) ? data[0] : data) as { id?: string; appointment_id?: string; manage_token?: string } | null;
+        const id = b?.id ?? b?.appointment_id;
+        const token = b?.manage_token;
+        if (!id || !token) return;
+        void zonaPromise.then((zona) => {
+          if (zona) void supabase.rpc("reserva_zona_guardar_v1" as any, { p_appointment_id: id, p_manage_token: token, p_zona: zona } as any);
+        });
+      };
       const bookingResult = await supabase.rpc("create_public_booking_public_v6", {
         p_business_id: business.id,
         // Se envía como texto para evitar el 400 que PostgREST daba con arrays uuid[].
@@ -1730,6 +1744,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         throw new Error(rpcMessage || "No se pudo guardar la reserva. Aplicá la migración create_public_booking_public_v6 en Supabase.");
       }
 
+      guardarZona(bookingResult.data);
       const returnedBooking = Array.isArray(bookingResult.data) ? bookingResult.data[0] : bookingResult.data;
       confirmationSnapshot.appointmentId = returnedBooking?.id ?? returnedBooking?.appointment_id ?? undefined;
       confirmationSnapshot.manageToken = returnedBooking?.manage_token ?? returnedBooking?.manageToken ?? undefined;
@@ -1776,6 +1791,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             p_promotion_id: effectivePromotion?.id ?? null,
           } as any);
           if (r.error) console.error("Group booking friend RPC error", r.error);
+          else guardarZona(r.data);
           friendResults.push({
             name: fname,
             time: formatTime(g.start, businessTimeZone),

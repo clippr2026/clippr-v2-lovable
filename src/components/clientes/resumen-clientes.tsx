@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowRight, ChevronRight, Clock, Info, Megaphone, UserMinus } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, Info, MapPin, Megaphone, UserMinus } from "lucide-react";
 import { GRUPOS_CLIENTE, type ClientGrupo } from "@/components/clientes/grupo-cliente";
 
 // Orden de las tarjetas: Semanal y los de una sola vez arriba, las frecuencias en el medio y Perdidos aparte.
@@ -15,6 +15,7 @@ export function ResumenClientes({
   onGrupo,
   onInfo,
   onOrigen,
+  onZona,
 }: {
   /** Total de clientes registrados; null mientras carga. */
   registrados: number | null;
@@ -24,6 +25,7 @@ export function ResumenClientes({
   onGrupo: (label: string, grupo: ClientGrupo) => void;
   onInfo: () => void;
   onOrigen: () => void;
+  onZona: () => void;
 }) {
   const cargados = registrados != null;
   return (
@@ -82,6 +84,11 @@ export function ResumenClientes({
       <button type="button" onClick={onOrigen} className="cj-tarjeta flex min-h-12 touch-manipulation items-center gap-3 rounded-2xl! px-3.5 text-left active:scale-[0.99]">
         <Megaphone className="cj-violeta size-5 shrink-0" />
         <span className="cj-texto flex-1 text-[15px] font-semibold">Cómo nos conocieron</span>
+        <ChevronRight className="cj-suave size-5" />
+      </button>
+      <button type="button" onClick={onZona} className="cj-tarjeta flex min-h-12 touch-manipulation items-center gap-3 rounded-2xl! px-3.5 text-left active:scale-[0.99]">
+        <MapPin className="cj-violeta size-5 shrink-0" />
+        <span className="cj-texto flex-1 text-[15px] font-semibold">Zona aprox.</span>
         <ChevronRight className="cj-suave size-5" />
       </button>
     </div>
