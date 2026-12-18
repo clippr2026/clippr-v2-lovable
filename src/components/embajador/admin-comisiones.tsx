@@ -186,7 +186,7 @@ function FormPlazos({ config, listo }: { config: Datos["config"]; listo: () => v
         {campo("Días de retención", retencion, setRetencion)}
         {campo("Día de liquidación", dia, setDia)}
         {campo("Mínimo a liquidar", minimo, setMinimo)}
-        {campo("IVA incluido (%)", iva, setIva)}
+        {campo("Impuestos aplicables: IVA incluido (%) — 0 si no corresponde", iva, setIva)}
       </div>
       <p className="text-xs text-white/50">Los cambios valen para las comisiones nuevas; las ya generadas conservan su cálculo.</p>
       <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (obligatorio)" className={CAMPO} />

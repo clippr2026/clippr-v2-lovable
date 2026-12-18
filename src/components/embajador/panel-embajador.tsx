@@ -149,7 +149,7 @@ function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaj
         <li>Un negocio queda asociado a tu código solo si lo ingresa al registrarse (o entra con tu enlace). Vale para todas sus sucursales, actuales y futuras.</li>
         <li>No se puede recomendar un negocio propio ni uno del que formes parte.</li>
         <li>
-          La comisión es un porcentaje{porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} del importe neto efectivamente cobrado a cada sucursal recomendada: sin impuestos incluidos ni costos del medio de pago.
+          La comisión es un porcentaje{porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} del importe efectivamente cobrado a cada sucursal recomendada. Solo se descuentan el costo real del medio de pago y los impuestos directamente aplicables, si corresponden; nunca gastos operativos de Clippr. Si no hay descuentos, se calcula sobre el total abonado. Cada comisión muestra su desglose.
         </li>
         <li>No hay comisión por períodos de prueba, pagos pendientes ni rechazados. Las devoluciones ajustan la comisión.</li>
         <li>Usás tu misma cuenta. Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.</li>
@@ -445,12 +445,13 @@ function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidacion
               <div className="text-white/55">
                 {FECHA_CORTA.format(new Date(c.fecha))} · {estado}
               </div>
-              <div className="grid grid-cols-2 gap-x-3 text-xs text-white/55">
-                <span>Cobrado {pesos(c.bruto)}</span>
-                <span>IVA incluido {pesos(c.iva)}</span>
-                <span>Medio de pago {pesos(c.costo_medio)}</span>
-                <span>Neto {pesos(c.neto)}</span>
-                <span>Porcentaje {porcentajeTexto(c.porcentaje)}</span>
+              {/* Desglose completo del cálculo, siempre visible. */}
+              <div className="space-y-0.5 rounded-lg bg-white/[0.03] px-2.5 py-2 text-xs text-white/60 tabular-nums">
+                <div className="flex justify-between"><span>Importe cobrado</span><span>{pesos(c.bruto)}</span></div>
+                {c.costo_medio !== 0 ? <div className="flex justify-between"><span>− Costo del medio de pago</span><span>{pesos(c.costo_medio)}</span></div> : null}
+                {c.iva !== 0 ? <div className="flex justify-between"><span>− Impuestos aplicables (IVA)</span><span>{pesos(c.iva)}</span></div> : null}
+                <div className="flex justify-between border-t border-white/10 pt-0.5"><span>Base de cálculo</span><span>{pesos(c.neto)}</span></div>
+                <div className="flex justify-between font-semibold text-white/80"><span>Comisión {porcentajeTexto(c.porcentaje)}</span><span>{pesos(c.monto)}</span></div>
               </div>
             </div>
           );
