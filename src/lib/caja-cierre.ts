@@ -1637,11 +1637,9 @@ export async function buildSingleDayCierrePreview(
     .select("*")
     .eq("business_id", businessId)
     .gte("advanced_at", dayStart.toISOString())
-    .lte("advanced_at", dayEnd.toISOString());
-  // professional_advances NO tiene branch_id: filtrar por sucursal acá hacía
-  // fallar la consulta en silencio y los adelantos no entraban en el cierre de
-  // un día anterior. Los adelantos son del negocio, como en el cierre de hoy
-  // (useCashMovements).
+    .lte("advanced_at", dayEnd.toISOString())
+    // Cada sucursal cierra solo sus adelantos, igual que el cierre de hoy (useCashMovements).
+    .match(branchId ? { branch_id: branchId } : {});
 
   // snapshot, movimientosManuales y advances en paralelo (una sola tanda
   // de red, ninguna depende de otra) — buildCajaMovimientosManualesForDate
@@ -1665,7 +1663,8 @@ export async function buildSingleDayCierrePreview(
     .eq("business_id", businessId)
     .eq("funds_source", "caja")
     .gte("paid_at", dayStart.toISOString())
-    .lte("paid_at", dayEnd.toISOString());
+    .lte("paid_at", dayEnd.toISOString())
+    .match(branchId ? { branch_id: branchId } : {});
   const settlementOutflows = settleRes.error ? [] : ((settleRes.data ?? []) as any[]);
 
   const advRows = (advRes.data ?? []) as any[];
