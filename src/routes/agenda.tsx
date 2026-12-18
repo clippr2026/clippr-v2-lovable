@@ -920,6 +920,8 @@ function AgendaPage() {
       toast.error(mensajeErrorBloqueo(error));
       return false;
     }
+    // Mostrarlo ya en la Agenda, aunque el guardado del horario pida confirmación o falle.
+    data.refresh();
     return true;
   };
 
