@@ -8567,13 +8567,15 @@ function CierreMovimientosDetalleList({
                       {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                     </span>
                     <div className="shrink-0 text-right">
-                      <div className="text-lg font-bold leading-none tabular-nums text-rose-300">-{money(a.monto)}</div>
+                      <div className={cn("text-lg font-bold leading-none tabular-nums", advanceAffectsCaja(a.origen) ? "text-rose-300" : "text-white/55")}>-{money(a.monto)}</div>
                       <div className="mt-0.5 text-[11px] font-medium text-rose-200/70">Adelanto</div>
                     </div>
                   </div>
                   <div className="mt-1 min-w-0">
                     <div className="truncate text-[15px] font-semibold leading-tight text-white">{a.profesional}</div>
-                    <div className="mt-0.5 truncate text-[13px] text-white/65">{advanceOriginLabel(a.origen)}</div>
+                    <div className={cn("mt-0.5 truncate text-[13px] font-semibold", advanceAffectsCaja(a.origen) ? "text-rose-300" : "text-amber-300")}>
+                      {advanceAffectsCaja(a.origen) ? "Descontado de caja" : "No afectó la caja"}
+                    </div>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
@@ -8938,7 +8940,6 @@ function CierreRevisionDetalle({
           payment={detailPayment}
           employees={employees}
           cajaAbierta={true}
-          soloAcciones
           onClose={closeDetail}
           onDeleted={() => {
             closeDetail();
@@ -9781,7 +9782,7 @@ function CierreDetalleView({
   );
 
   return (
-    <div className="pt-3">
+    <div className="cierre-detalle pt-3">
       <button
         type="button"
         onClick={onVolver}
@@ -9911,16 +9912,7 @@ function CierreDetalleView({
                   </div>
                 </dl>
               )}
-              <FilasJornada
-                vacio="Sin adelantos."
-                filas={adelantos.map((a) => ({
-                  id: String(a.id),
-                  titulo: a.profesional,
-                  detalle: `${hora24(a.advancedAt)} hs · ${advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)} · ${advanceOriginLabel(a.origen)}`,
-                  monto: `-${money(a.monto)}`,
-                  claseMonto: "cj-rojo",
-                }))}
-              />
+              {lista("adelantos")}
             </SeccionJornada>
             {movimientos.length > 0 && (
               <SeccionJornada titulo="Ingresos y retiros" detalle={cuantos(movimientos.length, "movimiento", "movimientos")} Icono={Wallet}>
@@ -9967,7 +9959,6 @@ function CierreDetalleView({
           payment={detailPayment}
           employees={employees}
           cajaAbierta={false}
-          soloAcciones
           onClose={closeDetail}
           onDeleted={() => {
             closeDetail();

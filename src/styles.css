@@ -2561,3 +2561,8 @@ body:has([data-cuenta-bloqueada]) [data-radix-popper-content-wrapper] { z-index:
 
 /* Modo claro: la etiqueta «Seña paga» de los turnos de la agenda, violeta lleno con letra blanca para que se lea. */
 html.modo-claro .chip-sena-paga { background: #7c3aed !important; color: #ffffff !important; }
+
+/* Detalle de un cierre: menos resplandor violeta en las tarjetas para leer mejor los importes (solo esta pantalla). */
+html:not(.modo-claro) .cierre-detalle :is(.cj-tarjeta, .cj-menu) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -14px rgba(139, 92, 246, 0.35);
+}
