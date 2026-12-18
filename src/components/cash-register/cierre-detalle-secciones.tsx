@@ -246,10 +246,18 @@ export function FilasJornada({
 }
 
 /** Correo → nombre del profesional del equipo, para no mostrar correos donde hay un nombre. */
-export function useNombresPorCorreo(businessId: string | null): Record<string, string> {
-  const [mapa, setMapa] = React.useState<Record<string, string>>({});
+/** Nombres ya cargados por negocio: al volver a abrir un cierre se ven al instante. */
+const nombresCache = new Map<string, Record<string, string>>();
+
+/** null mientras se cargan (para no mostrar el usuario y que después cambie por el nombre). */
+export function useNombresPorCorreo(businessId: string | null): Record<string, string> | null {
+  const [mapa, setMapa] = React.useState<Record<string, string> | null>(() => (businessId ? (nombresCache.get(businessId) ?? null) : {}));
   React.useEffect(() => {
-    if (!businessId) return;
+    if (!businessId) {
+      setMapa({});
+      return;
+    }
+    if (!nombresCache.has(businessId)) setMapa(null);
     let cancelado = false;
     void Promise.all([
       supabase.from("team_members").select("email,professional_id").eq("business_id", businessId),
@@ -270,6 +278,7 @@ export function useNombresPorCorreo(businessId: string | null): Record<string, s
         const nombre = t.professional_id ? nombres.get(t.professional_id) : null;
         if (t.email && nombre) m[t.email.toLowerCase()] = nombre;
       }
+      nombresCache.set(businessId, m);
       setMapa(m);
     });
     return () => {

@@ -9702,7 +9702,7 @@ function CierreDetalleView({
         ? cuentaReal - cuentaEsperada
         : null;
 
-  const nombre = (raw: string) => nombreVisible(raw, nombres);
+  const nombre = (raw: string) => nombreVisible(raw, nombres ?? {});
   const hora24 = (iso: string) =>
     new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE });
   const responsableRaw = cierreEvt?.usuario ?? cierre?.closed_by ?? cierre?.usuario_nombre;
@@ -9772,7 +9772,12 @@ function CierreDetalleView({
       </div>
       <p className="cj-suave mb-3 mt-0.5 text-[13px]">
         {tipoCierreLabel(cierre)}
-        {registrado ? ` · ${registrado}` : ""} · Responsable: <span className="cj-texto font-semibold">{responsable}</span>
+        {registrado ? ` · ${registrado}` : ""} · Responsable:{" "}
+        {nombres ? (
+          <span className="cj-texto font-semibold">{responsable}</span>
+        ) : (
+          <span className="inline-block h-3 w-16 animate-pulse rounded bg-white/10 align-middle" />
+        )}
       </p>
 
       {hayDiferenciaConLoGuardado && (
