@@ -130,6 +130,7 @@ export function DepositPanel({
   businessId,
   senasConfig,
   depositStatusHint,
+  abrirComprobante = 0,
 }: {
   appointmentId: string;
   status: string;
@@ -143,6 +144,8 @@ export function DepositPanel({
   senasConfig?: Record<string, any> | null;
   /** Estado de seña que ya trae el turno: permite reservar el lugar del panel mientras carga. */
   depositStatusHint?: string | null;
+  /** Cada vez que cambia (y es mayor a 0) abre el comprobante: lo usa «Cobrar turno» con la seña por revisar. */
+  abrirComprobante?: number;
 }) {
   const [dep, setDep] = React.useState<DepositRow | null>(() => depositMemo.get(appointmentId) ?? null);
   const [loaded, setLoaded] = React.useState(() => depositMemo.has(appointmentId));
@@ -234,6 +237,9 @@ export function DepositPanel({
     setRecording(false);
     void load();
   }, [load]);
+  React.useEffect(() => {
+    if (abrirComprobante > 0) setShowProof(true);
+  }, [abrirComprobante]);
 
   React.useEffect(() => {
     if (!showProof || !dep?.id || proof) return;

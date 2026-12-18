@@ -4541,6 +4541,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   // El detalle es un Dialog no modal (modal={false}): sin esto la pantalla de atrás sigue scrolleando.
   useBodyScrollLock(open && !!appointment);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
+  // Cobrar con seña por revisar: se abre el comprobante para aceptarla o rechazarla primero.
+  const [revisarSena, setRevisarSena] = React.useState(0);
   const [cancelReason, setCancelReason] = React.useState("");
   // Reembolso de seña al cancelar: se elige de dónde sale la plata.
   const [refundOrigin, setRefundOrigin] = React.useState(false);
@@ -4878,6 +4880,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             businessId={appointment.business_id}
             senasConfig={senasConfigRaw}
             depositStatusHint={appointment.deposit_status}
+            abrirComprobante={revisarSena}
           />
 
 {appointmentProducts.length > 0 && (
@@ -4940,7 +4943,14 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                         )}
                         {showCobrar && (
                           <button
-                            onClick={() => onCobrar(appointment)}
+                            onClick={() => {
+                              if (appointment.deposit_status === "review") {
+                                toast.error("Primero aceptá o rechazá la seña. Después cobrás el turno.");
+                                setRevisarSena((n) => n + 1);
+                                return;
+                              }
+                              onCobrar(appointment);
+                            }}
                             className={cn(
                               "turno-cobrar flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99]",
                               !showConfirm && "col-span-2",
