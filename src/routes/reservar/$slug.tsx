@@ -10,7 +10,7 @@ import { EntrySplash, normalizeEntryEffect, type EntryEffectKey } from "@/compon
 import { neonPalette } from "@/components/neon-frame";
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { emailValido, limpiarTelefono, nombreValido, telefonoValido } from "@/lib/contacto-valido";
+import { emailValido, limpiarTelefono, nombreValido, errorTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { toast } from "sonner";
 import {
   CalendarDays,
@@ -1539,7 +1539,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
     if (!clientLastName.trim()) return toast.error("Ingresá tu apellido.");
     if (!nombreValido(clientLastName)) return toast.error("Ingresá tu apellido real, solo con letras (hasta 40 caracteres).");
     if (!clientPhone.trim()) return toast.error("Ingresá tu teléfono.");
-    if (!telefonoValido(clientPhone)) return toast.error("Ingresá un teléfono válido, solo con números (por ejemplo 11 1234-5678).");
+    if (errorTelefono(clientPhone)) return toast.error(errorTelefono(clientPhone));
     if (!clientEmail.trim()) return toast.error("Ingresá tu email.");
     if (!emailValido(clientEmail)) return toast.error("Ingresá un email válido (por ejemplo tu@email.com).");
     if (clientFields.fecha_nacimiento && !clientBirthDate) return toast.error("Ingresá tu fecha de nacimiento.");
@@ -1553,7 +1553,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         const label = friends.length === 1 ? "de tu amigo" : `de tu amigo ${i + 1}`;
         if (!f.firstName.trim() || !nombreValido(f.firstName)) return toast.error(`Ingresá el nombre ${label}.`);
         if (!f.lastName.trim() || !nombreValido(f.lastName)) return toast.error(`Ingresá el apellido ${label}.`);
-        if (!f.phone.trim() || !telefonoValido(f.phone)) return toast.error(`Ingresá un teléfono válido ${label}.`);
+        if (!f.phone.trim() || errorTelefono(f.phone)) return toast.error(`Teléfono ${label}: ${errorTelefono(f.phone) || "ingresalo."}`);
       }
       const phones = [clientPhone, ...friends.map((f) => f.phone)].map((x) => x.replace(/\D/g, ""));
       if (new Set(phones).size !== phones.length) return toast.error("Cada persona tiene que tener un teléfono distinto.");

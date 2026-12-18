@@ -42,7 +42,7 @@ import { ServiceImage } from "@/components/ui/service-image";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { EnviarAvisoCliente } from "@/components/agenda/enviar-aviso-cliente";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
-import { claveTelefono, emailValido, limpiarTelefono, telefonoValido } from "@/lib/contacto-valido";
+import { claveTelefono, emailValido, limpiarTelefono, errorTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { leerSenasConfig } from "@/lib/config-sucursal";
 import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
 import {
@@ -803,7 +803,7 @@ export function AppointmentDialog({
 
     const phone = clientPhone.trim();
     if (!phone) throw new Error("Ingresá el teléfono del cliente.");
-    if (!telefonoValido(phone)) throw new Error("El teléfono debe tener solo números (entre 8 y 15 dígitos).");
+    if (errorTelefono(phone)) throw new Error(errorTelefono(phone));
     if (clientEmail.trim() && !emailValido(clientEmail)) throw new Error("El email no es válido (por ejemplo cliente@email.com).");
 
     // Chequeo defensivo final contra la lista ya cargada — nunca crear un

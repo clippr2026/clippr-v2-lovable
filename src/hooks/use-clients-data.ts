@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { plegarAjustes } from "@/lib/ventas-ajustes";
 import { textoHace, ventaVigente } from "@/lib/clientes-vista";
-import { claveTelefono, emailValido, telefonoValido } from "@/lib/contacto-valido";
+import { claveTelefono, emailValido, errorTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
 import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
 import { sucursalActiva, useAuth } from "@/hooks/use-auth";
@@ -778,7 +778,7 @@ export type NewClientInput = {
 async function saveClient(businessId: string, branchId: string | null, input: NewClientInput): Promise<void> {
   const phone = input.phone.trim();
   const fullName = `${input.firstName.trim()} ${input.lastName.trim()}`.trim();
-  if (!telefonoValido(phone)) throw new Error("El teléfono debe tener solo números (entre 8 y 15 dígitos).");
+  if (errorTelefono(phone)) throw new Error(errorTelefono(phone));
   // Si ya hay una ficha del negocio con ese teléfono (aunque sea de otra sucursal), no se crea otra.
   try {
     await registrarCliente({ businessId, branchId, nombre: fullName, telefono: phone || null });
@@ -851,7 +851,7 @@ async function updateClientData(businessId: string, input: ClientDataInput): Pro
   const phone = input.phone.trim();
   const email = input.email.trim().toLowerCase();
   if (name.length < 2) throw new Error("Escribí el nombre del cliente.");
-  if (phone && !telefonoValido(phone)) throw new Error("El teléfono debe tener entre 8 y 15 números.");
+  if (phone && errorTelefono(phone)) throw new Error(errorTelefono(phone));
   if (email && !emailValido(email)) throw new Error("Revisá el correo: tiene que ser como nombre@dominio.com.");
 
   if (claveTelefono(phone).length >= 6) {

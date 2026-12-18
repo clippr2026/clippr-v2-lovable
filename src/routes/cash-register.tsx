@@ -34,6 +34,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { errorTelefono, limpiarTelefono } from "@/lib/contacto-valido";
 import { AppShell } from "@/components/app-shell";
 import { ServiceImage } from "@/components/ui/service-image";
 import { cn } from "@/lib/utils";
@@ -16609,6 +16610,10 @@ export function NuevaVentaTab({
         toast.error("Seleccioná o creá un cliente para continuar.");
         return;
       }
+      if (errorTelefono(phone)) {
+        toast.error(errorTelefono(phone));
+        return;
+      }
       // Formulario "Nuevo cliente" abierto con teléfono cargado: crea (o
       // reutiliza por teléfono, ver saveClientIfNeeded) el cliente recién
       // acá, sin paso de confirmación intermedio.
@@ -17796,7 +17801,8 @@ export function NuevaVentaTab({
                   </div>
                   <input
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(limpiarTelefono(e.target.value))}
+                    inputMode="tel"
                     placeholder="Teléfono *"
                     className="h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base outline-none focus:border-violet-400/50"
                   />

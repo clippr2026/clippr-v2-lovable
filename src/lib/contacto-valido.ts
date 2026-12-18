@@ -1,9 +1,27 @@
 // Validación de los datos de contacto de quien reserva. Evita datos de relleno ("." o "H"), que después se
 // cruzan entre clientes distintos (por ejemplo al contar faltas para pedir seña).
 
-/** Deja solo lo que puede llevar un teléfono: números, espacios, + ( ) y guiones. */
+/** Deja solo lo que puede llevar un teléfono: números, espacios, + ( ) y guiones, con 15 números como máximo
+ * (el largo máximo de un teléfono internacional): lo que se escriba de más no entra. */
 export function limpiarTelefono(valor: string): string {
-  return valor.replace(/[^0-9+()\s-]/g, "");
+  let digitos = 0;
+  let out = "";
+  for (const ch of valor.replace(/[^0-9+()\s-]/g, "")) {
+    if (/\d/.test(ch)) {
+      if (digitos >= 15) continue;
+      digitos++;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+/** Mensaje para un teléfono que no es válido (vacío si está bien). */
+export function errorTelefono(valor: string): string {
+  const d = valor.replace(/\D/g, "");
+  if (d.length < 8 || d.length > 15) return "El teléfono tiene que tener entre 8 y 15 números.";
+  if (telefonoDeRelleno(d)) return "Ingresá un número de teléfono real (no se aceptan números como 1111111111 o 12345678).";
+  return "";
 }
 
 /** Teléfono válido: entre 8 y 15 números (sin contar espacios, + ni guiones) y que no sea de relleno (1111111111, 12345678). */

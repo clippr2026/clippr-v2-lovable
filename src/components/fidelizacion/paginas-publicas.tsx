@@ -2,7 +2,7 @@ import * as React from "react";
 import { CalendarPlus, CheckCircle2, Gift, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { TarjetaSellos } from "@/components/fidelizacion/tarjeta-sellos";
-import { emailValido } from "@/lib/contacto-valido";
+import { emailValido, limpiarTelefono } from "@/lib/contacto-valido";
 import { textoProgreso, vistaTarjeta, type Diseno, type Negocio, type Recompensa, type RecompensaConfig } from "@/lib/fidelizacion";
 
 // Páginas para clientes, sin cuenta: /fidelizacion/<negocio> (el QR) y /tarjeta/<enlace personal>.
@@ -188,7 +188,7 @@ export function ProgramaPublico({ slug }: { slug: string }) {
           <div className="space-y-3">
             <p className="text-sm text-white/70">Correo confirmado. Completá tus datos para activar tu tarjeta.</p>
             <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" placeholder="Nombre y apellido" className={campo} />
-            <input value={telefono} onChange={(e) => setTelefono(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="Teléfono (opcional)" className={campo} />
+            <input value={telefono} onChange={(e) => setTelefono(limpiarTelefono(e.target.value))} type="tel" inputMode="tel" autoComplete="tel" placeholder="Teléfono (opcional)" className={campo} />
             <button type="button" disabled={ocupado || nombre.trim().length < 2} onClick={() => void inscribir()} className={boton}>
               {ocupado ? <Loader2 className="size-4 animate-spin" /> : null} Activar mi tarjeta
             </button>
