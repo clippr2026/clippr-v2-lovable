@@ -34,6 +34,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { AcquisitionSourceField } from "@/components/acquisition-source-field";
+import { acquisitionChannelRequiresText } from "@/lib/acquisition-channels";
 import { errorTelefono, limpiarTelefono } from "@/lib/contacto-valido";
 import { AppShell } from "@/components/app-shell";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -15951,6 +15953,9 @@ export function NuevaVentaTab({
   // saveClientIfNeeded más abajo) — eso sigue siendo exclusivo de la
   // reserva pública, sin tocar.
   const [clientLastName, setClientLastName] = React.useState("");
+  // «¿Cómo nos conoció?» opcional al crear un cliente desde el cobro (mismas opciones que Agenda y la reserva online).
+  const [clientOrigen, setClientOrigen] = React.useState("");
+  const [clientOrigenOtro, setClientOrigenOtro] = React.useState("");
   const [professionalSearch, setProfessionalSearch] = React.useState("");
   // Resumen del paso 4: arranca compacto (2 ítems) — "Ver más" lo despliega
   // sin que el módulo se agrande de entrada con carritos grandes.
@@ -16667,6 +16672,8 @@ export function NuevaVentaTab({
         branchId: data.activeBranchId,
         nombre: fullName,
         telefono: phone.trim(),
+        origen: clientOrigen || null,
+        origenOtro: acquisitionChannelRequiresText(clientOrigen) ? clientOrigenOtro.trim() || null : null,
       });
       return r.id;
     } catch (e) {
@@ -17360,6 +17367,8 @@ export function NuevaVentaTab({
         setClientId(null);
         setClient("");
         setClientLastName("");
+        setClientOrigen("");
+        setClientOrigenOtro("");
         setClientSearch("");
         setPhone("");
         setEmail("");
@@ -17729,6 +17738,8 @@ export function NuevaVentaTab({
                   setClientId(null);
                   setClient("");
                   setClientLastName("");
+                  setClientOrigen("");
+                  setClientOrigenOtro("");
                   setPhone("");
                   setEmail("");
                   setBirthDate("");
@@ -17773,6 +17784,8 @@ export function NuevaVentaTab({
                 setNewClientOpen(true);
                 setClient("");
                 setClientLastName("");
+                setClientOrigen("");
+                setClientOrigenOtro("");
                 setClientId(null);
               }}
               className="w-full inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white hover:bg-white/[0.08] hover:border-white/25 transition-colors"
@@ -17821,6 +17834,16 @@ export function NuevaVentaTab({
                     placeholder="Teléfono *"
                     className="h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base outline-none focus:border-violet-400/50"
                   />
+                  <AcquisitionSourceField
+                    value={clientOrigen}
+                    onChange={setClientOrigen}
+                    customValue={clientOrigenOtro}
+                    onCustomChange={setClientOrigenOtro}
+                    questionLabel="¿Cómo nos conoció? (opcional)"
+                    otroBelow
+                    triggerClassName="h-11 border-white/10 bg-white/[0.04] text-base"
+                    inputClassName="h-11 border-white/10 bg-white/[0.04] text-base"
+                  />
                 </div>
             )}
           {/* Continuar sin cliente — venta a alguien que no se agendó: sin nombre ni teléfono, va a la ficha genérica "Sin agendar". */}
@@ -17834,6 +17857,8 @@ export function NuevaVentaTab({
                   setClientId(id);
                   setClient(NOMBRE_CLIENTE_GENERICO);
                   setClientLastName("");
+                  setClientOrigen("");
+                  setClientOrigenOtro("");
                   setPhone("");
                   setEmail("");
                   setBirthDate("");
