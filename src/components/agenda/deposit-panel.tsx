@@ -185,23 +185,25 @@ export function DepositPanel({
   // null = el monto pedido (sin cambios); si lo editó, se aprueba con el monto recibido.
   const montoAprobado = dep && montoValido && Math.round(recibidoNum) !== Math.round(dep.amount) ? recibidoNum : null;
   const campoMonto = dep ? (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-white/60">Seña pedida</span>
-        <span className="font-semibold tabular-nums text-white">{money(dep.amount)}</span>
-      </div>
-    <label className="block space-y-1">
-      <span className="text-xs text-white/60">Seña recibida ($)</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        placeholder="Monto del comprobante"
-        value={conPuntos(recibido)}
-        onChange={(e) => setRecibido(soloDigitos(e.target.value))}
-        className="h-11 w-full rounded-xl bg-white/5 px-3 text-base font-semibold tabular-nums ring-1 ring-white/15 outline-none focus:ring-violet-400/60"
-      />
+    <label className="block space-y-1.5">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-bold text-white">Importe recibido</span>
+        <span className="text-[11px] text-white/55">
+          Seña solicitada: <span className="tabular-nums">{money(dep.amount)}</span>
+        </span>
+      </span>
+      <span className="flex h-12 items-center gap-1.5 rounded-xl bg-white/5 px-3 ring-1 ring-white/15 focus-within:ring-violet-400/60">
+        <span className="text-lg font-bold text-white/60">$</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder="0"
+          value={conPuntos(recibido)}
+          onChange={(e) => setRecibido(soloDigitos(e.target.value))}
+          className="h-full w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-white outline-none placeholder:text-white/30"
+        />
+      </span>
     </label>
-    </div>
   ) : null;
 
   const load = React.useCallback(async () => {
@@ -316,7 +318,7 @@ export function DepositPanel({
       </div>
       {dep.status !== "paid" && (
       <div className="text-muted-foreground">
-        Seña pedida: <span className="font-medium text-foreground">{money(dep.amount)}</span>
+        Seña solicitada: <span className="font-medium text-foreground">{money(dep.amount)}</span>
         {/* «Recibida» solo una vez aprobada: por revisar todavía no se recibió nada. */}
         {dep.paid_amount > 0 && dep.status !== "review" && dep.status !== "pending" && (
           <>
