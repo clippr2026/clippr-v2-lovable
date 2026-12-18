@@ -16,6 +16,10 @@ export type AjustePosterior = {
   servicio: string | null;
   approved_at: string | null;
   approved_by_nombre: string | null;
+  approved_by?: string | null;
+  created_by?: string | null;
+  /** Quién anuló (reversiones): nombre resuelto de created_by. */
+  anulado_por?: string | null;
   motivo: string | null;
   requiere_conciliacion: boolean;
   created_at: string;
@@ -33,7 +37,31 @@ export const fechaAjusteLabel = (key: string) => {
 };
 
 const COLUMNAS =
-  "id,tipo,concepto,fecha_bancaria,monto,metodo,cliente,servicio,approved_at,approved_by_nombre,motivo,requiere_conciliacion,created_at";
+  "id,tipo,concepto,fecha_bancaria,monto,metodo,cliente,servicio,approved_at,approved_by,approved_by_nombre,motivo,requiere_conciliacion,created_at,created_by";
+
+/** Nombre de quien anuló cada reversión: se toma del nombre con que esa misma persona aprobó otras señas, o de su perfil. */
+async function conAnuladoPor(businessId: string, rows: AjustePosterior[]): Promise<AjustePosterior[]> {
+  const ids = [...new Set(rows.filter((r) => r.tipo === "reversion" && r.created_by).map((r) => r.created_by as string))];
+  if (ids.length === 0) return rows;
+  const nombres = new Map<string, string>();
+  for (const r of rows) if (r.approved_by && r.approved_by_nombre) nombres.set(r.approved_by, r.approved_by_nombre);
+  const faltan = ids.filter((id) => !nombres.has(id));
+  if (faltan.length > 0) {
+    const { data } = await (supabase.from("caja_ajustes_posteriores" as any) as any)
+      .select("approved_by,approved_by_nombre")
+      .eq("business_id", businessId)
+      .in("approved_by", faltan)
+      .not("approved_by_nombre", "is", null)
+      .limit(50);
+    for (const r of (data ?? []) as any[]) if (r.approved_by && r.approved_by_nombre) nombres.set(r.approved_by, r.approved_by_nombre);
+  }
+  const sinNombre = ids.filter((id) => !nombres.has(id));
+  if (sinNombre.length > 0) {
+    const { data } = await supabase.from("profiles").select("id,full_name").in("id", sinNombre);
+    for (const p of (data ?? []) as any[]) if (p.full_name && !String(p.full_name).includes("@")) nombres.set(p.id, p.full_name);
+  }
+  return rows.map((r) => (r.tipo === "reversion" && r.created_by ? { ...r, anulado_por: nombres.get(r.created_by) ?? null } : r));
+}
 
 /** Ajustes posteriores del negocio (todos, o solo los de una fecha). Un profesional no ve ninguno (lo filtra la base). */
 export function useAjustesPosteriores(businessId: string | null | undefined, branchId: string | null | undefined, fecha?: string | null) {
@@ -47,7 +75,11 @@ export function useAjustesPosteriores(businessId: string | null | undefined, bra
     if (branchId) q = q.eq("branch_id", branchId);
     if (fecha) q = q.eq("fecha_bancaria", fecha);
     const { data, error } = await q;
-    if (!error) setRows(((data ?? []) as any[]).map((r) => ({ ...r, monto: Number(r.monto) || 0 })) as AjustePosterior[]);
+    if (error) return;
+    const base = ((data ?? []) as any[]).map((r) => ({ ...r, monto: Number(r.monto) || 0 })) as AjustePosterior[];
+    setRows(base);
+    const conNombres = await conAnuladoPor(businessId, base);
+    if (conNombres !== base) setRows(conNombres);
   }, [businessId, branchId, fecha]);
   React.useEffect(() => {
     void refresh();
@@ -80,7 +112,7 @@ export function ListaAjustes({ rows }: { rows: AjustePosterior[] }) {
             </div>
             <div className="text-[11px] text-white/45">
               {r.tipo === "reversion"
-                ? `Anulada el ${fechaHora(r.created_at)}${r.motivo ? ` · ${r.motivo}` : ""}`
+                ? `Anulada el ${fechaHora(r.created_at)}${r.anulado_por ? ` por ${r.anulado_por}` : ""}${r.motivo ? ` · Motivo: ${r.motivo}` : ""}`
                 : `Aprobada el ${fechaHora(r.approved_at ?? r.created_at)}${r.approved_by_nombre ? ` por ${r.approved_by_nombre}` : ""}`}
             </div>
           </div>
