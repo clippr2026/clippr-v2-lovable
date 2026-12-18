@@ -422,6 +422,10 @@ export function AppointmentDialog({
   // (seleccionado desde la búsqueda o auto-detectado por teléfono).
   const [clientSearchQuery, setClientSearchQuery] = React.useState("");
   const [showNewClientForm, setShowNewClientForm] = React.useState(false);
+  // Ficha elegida sin teléfono real (vacío, 1111111111, muy corto o muy largo): al agendar se pide el número real y se
+  // guarda en la ficha. El servidor lo decide, así también funciona para el profesional, que no ve el teléfono.
+  const [telefonoFalta, setTelefonoFalta] = React.useState(false);
+  const [telefonoReal, setTelefonoReal] = React.useState("");
 
   const [employeeId, setEmployeeId] = React.useState<string>("");
   const [serviceId, setServiceId] = React.useState<string>("");
@@ -625,6 +629,23 @@ export function AppointmentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchedClient]);
 
+  React.useEffect(() => {
+    setTelefonoReal("");
+    if (!clientId || isEdit || !businessId) {
+      setTelefonoFalta(false);
+      return;
+    }
+    let vivo = true;
+    void (supabase.rpc as any)("clientes_telefono_falta_v1", { p_business: businessId, p_client: clientId }).then(
+      ({ data, error }: { data: unknown; error: unknown }) => {
+        if (vivo) setTelefonoFalta(!error && data === true);
+      },
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [clientId, isEdit, businessId]);
+
   // Elegir un cliente existente desde "Buscar cliente": lo vincula y cierra
   // (o nunca llega a abrir) el formulario de alta — nunca duplicar un
   // cliente que ya se está usando. Si se venía tipeando uno nuevo, se
@@ -799,7 +820,18 @@ export function AppointmentDialog({
   // (quedan null, los completa la reserva pública si el cliente reserva
   // online más adelante con el mismo teléfono).
   const createClientIfNeeded = async () => {
-    if (clientId) return clientId;
+    if (clientId) {
+      if (telefonoFalta && !isEdit) {
+        const { error } = await (supabase.rpc as any)("clientes_completar_telefono_v1", {
+          p_business: businessId,
+          p_client: clientId,
+          p_telefono: telefonoReal.trim(),
+        });
+        if (error) throw new Error(error.message);
+        setTelefonoFalta(false);
+      }
+      return clientId;
+    }
 
     const phone = clientPhone.trim();
     if (!phone) throw new Error("Ingresá el teléfono del cliente.");
@@ -970,6 +1002,10 @@ export function AppointmentDialog({
       if (!clientPhone.trim()) return toast.error("Ingresá el teléfono del cliente.");
       if (!clientFirstName.trim()) return toast.error("Ingresá el nombre del cliente.");
       if (!clientLastName.trim()) return toast.error("Ingresá el apellido del cliente.");
+    }
+    if (clientId && telefonoFalta && !isEdit) {
+      if (!telefonoReal.trim()) return toast.error("Pedile al cliente su número de teléfono real y cargalo.");
+      if (errorTelefono(telefonoReal)) return toast.error(errorTelefono(telefonoReal));
     }
     if (!employeeId) return toast.error("Elegí un profesional.");
     if (!serviceName.trim()) return toast.error("Elegí un servicio.");
@@ -1302,7 +1338,24 @@ export function AppointmentDialog({
                   Cambiar
                 </button>
               </div>
-            ) : (
+            ) : null}
+            {clientId && telefonoFalta && !isEdit ? (
+              <div className="grid gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-2.5">
+                <p className="text-xs text-amber-200">Este cliente no tiene un teléfono real. Pedíselo y cargalo para agendar.</p>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    className="pl-8 h-9"
+                    type="tel"
+                    inputMode="tel"
+                    value={telefonoReal}
+                    onChange={(e) => setTelefonoReal(limpiarTelefono(e.target.value))}
+                    placeholder="Teléfono real *"
+                  />
+                </div>
+              </div>
+            ) : null}
+            {clientId ? null : (
               <div className="grid gap-2">
                 <ClientPicker
                   value={clientSearchQuery}
