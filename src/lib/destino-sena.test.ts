@@ -20,6 +20,6 @@ describe("destino de la seña", () => {
     expect(destinoSena({ fecha: hoy, hoy, cerrada: true }).texto).toBe("Caja cerrada: se agregará una extensión por este cobro.");
     const d = destinoSena({ fecha: "2026-12-17", hoy, cerrada: true });
     expect(d.alerta).toBe(true);
-    expect(d.texto).toBe("Caja del 17/12 cerrada: la seña se envió en esa fecha. Al aprobarla, se agregará una extensión por este cobro.");
+    expect(d.texto).toBe("La seña se envió el 17/12, la caja se encuentra cerrada. Al aprobarla, se crea una extensión por este cobro.");
   });
 });

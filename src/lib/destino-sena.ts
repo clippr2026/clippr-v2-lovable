@@ -38,6 +38,6 @@ export function destinoSena({ fecha, hoy, cerrada }: EstadoDia): { alerta: boole
   if (esHoy) return { alerta: true, texto: "Caja cerrada: se agregará una extensión por este cobro." };
   return {
     alerta: true,
-    texto: `Caja del ${dia} cerrada: la seña se envió en esa fecha. Al aprobarla, se agregará una extensión por este cobro.`,
+    texto: `La seña se envió el ${dia}, la caja se encuentra cerrada. Al aprobarla, se crea una extensión por este cobro.`,
   };
 }
