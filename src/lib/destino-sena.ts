@@ -25,23 +25,16 @@ export function diaCorto(fecha: string): string {
 }
 
 /**
- * Aviso al aprobar una seña, con la fecha en que se envió. Caja de ese día cerrada: se registra como
- * movimiento posterior al cierre (la base lo guarda aparte; el cierre original no cambia).
+ * Aviso al aprobar una seña, con la fecha en que se envió. Mismo texto aunque la caja de ese día esté cerrada
+ * (en ese caso la base lo guarda como ajuste posterior de ese día; el cierre original no cambia).
  */
-export function destinoSena({ fecha, hoy, cerrada }: EstadoDia): { alerta: boolean; texto: string | null } {
+export function destinoSena({ fecha, hoy }: EstadoDia): { alerta: boolean; texto: string | null } {
   const dia = diaCorto(fecha);
-  const esHoy = fecha >= hoy;
-  if (cerrada)
-    return {
-      alerta: true,
-      texto: esHoy
-        ? `Seña del ${dia}: la caja de hoy ya está cerrada. Al aprobarla, se registrará como ajuste posterior al cierre.`
-        : `Seña del ${dia}: la caja de ese día ya está cerrada. Al aprobarla, se registrará como ajuste posterior al cierre.`,
-    };
   return {
     alerta: false,
-    texto: esHoy
-      ? `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de hoy.`
-      : `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.`,
+    texto:
+      fecha >= hoy
+        ? `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de hoy.`
+        : `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.`,
   };
 }

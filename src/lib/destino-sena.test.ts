@@ -19,10 +19,12 @@ describe("destino de la seña", () => {
       "Seña del 18/12: al aprobarla, el ingreso se registrará en la caja de hoy.",
     );
   });
-  it("caja cerrada: ajuste posterior al cierre", () => {
+  it("caja cerrada: mismo texto que con la caja abierta", () => {
     const d = destinoSena({ fecha: "2026-12-07", hoy: "2026-12-18", cerrada: true });
-    expect(d.alerta).toBe(true);
-    expect(d.texto).toBe("Seña del 07/12: la caja de ese día ya está cerrada. Al aprobarla, se registrará como ajuste posterior al cierre.");
-    expect(destinoSena({ fecha: "2026-12-18", hoy: "2026-12-18", cerrada: true }).texto).toContain("la caja de hoy ya está cerrada");
+    expect(d.alerta).toBe(false);
+    expect(d.texto).toBe("Seña del 07/12: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.");
+    expect(destinoSena({ fecha: "2026-12-18", hoy: "2026-12-18", cerrada: true }).texto).toBe(
+      "Seña del 18/12: al aprobarla, el ingreso se registrará en la caja de hoy.",
+    );
   });
 });
