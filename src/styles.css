@@ -2563,6 +2563,9 @@ body:has([data-cuenta-bloqueada]) [data-radix-popper-content-wrapper] { z-index:
 html.modo-claro .chip-sena-paga { background: #7c3aed !important; color: #ffffff !important; }
 
 /* Detalle de un cierre: menos resplandor violeta en las tarjetas para leer mejor los importes (solo esta pantalla). */
+/* Detalle del cierre: texto secundario con más contraste (se lee mejor en el celular). */
+.cierre-detalle :is(.cj-suave, .cj-gris, .text-white\/45, .text-white\/55, .text-white\/60) { color: rgba(255, 255, 255, 0.72); }
+html.modo-claro .cierre-detalle :is(.cj-suave, .cj-gris) { color: #4f4d64 !important; }
 html:not(.modo-claro) .cierre-detalle :is(.cj-tarjeta, .cj-menu) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -14px rgba(139, 92, 246, 0.35);
 }

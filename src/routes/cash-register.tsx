@@ -7616,8 +7616,11 @@ function CierreMovimientosDetalleList({
   tarjetas = ocultarFacturacion,
   fijo,
   filtrosOcultos = false,
+  sinFiltros = false,
   nombreDe,
 }: {
+  /** Sin botón «Filtros» (la sección no tiene movimientos para filtrar). */
+  sinFiltros?: boolean;
   /** Muestra solo ese tipo (una sección de la jornada). */
   fijo?: DetalleFiltro;
   /** Los filtros aparecen al tocar el botón «Filtros». */
@@ -7907,7 +7910,7 @@ function CierreMovimientosDetalleList({
   return (
     <div>
       {/* Tres selectores (tipo, medio de pago, profesional): se combinan igual que antes. */}
-      {filtrosOcultos && (
+      {filtrosOcultos && !sinFiltros && (
         <div className="flex justify-end">
           <button
             type="button"
@@ -9741,11 +9744,23 @@ function CierreDetalleView({
   const totalPendiente = pendientes.reduce((s, p) => s + saldoDe(p), 0);
   const adelantado = totalesDeAdelantos(adelantos);
   const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  // Los filtros solo aparecen si la sección tiene más de un movimiento (con 0 o 1 no hay nada que filtrar).
+  const movimientosDe = (fijo?: DetalleFiltro) =>
+    fijo === "productos"
+      ? productos.length
+      : fijo === "gastos"
+        ? gastos.length
+        : fijo === "adelantos"
+          ? adelantos.length
+          : fijo === "retiros"
+            ? movimientos.length
+            : registros;
   const lista = (fijo?: DetalleFiltro) => (
     <CierreMovimientosDetalleList
       tarjetas
       ocultarFacturacion
       filtrosOcultos
+      sinFiltros={movimientosDe(fijo) < 2}
       fijo={fijo}
       nombreDe={nombre}
       cobros={cobros}
@@ -9759,11 +9774,11 @@ function CierreDetalleView({
   );
 
   return (
-    <div className="cierre-detalle pt-3">
+    <div className="cierre-detalle pt-0">
       <button
         type="button"
         onClick={onVolver}
-        className="cj-suave -ml-1 inline-flex min-h-11 items-center gap-2 rounded-xl px-1 text-sm font-semibold"
+        className="cj-suave -ml-1 inline-flex min-h-10 items-center gap-2 rounded-xl px-1 text-sm font-semibold"
       >
         <ArrowLeft className="h-4 w-4" />
         Volver al historial
