@@ -121,7 +121,7 @@ export function CierreAjustesNota({
   const neto = cuenta + efectivo;
   return (
     <section className={`cj-tarjeta rounded-2xl p-4 ${className ?? ""}`}>
-      <div className="text-base font-bold text-white">Movimientos posteriores al cierre</div>
+      <div className="text-base font-bold text-white">Ajustes posteriores al cierre</div>
       <p className="mt-0.5 text-[11px] leading-snug text-white/55">Movimientos registrados después del cierre de caja.</p>
       <div className="mt-2">
         <ListaAjustes rows={rows} />

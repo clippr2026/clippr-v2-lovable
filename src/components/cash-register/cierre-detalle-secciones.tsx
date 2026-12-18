@@ -14,8 +14,23 @@ function textoDiferencia(d: number) {
   return `${d > 0 ? "Sobran" : "Faltan"} ${pesos(Math.abs(d))}`;
 }
 
-/** ajustes: neto de los movimientos posteriores al cierre (0 si no hay). El cierre guardado no cambia. */
-export function ResumenDelCierre({ efectivo, digital, ajustes = 0 }: { efectivo: LadoDelCierre; digital: LadoDelCierre; ajustes?: number }) {
+/**
+ * ajustes: ajustes posteriores al cierre por medio (0 si no hay). Arriba se ven los importes actualizados; el cierre
+ * guardado no cambia y sus importes originales quedan en «Ver arqueo original».
+ */
+export function ResumenDelCierre({
+  efectivo,
+  digital,
+  ajustesEfectivo = 0,
+  ajustesCuenta = 0,
+}: {
+  efectivo: LadoDelCierre;
+  digital: LadoDelCierre;
+  ajustesEfectivo?: number;
+  ajustesCuenta?: number;
+}) {
+  const ajustes = ajustesEfectivo + ajustesCuenta;
+  const hayAjustes = Math.abs(ajustesEfectivo) >= 0.5 || Math.abs(ajustesCuenta) >= 0.5;
   const [arqueo, setArqueo] = React.useState(false);
   const valor = (l: LadoDelCierre) => l.contado ?? l.esperado;
   const diferencias = [
@@ -25,37 +40,44 @@ export function ResumenDelCierre({ efectivo, digital, ajustes = 0 }: { efectivo:
   const sinDatos = efectivo.diferencia == null && digital.diferencia == null;
   const sinContar = efectivo.contado == null;
   const lados = [
-    { titulo: "Efectivo en caja", Icono: Wallet, lado: efectivo, contadoLabel: "Contado", clase: "cj-texto" },
-    { titulo: "Dinero digital", Icono: CreditCard, lado: digital, contadoLabel: "Saldo real", clase: "cj-azul" },
+    { titulo: "Efectivo en caja", Icono: Wallet, lado: efectivo, contadoLabel: "Contado", clase: "cj-texto", ajuste: ajustesEfectivo },
+    { titulo: "Dinero digital", Icono: CreditCard, lado: digital, contadoLabel: "Saldo real", clase: "cj-azul", ajuste: ajustesCuenta },
   ];
   return (
     <section className="cj-tarjeta p-4">
       <h2 className="cj-texto text-base font-bold">Resumen del cierre</h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        {lados.map(({ titulo, Icono, lado, clase }) => (
+        {lados.map(({ titulo, Icono, lado, clase, ajuste }) => (
           <div key={titulo} className="min-w-0">
             <div className="cj-suave flex items-center gap-1.5 text-[12.5px]">
               <Icono className="size-4 shrink-0" />
               <span className="truncate">{titulo}</span>
             </div>
-            <div className={cn("mt-1 truncate text-xl font-bold tabular-nums", clase)}>{pesos(valor(lado))}</div>
+            <div className={cn("mt-1 truncate text-xl font-bold tabular-nums", clase)}>{pesos(valor(lado) + ajuste)}</div>
             {lado.contado == null && <div className="cj-suave text-[11px]">Esperado</div>}
           </div>
         ))}
       </div>
       <div className="cj-linea mt-3 border-t pt-3">
-        {Math.abs(ajustes) >= 0.5 ? (
+        {hayAjustes ? (
           <>
-            <div className="cj-suave text-[12.5px]">Cierre original</div>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="cj-texto text-xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</span>
-              <span className={cn("text-sm font-semibold tabular-nums", ajustes > 0 ? "cj-verde" : "cj-rojo")}>
-                {ajustes > 0 ? "+" : ""}
-                {pesos(ajustes)} en ajustes
-              </span>
+            <dl className="space-y-1 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="cj-suave">Cierre original</dt>
+                <dd className="cj-texto font-semibold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="cj-suave">Ajustes posteriores</dt>
+                <dd className={cn("font-semibold tabular-nums", ajustes < 0 ? "cj-rojo" : "cj-verde")}>
+                  {ajustes > 0 ? "+" : ""}
+                  {pesos(ajustes)}
+                </dd>
+              </div>
+            </dl>
+            <div className="cj-linea mt-2 border-t pt-2">
+              <div className="cj-suave text-[12.5px]">Total actualizado</div>
+              <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital) + ajustes)}</div>
             </div>
-            <div className="cj-suave mt-2 text-[12.5px]">Total actualizado</div>
-            <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital) + ajustes)}</div>
           </>
         ) : (
           <>
@@ -67,7 +89,7 @@ export function ResumenDelCierre({ efectivo, digital, ajustes = 0 }: { efectivo:
           <div className="cj-suave mt-1 text-sm">Este cierre no registró el arqueo.</div>
         ) : diferencias.length === 0 ? (
           <div className="cj-verde mt-1 flex items-center gap-1.5 text-sm font-semibold">
-            <CheckCircle2 className="size-4" /> {Math.abs(ajustes) >= 0.5 ? "Cierre original sin diferencias" : "Caja sin diferencias"}
+            <CheckCircle2 className="size-4" /> {hayAjustes ? "Cierre original sin diferencias" : "Caja sin diferencias"}
           </div>
         ) : (
           diferencias.map((x) => (
@@ -83,7 +105,7 @@ export function ResumenDelCierre({ efectivo, digital, ajustes = 0 }: { efectivo:
         onClick={() => setArqueo((v) => !v)}
         className="cj-linea cj-suave mt-3 flex min-h-11 w-full items-center justify-between border-t pt-2 text-sm font-semibold"
       >
-        Ver arqueo de caja
+        {hayAjustes ? "Ver arqueo original" : "Ver arqueo de caja"}
         <ChevronDown className={cn("size-5 transition-transform", arqueo && "rotate-180")} />
       </button>
       {arqueo && (
@@ -124,6 +146,7 @@ export function SeccionJornada({
   total,
   tono = "violeta",
   Icono,
+  vacia = false,
   children,
 }: {
   titulo: string;
@@ -131,9 +154,21 @@ export function SeccionJornada({
   total?: string | null;
   tono?: "violeta" | "verde" | "rojo" | "amarillo";
   Icono: React.ComponentType<{ className?: string }>;
+  /** Sin registros: la tarjeta se muestra pero no se despliega. */
+  vacia?: boolean;
   children: React.ReactNode;
 }) {
   const [abierta, setAbierta] = React.useState(false);
+  if (vacia)
+    return (
+      <div className="cj-tarjeta flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5">
+        <Icono className={cn("size-5 shrink-0 opacity-60", `cj-${tono}`)} />
+        <span className="min-w-0 flex-1">
+          <span className="cj-texto block text-[15px] font-semibold leading-tight">{titulo}</span>
+          <span className="cj-suave block text-[12px]">{detalle}</span>
+        </span>
+      </div>
+    );
   const color = `cj-${tono}`;
   return (
     <div>

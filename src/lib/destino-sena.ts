@@ -35,8 +35,8 @@ export function destinoSena({ fecha, hoy, cerrada }: EstadoDia): { alerta: boole
     return {
       alerta: true,
       texto: esHoy
-        ? `Seña del ${dia}: la caja de hoy ya está cerrada. Al aprobarla, se registrará como movimiento posterior al cierre.`
-        : `Seña del ${dia}: la caja de ese día ya está cerrada. Al aprobarla, se registrará como movimiento posterior al cierre.`,
+        ? `Seña del ${dia}: la caja de hoy ya está cerrada. Al aprobarla, se registrará como ajuste posterior al cierre.`
+        : `Seña del ${dia}: la caja de ese día ya está cerrada. Al aprobarla, se registrará como ajuste posterior al cierre.`,
     };
   return {
     alerta: false,

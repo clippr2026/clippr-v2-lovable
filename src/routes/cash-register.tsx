@@ -7492,6 +7492,68 @@ function montoParaMedio(
 }
 
 // Estilo Clippr de las tarjetas del cierre: fondo oscuro, borde y luz del color del tipo.
+/** «Sistema · Seña» → «Registro automático»; el resto, «Registrado por X». */
+function autorMov(nombre: string | null, prefijo: string): string | null {
+  if (!nombre) return null;
+  return /^sistema/i.test(nombre) ? "Registro automático" : `${prefijo} ${nombre}`;
+}
+
+/**
+ * Tarjeta compacta de un movimiento del día (venta, gasto, retiro/ingreso, adelanto), misma estructura para todos:
+ * «hora · tipo» e importe arriba, nombre, detalle, una línea de datos y quién lo registró. El resto del detalle se ve al tocarla.
+ * Colores: verde entra, rojo sale, gris no afecta la caja.
+ */
+function TarjetaMov({
+  hora,
+  tipo,
+  monto,
+  tono,
+  titulo,
+  sub,
+  linea,
+  pie,
+  aviso,
+  onClick,
+}: {
+  hora: string;
+  tipo: string;
+  monto: string;
+  tono: "verde" | "rojo" | "gris";
+  titulo: string;
+  sub?: string | null;
+  linea?: string | null;
+  pie?: string | null;
+  aviso?: string | null;
+  onClick?: () => void;
+}) {
+  const color = tono === "verde" ? "text-emerald-300" : tono === "rojo" ? "text-rose-300" : "text-white/55";
+  const estilo: React.CSSProperties =
+    tono === "gris"
+      ? { borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0b0a14" }
+      : cierreTarjetaStyle(tono === "verde" ? "emerald" : "rose");
+  return (
+    <div
+      onClick={onClick}
+      className={cn("cierre-mov w-full rounded-xl border px-3 py-2", onClick && "cursor-pointer active:brightness-125")}
+      style={estilo}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-[12px] tabular-nums text-white/60">
+          {hora} · {tipo}
+        </span>
+        <span className={cn("shrink-0 text-base font-bold leading-none tabular-nums", color)}>{monto}</span>
+      </div>
+      <div className="mt-0.5 truncate text-[15px] font-semibold leading-tight text-white">{titulo}</div>
+      {sub && <div className="truncate text-[13px] text-white/65">{sub}</div>}
+      {linea && <div className="truncate text-[12px] text-white/60">{linea}</div>}
+      {aviso && (
+        <div className={cn("text-[12px] font-semibold", aviso === "No afectó la caja" ? "text-white/55" : "text-rose-300")}>{aviso}</div>
+      )}
+      {pie && <div className="truncate text-[12px] text-white/50">{pie}</div>}
+    </div>
+  );
+}
+
 function cierreTarjetaStyle(tono: "rose" | "amber" | "violet" | "emerald"): React.CSSProperties {
   const t = {
     rose: ["rgba(251,113,133,0.35)", "rgba(244,63,94,0.10)"],
@@ -8159,64 +8221,18 @@ function CierreMovimientosDetalleList({
                         ? p.splits.filter((sp: any) => Number(sp?.amount ?? 0) > 0).map((sp: any) => paymentMethodLabel(sp.method ?? "")).join(" + ")
                         : paymentMethodLabel(p.metodo ?? "cash");
                   return (
-                    <div
+                    <TarjetaMov
                       key={`${p.id ?? idx}`}
                       onClick={p.id && onRowClick ? () => onRowClick(p.id) : undefined}
-                      className={cn(
-                        "cierre-mov w-full rounded-2xl border px-3.5 py-2.5",
-                        p.id && onRowClick && "cursor-pointer active:brightness-125",
-                      )}
-                      style={{
-                        borderColor: "rgba(110,231,183,0.35)",
-                        backgroundColor: "#0b0a14",
-                        backgroundImage: "radial-gradient(120% 100% at 100% 0%, rgba(16,185,129,0.10), transparent 62%)",
-                      }}
-                    >
-                      {/* Misma tarjeta que Movimientos de caja. */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="shrink-0 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-200 ring-1 ring-emerald-300/25">
-                            Ingreso
-                          </span>
-                          <span className="truncate text-[11px] tabular-nums text-white/45">
-                            {fechaHora ? `${formatArgFecha(fechaHora)} · ${formatArgHora(fechaHora)}` : (p.hora ?? "—")}
-                          </span>
-                        </div>
-                        <span className="shrink-0 text-lg font-bold leading-none tabular-nums text-emerald-300">
-                          +{money(montoMostrado)}
-                        </span>
-                      </div>
-                      <div className="mt-2 min-w-0">
-                        <div className="truncate text-[15px] font-semibold leading-tight text-white">{p.cliente ?? "Cliente"}</div>
-                        <div className="mt-0.5 truncate text-[13px] text-white/60">{servicioNombre}</div>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {p.profesional && (
-                          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/75 ring-1 ring-white/10">
-                            <UserRound className="size-3 shrink-0 text-white/50" />
-                            <span className="truncate">{p.profesional}</span>
-                          </span>
-                        )}
-                        <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/75 ring-1 ring-white/10">
-                          <CreditCard className="size-3 shrink-0 text-white/50" />
-                          <span className="truncate">{metodoTexto}</span>
-                        </span>
-                        {!esSplitParcial && descuento > 0 && (
-                          <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] tabular-nums text-white/80 ring-1 ring-white/10">
-                            <span className="text-white/40 line-through">{money(precioLista)}</span>
-                          </span>
-                        )}
-                        {propinaMostrada > 0 && (
-                          <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-emerald-300 ring-1 ring-emerald-300/25">
-                            + propina {money(propinaMostrada)}
-                          </span>
-                        )}
-                      </div>
-                      {p.promocion && <div className="mt-2 text-[12px] font-medium text-violet-300/90">{p.promocion}</div>}
-                      <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">
-                        {quien(p.usuario) ?? "Recepción"} → Cobró
-                      </div>
-                    </div>
+                      hora={fechaHora ? formatArgHora(fechaHora) : (p.hora ?? "—")}
+                      tipo="Venta de servicio"
+                      monto={`+${money(montoMostrado)}`}
+                      tono="verde"
+                      titulo={p.cliente ?? "Cliente"}
+                      sub={servicioNombre}
+                      linea={[p.profesional, metodoTexto, propinaMostrada > 0 ? `+ propina ${money(propinaMostrada)}` : null].filter(Boolean).join(" · ")}
+                      pie={`Cobrado por ${quien(p.usuario) ?? "Recepción"}`}
+                    />
                   );
                 })}
                 {/* Ventas anuladas — misma tarjeta, importe original tachado
@@ -8436,32 +8452,17 @@ function CierreMovimientosDetalleList({
             ) : (
               gastos.map((g: any, idx: number) => (
                 tarjetas ? (
-                <div key={`${g.id ?? idx}`} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("rose")}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[12px] tabular-nums text-white/60">{g.hora ?? "—"}</span>
-                    <div className="shrink-0 text-right">
-                      <div className="text-lg font-bold leading-none tabular-nums text-rose-300">-{money(g.monto ?? 0)}</div>
-                      <div className="mt-0.5 text-[11px] font-medium text-rose-200/70">Gasto</div>
-                    </div>
-                  </div>
-                  <div className="mt-1 min-w-0">
-                    <div className="truncate text-[15px] font-semibold leading-tight text-white">{g.nombre ?? "Gasto"}</div>
-                    <div className="mt-0.5 truncate text-[13px] text-white/65">
-                      {expenseKindLabel(g.tipo, g.categoria)}
-                    </div>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
-                      {paymentMethodLabel(medioKey(g.metodo ?? "cash"))}
-                    </span>
-                  </div>
-                  {g.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{quien(g.usuario)} → Cargó</div>}
-                  {!expenseAffectsCaja(g.origen) && (
-                    <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] font-medium text-amber-300">
-                      No descontado de caja
-                    </div>
-                  )}
-                </div>
+                <TarjetaMov
+                  key={`${g.id ?? idx}`}
+                  hora={g.hora ?? "—"}
+                  tipo="Gasto"
+                  monto={`-${money(g.monto ?? 0)}`}
+                  tono={expenseAffectsCaja(g.origen) ? "rojo" : "gris"}
+                  titulo={g.nombre ?? "Gasto"}
+                  linea={`${expenseKindLabel(g.tipo, g.categoria)} · ${paymentMethodLabel(medioKey(g.metodo ?? "cash"))}`}
+                  pie={g.usuario ? autorMov(quien(g.usuario), "Registrado por") : null}
+                  aviso={expenseAffectsCaja(g.origen) ? null : "No afectó la caja"}
+                />
                 ) : (
                 <div key={`${g.id ?? idx}`} className="rounded-xl bg-black/22 px-3 py-2 text-xs">
                   <div className="flex items-center justify-between gap-3">
@@ -8498,34 +8499,21 @@ function CierreMovimientosDetalleList({
                 .sort((a, b) => (a.hora ?? "").localeCompare(b.hora ?? ""))
                 .map((m) => (
                   tarjetas ? (
-                  <div key={m.id} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle(m.tipo === "retiro" ? "rose" : "emerald")}>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-[12px] tabular-nums text-white/60">{m.hora ?? "—"}</span>
-                      <div className="shrink-0 text-right">
-                        <div className={cn("text-lg font-bold leading-none tabular-nums", m.tipo === "retiro" ? "text-rose-300" : "text-emerald-300")}>
-                          {m.tipo === "retiro" ? "-" : "+"}
-                          {money(m.monto)}
-                        </div>
-                        <div className={cn("mt-0.5 text-[11px] font-medium", m.tipo === "retiro" ? "text-rose-200/70" : "text-emerald-200/70")}>
-                          {m.tipo === "retiro" ? "Retiro" : "Ingreso"}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-1 min-w-0">
-                      <div className="truncate text-[15px] font-semibold leading-tight text-white">
-                        {senaMovimientoInfo(m)?.etiqueta ?? (m.tipo === "retiro" ? "Retiro" : "Ingreso manual")}
-                      </div>
-                      {m.nota && (
-                        <div className="mt-0.5 truncate text-[13px] text-white/65">{m.nota.replace(/^Reembolso de seña – /, "")}</div>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
-                        {paymentMethodLabel(m.metodo === "cuenta" ? "transfer" : "cash")}
-                      </span>
-                    </div>
-                    {m.usuario && <div className="mt-2 border-t border-white/[0.06] pt-2 text-[12px] text-white/50">{quien(m.usuario)} → {m.tipo === "retiro" ? "Retiró" : "Ingresó"}</div>}
-                  </div>
+                  <TarjetaMov
+                    key={m.id}
+                    hora={m.hora ?? "—"}
+                    tipo={m.tipo === "retiro" ? "Retiro" : "Ingreso"}
+                    monto={`${m.tipo === "retiro" ? "-" : "+"}${money(m.monto)}`}
+                    tono={m.tipo === "retiro" ? "rojo" : "verde"}
+                    titulo={(() => {
+                      const info = senaMovimientoInfo(m);
+                      if (info) return info.devolucion ? info.etiqueta : "Seña recibida";
+                      return m.tipo === "retiro" ? "Retiro" : "Ingreso manual";
+                    })()}
+                    sub={m.nota ? m.nota.replace(/^Reembolso de seña – /, "") : null}
+                    linea={paymentMethodLabel(m.metodo === "cuenta" ? "transfer" : "cash")}
+                    pie={m.usuario ? autorMov(quien(m.usuario), m.tipo === "retiro" ? "Retirado por" : "Registrado por") : null}
+                  />
                   ) : (
                   <div key={m.id} className="rounded-xl bg-black/22 px-3 py-2 text-xs">
                     <div className="flex items-center justify-between gap-3">
@@ -8561,28 +8549,16 @@ function CierreMovimientosDetalleList({
             ) : (
               adelantosVisibles.map((a) => (
                 tarjetas ? (
-                <div key={a.id} className="cierre-mov w-full rounded-2xl border px-3.5 py-2.5" style={cierreTarjetaStyle("rose")}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[12px] tabular-nums text-white/60">
-                      {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
-                    </span>
-                    <div className="shrink-0 text-right">
-                      <div className={cn("text-lg font-bold leading-none tabular-nums", advanceAffectsCaja(a.origen) ? "text-rose-300" : "text-white/55")}>-{money(a.monto)}</div>
-                      <div className="mt-0.5 text-[11px] font-medium text-rose-200/70">Adelanto</div>
-                    </div>
-                  </div>
-                  <div className="mt-1 min-w-0">
-                    <div className="truncate text-[15px] font-semibold leading-tight text-white">{a.profesional}</div>
-                    <div className={cn("mt-0.5 truncate text-[13px] font-semibold", advanceAffectsCaja(a.origen) ? "text-rose-300" : "text-amber-300")}>
-                      {advanceAffectsCaja(a.origen) ? "Descontado de caja" : "No afectó la caja"}
-                    </div>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
-                      {advanceMethodLabel(a.medio) === "—" ? "Medio sin registrar" : advanceMethodLabel(a.medio)}
-                    </span>
-                  </div>
-                </div>
+                <TarjetaMov
+                  key={a.id}
+                  hora={new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
+                  tipo="Adelanto"
+                  monto={`${advanceAffectsCaja(a.origen) ? "-" : ""}${money(a.monto)}`}
+                  tono={advanceAffectsCaja(a.origen) ? "rojo" : "gris"}
+                  titulo={a.profesional}
+                  linea={advanceMethodLabel(a.medio) === "—" ? "Medio no registrado" : advanceMethodLabel(a.medio)}
+                  aviso={advanceAffectsCaja(a.origen) ? "Descontado de caja" : "No afectó la caja"}
+                />
                 ) : (
                 <div key={a.id} className={cn("rounded-xl bg-black/22 px-3 py-2 text-xs", !advanceAffectsCaja(a.origen) && "opacity-70")}>
                   <div className="flex items-center justify-between gap-3">
@@ -9819,12 +9795,13 @@ function CierreDetalleView({
           <ResumenDelCierre
             efectivo={{ esperado: efectivoEsperado, contado: efectivoContadoNum, diferencia: diferenciaCierre }}
             digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
-            ajustes={ajustesNeto}
+            ajustesEfectivo={ajustesDia.filter((r) => r.metodo === "efectivo").reduce((t, r) => t + (Number(r.monto) || 0), 0)}
+            ajustesCuenta={ajustesDia.filter((r) => r.metodo !== "efectivo").reduce((t, r) => t + (Number(r.monto) || 0), 0)}
           />
           <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
           {ajustesDia.length > 0 && (
             <SeccionJornada
-              titulo="Movimientos posteriores al cierre"
+              titulo="Ajustes posteriores al cierre"
               detalle={cuantos(ajustesDia.length, "movimiento", "movimientos")}
               total={`${ajustesNeto > 0 ? "+" : ajustesNeto < 0 ? "-" : ""}${money(Math.abs(ajustesNeto))}`}
               tono={ajustesNeto < 0 ? "rojo" : "verde"}
@@ -9850,6 +9827,7 @@ function CierreDetalleView({
             </SeccionJornada>
             <SeccionJornada
               titulo="Ventas de productos"
+              vacia={productos.length === 0}
               detalle={cuantos(productos.length, "venta", "ventas")}
               total={productos.length > 0 ? money(totalProductos) : null}
               tono="verde"
@@ -9859,6 +9837,7 @@ function CierreDetalleView({
             </SeccionJornada>
             <SeccionJornada
               titulo="Pagos pendientes"
+              vacia={pendientes.length === 0}
               detalle={cuantos(pendientes.length, "pendiente", "pendientes")}
               total={pendientes.length > 0 ? money(totalPendiente) : null}
               tono="amarillo"
@@ -9879,6 +9858,7 @@ function CierreDetalleView({
             </SeccionJornada>
             <SeccionJornada
               titulo="Gastos"
+              vacia={gastos.length === 0}
               detalle={`${cuantos(gastos.length, "gasto", "gastos")}${gastosFuera > 0 ? ` · ${money(gastosFuera)} fuera de la caja` : ""}`}
               total={gastos.length > 0 ? `-${money(sumaGastos)}` : null}
               tono="rojo"
@@ -9888,6 +9868,7 @@ function CierreDetalleView({
             </SeccionJornada>
             <SeccionJornada
               titulo="Adelantos"
+              vacia={adelantos.length === 0}
               detalle={cuantos(adelantos.length, "adelanto", "adelantos")}
               total={adelantos.length > 0 ? money(adelantado.total) : null}
               tono="rojo"
@@ -10569,7 +10550,7 @@ function CierresTab({
                                   <CheckCircle2 className="size-3.5" /> Caja cerrada
                                 </span>
                               )}
-                              {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Movimientos posteriores</span>}
+                              {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajustes posteriores</span>}
                             </>,
                             () => setSelected(row.cierre),
                             totalDelCierre(row.cierre),
@@ -12095,7 +12076,7 @@ function buildUnifiedMovements(
       status: p.status ?? "cobrado",
       saleCreatedAt: p.created_at,
       collectedTodayAmount: 0,
-      lastActorLabel: `${actorLabel} → Cargó`,
+      lastActorLabel: `Registrado por ${actorLabel}`,
       // Arranca en el momento de la venta — si hoy también se cobra algo,
       // el loop de collections de abajo lo corre al momento real del
       // cobro (más tarde).
@@ -12130,7 +12111,7 @@ function buildUnifiedMovements(
     }
     g.collectedTodayAmount += amount;
     if ((c as { funds_source?: string | null }).funds_source === "externo") g.externo = true;
-    g.lastActorLabel = `${c.collected_by_name || "—"} → ${amount < 0 ? "Revirtió" : "Cobró"}`;
+    g.lastActorLabel = `${amount < 0 ? "Revertido" : "Cobrado"} por ${c.collected_by_name || "—"}`;
     if (Number.isFinite(ts) && ts > g.ts) g.ts = ts;
   }
 
@@ -12299,7 +12280,7 @@ function unifiedMovView(
       typeLabel: voidedLabel ? `Venta ${voidedLabel.toLowerCase()}` : "Ingreso",
       fecha: formatArgFecha(dt),
       hora: formatArgHora(dt),
-      quien: `${chargedByName} → Cobró`,
+      quien: `Cobrado por ${chargedByName}`,
       clienteOConcepto: voidedLabel
         ? `${p.client_name ?? "—"} (${voidedLabel})`
         : p.client_name ?? "—",
@@ -12327,7 +12308,7 @@ function unifiedMovView(
       hora,
       // "Cargó" — mismo verbo en pasado que el resto (Cobró/Ingresó/
       // Retiró), no hay una acción "oficial" previa para gastos.
-      quien: `${displayCashActor(e)} → Cargó`,
+      quien: `Registrado por ${displayCashActor(e)}`,
       clienteOConcepto: concepto || "—",
       profesional: "—",
       servicio: expenseKindLabel(e.type, e.category),
@@ -12394,7 +12375,7 @@ function unifiedMovView(
     typeLabel: senaMatch ? (senaMatch[1] === "Seña" ? "Seña" : "Reembolso de seña") : tipoLabel,
     fecha: formatArgFecha(dt),
     hora: formatArgHora(dt),
-    quien: `${displayResponsibleUser(m.created_by)} → ${m.type === "ingreso" ? "Ingresó" : "Retiró"}`,
+    quien: /^sistema/i.test(String(displayResponsibleUser(m.created_by) ?? "")) ? "Registro automático" : `${m.type === "ingreso" ? "Registrado" : "Retirado"} por ${displayResponsibleUser(m.created_by)}`,
     clienteOConcepto: senaMatch ? senaMatch[2] : concepto,
     profesional: "—",
     servicio: senaMatch ? senaMatch[3].trim() || "—" : "—",
