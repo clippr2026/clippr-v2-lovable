@@ -23,12 +23,16 @@ export function ResumenDelCierre({
   digital,
   ajustesEfectivo = 0,
   ajustesCuenta = 0,
+  ajustesDetalle,
 }: {
   efectivo: LadoDelCierre;
   digital: LadoDelCierre;
   ajustesEfectivo?: number;
   ajustesCuenta?: number;
+  /** Lista de ajustes posteriores al cierre: se muestra en «Ver ajustes posteriores» (cerrado por defecto). */
+  ajustesDetalle?: React.ReactNode;
 }) {
+  const [verAjustes, setVerAjustes] = React.useState(false);
   const ajustes = ajustesEfectivo + ajustesCuenta;
   const hayAjustes = Math.abs(ajustesEfectivo) >= 0.5 || Math.abs(ajustesCuenta) >= 0.5;
   const [arqueo, setArqueo] = React.useState(false);
@@ -141,6 +145,20 @@ export function ResumenDelCierre({
             </div>
           )}
         </div>
+      )}
+      {ajustesDetalle && (
+        <>
+          <button
+            type="button"
+            aria-expanded={verAjustes}
+            onClick={() => setVerAjustes((v) => !v)}
+            className="cj-linea cj-suave mt-3 flex min-h-11 w-full items-center justify-between border-t pt-2 text-sm font-semibold"
+          >
+            Ver ajustes posteriores
+            <ChevronDown className={cn("size-5 transition-transform", verAjustes && "rotate-180")} />
+          </button>
+          {verAjustes && <div className="mt-1">{ajustesDetalle}</div>}
+        </>
       )}
     </section>
   );
