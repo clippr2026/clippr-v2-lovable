@@ -16,24 +16,28 @@ export type EstadoDia = {
   fecha: string;
   hoy: string;
   cerrada: boolean;
-  /** null: no se pudo saber si ese día hubo movimientos de caja. */
-  conActividad: boolean | null;
 };
 
-export function destinoSena({ fecha, hoy, cerrada, conActividad }: EstadoDia, dia: string): { alerta: boolean; texto: string } {
+/** «17/12» a partir de AAAA-MM-DD. */
+export function diaCorto(fecha: string): string {
+  const [, m, d] = fecha.split("-");
+  return `${d}/${m}`;
+}
+
+/**
+ * Aviso al aprobar una seña. Caja cerrada: la base la registra sola como extensión de ese cierre
+ * (caja_ajustes_posteriores), sin tocar el cierre original ni duplicar el ingreso.
+ * Seña de hoy con la caja abierta: sin aviso (texto null).
+ */
+export function destinoSena({ fecha, hoy, cerrada }: EstadoDia): { alerta: boolean; texto: string | null } {
   const esHoy = fecha >= hoy;
-  const nombre = esHoy ? "de hoy" : `del ${dia}`;
-  if (cerrada)
-    return {
-      alerta: true,
-      texto: `La caja ${nombre} ya está cerrada. Si aprobás, la seña queda como ajuste posterior al cierre de ese día: el cierre no cambia y no pasa a otra caja.`,
-    };
-  if (esHoy) return { alerta: false, texto: "Si aprobás, la seña entra en la caja de hoy." };
-  if (conActividad === true) return { alerta: false, texto: `La caja ${nombre} no está cerrada. Si aprobás, la seña entra en esa caja.` };
-  if (conActividad === false)
-    return {
-      alerta: true,
-      texto: `El ${dia} no hubo movimientos de caja. Si aprobás, la seña queda como movimiento fuera de jornada de ese día: no pasa a otra caja.`,
-    };
-  return { alerta: false, texto: `Si aprobás, la seña se registra con fecha ${nombre}.` };
+  const dia = diaCorto(fecha);
+  if (esHoy && !cerrada) return { alerta: false, texto: null };
+  if (!esHoy && !cerrada)
+    return { alerta: false, texto: `La seña se envió el ${dia}. Al aprobarla, el ingreso quedará registrado en esa fecha.` };
+  if (esHoy) return { alerta: true, texto: "Caja cerrada: se agregará una extensión por este cobro." };
+  return {
+    alerta: true,
+    texto: `Caja del ${dia} cerrada: la seña se envió en esa fecha. Al aprobarla, se agregará una extensión por este cobro.`,
+  };
 }

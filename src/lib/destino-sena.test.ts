@@ -11,17 +11,15 @@ describe("caja de un día", () => {
 });
 
 describe("destino de la seña", () => {
-  const base = { fecha: "2026-11-30", hoy: "2026-12-01", cerrada: false, conActividad: true as boolean | null };
-  it("caja cerrada: lo dice y no promete otra caja", () => {
-    const d = destinoSena({ ...base, cerrada: true }, "lunes 30/11");
+  const hoy = "2026-12-18";
+  it("los cuatro casos, con la fecha real", () => {
+    expect(destinoSena({ fecha: hoy, hoy, cerrada: false }).texto).toBeNull();
+    expect(destinoSena({ fecha: "2026-12-17", hoy, cerrada: false }).texto).toBe(
+      "La seña se envió el 17/12. Al aprobarla, el ingreso quedará registrado en esa fecha.",
+    );
+    expect(destinoSena({ fecha: hoy, hoy, cerrada: true }).texto).toBe("Caja cerrada: se agregará una extensión por este cobro.");
+    const d = destinoSena({ fecha: "2026-12-17", hoy, cerrada: true });
     expect(d.alerta).toBe(true);
-    expect(d.texto).toContain("La caja del lunes 30/11 ya está cerrada");
-    expect(d.texto).toContain("ajuste posterior");
-  });
-  it("hoy, día sin cerrar y día sin caja", () => {
-    expect(destinoSena({ ...base, fecha: "2026-12-01" }, "x").texto).toContain("caja de hoy");
-    expect(destinoSena(base, "lunes 30/11").texto).toContain("entra en esa caja");
-    expect(destinoSena({ ...base, conActividad: false }, "lunes 30/11").texto).toContain("fuera de jornada");
-    expect(destinoSena({ ...base, conActividad: null }, "lunes 30/11").texto).toContain("con fecha del lunes 30/11");
+    expect(d.texto).toBe("Caja del 17/12 cerrada: la seña se envió en esa fecha. Al aprobarla, se agregará una extensión por este cobro.");
   });
 });

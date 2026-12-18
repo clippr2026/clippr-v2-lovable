@@ -315,7 +315,6 @@ export function DepositPanel({
             {" · "}Recibida: <span className="font-medium text-foreground">{money(dep.paid_amount)}</span>
           </>
         )}
-        {dep.method && <span> · {dep.method === "transfer" ? "Transferencia" : dep.method === "cash" ? "Efectivo" : dep.method}</span>}
       </div>
       )}
 
