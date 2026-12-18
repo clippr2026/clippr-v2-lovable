@@ -1,4 +1,5 @@
 import * as React from "react";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { toast } from "sonner";
 import { Loader2, BarChart3, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -261,9 +262,10 @@ function PayModal({
             <label className="text-[11px] text-muted-foreground">Monto</label>
             <input
               autoFocus
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              type="text"
+              inputMode="numeric"
+              value={conPuntos(amount)}
+              onChange={(e) => setAmount(soloDigitos(e.target.value))}
               className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-lg font-semibold text-foreground mt-1 focus:outline-none focus:border-blue-400/50"
             />
           </div>

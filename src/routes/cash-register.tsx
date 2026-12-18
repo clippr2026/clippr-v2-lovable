@@ -1,4 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
 import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
@@ -3961,11 +3962,10 @@ function AdelantoModal({
             <label className="block space-y-2 text-sm font-semibold text-white/70">
               Monto
               <input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                value={adelantoForm.amount}
-                onChange={(event) => setAdelantoForm((form) => ({ ...form, amount: event.target.value }))}
+                type="text"
+                inputMode="numeric"
+                value={conPuntos(adelantoForm.amount)}
+                onChange={(event) => setAdelantoForm((form) => ({ ...form, amount: soloDigitos(event.target.value) }))}
                 placeholder="Ej. $20.000"
                 className="h-12 w-full rounded-2xl border border-white/[0.08] bg-black/30 px-4 text-base text-white outline-none placeholder:text-white/30 focus:border-violet-400/50"
               />
@@ -7191,12 +7191,11 @@ function NuevoGastoTab({
           <label className="block">
             <span className={labelCls}>Monto</span>
             <input
-              value={form.amount}
-              onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+              value={conPuntos(form.amount)}
+              onChange={(e) => setForm((f) => ({ ...f, amount: soloDigitos(e.target.value) }))}
               placeholder="$ 0"
-              type="number"
-              inputMode="decimal"
-              min={0}
+              type="text"
+              inputMode="numeric"
               className={cn(inputCls, "text-lg font-bold tabular-nums")}
             />
           </label>

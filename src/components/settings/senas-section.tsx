@@ -1,4 +1,5 @@
 import { HorariosSection } from "@/components/settings/horarios-section";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-message";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -298,12 +299,13 @@ function RuleEditor({
           <div className="mt-2 flex items-center gap-2">
             {tipo === "fixed" && <span className="text-lg font-semibold">$</span>}
             <input
-              type="number"
+              type="text"
               inputMode="numeric"
-              min={1}
-              max={tipo === "percent" ? 99 : undefined}
-              value={rule.amount_value || ""}
-              onChange={(e) => onPatch({ amount_value: Number(e.target.value) })}
+              value={tipo === "percent" ? String(rule.amount_value || "") : conPuntos(rule.amount_value || "")}
+              onChange={(e) => {
+                const n = Number(soloDigitos(e.target.value)) || 0;
+                onPatch({ amount_value: tipo === "percent" ? Math.min(99, n) : n });
+              }}
               className={inputCls}
             />
             {tipo === "percent" && <span className="text-lg font-semibold">%</span>}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { prepareProof } from "@/lib/comprobante";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -1432,11 +1433,10 @@ export function AppointmentDialog({
                   </button>
                 </div>
                 <input
-                  type="number"
-                  inputMode="decimal"
-                  min={1}
-                  value={senaMonto}
-                  onChange={(e) => setSenaMonto(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={conPuntos(senaMonto)}
+                  onChange={(e) => setSenaMonto(soloDigitos(e.target.value))}
                   placeholder="Monto ($)"
                   aria-label="Monto de la seña"
                   className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base font-semibold tabular-nums text-white outline-none placeholder:text-white/40 focus:border-violet-400/50"

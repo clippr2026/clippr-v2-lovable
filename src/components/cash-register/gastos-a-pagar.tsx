@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/use-auth";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import * as React from "react";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
@@ -272,7 +273,7 @@ function PagarDialog({ gasto, userEmail, onClose, onPagado }: { gasto: GastoAPag
 }
 
 function EditarDialog({ gasto, onClose, onGuardado }: { gasto: GastoAPagar; onClose: () => void; onGuardado: () => void }) {
-  const [form, setForm] = React.useState({ name: gasto.name, amount: String(gasto.amount), due: gasto.due_date, supplier: gasto.supplier ?? "", note: gasto.note ?? "" });
+  const [form, setForm] = React.useState({ name: gasto.name, amount: String(Math.round(Number(gasto.amount) || 0)), due: gasto.due_date, supplier: gasto.supplier ?? "", note: gasto.note ?? "" });
   const [guardando, setGuardando] = React.useState(false);
 
   async function guardar() {
@@ -309,7 +310,7 @@ function EditarDialog({ gasto, onClose, onGuardado }: { gasto: GastoAPagar; onCl
       }
     >
       <input className={inputCls} value={form.name} maxLength={120} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Nombre" />
-      <input className={inputCls} value={form.amount} type="number" min={0} inputMode="decimal" onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} placeholder="Monto" />
+      <input className={inputCls} value={conPuntos(form.amount)} type="text" inputMode="numeric" onChange={(e) => setForm((f) => ({ ...f, amount: soloDigitos(e.target.value) }))} placeholder="Monto" />
       <label className="block text-xs font-semibold text-muted-foreground">
         Vence el
         <input className={cn(inputCls, "mt-1")} type="date" value={form.due} onChange={(e) => setForm((f) => ({ ...f, due: e.target.value }))} />

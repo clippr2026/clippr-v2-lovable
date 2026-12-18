@@ -1,4 +1,5 @@
 import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import * as React from "react";
 import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
@@ -132,11 +133,11 @@ export function GastosTab({ businessId, createOnly = false, onSaved, onCancel }:
               className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-blue-400/50"
             />
             <input
-              value={form.amount}
-              onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+              value={conPuntos(form.amount)}
+              onChange={(e) => setForm((f) => ({ ...f, amount: soloDigitos(e.target.value) }))}
               placeholder="Monto *"
-              type="number"
-              min={0}
+              type="text"
+              inputMode="numeric"
               className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-blue-400/50"
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -227,11 +228,11 @@ export function GastosTab({ businessId, createOnly = false, onSaved, onCancel }:
             className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-blue-400/50"
           />
           <input
-            value={form.amount}
-            onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+            value={conPuntos(form.amount)}
+            onChange={(e) => setForm((f) => ({ ...f, amount: soloDigitos(e.target.value) }))}
             placeholder="Monto *"
-            type="number"
-            min={0}
+            type="text"
+            inputMode="numeric"
             className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-blue-400/50"
           />
           <div className="grid grid-cols-2 gap-2">

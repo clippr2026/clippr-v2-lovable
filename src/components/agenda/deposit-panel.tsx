@@ -1,4 +1,5 @@
 import * as React from "react";
+import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, CheckCircle2, FileText, Layers, X } from "lucide-react";
@@ -84,11 +85,10 @@ function FormSenaRecibida({
   return (
     <div className="space-y-3">
       <input
-        type="number"
-        inputMode="decimal"
-        min={1}
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
+        type="text"
+        inputMode="numeric"
+        value={conPuntos(amount)}
+        onChange={(e) => setAmount(soloDigitos(e.target.value))}
         placeholder="Monto ($)"
         className="h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-violet-400/50"
       />
@@ -176,25 +176,32 @@ export function DepositPanel({
   const puedeRevertir = Boolean(profile?.role) && profile?.role !== "profesional";
   // Monto realmente recibido al aprobar (el cliente puede mandar menos o más que la seña pedida).
   const [recibido, setRecibido] = React.useState("");
+  // Sin carga predeterminada: se escribe el monto que figura en el comprobante.
   React.useEffect(() => {
-    if (dep) setRecibido(String(Math.round(dep.amount)));
-  }, [dep?.id, dep?.amount]);
+    setRecibido("");
+  }, [dep?.id]);
   const recibidoNum = Number(recibido);
   const montoValido = recibidoNum > 0;
   // null = el monto pedido (sin cambios); si lo editó, se aprueba con el monto recibido.
   const montoAprobado = dep && montoValido && Math.round(recibidoNum) !== Math.round(dep.amount) ? recibidoNum : null;
   const campoMonto = dep ? (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-white/60">Seña pedida</span>
+        <span className="font-semibold tabular-nums text-white">{money(dep.amount)}</span>
+      </div>
     <label className="block space-y-1">
-      <span className="text-xs text-white/60">Monto recibido ($)</span>
+      <span className="text-xs text-white/60">Seña recibida ($)</span>
       <input
-        type="number"
-        inputMode="decimal"
-        min={1}
-        value={recibido}
-        onChange={(e) => setRecibido(e.target.value)}
+        type="text"
+        inputMode="numeric"
+        placeholder="Monto del comprobante"
+        value={conPuntos(recibido)}
+        onChange={(e) => setRecibido(soloDigitos(e.target.value))}
         className="h-11 w-full rounded-xl bg-white/5 px-3 text-base font-semibold tabular-nums ring-1 ring-white/15 outline-none focus:ring-violet-400/60"
       />
     </label>
+    </div>
   ) : null;
 
   const load = React.useCallback(async () => {
@@ -421,12 +428,11 @@ export function DepositPanel({
                 <label className="block">
                   <span className="text-xs text-white/60">Importe recibido correcto ($)</span>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={1}
                     autoFocus
-                    value={nuevoMonto}
-                    onChange={(e) => setNuevoMonto(e.target.value)}
+                    value={conPuntos(nuevoMonto)}
+                    onChange={(e) => setNuevoMonto(soloDigitos(e.target.value))}
                     className="mt-1 h-12 w-full rounded-xl bg-white/5 px-3 text-lg font-semibold tabular-nums text-white ring-1 ring-white/15 outline-none focus:ring-violet-400/60"
                   />
                 </label>
