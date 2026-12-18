@@ -14,7 +14,8 @@ function textoDiferencia(d: number) {
   return `${d > 0 ? "Sobran" : "Faltan"} ${pesos(Math.abs(d))}`;
 }
 
-export function ResumenDelCierre({ efectivo, digital }: { efectivo: LadoDelCierre; digital: LadoDelCierre }) {
+/** ajustes: neto de los movimientos posteriores al cierre (0 si no hay). El cierre guardado no cambia. */
+export function ResumenDelCierre({ efectivo, digital, ajustes = 0 }: { efectivo: LadoDelCierre; digital: LadoDelCierre; ajustes?: number }) {
   const [arqueo, setArqueo] = React.useState(false);
   const valor = (l: LadoDelCierre) => l.contado ?? l.esperado;
   const diferencias = [
@@ -43,13 +44,30 @@ export function ResumenDelCierre({ efectivo, digital }: { efectivo: LadoDelCierr
         ))}
       </div>
       <div className="cj-linea mt-3 border-t pt-3">
-        <div className="cj-suave text-[12.5px]">{sinContar ? "Total esperado" : "Total del cierre"}</div>
-        <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</div>
+        {Math.abs(ajustes) >= 0.5 ? (
+          <>
+            <div className="cj-suave text-[12.5px]">Cierre original</div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="cj-texto text-xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</span>
+              <span className={cn("text-sm font-semibold tabular-nums", ajustes > 0 ? "cj-verde" : "cj-rojo")}>
+                {ajustes > 0 ? "+" : ""}
+                {pesos(ajustes)} en ajustes
+              </span>
+            </div>
+            <div className="cj-suave mt-2 text-[12.5px]">Total actualizado</div>
+            <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital) + ajustes)}</div>
+          </>
+        ) : (
+          <>
+            <div className="cj-suave text-[12.5px]">{sinContar ? "Total esperado" : "Total del cierre"}</div>
+            <div className="cj-texto text-3xl font-bold tabular-nums">{pesos(valor(efectivo) + valor(digital))}</div>
+          </>
+        )}
         {sinDatos ? (
           <div className="cj-suave mt-1 text-sm">Este cierre no registró el arqueo.</div>
         ) : diferencias.length === 0 ? (
           <div className="cj-verde mt-1 flex items-center gap-1.5 text-sm font-semibold">
-            <CheckCircle2 className="size-4" /> Caja sin diferencias
+            <CheckCircle2 className="size-4" /> {Math.abs(ajustes) >= 0.5 ? "Cierre original sin diferencias" : "Caja sin diferencias"}
           </div>
         ) : (
           diferencias.map((x) => (

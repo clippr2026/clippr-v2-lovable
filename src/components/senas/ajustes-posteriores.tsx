@@ -66,7 +66,7 @@ export function totalesAjustes(rows: AjustePosterior[]) {
   return { cuenta, efectivo };
 }
 
-function Lista({ rows }: { rows: AjustePosterior[] }) {
+export function ListaAjustes({ rows }: { rows: AjustePosterior[] }) {
   return (
     <div className="divide-y divide-white/[0.07]">
       {rows.map((r) => (
@@ -124,7 +124,7 @@ export function CierreAjustesNota({
       <div className="text-base font-bold text-white">Movimientos posteriores al cierre</div>
       <p className="mt-0.5 text-[11px] leading-snug text-white/55">Movimientos registrados después del cierre de caja.</p>
       <div className="mt-2">
-        <Lista rows={rows} />
+        <ListaAjustes rows={rows} />
       </div>
       <dl className="mt-2 space-y-1.5 border-t border-white/[0.07] pt-3 text-sm">
         <div className="flex items-center justify-between gap-3">
@@ -156,7 +156,7 @@ export function FueraDeJornadaDetalle({ rows }: { rows: AjustePosterior[] }) {
         Ese día no hubo caja. Estas señas se registraron con la fecha real en que entró el dinero y no forman parte de ningún cierre.
       </p>
       <div className={TARJETA}>
-        <Lista rows={rows} />
+        <ListaAjustes rows={rows} />
         <dl className="mt-1 space-y-1.5 border-t border-white/[0.07] pt-3 text-sm">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-white/60">Dinero digital</dt>

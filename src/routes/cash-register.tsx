@@ -20,7 +20,7 @@ import { registrarCliente } from "@/lib/clientes-registro";
 import { CierreSenasGate } from "@/components/senas/cierre-senas-gate";
 import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import { CierreExtensionesNota, SenasExtensionBanner } from "@/components/senas/senas-extension";
-import { CierreAjustesNota, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
+import { CierreAjustesNota, ListaAjustes, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
 import { senaMovimientoInfo, senaNotaVisible, senasOtroDiaAviso } from "@/lib/senas-contable";
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import { DepositPanel } from "@/components/agenda/deposit-panel";
@@ -9634,6 +9634,9 @@ function CierreDetalleView({
   const { detailPayment, openDetail, closeDetail } = useCierreDetailPayment(businessId);
 
   const fecha = cierre?.fecha ?? null;
+  // Movimientos posteriores al cierre de este día (señas aprobadas o anuladas con la caja ya cerrada).
+  const { rows: ajustesDia } = useAjustesPosteriores(businessId, branchId, fecha ?? "0001-01-01");
+  const ajustesNeto = ajustesDia.reduce((s, r) => s + (Number(r.monto) || 0), 0);
 
   // Extraído a función nombrada (en vez de quedar solo dentro del efecto)
   // para poder volver a calcular este preview después de Corregir cobro/
@@ -9815,15 +9818,22 @@ function CierreDetalleView({
           <ResumenDelCierre
             efectivo={{ esperado: efectivoEsperado, contado: efectivoContadoNum, diferencia: diferenciaCierre }}
             digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
+            ajustes={ajustesNeto}
           />
           <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
-          <CierreAjustesNota
-            businessId={businessId}
-            branchId={branchId}
-            fecha={fecha}
-            efectivo={{ contado: efectivoContadoNum ?? efectivoEsperado, diferencia: diferenciaCierre ?? 0 }}
-            digital={{ contado: cuentaReal ?? cuentaEsperada, diferencia: cuentaAjuste ?? 0 }}
-          />
+          {ajustesDia.length > 0 && (
+            <SeccionJornada
+              titulo="Movimientos posteriores al cierre"
+              detalle={cuantos(ajustesDia.length, "movimiento", "movimientos")}
+              total={`${ajustesNeto > 0 ? "+" : ajustesNeto < 0 ? "-" : ""}${money(Math.abs(ajustesNeto))}`}
+              tono={ajustesNeto < 0 ? "rojo" : "verde"}
+              Icono={IconoHistorial}
+            >
+              <div className="px-1">
+                <ListaAjustes rows={ajustesDia} />
+              </div>
+            </SeccionJornada>
+          )}
 
           {observacion && (
             <div className="cj-tarjeta px-4 py-3">
@@ -9834,7 +9844,7 @@ function CierreDetalleView({
 
           <h2 className="cj-texto pt-2 text-base font-bold">Detalle de la jornada</h2>
           <div className="space-y-2">
-            <SeccionJornada titulo="Movimientos" detalle={cuantos(registros, "registro", "registros")} Icono={ArrowLeftRight}>
+            <SeccionJornada titulo="Todos los movimientos" detalle={cuantos(registros, "registro", "registros")} Icono={ArrowLeftRight}>
               {lista()}
             </SeccionJornada>
             <SeccionJornada
@@ -9848,7 +9858,7 @@ function CierreDetalleView({
             </SeccionJornada>
             <SeccionJornada
               titulo="Pagos pendientes"
-              detalle={`${cuantos(pendientes.length, "pendiente", "pendientes")} · no cuentan como cobrado`}
+              detalle={cuantos(pendientes.length, "pendiente", "pendientes")}
               total={pendientes.length > 0 ? money(totalPendiente) : null}
               tono="amarillo"
               Icono={Clock}
@@ -9913,7 +9923,7 @@ function CierreDetalleView({
               />
             </SeccionJornada>
             {movimientos.length > 0 && (
-              <SeccionJornada titulo="Retiros e ingresos" detalle={cuantos(movimientos.length, "movimiento", "movimientos")} Icono={Wallet}>
+              <SeccionJornada titulo="Ingresos y retiros" detalle={cuantos(movimientos.length, "movimiento", "movimientos")} Icono={Wallet}>
                 {lista("retiros")}
               </SeccionJornada>
             )}
