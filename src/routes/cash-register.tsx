@@ -10568,7 +10568,7 @@ function CierresTab({
                                   <CheckCircle2 className="size-3.5" /> Caja cerrada
                                 </span>
                               )}
-                              {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajuste posterior</span>}
+                              {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Movimientos posteriores</span>}
                             </>,
                             () => setSelected(row.cierre),
                             totalDelCierre(row.cierre),
