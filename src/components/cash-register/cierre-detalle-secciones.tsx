@@ -87,11 +87,7 @@ export function ResumenDelCierre({
         )}
         {sinDatos ? (
           <div className="cj-suave mt-1 text-sm">Este cierre no registró el arqueo.</div>
-        ) : diferencias.length === 0 ? (
-          <div className="cj-verde mt-1 flex items-center gap-1.5 text-sm font-semibold">
-            <CheckCircle2 className="size-4" /> {hayAjustes ? "Cierre original sin diferencias" : "Caja sin diferencias"}
-          </div>
-        ) : (
+        ) : diferencias.length === 0 ? null : (
           diferencias.map((x) => (
             <div key={x.nombre} className="cj-amarillo mt-1 flex items-center gap-1.5 text-sm font-semibold">
               <AlertTriangle className="size-4 shrink-0" /> {textoDiferencia(x.d as number)} en {x.nombre}
@@ -133,6 +129,17 @@ export function ResumenDelCierre({
               )}
             </dl>
           ))}
+          {!sinDatos && (
+            <div
+              className={cn(
+                "cj-linea flex items-center justify-center gap-1.5 border-t pt-3 text-sm font-semibold sm:col-span-2",
+                diferencias.length === 0 ? "cj-verde" : "cj-amarillo",
+              )}
+            >
+              {diferencias.length === 0 ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}
+              {diferencias.length === 0 ? "Arqueo sin diferencias" : "Arqueo con diferencias"}
+            </div>
+          )}
         </div>
       )}
     </section>
