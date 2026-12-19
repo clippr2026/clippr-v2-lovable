@@ -21,6 +21,7 @@ type DepositRow = {
   method: string | null;
   proof_path: string | null;
   proof_uploaded_at: string | null;
+  expires_at?: string | null;
   suggested_action: "refund" | "retain" | null;
   refund_amount: number;
   retained_prof_amount: number;
@@ -121,6 +122,9 @@ function FormSenaRecibida({
   );
 }
 
+const horaAr = (iso: string) =>
+  new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Buenos_Aires" });
+
 export function DepositPanel({
   appointmentId,
   status,
@@ -209,7 +213,7 @@ export function DepositPanel({
   const load = React.useCallback(async () => {
     // Todo en paralelo: la seña del turno y (solo si la Agenda no la trajo) la configuración de señas.
     const depositQuery = (supabase.from("appointment_deposits" as any) as any)
-      .select("id,status,amount,paid_amount,method,proof_path,proof_uploaded_at,suggested_action,refund_amount,retained_prof_amount,retained_local_amount,decision_note,prof_share_paid_at,prof_share_method")
+      .select("id,status,amount,paid_amount,method,proof_path,proof_uploaded_at,expires_at,suggested_action,refund_amount,retained_prof_amount,retained_local_amount,decision_note,prof_share_paid_at,prof_share_method")
       .eq("appointment_id", appointmentId)
       .maybeSingle();
     const settingsQuery = senasConfig
@@ -246,6 +250,20 @@ export function DepositPanel({
     setRecording(false);
     void load();
   }, [load]);
+  // Esperando el comprobante: se vuelve a leer sola para que aparezca apenas el cliente lo manda.
+  const esperaComprobante = dep?.status === "pending" && !dep.proof_path;
+  React.useEffect(() => {
+    if (!esperaComprobante) return;
+    const leer = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const t = window.setInterval(leer, 20_000);
+    document.addEventListener("visibilitychange", leer);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", leer);
+    };
+  }, [esperaComprobante, load]);
   React.useEffect(() => {
     if (abrirComprobante > 0) setShowProof(true);
   }, [abrirComprobante]);
@@ -332,6 +350,19 @@ export function DepositPanel({
           </>
         )}
       </div>
+      )}
+
+      {esperaComprobante && (
+        <div className="cj-tarjeta px-3 py-2.5 text-[13px] leading-snug">
+          <p className="cj-texto font-semibold">El cliente todavía no mandó el comprobante</p>
+          <p className="cj-suave">
+            {dep.expires_at &&
+              (new Date(dep.expires_at).getTime() > Date.now()
+                ? `Tiene tiempo hasta las ${horaAr(dep.expires_at)}. `
+                : `El plazo venció a las ${horaAr(dep.expires_at)}. `)}
+            Cuando lo mande, vas a poder verlo acá.
+          </p>
+        </div>
       )}
 
       {dep.proof_path && (
