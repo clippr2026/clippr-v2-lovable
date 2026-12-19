@@ -1985,7 +1985,8 @@ html.modo-claro .cli-tarjeta[aria-pressed="true"] { border-color: color-mix(in s
 .cj-simulador-boton svg { color: #ffffff !important; }
 html.modo-claro .cj-simulador { background: #f1ecfd; border-color: #c9bdf0; }
 html.modo-claro .cj-simulador-icono { background: #e2d8fb; }
-html.modo-claro .cierre-mov { background-color: #ffffff !important; background-image: none !important; }
+/* Mismo fondo lila suave que las tarjetas de Efectivo / Dinero digital (más específico que la regla general de fondos oscuros). */
+html.modo-claro .cierre-mov.cierre-mov[style][class] { background: #f7f5fc !important; border-color: #e2dcf3 !important; }
 /* Encabezado de cada fecha en los movimientos del profesional: violeta sutil, distinto de las tarjetas. */
 .cj-dia { background: #1f1934; border: 1px solid rgba(167, 139, 250, 0.24); border-radius: 18px; }
 .cj-jornada + .cj-jornada { margin-top: 0.75rem; }
