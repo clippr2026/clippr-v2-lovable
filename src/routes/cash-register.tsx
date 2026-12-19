@@ -7761,6 +7761,8 @@ function CierreMovimientosDetalleList({
   const adelantosVisibles = (adelantos ?? []).filter((a) => {
     if (profesionalFiltro !== "todos" && a.profesional !== profesionalFiltro) return false;
     if (medioFiltro === "todos") return true;
+    // Sin medio registrado (p. ej. retiro de stock): solo con «Todos los medios».
+    if (!a.medio) return false;
     const metodo = normalizeCierreMethodKey(a.medio === "efectivo" ? "cash" : a.medio === "transferencia" ? "transfer" : a.medio);
     return metodo === medioFiltro;
   });
@@ -7833,7 +7835,7 @@ function CierreMovimientosDetalleList({
     }
     for (const a of adelantos ?? []) {
       const metodo = medioKey(a.medio === "efectivo" ? "cash" : a.medio === "transferencia" ? "transfer" : a.medio);
-      if (medioFiltro !== "todos" && metodo !== medioFiltro) continue;
+      if (medioFiltro !== "todos" && (!a.medio || metodo !== medioFiltro)) continue;
       // Un adelanto es de UN profesional: con un profesional elegido, solo los suyos.
       if (profesionalFiltro !== "todos" && a.profesional !== profesionalFiltro) continue;
       out.push({
