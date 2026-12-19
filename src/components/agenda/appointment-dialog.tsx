@@ -1,5 +1,5 @@
 import * as React from "react";
-import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
+import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { AcquisitionSourceField } from "@/components/acquisition-source-field";
 import { acquisitionChannelRequiresText } from "@/lib/acquisition-channels";
 import { conPuntos, soloDigitos } from "@/lib/monto-input";
@@ -316,8 +316,8 @@ function ClientPicker({
                 className="w-full text-left px-3 py-2 hover:bg-white/[0.05] flex items-center justify-between gap-2 border-b border-white/5 last:border-0 transition-colors"
               >
                 <span className="truncate text-sm text-foreground">{c.name}</span>
-                {puedeVerWhatsapp && c.phone && (
-                  <span className="text-xs text-muted-foreground tabular-nums shrink-0">{c.phone}</span>
+                {telefonoAMostrar(c.phone, c.telefonoFin, puedeVerWhatsapp) && (
+                  <span className="text-xs text-muted-foreground tabular-nums shrink-0">{telefonoAMostrar(c.phone, c.telefonoFin, puedeVerWhatsapp)}</span>
                 )}
               </button>
             ))

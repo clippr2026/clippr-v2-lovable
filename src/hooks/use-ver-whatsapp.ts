@@ -10,6 +10,13 @@ import { useAuth } from "@/hooks/use-auth";
  *   para ese profesional (vale para cualquier rol, también administradores).
  * - Una cuenta sin profesional vinculado (p. ej. recepción) lo ve, porque el permiso se configura por profesional.
  */
+/** Teléfono a mostrar: completo si puede verlo; si no, solo los últimos 4 («••••0131»). */
+export function telefonoAMostrar(phone: string | null | undefined, telefonoFin: string | null | undefined, puede: boolean): string | null {
+  if (puede && phone) return phone;
+  const fin = telefonoFin || (phone ? phone.replace(/\D/g, "").slice(-4) : "");
+  return fin && fin.length === 4 ? `••••${fin}` : null;
+}
+
 const cache = new Map<string, Record<string, boolean>>();
 
 export function usePuedeVerWhatsapp(): boolean {

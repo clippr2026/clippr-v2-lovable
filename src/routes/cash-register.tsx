@@ -1,5 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
-import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
+import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
@@ -16086,6 +16086,8 @@ export function NuevaVentaTab({
   const [client, setClient] = React.useState(pendingCharge?.client_name ?? "");
   const [clientSearch, setClientSearch] = React.useState("");
   const [phone, setPhone] = React.useState("");
+  // Últimos 4 números del cliente elegido (solo para mostrar «••••0131»; nunca se guarda).
+  const [telefonoFin, setTelefonoFin] = React.useState<string | null>(null);
   const [email, setEmail] = React.useState("");
   const [birthDate, setBirthDate] = React.useState("");
   const [employeeId, setEmployeeId] = React.useState<string>(
@@ -16237,6 +16239,7 @@ export function NuevaVentaTab({
     setClient(pendingCharge.client_name ?? "Cliente del mostrador");
     setClientSearch("");
     setPhone("");
+    setTelefonoFin(null);
     setEmail("");
     setBirthDate("");
     setReceived("");
@@ -17638,6 +17641,7 @@ export function NuevaVentaTab({
         setClientOrigenOtro("");
         setClientSearch("");
         setPhone("");
+    setTelefonoFin(null);
         setEmail("");
         setBirthDate("");
         setReceived("");
@@ -17985,10 +17989,10 @@ export function NuevaVentaTab({
                   {client}
                 </p>
                 <div className="flex flex-wrap gap-x-3 mt-0.5">
-                  {puedeVerWhatsapp && phone && (
+                  {telefonoAMostrar(phone, telefonoFin, puedeVerWhatsapp) && (
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <span className="text-[11px]">📱</span>
-                      {phone}
+                      {telefonoAMostrar(phone, telefonoFin, puedeVerWhatsapp)}
                     </span>
                   )}
                   {email && (
@@ -18008,6 +18012,7 @@ export function NuevaVentaTab({
                   setClientOrigen("");
                   setClientOrigenOtro("");
                   setPhone("");
+    setTelefonoFin(null);
                   setEmail("");
                   setBirthDate("");
                   setNewClientOpen(false);
@@ -18034,6 +18039,7 @@ export function NuevaVentaTab({
                   setClientId(c.id);
                   setClient(c.name ?? "");
                   setPhone(c.phone ?? "");
+                  setTelefonoFin(c.telefonoFin ?? null);
                   setEmail(c.email ?? "");
                   setBirthDate(c.birth_date ?? "");
                   setNewClientOpen(false);
@@ -18096,7 +18102,7 @@ export function NuevaVentaTab({
                   </div>
                   <input
                     value={phone}
-                    onChange={(e) => setPhone(limpiarTelefono(e.target.value))}
+                    onChange={(e) => { setPhone(limpiarTelefono(e.target.value)); setTelefonoFin(null); }}
                     inputMode="tel"
                     placeholder="Teléfono *"
                     className="h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base outline-none focus:border-violet-400/50"
@@ -18127,6 +18133,7 @@ export function NuevaVentaTab({
                   setClientOrigen("");
                   setClientOrigenOtro("");
                   setPhone("");
+    setTelefonoFin(null);
                   setEmail("");
                   setBirthDate("");
                   setNewClientOpen(false);
@@ -19280,6 +19287,7 @@ function ClientAutocomplete({
     phone: string | null;
     email?: string | null;
     birth_date?: string | null;
+    telefonoFin?: string | null;
   }) => void;
   businessId: string | null;
 }) {
@@ -19380,9 +19388,9 @@ function ClientAutocomplete({
                       </span>
                     )}
                   </span>
-                  {puedeVerWhatsapp && c.phone && (
+                  {telefonoAMostrar(c.phone, c.telefonoFin, puedeVerWhatsapp) && (
                     <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                      {c.phone}
+                      {telefonoAMostrar(c.phone, c.telefonoFin, puedeVerWhatsapp)}
                     </span>
                   )}
                 </button>

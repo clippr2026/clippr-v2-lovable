@@ -73,6 +73,8 @@ export type ClientLiteResult = {
   phone: string | null;
   email?: string | null;
   birth_date?: string | null;
+  /** Últimos 4 números del teléfono (para mostrar «••••0131» a quien no puede ver el WhatsApp). */
+  telefonoFin?: string | null;
 };
 
 /**
@@ -101,6 +103,7 @@ export async function searchClientsLite(
     phone: r.phone,
     email: r.email,
     birth_date: r.birth_date,
+    telefonoFin: (r as { telefono_fin?: string | null }).telefono_fin ?? null,
   }));
 }
 
