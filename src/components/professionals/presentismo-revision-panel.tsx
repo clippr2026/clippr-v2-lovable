@@ -72,19 +72,34 @@ function PenaltyChoice({
   onSelect: (choice: "aplicar" | "anular") => void;
   disableAplicar?: boolean;
 }) {
+  // Aplicar en rojo suave, No aplicar en verde; el elegido se rellena para que se note.
+  const estilo = (choice: "aplicar" | "anular") => {
+    const elegido = selected === choice;
+    if (choice === "aplicar") {
+      return elegido
+        ? "border-rose-500 bg-rose-500 text-white shadow-[0_6px_18px_-8px_rgba(244,63,94,0.8)]"
+        : "border-rose-400/60 bg-transparent text-rose-300";
+    }
+    return elegido
+      ? "border-emerald-600 bg-emerald-600 text-white shadow-[0_6px_18px_-8px_rgba(16,185,129,0.8)]"
+      : "border-emerald-400/60 bg-transparent text-emerald-300";
+  };
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-2 gap-2.5">
       {(["aplicar", "anular"] as const).map((choice) => (
         <button
           key={choice}
           type="button"
+          aria-pressed={selected === choice}
           disabled={choice === "aplicar" && disableAplicar}
           onClick={() => onSelect(choice)}
-          className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${
-            selected === choice ? "asis-lote" : "asis-sec"
-          }`}
+          className={cn(
+            "inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-3 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-40",
+            estilo(choice),
+          )}
         >
-          {choice === "aplicar" ? "Sí, aplicar" : "No, anular"}
+          {selected === choice && <Check className="size-4" />}
+          {choice === "aplicar" ? "Aplicar" : "No aplicar"}
         </button>
       ))}
     </div>
@@ -935,6 +950,10 @@ export function PresentismoRevisionPanel({
   const faltaEntrada = rows.filter((r) => !r.confirmation && infoDe(r).trabajo && !infoDe(r).clockIn);
   // Hay que elegir «Sí, aplicar» o «No, anular» en cada tardanza antes de seguir.
   const sinDecidir = tardesFinal.filter((r) => (decision[r.employeeId] ?? decisionInicial(r)).aplicar === null).length;
+  const totalPenalizaciones = tardesFinal.reduce((t, r) => {
+    const d = decision[r.employeeId] ?? decisionInicial(r);
+    return t + (d.aplicar ? Number(d.monto || 0) : 0);
+  }, 0);
 
   return (
     <div className="space-y-3 pb-4">
@@ -946,7 +965,12 @@ export function PresentismoRevisionPanel({
         createPortal(
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/70 sm:items-center" onClick={() => cerrarFinal(false)}>
             <div className="cj-hoja asis-lista max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-              <div className="cj-texto text-lg font-semibold">Antes de continuar</div>
+              <div className="cj-texto text-xl font-bold leading-tight">
+                {tardesFinal.length > 0 ? "Penalizaciones por tardanza" : "Confirmar asistencia"}
+              </div>
+              {tardesFinal.length > 0 && (
+                <div className="cj-suave mt-1 text-sm">Seleccioná a quiénes querés aplicarles la penalización.</div>
+              )}
 
               {faltaEntrada.length > 0 && (
                 <div className="cj-amarillo mt-3 text-sm">
@@ -955,45 +979,51 @@ export function PresentismoRevisionPanel({
               )}
 
               {tardesFinal.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <div className="cj-texto text-[15px] font-semibold">¿Aplicar penalización por tardanza?</div>
+                <div className="mt-4 space-y-3">
                   {tardesFinal.length > 1 && (
-                    <div className="flex gap-2">
-                      <button type="button" className="asis-sec h-8 rounded-full px-3 text-xs font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: true }])))}>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button type="button" className="asis-sec h-10 rounded-full px-3 text-sm font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: true }])))}>
                         Aplicar a todos
                       </button>
-                      <button type="button" className="asis-sec h-8 rounded-full px-3 text-xs font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: false }])))}>
+                      <button type="button" className="asis-sec h-10 rounded-full px-3 text-sm font-semibold" onClick={() => setDecision((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, aplicar: false }])))}>
                         No aplicar a ninguno
                       </button>
                     </div>
                   )}
-                  <div className="asis-lista overflow-hidden">
-                    {tardesFinal.map((r) => {
-                      const d = decision[r.employeeId] ?? decisionInicial(r);
-                      const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
-                      return (
-                        <div key={r.employeeId} className="asis-fila space-y-2 px-3 py-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="cj-texto truncate text-sm font-semibold">{r.name}</div>
-                              <div className="cj-rojo text-xs">Tarde · {minutos} min</div>
+                  {tardesFinal.map((r) => {
+                    const d = decision[r.employeeId] ?? decisionInicial(r);
+                    const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
+                    const montoNum = Number(d.monto || 0);
+                    return (
+                      <div key={r.employeeId} className="cj-tarjeta space-y-3 rounded-2xl p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="cj-texto truncate text-base font-bold">{r.name}</div>
+                            <div className="cj-rojo text-sm font-medium">
+                              {minutos} {minutos === 1 ? "minuto" : "minutos"} de tardanza
                             </div>
-                            <label className="asis-campo flex h-10 w-32 shrink-0 items-center gap-1 rounded-lg px-2.5">
-                              <span className="cj-rojo shrink-0 whitespace-nowrap text-sm font-semibold">−$</span>
-                              <input
-                                inputMode="numeric"
-                                aria-label={`Importe de la penalización de ${r.name}`}
-                                disabled={d.aplicar === false}
-                                value={d.monto}
-                                onChange={(e) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, monto: e.target.value.replace(/[^\d]/g, "") } }))}
-                                className="w-full min-w-0 bg-transparent text-right text-base font-semibold tabular-nums outline-none disabled:opacity-40"
-                              />
-                            </label>
                           </div>
-                          <PenaltyChoice selected={d.aplicar === null ? null : d.aplicar ? "aplicar" : "anular"} onSelect={(c) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, aplicar: c === "aplicar" } }))} />
+                          {/* Importe editable, con separador de miles. */}
+                          <label className={cn("flex w-32 shrink-0 items-center justify-end gap-0.5", d.aplicar === false && "opacity-40")}>
+                            <span className="cj-rojo shrink-0 text-xl font-bold">−$</span>
+                            <input
+                              inputMode="numeric"
+                              aria-label={`Importe de la penalización de ${r.name}`}
+                              disabled={d.aplicar === false}
+                              value={montoNum ? montoNum.toLocaleString("es-AR") : ""}
+                              placeholder="0"
+                              onChange={(e) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, monto: e.target.value.replace(/[^\d]/g, "") } }))}
+                              className="cj-rojo w-full min-w-0 border-b border-dashed border-rose-400/40 bg-transparent text-right text-xl font-bold tabular-nums outline-none focus:border-rose-400"
+                            />
+                          </label>
                         </div>
-                      );
-                    })}
+                        <PenaltyChoice selected={d.aplicar === null ? null : d.aplicar ? "aplicar" : "anular"} onSelect={(c) => setDecision((cur) => ({ ...cur, [r.employeeId]: { ...d, aplicar: c === "aplicar" } }))} />
+                      </div>
+                    );
+                  })}
+                  <div className="cj-linea flex items-center justify-between border-t pt-3">
+                    <span className="cj-texto text-base font-bold">Total de penalizaciones</span>
+                    <span className="cj-rojo text-xl font-bold tabular-nums">−{money(totalPenalizaciones)}</span>
                   </div>
                 </div>
               )}
@@ -1005,23 +1035,24 @@ export function PresentismoRevisionPanel({
                 </div>
               )}
 
-              <div className="mt-5 flex gap-2">
-                <button type="button" onClick={() => cerrarFinal(false)} className="asis-sec h-11 flex-1 rounded-full px-4 text-sm font-semibold">
-                  Volver a revisar
-                </button>
-                {sinDecidir === 0 && (
+              <div className="mt-5 space-y-2">
                 <button
                   type="button"
-                  disabled={saving || faltaEntrada.length > 0}
+                  disabled={saving || faltaEntrada.length > 0 || sinDecidir > 0}
                   onClick={async () => {
                     const ok = await aplicarTodo();
                     if (ok) cerrarFinal(true);
                   }}
-                  className="asis-lote inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold disabled:opacity-50"
+                  className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] px-4 text-base font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition hover:brightness-110 disabled:opacity-40"
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : null} Confirmar y continuar
                 </button>
+                {sinDecidir > 0 && (
+                  <div className="cj-suave text-center text-xs">Elegí Aplicar o No aplicar en cada profesional.</div>
                 )}
+                <button type="button" onClick={() => cerrarFinal(false)} className="cj-texto h-10 w-full rounded-full text-sm font-semibold">
+                  Volver a revisar
+                </button>
               </div>
             </div>
           </div>,
