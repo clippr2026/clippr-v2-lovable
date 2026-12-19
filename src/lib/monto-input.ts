@@ -11,3 +11,11 @@ export function conPuntos(v: string | number | null | undefined): string {
   if (!d) return "";
   return Number(d).toLocaleString("es-AR", { maximumFractionDigits: 0 });
 }
+
+/** Igual, pero acepta un signo menos adelante y centavos con coma («-12000,5» → «-12.000,5»). Se lee con parseMoneyInput. */
+export function conPuntosYSigno(v: string): string {
+  const [entero = "", ...resto] = v.split(",");
+  const signo = v.trimStart().startsWith("-") ? "-" : "";
+  const centavos = resto.length ? `,${resto.join("").replace(/\D/g, "").slice(0, 2)}` : "";
+  return `${signo}${conPuntos(soloDigitos(entero))}${centavos}`;
+}

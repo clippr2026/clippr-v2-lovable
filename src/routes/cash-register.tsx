@@ -1,6 +1,6 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
-import { conPuntos, soloDigitos } from "@/lib/monto-input";
+import { conPuntos, conPuntosYSigno, soloDigitos } from "@/lib/monto-input";
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
 import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
@@ -9020,7 +9020,7 @@ function CierreRevisionDetalle({
               inputMode="numeric"
               value={args.valor}
               // Un signo menos adelante: tras anular o corregir a la baja ventas de días cerrados el saldo puede ser negativo.
-              onChange={(e) => args.onChange(e.target.value.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, ""))}
+              onChange={(e) => args.onChange(conPuntosYSigno(e.target.value))}
               placeholder="0"
               className="w-full min-w-0 bg-transparent text-base font-semibold outline-none tabular-nums"
             />
