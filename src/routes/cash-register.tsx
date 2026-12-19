@@ -7537,7 +7537,12 @@ function TarjetaMov({
   return (
     <div
       onClick={onClick}
-      className={cn("cierre-mov w-full rounded-xl border px-3 py-2", onClick && "cursor-pointer active:brightness-125")}
+      className={cn(
+        "cierre-mov w-full rounded-xl border px-3 py-2",
+        tono === "verde" && "cierre-mov-verde",
+        tono === "rojo" && "cierre-mov-rojo",
+        onClick && "cursor-pointer active:brightness-125",
+      )}
       style={estilo}
     >
       <div className="flex items-baseline justify-between gap-2">
@@ -7661,7 +7666,11 @@ function CierreMovimientosDetalleList({
   const [filtroElegido, setFiltro] = React.useState<DetalleFiltro>("todos");
   const filtro = fijo ?? filtroElegido;
   const [verFiltros, setVerFiltros] = React.useState(false);
-  const quien = (u: unknown) => (u ? (nombreDe?.(String(u)) ?? String(u)) : null);
+  // Sin nombreDe (vista previa del cierre) se usan los nombres del equipo del negocio; nunca el correo completo.
+  const { businessId: negocioActual } = useAuth();
+  const nombresEquipo = useNombresPorCorreo(nombreDe ? null : negocioActual);
+  const quien = (u: unknown) =>
+    u ? (nombreDe?.(String(u)) ?? nombreVisible(String(u), nombresEquipo ?? {}) ?? String(u)) : null;
   const [profesionalFiltro, setProfesionalFiltro] = React.useState<string>("todos");
   // "todos" | cash | transfer | debit | credit | qr — mismo vocabulario
   // que ACTIVE_PAY_METHODS, combinable con profesionalFiltro/filtro (las

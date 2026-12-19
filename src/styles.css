@@ -1986,6 +1986,8 @@ html.modo-claro .cli-tarjeta[aria-pressed="true"] { border-color: color-mix(in s
 html.modo-claro .cj-simulador { background: #f1ecfd; border-color: #c9bdf0; }
 html.modo-claro .cj-simulador-icono { background: #e2d8fb; }
 html.modo-claro .cierre-mov { background-color: #ffffff !important; background-image: none !important; }
+html.modo-claro .cierre-mov-verde { background-color: #effaf4 !important; border-color: #b7e6cc !important; }
+html.modo-claro .cierre-mov-rojo { background-color: #fdf1f3 !important; border-color: #f3c2cb !important; }
 /* Encabezado de cada fecha en los movimientos del profesional: violeta sutil, distinto de las tarjetas. */
 .cj-dia { background: #1f1934; border: 1px solid rgba(167, 139, 250, 0.24); border-radius: 18px; }
 .cj-jornada + .cj-jornada { margin-top: 0.75rem; }
