@@ -2168,15 +2168,15 @@ html.modo-claro .asis-tarjeta-tarde { border-color: #f3b4bf; background: #fbf3f6
 html.modo-claro .asis-hora { background: #e9e6f3; }
 html.modo-claro .asis-hora-pendiente { background: #fbf0d4; }
 html.modo-claro .asis-pill-tarde { background: #fde2e7; color: #9f1239; }
-/* Revisar cierre: una tarjeta por lado (efectivo ámbar, digital azul) y el total en violeta. */
+/* Revisar cierre: efectivo y digital en tarjetas neutras; solo el total destacado en violeta. */
 .cierre-lado { border-radius: 18px; border: 1px solid; }
-.cierre-lado-efectivo { background: rgba(251, 191, 36, 0.07); border-color: rgba(251, 191, 36, 0.3); }
-.cierre-lado-digital { background: rgba(56, 189, 248, 0.07); border-color: rgba(56, 189, 248, 0.3); }
+.cierre-lado-efectivo { background: #1a1726; border-color: rgba(167, 139, 250, 0.22); }
+.cierre-lado-digital { background: #1a1726; border-color: rgba(167, 139, 250, 0.22); }
 .cierre-total { background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(96, 165, 250, 0.12)); border-color: rgba(167, 139, 250, 0.45); }
 .cierre-dif-ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
 .cierre-dif-mal { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
-html.modo-claro .cierre-lado-efectivo { background: #fdf6e3; border-color: #f1d9a0; }
-html.modo-claro .cierre-lado-digital { background: #eef6fd; border-color: #bcdcf5; }
+html.modo-claro .cierre-lado-efectivo { background: #f7f5fc; border-color: #e2dcf3; }
+html.modo-claro .cierre-lado-digital { background: #f7f5fc; border-color: #e2dcf3; }
 html.modo-claro .cierre-total { background: linear-gradient(135deg, #efe9ff, #e8f0fe); border-color: #cbbcf6; }
 html.modo-claro .cierre-dif-ok { background: #d9f5e8; color: #047857; }
 html.modo-claro .cierre-dif-mal { background: #fde2e7; color: #9f1239; }
