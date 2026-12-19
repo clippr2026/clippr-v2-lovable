@@ -2592,3 +2592,13 @@ html.modo-claro .cierre-detalle :is(.cj-suave, .cj-gris) { color: #4f4d64 !impor
 html:not(.modo-claro) .cierre-detalle :is(.cj-tarjeta, .cj-menu) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -14px rgba(139, 92, 246, 0.35);
 }
+
+/* Cierres de caja: pendientes en una tarjeta ámbar y el historial en una tarjeta por semana, sin resplandor. */
+.cierres-pendientes { background: rgba(251, 191, 36, 0.07); border: 1px solid rgba(251, 191, 36, 0.22); border-radius: 18px; }
+.cierres-fila-pendiente { border-top: 1px solid rgba(251, 191, 36, 0.14); }
+.cierres-grupo { background: #16141f; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 18px; }
+.cierres-fila + .cierres-fila { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+html.modo-claro .cierres-pendientes { background: #fdf7e6; border-color: #f0dca6; }
+html.modo-claro .cierres-fila-pendiente { border-top-color: #f0dca6; }
+html.modo-claro .cierres-grupo { background: #f7f5fc; border-color: #e2dcf3; }
+html.modo-claro .cierres-fila + .cierres-fila { border-top-color: #e2dcf3; }

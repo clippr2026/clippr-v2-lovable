@@ -10679,20 +10679,26 @@ function CierresTab({
               // sección 4 del pedido). Tocar uno abre la vista previa, no
               // CierreDetalleView (no hay snapshot guardado todavía).
               (() => {
-                const pendientes = historialRows.filter((r) => r.kind === "pendiente");
+                // Del más antiguo al más reciente: se revisan en orden.
+                const pendientes = historialRows
+                  .filter((r) => r.kind === "pendiente")
+                  .sort((a, b) => fechaDeFila(a).localeCompare(fechaDeFila(b)));
                 const historial = historialRows.filter((r) => r.kind !== "pendiente" && fechaDeFila(r).startsWith(mesVisible));
-                // Una fila: fecha, estado (según el registro guardado) y flecha.
+                // Ajustes posteriores por fecha: el historial muestra siempre el total actualizado
+                // (el original queda en el detalle del cierre, «Ver arqueo original»).
+                const ajustesPorFecha = new Map<string, number>();
+                for (const r of ajustesPosteriores) ajustesPorFecha.set(r.fecha_bancaria, (ajustesPorFecha.get(r.fecha_bancaria) ?? 0) + (Number(r.monto) || 0));
+                // Una fila dentro de la tarjeta de la semana: fecha, estado, importe y flecha.
                 const fila = (clave: string, fecha: string, estado: React.ReactNode, abrir: () => void, total?: number | null) => (
                   <button
                     key={clave}
                     type="button"
                     onClick={abrir}
-                    className="cj-tarjeta flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+                    className="cierres-fila flex w-full items-center gap-3 px-4 py-3 text-left transition active:opacity-80"
                   >
-                    <CalendarDays className="cj-suave size-5 shrink-0" />
                     <span className="min-w-0 flex-1">
-                      <span className="cj-texto block truncate text-sm font-semibold">{fecha}</span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-semibold">{estado}</span>
+                      <span className="cj-texto block truncate text-[15px] font-bold">{fecha}</span>
+                      <span className="mt-0.5 block text-[13px] font-semibold">{estado}</span>
                     </span>
                     {total != null && (
                       <span className="cj-texto shrink-0 text-base font-bold tabular-nums">${Math.round(total).toLocaleString("es-AR")}</span>
@@ -10704,33 +10710,40 @@ function CierresTab({
                   <div className="space-y-4">
                     <h3 className="cj-texto text-xl font-bold tracking-tight">Cierres de caja</h3>
                     {pendientes.length > 0 && (
-                      <>
-                        <div className="cj-tarjeta flex items-center gap-3 px-3.5 py-3">
-                          <AlertTriangle className="cj-amarillo size-5 shrink-0 text-amber-300" />
-                          <span className="min-w-0">
-                            <span className="cj-amarillo block text-sm font-bold">
-                              {pendientes.length === 1 ? "1 caja pendiente" : `${pendientes.length} cajas pendientes`}
-                            </span>
-                            <span className="cj-suave block text-xs">
-                              {pendientes.length === 1 ? "Revisala y cerrala." : "Revisá y cerrá las cajas pendientes."}
-                            </span>
+                      <div className="cierres-pendientes overflow-hidden">
+                        <div className="flex items-center gap-3 px-4 py-3">
+                          <AlertTriangle className="cj-amarillo size-5 shrink-0" />
+                          <span className="cj-amarillo text-[15px] font-bold">
+                            {pendientes.length === 1 ? "1 caja pendiente de revisión" : `${pendientes.length} cajas pendientes de revisión`}
                           </span>
                         </div>
-                        <div className="space-y-2">
-                          <h4 className="cj-texto text-sm font-bold">Pendientes de revisión</h4>
-                          {pendientes.map((row) =>
-                            row.kind === "pendiente"
-                              ? fila(`pendiente-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-amarillo">{pendingCierres.some((p) => p.date === row.date && p.reabierta) ? "Reabierta · falta volver a cerrar" : "Pendiente de revisión"}</span>, () => {
-                                  setSubtab("dia");
-                                  setJumpToDate(row.date);
-                                })
-                              : null,
-                          )}
-                        </div>
-                      </>
+                        {pendientes.map((row) => {
+                          const reabierta = pendingCierres.some((p) => p.date === row.date && p.reabierta);
+                          return (
+                            <button
+                              key={`pendiente-${row.date}`}
+                              type="button"
+                              onClick={() => {
+                                setSubtab("dia");
+                                setJumpToDate(row.date);
+                              }}
+                              className="cierres-fila-pendiente flex w-full items-center gap-3 px-4 py-3 text-left transition active:opacity-80"
+                            >
+                              <CalendarDays className="cj-amarillo size-4 shrink-0" />
+                              <span className="min-w-0 flex-1">
+                                <span className="cj-texto block truncate text-[15px] font-bold">{fechaDetalleLabel(row.date)}</span>
+                                {reabierta && <span className="cj-amarillo block text-xs font-semibold">Reabierta · falta volver a cerrar</span>}
+                              </span>
+                              <span className="cj-amarillo shrink-0 text-sm font-semibold">Revisar</span>
+                              <ChevronRight className="cj-amarillo size-4 shrink-0" />
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
                     {historial.length > 0 && (
-                      <div className={cn("space-y-2", pendientes.length > 0 && "cj-linea border-t pt-4")}>
+                      <div className="space-y-3 pt-1">
+                        <h3 className="cj-texto text-lg font-bold tracking-tight">Historial de cierres</h3>
                         <ClipprFiltroSelect
                           ariaLabel="Mes y año"
                           value={mesVisible}
@@ -10738,30 +10751,35 @@ function CierresTab({
                           options={mesesHistorial.map((m) => ({ value: m, label: nombreDeMes(m) }))}
                         />
                         {porSemana(historial, fechaDeFila).map((semana) => (
-                          <div key={semana.lunes} className="space-y-2 pt-3">
-                            <h4 className="cj-suave text-[11.5px] font-bold uppercase tracking-[0.08em]">{semana.titulo}</h4>
-                            {semana.filas.map((row) => {
-                          if (row.kind === "fuera")
-                            return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
-                          if (row.kind !== "cierre") return null;
-                          const reabierta = row.cierre.estado === "reabierta";
-                          return fila(
-                            String(row.cierre.id),
-                            fechaDetalleLabel(row.cierre.fecha),
-                            <>
-                              {reabierta ? (
-                                <span className="cj-amarillo">Reabierta</span>
-                              ) : (
-                                <span className="cj-verde inline-flex items-center gap-1">
-                                  <CheckCircle2 className="size-3.5" /> Caja cerrada
-                                </span>
-                              )}
-                              {fechasConAjuste.has(String(row.cierre.fecha)) && <span className="cj-amarillo">· Ajustes posteriores</span>}
-                            </>,
-                            () => setSelected(row.cierre),
-                            totalDelCierre(row.cierre),
-                          );
-                            })}
+                          <div key={semana.lunes} className="space-y-2 pt-2">
+                            <h4 className="cj-suave text-[13px] font-semibold">{semana.titulo}</h4>
+                            <div className="cierres-grupo overflow-hidden">
+                              {semana.filas.map((row) => {
+                                if (row.kind === "fuera")
+                                  return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
+                                if (row.kind !== "cierre") return null;
+                                const reabierta = row.cierre.estado === "reabierta";
+                                const fecha = String(row.cierre.fecha);
+                                const conAjuste = fechasConAjuste.has(fecha);
+                                const original = totalDelCierre(row.cierre);
+                                return fila(
+                                  String(row.cierre.id),
+                                  fechaDetalleLabel(row.cierre.fecha),
+                                  <>
+                                    {reabierta ? (
+                                      <span className="cj-amarillo block">Reabierta</span>
+                                    ) : (
+                                      <span className="cj-verde inline-flex items-center gap-1">
+                                        <CheckCircle2 className="size-3.5" /> Caja cerrada
+                                      </span>
+                                    )}
+                                    {conAjuste && <span className="cj-amarillo block text-xs">Con ajustes posteriores</span>}
+                                  </>,
+                                  () => setSelected(row.cierre),
+                                  original == null ? null : original + (ajustesPorFecha.get(fecha) ?? 0),
+                                );
+                              })}
+                            </div>
                           </div>
                         ))}
                       </div>
