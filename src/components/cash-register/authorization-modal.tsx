@@ -110,8 +110,9 @@ export function AuthorizationModal({
   // El teclado se abre solo en computadora; en el celular se abre cuando se toca el campo.
   const enfocarSolo = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: fine)").matches);
   return createPortal(
+    // Siempre arriba de todo: también se abre desde el comprobante de la seña, que ocupa la pantalla entera (z-200).
     <div
-      className="fixed inset-0 z-[70] grid place-items-center bg-black/75 backdrop-blur-sm p-4"
+      className="pointer-events-auto fixed inset-0 z-[210] grid place-items-center bg-black/75 backdrop-blur-sm p-4"
       onClick={() => !submitting && cancelar()}
     >
       <div
