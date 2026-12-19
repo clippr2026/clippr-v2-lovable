@@ -4295,7 +4295,11 @@ if (errorLecturaCfg) {
     const acceso = accessByEmployeeId.get(emp.id);
     return !!acceso?.employee_id && acceso.employee_id !== emp.id;
   };
-  const sucursalDe = (emp: EmployeeRow) => sucursalesNegocio.find((x) => x.id === emp.branch_id)?.name ?? "esta sucursal";
+  // Sin repetir la palabra: «Sucursal Recoleta» se muestra «Recoleta» (los textos ya dicen «sucursal»).
+  const sucursalDe = (emp: EmployeeRow) => {
+    const n = (sucursalesNegocio.find((x) => x.id === emp.branch_id)?.name ?? "").trim();
+    return n.replace(/^sucursal\s+/i, "") || n || "actual";
+  };
   // Profesional (o ficha sin cuenta): no tiene permisos que editar, así que no lleva pestaña Acceso.
   const sinPestanaAcceso = (() => {
     if (!editingEmp || esMiPerfilPropietario) return false;
@@ -4844,7 +4848,7 @@ if (errorLecturaCfg) {
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-3 text-base font-semibold text-red-300 ring-1 ring-red-400/40 transition active:scale-95 disabled:opacity-50"
                 >
                   {deletingId === editingEmp.id || checkingRemove ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Eliminar perfil de {sucursalDe(editingEmp)}
+                  Eliminar perfil de la sucursal {sucursalDe(editingEmp)}
                 </button>
               )}
               {dlgTab === "perfil" && !esMiPerfilPropietario && (
@@ -5195,28 +5199,24 @@ if (errorLecturaCfg) {
                   ) : (
                     <>
                       <div className="text-lg font-semibold">Eliminar perfil</div>
-                      <p className="text-sm text-muted-foreground">
-                        ¿Deseás eliminar el perfil de <b className="text-foreground">{nombre}</b>? Solo se borra el perfil. El resto del
-                        historial del negocio (cobros, turnos y caja) no se toca.
+                      <p className="text-base text-foreground">
+                        ¿Eliminar el perfil de <b>{nombre}</b>
+                        {adicional ? (
+                          <>
+                            {" "}de la sucursal <b>{sucursalDe(i.emp)}</b>
+                          </>
+                        ) : null}
+                        ?
                       </p>
-                      {adicional && (
-                        <p className="rounded-xl bg-sky-400/10 px-3 py-2.5 text-xs text-sky-100 ring-1 ring-sky-300/20">
-                          Se elimina solo el perfil de <b>{sucursalDe(i.emp)}</b>: sale de su agenda. Su cuenta y su perfil de la otra sucursal <b>se conservan</b>.
-                        </p>
-                      )}
-                      {linkedAcc && (
-                        <p className="rounded-xl bg-sky-400/10 px-3 py-2.5 text-xs text-sky-100 ring-1 ring-sky-300/20">
-                          {borraAcceso ? (
-                            <>
-                              También se elimina su cuenta de acceso (<b>{linkedAcc.email}</b>): ya no podrá iniciar sesión.
-                            </>
-                          ) : (
-                            <>
-                              Su acceso a Clippr ({linkedAcc.email}) <b>se conserva</b>: es el administrador principal o tu propia cuenta.
-                            </>
-                          )}
-                        </p>
-                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {adicional
+                          ? "Su cuenta, sus perfiles de otras sucursales y el historial del negocio se conservarán."
+                          : linkedAcc && borraAcceso
+                            ? `También se elimina su cuenta de acceso (${linkedAcc.email}). El historial del negocio se conservará.`
+                            : linkedAcc
+                              ? "Su cuenta y el historial del negocio se conservarán."
+                              : "El historial del negocio se conservará."}
+                      </p>
                     </>
                   )}
                   <div className="flex flex-wrap justify-end gap-2">
