@@ -7624,6 +7624,7 @@ function CierreMovimientosDetalleList({
   cobrosAnulados,
   cobrosPendientes,
   cobranzas,
+  cortesias,
   gastos,
   movimientos,
   adelantos,
@@ -7654,6 +7655,8 @@ function CierreMovimientosDetalleList({
   cobrosPendientes?: any[];
   // Cobros de deudas de otros días hechos este día (payment_collections): ya suman en el esperado; acá solo se listan.
   cobranzas?: any[];
+  // Productos retirados como cortesía (sin cobro): solo se listan.
+  cortesias?: any[];
   // Adelantos a profesionales de la jornada (opcional: si no se pasa, no hay
   // chip ni sección de adelantos).
   adelantos?: CierreAdelantoDetalle[];
@@ -7705,6 +7708,10 @@ function CierreMovimientosDetalleList({
   const movsCaja = (filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales]).filter(
     // Retiros, ingresos y gastos no son de un profesional: con uno elegido no se muestran.
     (m: any) => profesionalFiltro === "todos" && (medioFiltro === "todos" || medioMov(m) === medioFiltro),
+  );
+  // Cortesías: no tienen medio de pago (solo con «Todos los medios»).
+  const cortesiasVisibles = (cortesias ?? []).filter(
+    (c: any) => medioFiltro === "todos" && (profesionalFiltro === "todos" || c.profesional === profesionalFiltro),
   );
   const cobranzasVisibles = (cobranzas ?? []).filter(
     (c: any) =>
@@ -8049,7 +8056,7 @@ function CierreMovimientosDetalleList({
                       filtro === "servicios"
                         ? items.filter((it) => !it?.esProducto).map((it) => it.nombre).join(" + ") || p.servicio || "Servicio"
                         : items.length > 0
-                          ? items.map((it) => it.nombre).join(" / ")
+                          ? items.map((it) => (it?.cortesia ? `${it.nombre} (cortesía)` : it.nombre)).join(" / ")
                           : p.servicio || "Servicio";
                     const descuento = Number(p.descuento ?? 0);
                     // Venta mixta (corte + producto): la fila de Servicios muestra solo la parte
@@ -8250,7 +8257,7 @@ function CierreMovimientosDetalleList({
                     filtro === "servicios"
                       ? items.filter((it) => !it?.esProducto).map((it) => it.nombre).join(" + ") || p.servicio || "Servicio"
                       : items.length > 0
-                        ? items.map((it) => it.nombre).join(" / ")
+                        ? items.map((it) => (it?.cortesia ? `${it.nombre} (cortesía)` : it.nombre)).join(" / ")
                         : p.servicio || "Servicio";
                   const descuento = Number(p.descuento ?? 0);
                   // Venta mixta (corte + producto): la fila de Servicios muestra solo la parte
@@ -8282,9 +8289,10 @@ function CierreMovimientosDetalleList({
                       key={`${p.id ?? idx}`}
                       onClick={p.id && onRowClick ? () => onRowClick(p.id) : undefined}
                       hora={fechaHora ? formatArgHora(fechaHora) : (p.hora ?? "—")}
-                      tipo="Venta de servicio"
-                      monto={`+${money(montoMostrado)}`}
-                      tono="verde"
+                      // Sin cargo (cortesía): se ve en gris y sin importe, no entró plata.
+                      tipo={Number(p.monto ?? 0) === 0 && Number(p.precio_lista ?? 0) > 0 ? "Servicio de cortesía" : "Venta de servicio"}
+                      monto={Number(p.monto ?? 0) === 0 && Number(p.precio_lista ?? 0) > 0 ? "Sin cargo" : `+${money(montoMostrado)}`}
+                      tono={Number(p.monto ?? 0) === 0 && Number(p.precio_lista ?? 0) > 0 ? "gris" : "verde"}
                       titulo={p.cliente ?? "Cliente"}
                       sub={servicioNombre}
                       linea={[p.profesional, metodoTexto, propinaMostrada > 0 ? `+ propina ${money(propinaMostrada)}` : null].filter(Boolean).join(" · ")}
@@ -8368,10 +8376,12 @@ function CierreMovimientosDetalleList({
         </div>
       )}
 
-      {(filtro === "productos" || (filtro === "todos" && productosVisibles.length > 0)) && (
+      {(filtro === "productos" || (filtro === "todos" && productosVisibles.length + cortesiasVisibles.length > 0)) && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
           <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
-            {ocultarFacturacion ? `${productosVisibles.length} ${productosVisibles.length === 1 ? "producto" : "productos"}` : `Ventas de productos (${productosVisibles.length})`}
+            {ocultarFacturacion
+              ? `${productosVisibles.length + cortesiasVisibles.length} ${productosVisibles.length + cortesiasVisibles.length === 1 ? "producto" : "productos"}`
+              : `Ventas de productos (${productosVisibles.length})`}
           </div>
           {/* Desktop/tablet ancho: mismo formato que la tabla de Servicios. */}
           <div className="hidden overflow-x-auto lg:block">
@@ -8439,7 +8449,7 @@ function CierreMovimientosDetalleList({
             )}
           </div>
           <div className="space-y-2 lg:hidden">
-            {productosVisibles.length === 0 ? (
+            {productosVisibles.length + cortesiasVisibles.length === 0 ? (
               <p className="text-sm text-muted-foreground">Sin productos vendidos.</p>
             ) : (
               productosVisibles.map((it: any) => {
@@ -8450,9 +8460,9 @@ function CierreMovimientosDetalleList({
                       key={it.key}
                       onClick={it.id && onRowClick ? () => onRowClick(it.id as string) : undefined}
                       hora={it.hora ?? "—"}
-                      tipo="Venta de producto"
-                      monto={`+${money(montoMostrado)}`}
-                      tono="verde"
+                      tipo={it.cortesia ? "Producto de cortesía" : "Venta de producto"}
+                      monto={it.cortesia ? "Sin cargo" : `+${money(montoMostrado)}`}
+                      tono={it.cortesia ? "gris" : "verde"}
                       titulo={`${it.nombre ?? "Producto"}${it.cantidad > 1 ? ` x${it.cantidad}` : ""}`}
                       sub={it.consumoProfesional && it.profesional ? `Consumo de ${it.profesional} · pagado` : (it.cliente ?? "Cliente")}
                       linea={[it.profesional, paymentMethodLabel(medioFiltro === "todos" ? (it.metodo ?? "cash") : medioFiltro)].filter(Boolean).join(" · ")}
@@ -8484,6 +8494,22 @@ function CierreMovimientosDetalleList({
                 );
               })
             )}
+            {tarjetas &&
+              cortesiasVisibles.map((c: any) => (
+                <TarjetaMov
+                  key={`cort-${c.id}`}
+                  hora={new Date(c.fecha_hora).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
+                  tipo="Cortesía de producto"
+                  monto="Sin cargo"
+                  tono="gris"
+                  titulo={`${c.producto}${c.cantidad > 1 ? ` x${c.cantidad}` : ""}`}
+                  sub={c.profesional ? `Retirado por ${c.profesional}` : null}
+                  linea={c.valor > 0 ? `Valor ${money(c.valor)} · descontado del stock` : "Descontado del stock"}
+                  aviso="No afectó la caja"
+                  avisoTono="gris"
+                  pie={c.usuario ? autorMov(quien(c.usuario), "Registrado por") : null}
+                />
+              ))}
           </div>
         </div>
       )}
@@ -9075,6 +9101,7 @@ function CierreRevisionDetalle({
             cobrosAnulados={snapshot.cobrosAnuladosSnapshot}
             cobrosPendientes={snapshot.cobrosPendientesSnapshot}
             cobranzas={(snapshot as any).cobranzasSnapshot}
+            cortesias={(preview as any).cortesiasDetalle}
             gastos={snapshot.gastosSnapshot}
             movimientos={movimientosManuales}
             adelantos={adelantosDetalle}
@@ -9920,6 +9947,7 @@ function CierreDetalleView({
       cobrosAnulados={cobrosAnulados}
       cobrosPendientes={ventasSinSumar}
       cobranzas={(snapshot as any)?.cobranzasSnapshot}
+      cortesias={(preview as any)?.cortesiasDetalle}
       gastos={gastos}
       movimientos={movimientos}
       adelantos={preview?.adelantosDetalle}

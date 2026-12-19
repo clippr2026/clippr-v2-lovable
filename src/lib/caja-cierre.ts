@@ -165,7 +165,7 @@ export function countServiciosYProductos(
 // en "Servicios").
 export type CajaCobroSnapshot = {
   id?: string | null;
-  items?: Array<{ nombre?: string | null; cantidad?: number; monto?: number; esProducto?: boolean }> | null;
+  items?: Array<{ nombre?: string | null; cantidad?: number; monto?: number; esProducto?: boolean; cortesia?: boolean }> | null;
   [key: string]: unknown;
 };
 
@@ -182,6 +182,8 @@ export type CajaProductoRow = {
   usuario: unknown;
   // Lo retiró un profesional y lo pagó en el momento (no es venta a un cliente).
   consumoProfesional?: boolean;
+  // Producto sin cargo dentro de una venta (botón Cortesía): $0, solo descuenta stock.
+  cortesia?: boolean;
   nombre: string | null;
   cantidad: number;
   monto: number;
@@ -219,6 +221,7 @@ export function splitServiciosYProductos(
         profesional: (p as any).profesional,
         usuario: (p as any).usuario,
         consumoProfesional: Boolean((p as any).consumo_profesional),
+        cortesia: (it as any).cortesia === true,
         nombre: it.nombre ?? null,
         cantidad: Number(it.cantidad ?? 1),
         monto: Number(it.monto ?? 0),
@@ -1012,6 +1015,7 @@ export async function buildCierreSnapshotForDate(
             cantidad: Number(it?.qty ?? 1),
             monto: Number(it?.amount ?? 0),
             esProducto: Boolean(it?.is_catalog),
+            cortesia: it?.cortesia === true,
           }))
         : [],
       metodo: p.method ?? p.payment_method ?? null,
@@ -1057,6 +1061,7 @@ export async function buildCierreSnapshotForDate(
             cantidad: Number(it?.qty ?? 1),
             monto: Number(it?.amount ?? 0),
             esProducto: Boolean(it?.is_catalog),
+            cortesia: it?.cortesia === true,
           }))
         : [],
       metodo: "pendiente" as string | null,
@@ -1090,6 +1095,7 @@ export async function buildCierreSnapshotForDate(
             cantidad: Number(it?.qty ?? 1),
             monto: Number(it?.amount ?? 0),
             esProducto: Boolean(it?.is_catalog),
+            cortesia: it?.cortesia === true,
           }))
         : [],
       metodo: p.method ?? p.payment_method ?? null,
@@ -1213,6 +1219,18 @@ export type CierreAdelantoDetalle = {
   nota: string | null;
   // Ya entró en una liquidación (un adelanto de producto ya se le descontó).
   liquidado?: boolean;
+};
+
+/** Retiro de stock como cortesía (sin cobro ni adelanto): solo para listarlo. */
+export type CierreCortesiaDetalle = {
+  id: string;
+  fecha_hora: string;
+  producto: string;
+  cantidad: number;
+  profesional: string | null;
+  // Valor de referencia del producto (no es plata que entró ni salió).
+  valor: number;
+  usuario: string | null;
 };
 
 export type ExpectedCashDigital = {
@@ -1668,11 +1686,34 @@ export async function buildSingleDayCierrePreview(
   // duplicando la consulta y dejando afuera los datos que "Revisar cierre"
   // necesita para poder listar cada retiro/ingreso sin salir de la
   // pantalla (ver CierreRevisionDetalle).
-  const [snapshot, movimientosManuales, advRes] = await Promise.all([
+  // Productos que un profesional retiró como cortesía (Inventario → Retirar stock → Cortesía): no mueven plata,
+  // solo stock; se listan para que el día muestre todos sus movimientos.
+  let cortesiasQuery = supabase
+    .from("stock_movements" as any)
+    .select("id,product_name,qty,created_at,user_email,detalle")
+    .eq("business_id", businessId)
+    .eq("type", "retiro")
+    .gte("created_at", dayStart.toISOString())
+    .lte("created_at", dayEnd.toISOString())
+    .match(branchId ? { branch_id: branchId } : {});
+
+  const [snapshot, movimientosManuales, advRes, cortesiasRes] = await Promise.all([
     buildCierreSnapshotForDate(businessId, dateStr, branchId),
     buildCajaMovimientosManualesForDate(businessId, branchId, dateStr),
     advQuery,
+    cortesiasQuery,
   ]);
+  const cortesiasDetalle: CierreCortesiaDetalle[] = ((cortesiasRes.data ?? []) as any[])
+    .filter((m) => m?.detalle?.withdrawnKind === "cortesia")
+    .map((m) => ({
+      id: String(m.id),
+      fecha_hora: String(m.created_at),
+      producto: m.product_name ?? "Producto",
+      cantidad: Math.abs(Number(m.qty ?? 1)) || 1,
+      profesional: m.detalle?.withdrawnBy ?? null,
+      valor: Number(m.detalle?.unitPrice ?? 0) * (Math.abs(Number(m.qty ?? 1)) || 1),
+      usuario: m.detalle?.user ?? m.user_email ?? null,
+    }));
 
   // Pagos de liquidación con origen "caja" del mismo día (falla en silencio si
   // la columna todavía no existe en esa base).
@@ -1764,7 +1805,7 @@ export async function buildSingleDayCierrePreview(
     snapshot.conciliacionAlertas,
   );
 
-  return { snapshot, expected, manualMovements, movimientosManuales, adelantosDetalle, conciliacion };
+  return { snapshot, expected, manualMovements, movimientosManuales, adelantosDetalle, cortesiasDetalle, conciliacion };
 }
 
 // Cierra un día PASADO puntual, acotado exactamente a ese día — a
