@@ -8575,7 +8575,7 @@ function CierreMovimientosDetalleList({
                   hora={new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                   tipo="Adelanto"
                   monto={`${advanceAffectsCaja(a.origen) ? "-" : ""}${money(a.monto)}`}
-                  tono={advanceAffectsCaja(a.origen) ? "rojo" : "gris"}
+                  tono="rojo"
                   titulo={a.profesional}
                   linea={advanceMethodLabel(a.medio) === "—" ? "Medio no registrado" : advanceMethodLabel(a.medio)}
                   aviso={advanceAffectsCaja(a.origen) ? "Descontado de caja" : "No afectó la caja"}
@@ -8835,8 +8835,9 @@ function CierreRevisionDetalle({
     onChange: (v: string) => void;
     dif: number;
     extra?: React.ReactNode;
+    tono: "efectivo" | "digital";
   }) => (
-    <section className="asis-fila space-y-2 px-4 py-3">
+    <section className={cn("cierre-lado space-y-2 px-4 py-3", args.tono === "efectivo" ? "cierre-lado-efectivo" : "cierre-lado-digital")}>
       <div className="flex items-center justify-between gap-2">
         <div className="cj-texto flex items-center gap-1.5 text-sm font-semibold">
           {args.icono} {args.titulo}
@@ -8844,7 +8845,7 @@ function CierreRevisionDetalle({
         {args.valor.trim() === "" ? (
           <span className="cj-suave text-xs font-semibold">Falta cargar</span>
         ) : (
-          <span className={cn("text-xs font-semibold tabular-nums", claseDif(args.dif))}>{estadoDif(args.dif)}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums", args.dif === 0 ? "cierre-dif-ok" : "cierre-dif-mal")}>{estadoDif(args.dif)}</span>
         )}
       </div>
       {/* Mismo alto en las dos columnas: etiqueta arriba y el valor centrado en una fila de 40 px, igual que el campo. */}
@@ -8875,8 +8876,8 @@ function CierreRevisionDetalle({
 
   return (
     <div className="space-y-3">
-      {/* Efectivo y dinero digital en una sola tarjeta. El efectivo contado y el saldo real son editables. */}
-      <div className="asis-lista overflow-hidden md:grid md:grid-cols-2">
+      {/* Efectivo, dinero digital y total, cada uno en su tarjeta. El efectivo contado y el saldo real son editables. */}
+      <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-2.5 md:space-y-0">
         {lado({
           titulo: "Efectivo en caja",
           icono: <Wallet className="cj-amarillo size-4" />,
@@ -8885,6 +8886,7 @@ function CierreRevisionDetalle({
           valor: efectivoContado,
           onChange: onEfectivoContadoChange,
           dif: diferencia,
+          tono: "efectivo",
         })}
         {/* Dinero en cuenta: el ajuste nunca se mezcla con la diferencia de efectivo. */}
         {lado({
@@ -8895,6 +8897,7 @@ function CierreRevisionDetalle({
           valor: saldoReal,
           onChange: onSaldoRealChange,
           dif: ajusteCuenta,
+          tono: "digital",
           extra:
             senasOtroDia.length > 0 ? (
               <div className="rounded-xl bg-sky-400/10 px-3 py-2 text-xs leading-snug ring-1 ring-sky-300/30">
@@ -8905,7 +8908,7 @@ function CierreRevisionDetalle({
             ) : null,
         })}
         {/* Total del cierre: efectivo + dinero digital esperados (y lo contado, cuando ya se cargaron los dos). */}
-        <section className="asis-fila flex items-end justify-between gap-3 px-4 py-3 md:col-span-2">
+        <section className="cierre-lado cierre-total flex items-end justify-between gap-3 px-4 py-3 md:col-span-2">
           <div>
             <div className="cj-suave text-xs">Total del cierre</div>
             <div className="cj-texto text-2xl font-bold tabular-nums">
@@ -8918,7 +8921,7 @@ function CierreRevisionDetalle({
               <div className="cj-texto text-lg font-semibold tabular-nums">
                 ${Math.round(efectivoContadoNum + saldoRealNum).toLocaleString("es-AR")}
               </div>
-              <div className={cn("text-xs font-semibold tabular-nums", claseDif(diferencia + ajusteCuenta))}>{estadoDif(diferencia + ajusteCuenta)}</div>
+              <div className={cn("mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums", diferencia + ajusteCuenta === 0 ? "cierre-dif-ok" : "cierre-dif-mal")}>{estadoDif(diferencia + ajusteCuenta)}</div>
             </div>
           )}
         </section>
@@ -9586,7 +9589,7 @@ function CerrarDiaAnteriorCard({
                   disabled={faltanMontos || obsRequeridaFalta || senasBloquean}
                   title={faltanMontos ? "Cargá el efectivo contado y el saldo real" : senasBloquean ? "Revisá las señas pendientes antes de cerrar" : obsRequeridaFalta ? "Contá qué pasó con la diferencia antes de continuar" : undefined}
                   onClick={() => setPrereqStep(true)}
-                  className="mt-4 h-12 w-full rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition-all hover:brightness-105 disabled:opacity-50"
+                  className="mt-4 h-12 w-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-500 px-4 text-sm font-bold text-[#ffffff] shadow-[0_8px_24px_-8px_rgba(124,58,237,0.6)] transition-all hover:brightness-105 disabled:opacity-60"
                 >
                   {`Continuar — cierre del ${fechaDDMMYYYY(selectedDate)}`}
                 </button>
