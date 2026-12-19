@@ -12490,6 +12490,8 @@ function movTone(item: UnifiedMov) {
   if (item.kind === "gasto") return { text: "text-rose-300", chip: "bg-rose-400/10 text-rose-200 ring-rose-300/25", border: "rgba(251,113,133,0.35)", glow: "rgba(244,63,94,0.10)" };
   if (item.kind === "adelanto") return { text: "text-violet-300", chip: "bg-violet-400/10 text-violet-200 ring-violet-300/25", border: "rgba(167,139,250,0.4)", glow: "rgba(139,92,246,0.12)" };
   if (item.kind === "movimiento" && item.movement?.type !== "ingreso") return { text: "text-amber-300", chip: "bg-amber-400/10 text-amber-200 ring-amber-300/25", border: "rgba(251,191,36,0.4)", glow: "rgba(245,158,11,0.10)" };
+  // Cobro de una deuda de otro día: es plata que entró, se ve verde como cualquier ingreso.
+  if (item.kind === "venta_pendiente" && item.venta && esCobroDeDeuda(item.venta)) return { text: "text-emerald-300", chip: "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25", border: "rgba(110,231,183,0.35)", glow: "rgba(16,185,129,0.10)" };
   if (item.kind === "pendiente" || item.kind === "venta_pendiente") return { text: "text-sky-300", chip: "bg-sky-400/10 text-sky-200 ring-sky-300/25", border: "rgba(125,211,252,0.35)", glow: "rgba(14,165,233,0.10)" };
   return { text: "text-emerald-300", chip: "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25", border: "rgba(110,231,183,0.35)", glow: "rgba(16,185,129,0.10)" };
 }
