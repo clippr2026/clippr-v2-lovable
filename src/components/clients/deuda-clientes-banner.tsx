@@ -2,6 +2,7 @@ import * as React from "react";
 import { Clock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 import type { Employee } from "@/components/cash-register/use-caja-data";
 import {
   CobrarPendienteModal,
@@ -69,7 +70,10 @@ export function AvisoDeudaEnCobro({
   appointmentId,
   puedeCobrar,
   onCollected,
+  enHoja = false,
 }: {
+  /** Ventana del turno (Agenda / Mi Panel): colores que siguen el modo claro u oscuro. */
+  enHoja?: boolean;
   /** Ficha del cliente; null si el cobro viene de un turno y todavía no se sabe. */
   clientId: string | null;
   clientName: string;
@@ -119,12 +123,12 @@ export function AvisoDeudaEnCobro({
   return (
     <>
       <div className="relative z-10 flex shrink-0 items-center gap-3 rounded-2xl border border-rose-400/50 bg-rose-500/10 px-4 py-2.5">
-        <Clock className="h-5 w-5 shrink-0 text-rose-300" />
+        <Clock className={cn("h-5 w-5 shrink-0", enHoja ? "text-rose-500" : "text-rose-300")} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold leading-tight text-white">
-            Debe ${Math.round(total).toLocaleString("es-AR")}
+          <span className={cn("block text-sm font-semibold leading-tight", enHoja ? "cj-texto" : "text-white")}>
+            {enHoja ? "Cobro pendiente: " : "Debe "}${Math.round(total).toLocaleString("es-AR")}
           </span>
-          <span className="block truncate text-xs text-white/60">
+          <span className={cn("block truncate text-xs", enHoja ? "cj-suave" : "text-white/60")}>
             {debts.length === 1 ? debts[0].service_name || "Saldo anterior" : `${debts.length} saldos anteriores`}
           </span>
         </span>
@@ -132,7 +136,10 @@ export function AvisoDeudaEnCobro({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center rounded-full border border-rose-400/50 bg-rose-400/15 px-4 text-sm font-semibold text-rose-100"
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center rounded-full border border-rose-400/50 bg-rose-400/15 px-4 text-sm font-semibold",
+              enHoja ? "text-rose-500" : "text-rose-100",
+            )}
           >
             Cobrar deuda
           </button>

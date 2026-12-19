@@ -32,6 +32,7 @@ import {
   Coffee,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
 import { applyPromotionDiscount, precioTurnoConPromo, resolvePromotionBadgeLabel, resolveServicePricing, type Promotion } from "@/lib/service-pricing";
 import { appendHistorialCobro, readHistorialCobro, syncHistorialFromDB, attributionLabel } from "@/lib/cobro-historial";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -4761,6 +4762,16 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
           </div>
 
           <div className="flex flex-col gap-2.5 px-4 pb-4 pt-0 sm:px-6">
+            {/* Cobros pendientes del cliente (saldos de turnos o ventas anteriores). Solo se ve si debe algo. */}
+            {!isBlocked && (appointment.client_id || appointment.client_name) && (
+              <AvisoDeudaEnCobro
+                enHoja
+                clientId={appointment.client_id ?? null}
+                clientName={appointment.client_name ?? ""}
+                puedeCobrar={!ocultarFicha}
+                onCollected={onDepositChanged}
+              />
+            )}
             {/* Tarjeta del servicio: imagen, nombre y seña a la izquierda; precios a la derecha */}
             <div className="cj-tarjeta p-3" style={{ borderLeft: `4px solid ${meta.dot}` }}>
               <div className={cn("flex items-center gap-3.5 sm:gap-4", isBlocked && "flex-wrap sm:flex-nowrap")}>
