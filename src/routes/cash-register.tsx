@@ -9545,6 +9545,7 @@ function CerrarDiaAnteriorCard({
               />
             ) : prereqStep && businessId && branchId ? (
               <CierrePrerequisitosStep
+                enPagina
                 businessId={businessId}
                 branchId={branchId}
                 date={selectedDate}

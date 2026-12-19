@@ -772,18 +772,30 @@ export function PresentismoRevisionPanel({
     };
 
     return (
-      <div key={row.employeeId} className="asis-fila px-4 py-3">
+      <div key={row.employeeId} className={cn("asis-tarjeta px-3.5 py-2.5", shownStatus === "tarde" && "asis-tarjeta-tarde")}>
         {/* Encabezado: nombre y estado; las fotos del fichaje a la derecha. */}
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              {isConfirmed && <Check className="cj-verde size-4 shrink-0" />}
-              <span className="cj-texto truncate text-[15px] font-semibold">{row.name}</span>
+              <span className="cj-texto truncate text-base font-bold">{row.name}</span>
             </div>
-            {/* Estado y, a su derecha, la penalización (si corresponde). */}
-            <div className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium">
-              <span className={estadoCls}>{estadoTxt}</span>
-              {montoPen > 0 && <span className="cj-rojo">· Penalización: −{money(montoPen)}</span>}
+            {/* Estado: verde a tiempo, rojo tarde (con la penalización a la derecha), amarillo sin fichar. */}
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              {shownStatus === "tarde" ? (
+                <span className="asis-pill-tarde rounded-full px-2.5 py-0.5 text-[13px] font-semibold">{shownLate} min tarde</span>
+              ) : shownStatus === "a_tiempo" ? (
+                <span className="cj-verde inline-flex items-center gap-1 text-[13px] font-semibold">
+                  <Check className="size-4" /> A tiempo
+                </span>
+              ) : (
+                <span className={cn("text-[13px] font-semibold", estadoCls)}>{estadoTxt}</span>
+              )}
+              {montoPen > 0 && (
+                <span className="text-right leading-tight">
+                  <span className="cj-rojo block text-lg font-bold tabular-nums">−{money(montoPen)}</span>
+                  {!row.confirmation?.penaltyOverridden && <span className="cj-suave block text-[11px]">Pendiente de aplicar</span>}
+                </span>
+              )}
             </div>
           </div>
           {tieneFotos && (
@@ -795,14 +807,14 @@ export function PresentismoRevisionPanel({
 
         {/* Entrada y Salida, cada una con su lápiz. */}
         {status !== "ausente" ? (
-          <div className="asis-horas mt-2 grid grid-cols-2">
-            <div className="flex items-start justify-between gap-1 px-3 py-1.5">
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className={cn("flex items-start justify-between gap-1 rounded-xl px-3 py-1.5", shownClockIn ? "asis-hora" : "asis-hora-pendiente")}>
               <div>
                 <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Entrada</div>
                 {shownClockIn ? (
                   <div className="cj-texto text-[15px] font-semibold tabular-nums">{horaCorta(shownClockIn)}</div>
                 ) : (
-                  <div className="cj-gris text-[15px] font-semibold">Sin fichar</div>
+                  <div className="cj-amarillo text-[15px] font-semibold">Sin fichar</div>
                 )}
               </div>
               {!editingThis && (
@@ -811,13 +823,13 @@ export function PresentismoRevisionPanel({
                 </button>
               )}
             </div>
-            <div className="asis-sep flex items-start justify-between gap-1 px-3 py-1.5">
+            <div className={cn("flex items-start justify-between gap-1 rounded-xl px-3 py-1.5", ses?.clock_out_at ? "asis-hora" : "asis-hora-pendiente")}>
               <div>
                 <div className="cj-suave text-[11px] font-medium uppercase tracking-wide">Salida{ses?.salidaManual ? " · manual" : ""}</div>
                 {ses?.clock_out_at ? (
                   <div className="cj-texto text-[15px] font-semibold tabular-nums">{horaCorta(ses.clock_out_at)}</div>
                 ) : (
-                  <div className="cj-gris text-[15px] font-semibold">Sin fichar</div>
+                  <div className="cj-amarillo text-[15px] font-semibold">Sin fichar</div>
                 )}
               </div>
               {puedeSalida && !editandoSalida && (
@@ -957,7 +969,7 @@ export function PresentismoRevisionPanel({
 
   return (
     <div className="space-y-3 pb-4">
-      <div className="asis-lista overflow-hidden">{rows.map(renderRow)}</div>
+      <div className="space-y-2">{rows.map(renderRow)}</div>
       {fotosDe && <FichajeEvidenciaModal persona={fotosDe} onClose={() => setFotosDe(null)} />}
 
       {finalAbierto &&

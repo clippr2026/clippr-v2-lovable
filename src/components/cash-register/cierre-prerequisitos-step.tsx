@@ -22,7 +22,10 @@ export function CierrePrerequisitosStep({
   userName,
   onVolver,
   onContinue,
+  enPagina = false,
 }: {
+  /** En la página de Cierres (no en ventana): los botones quedan por encima de la barra de navegación. */
+  enPagina?: boolean;
   businessId: string;
   branchId: string;
   date: string; // YYYY-MM-DD
@@ -93,7 +96,7 @@ export function CierrePrerequisitosStep({
         {/* Validar personal: título corto y el número de pendientes, sin más texto. */}
         <div className="flex items-baseline justify-between gap-2">
           <p className="cj-texto text-lg font-semibold">Validar asistencia</p>
-          <span className={pendientes > 0 ? "cj-suave shrink-0 text-sm" : "cj-verde shrink-0 text-sm font-semibold"}>
+          <span className={pendientes > 0 ? "asis-pill-tarde shrink-0 rounded-full px-3 py-1 text-sm font-semibold" : "cj-verde shrink-0 text-sm font-semibold"}>
             {cargando ? "" : pendientes > 0 ? `${sinResolver.length} por revisar` : "Todo confirmado"}
           </span>
         </div>
@@ -124,7 +127,7 @@ export function CierrePrerequisitosStep({
             />
           )}
         </div>
-        <div className="asis-pie sticky bottom-0 -mx-5 -mb-5 flex gap-2 px-5 py-2.5 backdrop-blur">
+        <div className={enPagina ? "asis-pie sticky bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2 rounded-2xl px-3 py-2.5 backdrop-blur md:bottom-0" : "asis-pie sticky bottom-0 -mx-5 -mb-5 flex gap-2 px-5 py-2.5 backdrop-blur"}>
           <button
             type="button"
             onClick={onVolver}
@@ -136,7 +139,7 @@ export function CierrePrerequisitosStep({
             type="button"
             onClick={() => void continuar()}
             disabled={cargando || continuando}
-            className="asis-lote inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-all disabled:opacity-50"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] px-4 text-sm font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition-all hover:brightness-110 disabled:opacity-50"
           >
             {continuando ? <Loader2 className="size-4 animate-spin" /> : null}
             Confirmar cierre
