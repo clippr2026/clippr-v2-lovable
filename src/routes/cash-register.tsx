@@ -7690,10 +7690,11 @@ function CierreMovimientosDetalleList({
   // El medio de pago elegido también filtra retiros, ingresos y gastos (efectivo / dinero en cuenta).
   const medioMov = (m: any) => (m.metodo === "cuenta" ? "transfer" : "cash");
   const movsCaja = (filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales]).filter(
-    (m: any) => medioFiltro === "todos" || medioMov(m) === medioFiltro,
+    // Retiros, ingresos y gastos no son de un profesional: con uno elegido no se muestran.
+    (m: any) => profesionalFiltro === "todos" && (medioFiltro === "todos" || medioMov(m) === medioFiltro),
   );
   const gastosMedio = gastos.filter(
-    (g: any) => medioFiltro === "todos" || normalizeCierreMethodKey(g.metodo ?? "cash") === medioFiltro,
+    (g: any) => profesionalFiltro === "todos" && (medioFiltro === "todos" || normalizeCierreMethodKey(g.metodo ?? "cash") === medioFiltro),
   );
   const tituloMovsCaja =
     filtro === "retiros"
@@ -7804,6 +7805,7 @@ function CierreMovimientosDetalleList({
       });
     }
     for (const g of gastos as any[]) {
+      if (profesionalFiltro !== "todos") continue;
       if (medioFiltro !== "todos" && medioKey(g.metodo ?? "cash") !== medioFiltro) continue;
       out.push({
         key: `gasto-${g.id ?? out.length}`,
@@ -7819,6 +7821,7 @@ function CierreMovimientosDetalleList({
     }
     for (const m of [...retiros, ...ingresosManuales]) {
       const metodo = m.metodo === "cuenta" ? "transfer" : "cash";
+      if (profesionalFiltro !== "todos") continue;
       if (medioFiltro !== "todos" && metodo !== medioFiltro) continue;
       // Seña: se identifica con su etiqueta de fecha ("Seña de hoy" / "Seña del domingo").
       const sena = senaMovimientoInfo(m);
