@@ -354,13 +354,13 @@ export function DepositPanel({
 
       {esperaComprobante && (
         <div className="cj-tarjeta px-3 py-2.5 text-[13px] leading-snug">
-          <p className="cj-texto font-semibold">El cliente todavía no mandó el comprobante</p>
+          <p className="cj-texto font-semibold">No se envió el comprobante</p>
           <p className="cj-suave">
             {dep.expires_at &&
               (new Date(dep.expires_at).getTime() > Date.now()
-                ? `Tiene tiempo hasta las ${horaAr(dep.expires_at)}. `
+                ? `El cliente tiene tiempo hasta las ${horaAr(dep.expires_at)}. `
                 : `El plazo venció a las ${horaAr(dep.expires_at)}. `)}
-            Cuando lo mande, vas a poder verlo acá.
+            Cuando lo mande, vas a poder verlo y aprobar la seña.
           </p>
         </div>
       )}
@@ -386,8 +386,8 @@ export function DepositPanel({
         <DestinoSena appointmentId={appointmentId} method={dep.method} proofUploadedAt={dep.proof_uploaded_at} />
       )}
 
-      {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && campoMonto}
-      {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && (
+      {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && !esperaComprobante && campoMonto}
+      {(dep.status === "review" || dep.status === "pending") && !rejecting && !dep.proof_path && !esperaComprobante && (
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
