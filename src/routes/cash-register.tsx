@@ -7463,7 +7463,7 @@ function MetodoBadges({ metodo, splits }: { metodo: string | null | undefined; s
   );
 }
 
-type DetalleFiltro = "todos" | "servicios" | "productos" | "gastos" | "retiros" | "adelantos";
+type DetalleFiltro = "todos" | "servicios" | "productos" | "gastos" | "retiros" | "ingresos" | "adelantos";
 
 // Listado línea por línea de servicios/productos/gastos/retiros de UN
 // día — compartido entre CierreRevisionDetalle (revisión de una jornada
@@ -7686,6 +7686,14 @@ function CierreMovimientosDetalleList({
 
   const retiros = movimientos.filter((m) => m.tipo === "retiro");
   const ingresosManuales = movimientos.filter((m) => m.tipo === "ingreso");
+  // El filtro «Retiros» muestra solo retiros, «Ingresos» solo ingresos; «Todos», los dos juntos.
+  const movsCaja = filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales];
+  const tituloMovsCaja =
+    filtro === "retiros"
+      ? `${retiros.length} ${retiros.length === 1 ? "retiro" : "retiros"}`
+      : filtro === "ingresos"
+        ? `${ingresosManuales.length} ${ingresosManuales.length === 1 ? "ingreso" : "ingresos"}`
+        : `${movsCaja.length} retiros e ingresos`;
   const { servicios: serviciosRows, productos: productosRows } = splitServiciosYProductos(cobros);
   // Ventas anuladas/reembolsadas — mismo split (una venta mixta igual
   // podría tener un servicio adentro), pero SOLO se muestran en la tabla
@@ -7915,6 +7923,7 @@ function CierreMovimientosDetalleList({
     { key: "productos", label: "Ventas de productos" },
     { key: "gastos", label: "Gastos" },
     { key: "retiros", label: "Retiros" },
+    { key: "ingresos", label: "Ingresos" },
     ...(adelantos ? [{ key: "adelantos" as DetalleFiltro, label: "Adelantos" }] : []),
   ];
 
@@ -8516,16 +8525,18 @@ function CierreMovimientosDetalleList({
         </div>
       )}
 
-      {((filtro === "todos" && retiros.length + ingresosManuales.length > 0) || filtro === "retiros") && (
+      {((filtro === "todos" && movsCaja.length > 0) || filtro === "retiros" || filtro === "ingresos") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
           <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
-            {ocultarFacturacion ? `${retiros.length + ingresosManuales.length} retiros e ingresos` : `Retiros e ingresos manuales (${retiros.length + ingresosManuales.length})`}
+            {ocultarFacturacion ? tituloMovsCaja : `Retiros e ingresos manuales (${movsCaja.length})`}
           </div>
           <div className="space-y-2">
-            {retiros.length + ingresosManuales.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin retiros ni ingresos manuales.</p>
+            {movsCaja.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {filtro === "retiros" ? "Sin retiros." : filtro === "ingresos" ? "Sin ingresos." : "Sin retiros ni ingresos manuales."}
+              </p>
             ) : (
-              [...retiros, ...ingresosManuales]
+              [...movsCaja]
                 .sort((a, b) => (a.hora ?? "").localeCompare(b.hora ?? ""))
                 .map((m) => (
                   tarjetas ? (
