@@ -405,7 +405,7 @@ export function DepositPanel({
             type="button"
             disabled={busy || !montoValido}
             onClick={() => run("review_deposit_v1", { p_deposit_id: dep.id, p_approve: true, p_amount: montoAprobado, p_note: null }, "Seña aprobada")}
-            className="flex h-11 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+            className="texto-sobre-color flex h-11 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
             style={{
               background: "linear-gradient(135deg, #7c5cff, #4f7dff)",
               boxShadow: "0 0 24px rgba(99,102,241,.6), inset 0 0 0 1px rgba(255,255,255,.28)",
@@ -533,7 +533,7 @@ export function DepositPanel({
             type="button"
             disabled={busy || !montoValido}
             onClick={() => run("review_deposit_v1", { p_deposit_id: dep.id, p_approve: true, p_amount: montoAprobado, p_note: null }, "Seña aprobada")}
-            className="flex h-11 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+            className="texto-sobre-color flex h-11 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
             style={{
               background: "linear-gradient(135deg, #7c5cff, #4f7dff)",
               boxShadow: "0 0 24px rgba(99,102,241,.6), inset 0 0 0 1px rgba(255,255,255,.28)",
@@ -720,7 +720,7 @@ export function DepositPanel({
               type="button"
               disabled={busy}
               onClick={() => { setAmount(String(Math.round(dep.amount))); setRecording(true); }}
-              className="flex h-11 w-full items-center justify-center rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              className="texto-sobre-color flex h-11 w-full items-center justify-center rounded-2xl text-[14px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
               style={{ background: "linear-gradient(135deg, #7c5cff, #4f7dff)", boxShadow: "0 0 24px rgba(99,102,241,.5), inset 0 0 0 1px rgba(255,255,255,.28)" }}
             >
               Registrar seña recibida

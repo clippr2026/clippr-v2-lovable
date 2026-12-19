@@ -1203,7 +1203,7 @@ html.modo-claro .public-landing {
 /* Sobre botones y etiquetas de color sólido el texto sigue blanco. */
 html.modo-claro :is(
   [class~="bg-primary"], [class~="bg-destructive"], [class~="bg-black"],
-  [class*="bg-[linear-gradient(135deg,#8b5cf6"],
+  [class*="bg-[linear-gradient(135deg,#8b5cf6"], [class~="texto-sobre-color"],
   [class~="bg-violet-500"], [class~="bg-violet-600"], [class~="bg-violet-700"], [class~="bg-purple-600"],
   [class~="bg-emerald-500"], [class~="bg-emerald-600"], [class~="bg-green-600"],
   [class~="bg-rose-500"], [class~="bg-rose-600"], [class~="bg-red-500"], [class~="bg-red-600"],

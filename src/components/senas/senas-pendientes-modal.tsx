@@ -161,7 +161,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
             type="button"
             disabled={busy}
             onClick={() => void review(true)}
-            className="flex h-11 items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+            className="texto-sobre-color flex h-11 items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
             style={{ background: "linear-gradient(135deg, #7c5cff, #4f7dff)", boxShadow: "0 0 22px rgba(99,102,241,.55), inset 0 0 0 1px rgba(255,255,255,.28)" }}
           >
             <CheckCircle2 className="h-4 w-4" /> Aprobar seña
