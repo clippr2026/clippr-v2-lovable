@@ -98,7 +98,7 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   const fm = i.gastosFijosMensuales != null && i.gastosFijosMensuales > 0 ? i.gastosFijosMensuales : 0;
   const reservaMinima = fm * 3;
   const reservaIdeal = fm * 6;
-  const reservaObjetivo = fm * Math.max(3, i.reservaMeses);
+  const reservaObjetivo = fm * Math.max(1, i.reservaMeses);
   // La reserva no se separa: es lo que queda acumulado en los fondos después de cubrir las obligaciones.
   const disponibleRetirar = Math.max(0, total - obligaciones);
   const reservaSeparada = disponibleRetirar;

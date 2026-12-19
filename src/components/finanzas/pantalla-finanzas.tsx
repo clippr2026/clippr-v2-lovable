@@ -251,7 +251,7 @@ export function PantallaFinanzas({
               </div>
               <div className="mt-1.5 flex items-center justify-between text-xs text-white/60">
                 <span>{Math.round(c.progresoReserva * 100)}% alcanzado</span>
-                <span>{c.mesesCubiertos == null ? "—" : Number.isInteger(c.mesesCubiertos) ? c.mesesCubiertos : c.mesesCubiertos.toFixed(1).replace(".", ",")} de {Math.max(3, datos.reserveMeses)} meses</span>
+                <span>{c.mesesCubiertos == null ? "—" : Number.isInteger(c.mesesCubiertos) ? c.mesesCubiertos : c.mesesCubiertos.toFixed(1).replace(".", ",")} de {Math.max(1, datos.reserveMeses)} {Math.max(1, datos.reserveMeses) === 1 ? "mes" : "meses"}</span>
               </div>
               <div className="mt-3 border-t border-white/10 pt-2">
                 <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
