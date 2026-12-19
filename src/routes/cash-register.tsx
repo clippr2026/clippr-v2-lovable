@@ -7935,7 +7935,7 @@ function CierreMovimientosDetalleList({
   const filtroChips: Array<{ key: DetalleFiltro; label: string }> = [
     { key: "todos", label: "Todos" },
     { key: "servicios", label: "Servicios" },
-    { key: "productos", label: "Ventas de productos" },
+    { key: "productos", label: "Productos" },
     { key: "gastos", label: "Gastos" },
     { key: "retiros", label: "Retiros" },
     { key: "ingresos", label: "Ingresos" },
