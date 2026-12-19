@@ -1055,7 +1055,7 @@ export function PresentismoRevisionPanel({
                     const ok = await aplicarTodo();
                     if (ok) cerrarFinal(true);
                   }}
-                  className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] px-4 text-base font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition hover:brightness-110 disabled:opacity-40"
+                  className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] text-[#ffffff] px-4 text-base font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition hover:brightness-110 disabled:opacity-40"
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : null} Confirmar y continuar
                 </button>

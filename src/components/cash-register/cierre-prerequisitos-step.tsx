@@ -139,7 +139,7 @@ export function CierrePrerequisitosStep({
             type="button"
             onClick={() => void continuar()}
             disabled={cargando || continuando}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] px-4 text-sm font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition-all hover:brightness-110 disabled:opacity-50"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] text-[#ffffff] px-4 text-sm font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,0.9)] transition-all hover:brightness-110 disabled:opacity-50"
           >
             {continuando ? <Loader2 className="size-4 animate-spin" /> : null}
             Confirmar cierre
