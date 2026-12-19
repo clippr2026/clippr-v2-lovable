@@ -1,4 +1,5 @@
 import { precioDelTurno } from "@/lib/precio-turnos";
+import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { mensajeErrorBloqueo } from "@/lib/bloqueo-horario";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, type OcupacionLocal } from "@/lib/ocupacion";
@@ -4566,6 +4567,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
     setConfirmCancel(false);
     setCancelReason("");
   }, [apptId]);
+  const puedeVerWhatsapp = usePuedeVerWhatsapp();
   if (!appointment) return null;
 
   const employee = employees.find((e) => e.id === appointment.employee_id);
@@ -4602,7 +4604,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             ? "En servicio"
             : "Reservado";
   // WhatsApp necesita el código de país: sin él, un número como 1166429042 se leía como +1 (EE.UU.).
-  const whatsappHref = armarWhatsappHref(phone) ?? undefined;
+  const whatsappHref = puedeVerWhatsapp ? armarWhatsappHref(phone) ?? undefined : undefined;
   const noteText = clientNoteOnly(appointment.notes);
   const appointmentProducts = appointmentProductsFromNotes(appointment.notes);
   const productsSubtotal = appointmentProducts.reduce((sum, product) => {

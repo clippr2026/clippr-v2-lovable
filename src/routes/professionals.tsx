@@ -691,7 +691,7 @@ function ProfessionalsPage() {
           }
           businessId={businessId}
           empId={empId}
-          showWhatsapp={!!empId && (propietario || employeeShowWhatsappMap[empId] === true)}
+          showWhatsapp={!!empId && (profile?.role === "owner" || employeeShowWhatsappMap[empId] === true)}
           fromDate={fromDate}
           toDate={fromDate}
           approvalMode={approvalMode}

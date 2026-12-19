@@ -1,4 +1,5 @@
 import * as React from "react";
+import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { AcquisitionSourceField } from "@/components/acquisition-source-field";
 import { acquisitionChannelRequiresText } from "@/lib/acquisition-channels";
 import { conPuntos, soloDigitos } from "@/lib/monto-input";
@@ -250,6 +251,7 @@ function ClientPicker({
   onPick: (c: ClientLiteResult) => void;
   businessId: string | null;
 }) {
+  const puedeVerWhatsapp = usePuedeVerWhatsapp();
   const q = value.trim().toLowerCase();
   const hasQuery = q.length >= 1;
   const [matches, setMatches] = React.useState<ClientLiteResult[]>([]);
@@ -314,7 +316,7 @@ function ClientPicker({
                 className="w-full text-left px-3 py-2 hover:bg-white/[0.05] flex items-center justify-between gap-2 border-b border-white/5 last:border-0 transition-colors"
               >
                 <span className="truncate text-sm text-foreground">{c.name}</span>
-                {c.phone && (
+                {puedeVerWhatsapp && c.phone && (
                   <span className="text-xs text-muted-foreground tabular-nums shrink-0">{c.phone}</span>
                 )}
               </button>

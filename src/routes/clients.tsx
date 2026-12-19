@@ -1,4 +1,5 @@
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
+import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { EditarCliente } from "@/components/clientes/editar-cliente";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { fechasDelPatron, repartir, turnosReprogramables } from "@/lib/reprogramar-serie";
@@ -258,6 +259,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
   abrirSerie,
   onSerieAbierta,
 }: ClientDetailPanelProps) {
+  const puedeVerWhatsapp = usePuedeVerWhatsapp();
   const { data: gruposFicha } = useClientGroups(businessId);
   const { data: barberosFicha } = useClientBarberos(businessId);
   const [tab, setTab] = useState<"resumen" | "reservas" | "grupos">(initialTab ?? "resumen");
@@ -747,9 +749,9 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
             </div>
           )}
         </div>
-        {(client.phone || client.email) && (
+        {((puedeVerWhatsapp && client.phone) || client.email) && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            {client.phone &&
+            {puedeVerWhatsapp && client.phone &&
               (whatsappHref(client.phone) ? (
                 // Tocar abre el chat de WhatsApp con el cliente.
                 <a href={whatsappHref(client.phone)!} target="_blank" rel="noreferrer" className="cj-ganancia flex min-w-0 flex-col items-center rounded-2xl border px-2 py-2">

@@ -1,4 +1,5 @@
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
+import { usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { conPuntos, soloDigitos } from "@/lib/monto-input";
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
@@ -16060,6 +16061,7 @@ export function NuevaVentaTab({
   // (ej. "aurostyloadmi"), por eso "Cobrar turno" desde Mi Agenda sí lo pasa.
   chargedByName?: string | null;
 }) {
+  const puedeVerWhatsapp = usePuedeVerWhatsapp();
   // Modo "Enviar" (turnoChargeMode="manual"): el profesional no cobra, así
   // que no existe paso de Pago — el flujo termina en Servicios con el botón
   // "Enviar a caja". Modo normal: termina en Pago con "Confirmar cobro",
@@ -17983,7 +17985,7 @@ export function NuevaVentaTab({
                   {client}
                 </p>
                 <div className="flex flex-wrap gap-x-3 mt-0.5">
-                  {phone && (
+                  {puedeVerWhatsapp && phone && (
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <span className="text-[11px]">📱</span>
                       {phone}
@@ -19281,6 +19283,7 @@ function ClientAutocomplete({
   }) => void;
   businessId: string | null;
 }) {
+  const puedeVerWhatsapp = usePuedeVerWhatsapp();
   const q = value.trim().toLowerCase();
   const hasQuery = q.length >= 1;
   const [matches, setMatches] = React.useState<ClientLiteResult[]>([]);
@@ -19377,7 +19380,7 @@ function ClientAutocomplete({
                       </span>
                     )}
                   </span>
-                  {c.phone && (
+                  {puedeVerWhatsapp && c.phone && (
                     <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                       {c.phone}
                     </span>
