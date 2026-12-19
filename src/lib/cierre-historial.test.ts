@@ -24,6 +24,8 @@ describe("historial de cierres", () => {
     expect(nombreVisible("alan@x.com", { "alan@x.com": "Alan" })).toBe("Alan");
     expect(nombreVisible("otro@x.com", {})).toBe("otro");
     expect(nombreVisible("Recepcionista", {})).toBe("Recepcionista");
+    expect(nombreVisible("alan", { "alan@x.com": "Alan" })).toBe("Alan");
+    expect(nombreVisible("alan", { "alan@x.com": "Alan", "alan@y.com": "Otro" })).toBe("alan");
   });
   it("los adelantos externos no cuentan como caja", () => {
     expect(totalesDeAdelantos([{ monto: 21000, origen: "caja" }, { monto: 3500, origen: "externo" }, { monto: 100, origen: null }])).toEqual({

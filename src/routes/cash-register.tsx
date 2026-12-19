@@ -9967,9 +9967,14 @@ function CierreDetalleView({
                         ? new Date(e.fecha_hora).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", hour12: false })
                         : "—"}
                     </span>
-                    {" · "}
+                    {" · Reabierta por "}
                     {(e?.usuario ? nombre(String(e.usuario)) : null) ?? actor(e?.usuario)}
-                    {e?.motivo ? ` · ${e.motivo}` : ""}
+                    {/* Lo escribió quien la reabrió: se muestra como nota, para que no parezca un mensaje del sistema. */}
+                    {e?.motivo && (
+                      <div className="mt-0.5">
+                        <span className="cj-suave">Nota:</span> «{e.motivo}»
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

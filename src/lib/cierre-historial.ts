@@ -71,7 +71,12 @@ export function observacionDelUsuario(texto: string | null | undefined): string 
 export function nombreVisible(valor: string | null | undefined, nombresPorCorreo: Record<string, string>): string | null {
   const t = String(valor ?? "").trim();
   if (!t) return null;
-  if (!t.includes("@")) return /^[0-9a-f]{8}-[0-9a-f-]{13,}$/i.test(t) ? "Recepción" : t;
+  if (!t.includes("@")) {
+    if (/^[0-9a-f]{8}-[0-9a-f-]{13,}$/i.test(t)) return "Recepción";
+    // A veces se guardó solo la primera parte del correo («alangmelgar»): si coincide con una única cuenta, va el nombre.
+    const cuentas = Object.keys(nombresPorCorreo).filter((c) => c.split("@")[0] === t.toLowerCase());
+    return cuentas.length === 1 ? nombresPorCorreo[cuentas[0]] : t;
+  }
   return nombresPorCorreo[t.toLowerCase()] ?? t.split("@")[0];
 }
 
