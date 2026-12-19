@@ -126,7 +126,7 @@ export function AvisoDeudaEnCobro({
         <Clock className={cn("h-5 w-5 shrink-0", enHoja ? "text-rose-500" : "text-rose-300")} />
         <span className="min-w-0 flex-1">
           <span className={cn("block text-sm font-semibold leading-tight", enHoja ? "cj-texto" : "text-white")}>
-            {enHoja ? "Cobro pendiente: " : "Debe "}${Math.round(total).toLocaleString("es-AR")}
+            {enHoja ? "Deuda pendiente: " : "Debe "}${Math.round(total).toLocaleString("es-AR")}
           </span>
           {!enHoja && (
             <span className="block truncate text-xs text-white/60">
