@@ -170,7 +170,7 @@ export function ReservaDialog({ businessId, branchId = null, calculo, meses, onC
 
   async function confirmar() {
     const m = Math.round(aNumero(objetivo));
-    if (m < 3 || m > 12) return toast.error("El objetivo va de 3 a 12 meses.");
+    if (m < 1 || m > 12) return toast.error("El objetivo va de 1 a 12 meses.");
     const ok = await ejecutar(
       async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId).eq("branch_id", branchId as string),
       "Objetivo actualizado",
@@ -185,7 +185,7 @@ export function ReservaDialog({ businessId, branchId = null, calculo, meses, onC
       </p>
       <div>
         <Etiqueta>Objetivo (meses de gastos fijos)</Etiqueta>
-        <input className={campoCls} type="number" min={3} max={12} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
+        <input className={campoCls} type="number" min={1} max={12} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
         <div className="mt-1 text-xs text-white/50">Recomendado: entre 3 y 6 meses</div>
       </div>
     </VentanaClippr>
