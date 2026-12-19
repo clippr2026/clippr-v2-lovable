@@ -12731,7 +12731,7 @@ function esCobroDeDeuda(g: VentaPendienteGroup): boolean {
 function VentaPendienteBadge({ status, deuda = false }: { status: string; deuda?: boolean }) {
   if (deuda) {
     return (
-      <span className="shrink-0 rounded-full bg-rose-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-200 ring-1 ring-rose-400/25">
+      <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-200 ring-1 ring-emerald-400/25">
         {status === "cobrado" ? "Deuda cobrada" : "Pago de deuda"}
       </span>
     );
@@ -12864,7 +12864,7 @@ function VentaPendienteRow({
         <div className="mt-0.5 truncate text-white/60">
           {g.serviceName ?? "—"}
           {esCobroDeDeuda(g) && (
-            <span className="ml-2 text-[10px] font-semibold text-rose-200">Deuda del {formatArgFecha(new Date(g.saleCreatedAt))}</span>
+            <span className="ml-2 text-[10px] font-semibold text-white/60">Deuda del {formatArgFecha(new Date(g.saleCreatedAt))}</span>
           )}
           <span className="ml-2 text-[10px] text-white/45">
             Venta ${Math.round(g.total).toLocaleString("es-AR")} · Cobrado ${Math.round(g.collectedToDate).toLocaleString("es-AR")} · Saldo ${saldo.toLocaleString("es-AR")}
@@ -12954,7 +12954,7 @@ function VentaPendienteCardMobile({
           </span>
         )}
         {esCobroDeDeuda(g) && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-[12px] font-semibold text-rose-200 ring-1 ring-rose-400/25">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/75 ring-1 ring-white/10">
             Deuda del {formatArgFecha(new Date(g.saleCreatedAt))}
           </span>
         )}
