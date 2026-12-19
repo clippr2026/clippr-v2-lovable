@@ -8904,6 +8904,24 @@ function CierreRevisionDetalle({
               </div>
             ) : null,
         })}
+        {/* Total del cierre: efectivo + dinero digital esperados (y lo contado, cuando ya se cargaron los dos). */}
+        <section className="asis-fila flex items-end justify-between gap-3 px-4 py-3 md:col-span-2">
+          <div>
+            <div className="cj-suave text-xs">Total del cierre</div>
+            <div className="cj-texto text-2xl font-bold tabular-nums">
+              ${Math.round(expected.cashExpected + expected.digitalExpected).toLocaleString("es-AR")}
+            </div>
+          </div>
+          {efectivoContado.trim() !== "" && saldoReal.trim() !== "" && (
+            <div className="text-right">
+              <div className="cj-suave text-xs">Contado</div>
+              <div className="cj-texto text-lg font-semibold tabular-nums">
+                ${Math.round(efectivoContadoNum + saldoRealNum).toLocaleString("es-AR")}
+              </div>
+              <div className={cn("text-xs font-semibold tabular-nums", claseDif(diferencia + ajusteCuenta))}>{estadoDif(diferencia + ajusteCuenta)}</div>
+            </div>
+          )}
+        </section>
       </div>
 
       <input
