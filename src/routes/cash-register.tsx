@@ -2798,10 +2798,15 @@ function InventarioTab({
     }
 
     const currentStock = stockNumber(item);
-    if (direction === "out" && qty > currentStock) {
-      toast.error("No podés retirar más stock del disponible");
+    // Más de lo que hay: se permite con confirmación y el stock queda en negativo (para ajustarlo después).
+    if (
+      direction === "out" &&
+      qty > currentStock &&
+      !window.confirm(
+        `Hay ${currentStock} en stock y vas a retirar ${qty}. El stock va a quedar en ${currentStock - qty}. ¿Continuar?`,
+      )
+    )
       return;
-    }
 
     // "Agregar stock" (direction === "in") no cambia: mismo flujo simple
     // de siempre (Cantidad + Nota), solo con el fix de tabla de arriba.
@@ -16844,8 +16849,17 @@ export function NuevaVentaTab({
           ? cartItems.length > 0
           : true;
 
-  const add = (id: string) =>
+  // Sin stock suficiente se puede cobrar igual: se avisa y el stock queda en negativo (para ajustarlo en Inventario).
+  const add = (id: string) => {
+    const it: any = (servicesWithSynthetic as any[]).find((x: any) => x.id === id);
+    const enCarrito = cart[id] ?? 0;
+    if (it?.is_catalog && typeof it.stock === "number" && enCarrito + 1 > it.stock) {
+      toast.warning(
+        `${it.name ?? "Este producto"}: ${it.stock <= 0 ? "no tiene stock" : `quedan ${it.stock}`}. Si lo cobrás, el stock queda en ${it.stock - (enCarrito + 1)}.`,
+      );
+    }
     setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
+  };
   const sub = (id: string) =>
     setCart((c) => {
       const n = (c[id] ?? 0) - 1;
@@ -18190,7 +18204,7 @@ export function NuevaVentaTab({
                     // abajo) — bajarle el padding y sacar la fila extra es
                     // lo que realmente la hace más fina y baja, no achicar
                     // el contador (ver más abajo, mismo tamaño de botón).
-                    className={cn("p-2.5 rounded-2xl border-white/[0.07] bg-[linear-gradient(145deg,rgba(8,11,20,0.94),rgba(5,8,15,0.96),rgba(2,4,12,0.98))] shadow-[0_20px_60px_-36px_rgba(0,0,0,1)] hover:-translate-y-0.5 hover:border-blue-300/24 hover:shadow-[0_26px_72px_-36px_rgba(0,0,0,1),0_0_28px_rgba(96,165,250,0.10)] transition-all duration-200 md:p-4", qty > 0 && "border-blue-300/35 bg-[linear-gradient(145deg,rgba(30,64,175,0.20),rgba(8,11,20,0.95),rgba(2,4,12,0.98))] shadow-[0_0_28px_rgba(96,165,250,0.14),0_20px_60px_-36px_rgba(0,0,0,1)]", noStock && "opacity-50")}
+                    className={cn("p-2.5 rounded-2xl border-white/[0.07] bg-[linear-gradient(145deg,rgba(8,11,20,0.94),rgba(5,8,15,0.96),rgba(2,4,12,0.98))] shadow-[0_20px_60px_-36px_rgba(0,0,0,1)] hover:-translate-y-0.5 hover:border-blue-300/24 hover:shadow-[0_26px_72px_-36px_rgba(0,0,0,1),0_0_28px_rgba(96,165,250,0.10)] transition-all duration-200 md:p-4", qty > 0 && "border-blue-300/35 bg-[linear-gradient(145deg,rgba(30,64,175,0.20),rgba(8,11,20,0.95),rgba(2,4,12,0.98))] shadow-[0_0_28px_rgba(96,165,250,0.14),0_20px_60px_-36px_rgba(0,0,0,1)]", noStock && qty === 0 && "opacity-70")}
                   >
                     <div className="flex items-center gap-3">
                       <ServiceImage
@@ -18226,7 +18240,7 @@ export function NuevaVentaTab({
                         <div className="flex items-center gap-1 rounded-xl border border-white/[0.10] bg-black/35 p-1 shadow-[0_1px_0_rgba(255,255,255,0.05)_inset]">
                           <button
                             onClick={() => sub(it.id)}
-                            disabled={noStock && qty === 0}
+                            disabled={qty === 0}
                             className="size-8 grid place-items-center rounded-lg hover:bg-white/8 text-muted-foreground hover:text-foreground"
                           >
                             <Minus className="size-3.5" />
@@ -18236,12 +18250,6 @@ export function NuevaVentaTab({
                           </span>
                           <button
                             onClick={() => add(it.id)}
-                            disabled={
-                              noStock ||
-                              (it.is_catalog &&
-                                typeof it.stock === "number" &&
-                                qty >= it.stock)
-                            }
                             className="size-8 grid place-items-center rounded-lg hover:bg-white/8 text-foreground disabled:opacity-40"
                           >
                             <Plus className="size-3.5" />
