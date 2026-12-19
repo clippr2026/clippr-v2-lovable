@@ -10631,6 +10631,10 @@ function CierresTab({
                                         <CheckCircle2 className="size-3.5" /> Caja cerrada
                                       </span>
                                     )}
+                                    {/* Dos cosas distintas: se reabrió y se volvió a cerrar, o entró/salió plata después del cierre. */}
+                                    {!reabierta && cierreEventos(row.cierre).some((e: any) => e?.tipo === "reapertura") && (
+                                      <span className="cj-amarillo block text-xs">Con reapertura</span>
+                                    )}
                                     {conAjuste && <span className="cj-amarillo block text-xs">Con ajustes posteriores</span>}
                                   </>,
                                   () => setSelected(row.cierre),
