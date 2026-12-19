@@ -7610,6 +7610,7 @@ function CierreMovimientosDetalleList({
   cobros,
   cobrosAnulados,
   cobrosPendientes,
+  cobranzas,
   gastos,
   movimientos,
   adelantos,
@@ -7638,6 +7639,8 @@ function CierreMovimientosDetalleList({
   // caja-cierre.ts): se identifican con su estado, sin medio de pago, y nunca
   // entran en ningún total.
   cobrosPendientes?: any[];
+  // Cobros de deudas de otros días hechos este día (payment_collections): ya suman en el esperado; acá solo se listan.
+  cobranzas?: any[];
   // Adelantos a profesionales de la jornada (opcional: si no se pasa, no hay
   // chip ni sección de adelantos).
   adelantos?: CierreAdelantoDetalle[];
@@ -7687,6 +7690,11 @@ function CierreMovimientosDetalleList({
   const movsCaja = (filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales]).filter(
     // Retiros, ingresos y gastos no son de un profesional: con uno elegido no se muestran.
     (m: any) => profesionalFiltro === "todos" && (medioFiltro === "todos" || medioMov(m) === medioFiltro),
+  );
+  const cobranzasVisibles = (cobranzas ?? []).filter(
+    (c: any) =>
+      (profesionalFiltro === "todos" || c.profesional === profesionalFiltro) &&
+      (medioFiltro === "todos" || normalizeCierreMethodKey(c.metodo ?? "cash") === medioFiltro),
   );
   const gastosMedio = gastos.filter(
     (g: any) => profesionalFiltro === "todos" && (medioFiltro === "todos" || normalizeCierreMethodKey(g.metodo ?? "cash") === medioFiltro),
@@ -8487,6 +8495,33 @@ function CierreMovimientosDetalleList({
         </div>
       )}
 
+      {(filtro === "todos" || filtro === "servicios") && tarjetas && cobranzasVisibles.length > 0 && (
+        <div className="mt-3 lg:hidden">
+          <div className={cn("mb-3 text-sm font-semibold text-white/75", filtrosOcultos && "hidden")}>
+            {cobranzasVisibles.length} {cobranzasVisibles.length === 1 ? "cobro de deuda" : "cobros de deuda"}
+          </div>
+          <div className="space-y-2">
+            {cobranzasVisibles.map((c: any) => {
+              const venta = c.venta_fecha
+                ? new Date(c.venta_fecha).toLocaleDateString("es-AR", { day: "numeric", month: "numeric", timeZone: ARG_TIME_ZONE })
+                : null;
+              return (
+                <TarjetaMov
+                  key={`cob-${c.id}`}
+                  hora={c.fecha_hora ? new Date(c.fecha_hora).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE }) : "—"}
+                  tipo="Cobro de deuda"
+                  monto={`+${money(Number(c.monto ?? 0))}`}
+                  tono="verde"
+                  titulo={c.cliente ?? "Cliente"}
+                  sub={[c.servicio, venta ? `Deuda del ${venta}` : null].filter(Boolean).join(" · ") || null}
+                  linea={[c.profesional, paymentMethodLabel(normalizeCierreMethodKey(c.metodo ?? "cash"))].filter(Boolean).join(" · ")}
+                  pie={c.usuario ? autorMov(quien(c.usuario), "Cobrado por") : null}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
       {((filtro === "todos" && gastosMedio.length > 0) || filtro === "gastos") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
           <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
@@ -8976,6 +9011,7 @@ function CierreRevisionDetalle({
             cobros={snapshot.cobrosSnapshot}
             cobrosAnulados={snapshot.cobrosAnuladosSnapshot}
             cobrosPendientes={snapshot.cobrosPendientesSnapshot}
+            cobranzas={(snapshot as any).cobranzasSnapshot}
             gastos={snapshot.gastosSnapshot}
             movimientos={movimientosManuales}
             adelantos={adelantosDetalle}
@@ -9820,6 +9856,7 @@ function CierreDetalleView({
       cobros={cobros}
       cobrosAnulados={cobrosAnulados}
       cobrosPendientes={ventasSinSumar}
+      cobranzas={(snapshot as any)?.cobranzasSnapshot}
       gastos={gastos}
       movimientos={movimientos}
       adelantos={preview?.adelantosDetalle}

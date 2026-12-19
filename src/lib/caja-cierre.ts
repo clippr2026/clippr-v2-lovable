@@ -797,7 +797,7 @@ export async function buildCierreSnapshotForDate(
   // solo entra lo que se cobró (ver isCountableCajaPayment).
   let collQuery = supabase
     .from("payment_collections")
-    .select("id,payment_id,amount,fee_amount,method,collected_at,funds_source,payments(status)")
+    .select("id,payment_id,amount,fee_amount,method,collected_at,funds_source,collected_by,collected_by_name,payments(status,client_name,service_name,employee_id,created_at)")
     .eq("business_id", businessId)
     .gte("collected_at", dayStart.toISOString())
     .lte("collected_at", dayEnd.toISOString());
@@ -1173,6 +1173,18 @@ export async function buildCierreSnapshotForDate(
       monto: Number(c.amount ?? 0),
       metodo: (c.method as string | null) ?? null,
       comision_medio: Number((c as { fee_amount?: unknown }).fee_amount ?? 0),
+      // Para listar el cobro en los movimientos del cierre («Cobro de deuda»).
+      ...(() => {
+        const venta = (Array.isArray(c.payments) ? c.payments[0] : c.payments) ?? {};
+        return {
+          fecha_hora: (c.collected_at as string | null) ?? null,
+          cliente: venta.client_name ?? null,
+          servicio: venta.service_name ?? null,
+          profesional: venta.employee_id ? (employeeNameById.get(venta.employee_id) ?? null) : null,
+          venta_fecha: venta.created_at ?? null,
+          usuario: c.collected_by_name ?? resolveUsuario(c.collected_by) ?? null,
+        };
+      })(),
     })),
     gastosSnapshot,
     cantidadCobros: payments.length,
