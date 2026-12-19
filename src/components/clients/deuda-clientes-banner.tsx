@@ -128,9 +128,11 @@ export function AvisoDeudaEnCobro({
           <span className={cn("block text-sm font-semibold leading-tight", enHoja ? "cj-texto" : "text-white")}>
             {enHoja ? "Cobro pendiente: " : "Debe "}${Math.round(total).toLocaleString("es-AR")}
           </span>
-          <span className={cn("block truncate text-xs", enHoja ? "cj-suave" : "text-white/60")}>
-            {debts.length === 1 ? debts[0].service_name || "Saldo anterior" : `${debts.length} saldos anteriores`}
-          </span>
+          {!enHoja && (
+            <span className="block truncate text-xs text-white/60">
+              {debts.length === 1 ? debts[0].service_name || "Saldo anterior" : `${debts.length} saldos anteriores`}
+            </span>
+          )}
         </span>
         {puedeCobrar && (
           <button
