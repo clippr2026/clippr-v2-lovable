@@ -7537,17 +7537,12 @@ function TarjetaMov({
   return (
     <div
       onClick={onClick}
-      className={cn(
-        "cierre-mov w-full rounded-xl border px-3 py-2",
-        tono === "verde" && "cierre-mov-verde",
-        tono === "rojo" && "cierre-mov-rojo",
-        onClick && "cursor-pointer active:brightness-125",
-      )}
+      className={cn("cierre-mov w-full rounded-xl border px-3 py-2", onClick && "cursor-pointer active:brightness-125")}
       style={estilo}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-[12px] tabular-nums text-white/60">
-          {hora} · {tipo}
+          {hora} · <span className={cn("font-semibold", tono === "gris" ? "" : color)}>{tipo}</span>
         </span>
         <span className={cn("shrink-0 text-base font-bold leading-none tabular-nums", color)}>{monto}</span>
       </div>
@@ -7555,7 +7550,7 @@ function TarjetaMov({
       {sub && <div className="truncate text-[13px] text-white/65">{sub}</div>}
       {linea && <div className="truncate text-[12px] text-white/60">{linea}</div>}
       {aviso && (
-        <div className={cn("text-[12px] font-semibold", aviso === "No afectó la caja" ? "text-white/55" : "text-rose-300")}>{aviso}</div>
+        <div className="text-[12px] font-semibold text-rose-300">{aviso}</div>
       )}
       {pie && <div className="truncate text-[12px] text-white/50">{pie}</div>}
     </div>
