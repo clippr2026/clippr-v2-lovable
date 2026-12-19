@@ -4566,6 +4566,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   React.useEffect(() => {
     setConfirmCancel(false);
     setCancelReason("");
+    setRevisarSena(0);
   }, [apptId]);
   const puedeVerWhatsapp = usePuedeVerWhatsapp();
   if (!appointment) return null;
@@ -4963,8 +4964,18 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                         )}
                         {showCobrar && (
                           <button
-                            onClick={() => {
-                              if (appointment.deposit_status === "review") {
+                            onClick={async () => {
+                              // El turno sigue en «pending» aunque el cliente ya haya mandado el comprobante:
+                              // si está por revisar lo dice la seña.
+                              let porRevisar = appointment.deposit_status === "review";
+                              if (appointment.deposit_status === "pending") {
+                                const { data: dep } = await (supabase.from("appointment_deposits" as any) as any)
+                                  .select("status")
+                                  .eq("appointment_id", appointment.id)
+                                  .maybeSingle();
+                                porRevisar = dep?.status === "review";
+                              }
+                              if (porRevisar) {
                                 toast.error("Primero aceptá o rechazá la seña. Después cobrás el turno.");
                                 setRevisarSena((n) => n + 1);
                                 return;

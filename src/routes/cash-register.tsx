@@ -16642,8 +16642,7 @@ export function NuevaVentaTab({
   // La seña cubre todo el servicio: ya está pagado. No se pide monto (escribir el precio igual
   // lo sumaba a la seña y la diferencia quedaba como propina falsa).
   const cubiertoPorSena = depositApplied > 0 && depositApplied >= subtotalAfterDiscount - 0.01;
-  // Seña con comprobante por revisar: primero se acepta o rechaza en la Agenda, después se cobra.
-  const navigate = useNavigate();
+  // Seña con comprobante por revisar: primero se acepta o rechaza, después se cobra.
   const [senaPorRevisar, setSenaPorRevisar] = React.useState(false);
   React.useEffect(() => {
     setSenaPorRevisar(false);
@@ -16661,12 +16660,9 @@ export function NuevaVentaTab({
       off = true;
     };
   }, [pendingCharge?.id, senaRefresh]);
-  const irARevisarSena = () => {
-    if (!pendingCharge) return;
-    const d = new Date(pendingCharge.starts_at);
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    navigate({ to: "/agenda", search: { date, turno: pendingCharge.id } as never });
-  };
+  // Se abre el comprobante acá mismo: al entrar a cobrar y cada vez que se toca COBRAR sin haberla revisado.
+  const [abrirSena, setAbrirSena] = React.useState(1);
+  const irARevisarSena = () => setAbrirSena((n) => n + 1);
   // Con pago en varios métodos manda la suma de los renglones, no un «monto recibido» que
   // haya quedado tipeado antes (si no, un cobro completo se registraba como parcial).
   const receivedEfectivo = paymentMode === "multiple" || cubiertoPorSena ? "" : received;
@@ -16928,7 +16924,7 @@ export function NuevaVentaTab({
       return;
     }
     if (senaPorRevisar && !isManualFlow) {
-      toast.error("La seña de este turno está por revisar. Aceptala o rechazala en la Agenda y después cobrá.");
+      toast.error("La seña de este turno está por revisar. Aceptala o rechazala y después cobrá.");
       irARevisarSena();
       return;
     }
@@ -18239,6 +18235,7 @@ export function NuevaVentaTab({
                 isPast={false}
                 businessId={data.businessId}
                 onChanged={() => setSenaRefresh((n) => n + 1)}
+                abrirComprobante={senaPorRevisar ? abrirSena : 0}
               />
             </div>
           )}
@@ -18462,13 +18459,13 @@ export function NuevaVentaTab({
               )}
               {senaPorRevisar && !isManualFlow && (
                 <div className="mb-2 rounded-2xl border border-amber-300/35 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-                  <p>La seña de este turno está por revisar. Aceptala o rechazala en la Agenda antes de cobrar.</p>
+                  <p>La seña de este turno está por revisar. Aceptala o rechazala antes de cobrar.</p>
                   <button
                     type="button"
                     onClick={irARevisarSena}
                     className="mt-1.5 inline-flex h-9 items-center rounded-full bg-amber-400/90 px-4 text-xs font-bold text-black"
                   >
-                    Revisar seña en la Agenda
+                    Revisar seña
                   </button>
                 </div>
               )}
