@@ -62,6 +62,68 @@ export function CobrarDeudas({ soloIds, onClose, onCollected }: { soloIds?: stri
   );
 }
 
+// Deudas abiertas del negocio (sucursal activa) en memoria: se piden una vez con la Agenda y la ventana del turno
+// las muestra al instante. Se renuevan solas cada 30 s o al cobrar una deuda.
+type DeudaCliente = PendingDebt & { client_id: string | null };
+const cacheDeudas = new Map<string, { t: number; filas: DeudaCliente[]; pedido?: Promise<DeudaCliente[]> }>();
+const claveDeudas = (businessId: string, branchId?: string | null) => `${businessId}|${branchId ?? ""}`;
+
+function deudasEnMemoria(businessId: string, branchId?: string | null): DeudaCliente[] | null {
+  return cacheDeudas.get(claveDeudas(businessId, branchId))?.filas ?? null;
+}
+
+export async function deudasDelNegocio(businessId: string, branchId?: string | null, forzar = false): Promise<DeudaCliente[]> {
+  const k = claveDeudas(businessId, branchId);
+  const c = cacheDeudas.get(k);
+  if (c?.pedido) return c.pedido;
+  if (c && !forzar && Date.now() - c.t < 30_000) return c.filas;
+  let q = supabase
+    .from("payments")
+    .select("id,client_id,client_name,service_name,employee_id,created_at,total,amount,collected_amount,status,method,payment_method,branch_id")
+    .eq("business_id", businessId)
+    .in("status", ["pendiente", "parcial"])
+    .limit(2000);
+  if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`);
+  const pedido = (async () => {
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+      id: String(r.id),
+      client_id: (r.client_id as string | null) ?? null,
+      client_name: (r.client_name as string | null) ?? null,
+      service_name: (r.service_name as string | null) ?? null,
+      employee_id: (r.employee_id as string | null) ?? null,
+      created_at: String(r.created_at),
+      total: Number(r.total ?? r.amount ?? 0),
+      collected_amount: Number(r.collected_amount ?? 0),
+      status: String(r.status ?? "pendiente"),
+      method: (r.method as string | null) ?? (r.payment_method as string | null) ?? null,
+      branch_id: (r.branch_id as string | null) ?? null,
+    }));
+  })();
+  cacheDeudas.set(k, { t: c?.t ?? 0, filas: c?.filas ?? [], pedido });
+  try {
+    const filas = await pedido;
+    cacheDeudas.set(k, { t: Date.now(), filas });
+    return filas;
+  } catch (e) {
+    if (c) cacheDeudas.set(k, c);
+    else cacheDeudas.delete(k);
+    throw e;
+  }
+}
+
+// Las de ese cliente: por ficha, o por el mismo nombre completo si la deuda no tiene ficha. Solo con saldo.
+function filtrarDeudasCliente(filas: DeudaCliente[], clientId: string | null, nombre: string): PendingDebt[] {
+  const n = nombre.trim().toLowerCase();
+  return filas.filter((d) => {
+    const mismo = clientId
+      ? d.client_id === clientId || (!d.client_id && n !== "" && (d.client_name ?? "").trim().toLowerCase() === n)
+      : !d.client_id && n !== "" && (d.client_name ?? "").trim().toLowerCase() === n;
+    return mismo && d.total - d.collected_amount > 0;
+  });
+}
+
 // Cobro (Nueva venta / Cobrar turno) → si el cliente debe algo, se ve ahí y se puede cobrar. El cobro de la deuda va
 // aparte de la venta actual.
 export function AvisoDeudaEnCobro({
@@ -86,30 +148,27 @@ export function AvisoDeudaEnCobro({
   const [debts, setDebts] = React.useState<PendingDebt[]>([]);
   const [open, setOpen] = React.useState(false);
 
-  const cargar = React.useCallback(async () => {
-    const nombre = clientName.trim();
-    if (!businessId || (!clientId && !nombre)) return setDebts([]);
-    try {
-      let id = clientId;
-      if (!id && appointmentId) {
-        const { data } = await supabase.from("appointments").select("client_id").eq("id", appointmentId).maybeSingle();
-        id = (data?.client_id as string | null | undefined) ?? null;
+  const cargar = React.useCallback(
+    async (forzar = false) => {
+      const nombre = clientName.trim();
+      if (!businessId || (!clientId && !nombre)) return setDebts([]);
+      // Primero lo que ya está en memoria (precargado con la Agenda): aparece al instante.
+      const previas = deudasEnMemoria(businessId, activeBranchId);
+      if (previas && !forzar) setDebts(filtrarDeudasCliente(previas, clientId, nombre));
+      try {
+        let id = clientId;
+        if (!id && appointmentId) {
+          const { data } = await supabase.from("appointments").select("client_id").eq("id", appointmentId).maybeSingle();
+          id = (data?.client_id as string | null | undefined) ?? null;
+        }
+        const todas = await deudasDelNegocio(businessId, activeBranchId, forzar || !previas);
+        setDebts(filtrarDeudasCliente(todas, id, nombre));
+      } catch {
+        if (!previas) setDebts([]);
       }
-      const filas = await searchPendingDebts({
-        businessId,
-        branchId: activeBranchId,
-        clientId: id,
-        clientName: nombre,
-        query: id ? undefined : nombre,
-        status: "todos",
-      });
-      // Sin ficha solo vale el mismo nombre completo (la búsqueda trae también parecidos).
-      const propias = id ? filas : filas.filter((d) => (d.client_name ?? "").trim().toLowerCase() === nombre.toLowerCase());
-      setDebts(propias.filter((d) => d.total - d.collected_amount > 0));
-    } catch {
-      setDebts([]);
-    }
-  }, [businessId, activeBranchId, clientId, clientName, appointmentId]);
+    },
+    [businessId, activeBranchId, clientId, clientName, appointmentId],
+  );
 
   React.useEffect(() => {
     setDebts([]);
@@ -153,7 +212,7 @@ export function AvisoDeudaEnCobro({
           soloIds={ids}
           onClose={() => setOpen(false)}
           onCollected={() => {
-            void cargar();
+            void cargar(true);
             onCollected();
           }}
         />

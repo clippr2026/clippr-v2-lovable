@@ -32,7 +32,7 @@ import {
   Coffee,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AvisoDeudaEnCobro } from "@/components/clients/deuda-clientes-banner";
+import { AvisoDeudaEnCobro, deudasDelNegocio } from "@/components/clients/deuda-clientes-banner";
 import { applyPromotionDiscount, precioTurnoConPromo, resolvePromotionBadgeLabel, resolveServicePricing, type Promotion } from "@/lib/service-pricing";
 import { appendHistorialCobro, readHistorialCobro, syncHistorialFromDB, attributionLabel } from "@/lib/cobro-historial";
 import { ServiceImage } from "@/components/ui/service-image";
@@ -4543,6 +4543,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
 }) {
   // El detalle es un Dialog no modal (modal={false}): sin esto la pantalla de atrás sigue scrolleando.
   useBodyScrollLock(open && !!appointment);
+  // Deudas de clientes precargadas: el aviso «Deuda pendiente» aparece apenas se abre el turno.
+  const { businessId: bizDeudas, activeBranchId: sucDeudas } = useAuth();
+  React.useEffect(() => {
+    if (bizDeudas) void deudasDelNegocio(bizDeudas, sucDeudas).catch(() => {});
+  }, [bizDeudas, sucDeudas, open]);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   // Cobrar con seña por revisar: se abre el comprobante para aceptarla o rechazarla primero.
   const [revisarSena, setRevisarSena] = React.useState(0);
