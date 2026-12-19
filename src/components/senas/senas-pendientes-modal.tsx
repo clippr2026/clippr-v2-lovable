@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { SenaPendiente } from "./use-senas-pendientes";
 import { DestinoSena } from "./destino-sena";
 import { VistaComprobante } from "./vista-comprobante";
+import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
@@ -50,6 +51,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
     })();
   }, [showProof, proof, item.id]);
 
+  const [pideClave, setPideClave] = React.useState(false);
   const review = async (approve: boolean) => {
     setBusy(true);
     try {
@@ -60,6 +62,11 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
         p_note: approve ? null : note.trim(),
       });
       if (error) throw error;
+      // Seña ya revertida: volver a aprobarla pide la clave y un motivo.
+      if (data?.code === "auth_required") {
+        setPideClave(true);
+        return;
+      }
       if (!data?.ok) throw new Error(data?.error ?? "No se pudo completar la acción.");
       toast.success(approve ? "Seña aprobada" : "Comprobante rechazado");
       onDone();
@@ -78,6 +85,28 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
         boxShadow: "inset 0 0 0 1px rgba(167,139,250,0.34)",
       }}
     >
+      <AuthorizationModal
+        open={pideClave}
+        requierePassword
+        title="Volver a aprobar la seña"
+        description="Esta seña ya fue revertida. Volver a aprobarla pide la clave de autorización y queda registrado quién y por qué."
+        confirmLabel="Aprobar"
+        onCancel={() => setPideClave(false)}
+        onSubmit={async (password, reason) => {
+          const { data, error } = await (supabase.rpc as any)("review_deposit_v1", {
+            p_deposit_id: item.id,
+            p_approve: true,
+            p_amount: null,
+            p_note: reason,
+            p_password: password,
+          });
+          if (error) throw error;
+          if (!data?.ok) throw new Error(data?.error ?? "No se pudo aprobar la seña.");
+          toast.success("Seña aprobada");
+          setPideClave(false);
+          onDone();
+        }}
+      />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-base font-semibold text-white">{item.client_name || "Sin cliente"}</div>

@@ -264,11 +264,17 @@ export function DepositPanel({
     })();
   }, [showProof, dep?.id, proof]);
 
+  const [reaprobar, setReaprobar] = React.useState<{ params: Record<string, unknown>; okMsg: string } | null>(null);
   const run = async (fn: string, params: Record<string, unknown>, okMsg: string) => {
     setBusy(true);
     try {
       const { data, error } = await (supabase.rpc as any)(fn, params);
       if (error) throw error;
+      // Seña ya revertida: volver a aprobarla pide la clave y un motivo.
+      if (data?.code === "auth_required") {
+        setReaprobar({ params, okMsg });
+        return;
+      }
       if (!data?.ok) throw new Error(data?.error ?? "No se pudo completar la acción.");
       toast.success(okMsg);
       setShowProof(false);
@@ -550,13 +556,33 @@ export function DepositPanel({
           if (!data?.ok) throw new Error(data?.error ?? "No se pudo revertir la aprobación.");
           const modo = revirtiendo;
           if (modo === "modificar") {
-            const r = await (supabase.rpc as any)("review_deposit_v1", { p_deposit_id: dep.id, p_approve: true, p_amount: nuevoMontoNum, p_note: null });
+            const r = await (supabase.rpc as any)("review_deposit_v1", { p_deposit_id: dep.id, p_approve: true, p_amount: nuevoMontoNum, p_note: reason, p_password: password });
             if (r.error) throw r.error;
             if (r.data && r.data.ok === false) throw new Error(r.data.error ?? "No se pudo guardar el importe.");
           }
           setRevirtiendo(false);
           toast.success(modo === "anular" ? "Aprobación anulada: la seña quedó por revisar." : "Importe de la seña modificado.");
           setNuevoMonto(null);
+          await load();
+          onChanged();
+        }}
+      />
+
+      <AuthorizationModal
+        open={Boolean(reaprobar)}
+        requierePassword
+        title="Volver a aprobar la seña"
+        description="Esta seña ya fue revertida. Volver a aprobarla pide la clave de autorización y queda registrado quién y por qué."
+        confirmLabel="Aprobar"
+        onCancel={() => setReaprobar(null)}
+        onSubmit={async (password, reason) => {
+          if (!reaprobar) return;
+          const { data, error } = await (supabase.rpc as any)("review_deposit_v1", { ...reaprobar.params, p_note: reason, p_password: password });
+          if (error) throw error;
+          if (!data?.ok) throw new Error(data?.error ?? "No se pudo aprobar la seña.");
+          toast.success(reaprobar.okMsg);
+          setReaprobar(null);
+          setShowProof(false);
           await load();
           onChanged();
         }}
