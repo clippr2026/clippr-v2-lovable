@@ -21,7 +21,7 @@ import { registrarCliente } from "@/lib/clientes-registro";
 import { CierreSenasGate } from "@/components/senas/cierre-senas-gate";
 import { fetchVentasSinComision } from "@/lib/ventas-sin-comision";
 import { CierreExtensionesNota, SenasExtensionBanner } from "@/components/senas/senas-extension";
-import { CierreAjustesNota, ListaAjustes, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
+import { AjustesRegistrados, CierreAjustesNota, FueraDeJornadaDetalle, fechaAjusteLabel, useAjustesPosteriores } from "@/components/senas/ajustes-posteriores";
 import { senaMovimientoInfo, senaNotaVisible, senasOtroDiaAviso } from "@/lib/senas-contable";
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
 import { DepositPanel } from "@/components/agenda/deposit-panel";
@@ -9924,7 +9924,7 @@ function CierreDetalleView({
             efectivo={{ esperado: efectivoEsperado, contado: efectivoContadoNum, diferencia: diferenciaCierre }}
             digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
             ajustes={ajustesDia.reduce((t, r) => t + (Number(r.monto) || 0), 0)}
-            ajustesDetalle={ajustesDia.length > 0 ? <ListaAjustes rows={ajustesDia} /> : null}
+            ajustesDetalle={ajustesDia.length > 0 ? <AjustesRegistrados rows={ajustesDia} /> : null}
           />
           <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
 

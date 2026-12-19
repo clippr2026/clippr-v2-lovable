@@ -123,6 +123,40 @@ export function ListaAjustes({ rows }: { rows: AjustePosterior[] }) {
   );
 }
 
+/** Cierre guardado: qué pasó después de cerrar, siempre a la vista, con quién, cuándo y la nota que escribió. */
+export function AjustesRegistrados({ rows }: { rows: AjustePosterior[] }) {
+  return (
+    <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3">
+      <div className="cj-amarillo text-xs font-bold uppercase tracking-[0.16em]">Ajustes posteriores</div>
+      <ul className="cj-texto mt-2 space-y-2.5 text-xs">
+        {rows.map((r) => {
+          const anulada = r.tipo === "reversion";
+          const persona = anulada ? r.anulado_por : r.approved_by_nombre;
+          return (
+            <li key={r.id} className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div>
+                  <span className="font-semibold">{fechaHora(anulada ? r.created_at : (r.approved_at ?? r.created_at))}</span>
+                  {` · Seña de ${r.cliente ?? "cliente"} ${anulada ? "anulada" : "aprobada"}${persona ? ` por ${persona}` : ""}`}
+                </div>
+                {r.motivo && (
+                  <div className="mt-0.5">
+                    <span className="cj-suave">Nota:</span> «{r.motivo}»
+                  </div>
+                )}
+              </div>
+              <span className={`shrink-0 font-semibold tabular-nums ${r.monto < 0 ? "cj-rojo" : "cj-verde"}`}>
+                {r.monto > 0 ? "+" : ""}
+                {money(r.monto)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 const TARJETA =
   "rounded-2xl border border-amber-400/35 bg-[#0b0a14] p-4 [background-image:radial-gradient(110%_90%_at_100%_0%,rgba(251,191,36,0.14),transparent_62%),radial-gradient(90%_80%_at_0%_100%,rgba(139,92,246,0.10),transparent_65%)]";
 

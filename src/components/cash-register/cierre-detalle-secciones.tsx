@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, CreditCard, Wallet } from "lucide-react";
+import { CreditCard, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ export function ResumenDelCierre({
   digital: LadoDelCierre;
   /** Suma de los ajustes posteriores al cierre (0 si no hay). */
   ajustes?: number;
-  /** Lista de ajustes posteriores: se muestra en «Ver ajustes posteriores» (cerrado por defecto). */
+  /** Ajustes posteriores con su nota: siempre a la vista, debajo del total. */
   ajustesDetalle?: React.ReactNode;
 }) {
   const valor = (l: LadoDelCierre) => l.contado ?? l.esperado;
@@ -95,15 +95,7 @@ export function ResumenDelCierre({
           </div>
         )}
       </section>
-      {ajustesDetalle && (
-        <details className="asis-lista group md:col-span-2">
-          <summary className="cj-texto flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
-            <span>Ver ajustes posteriores</span>
-            <ChevronDown className="cj-suave size-4 transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="px-3 pb-4">{ajustesDetalle}</div>
-        </details>
-      )}
+      {ajustesDetalle && <div className="md:col-span-2">{ajustesDetalle}</div>}
     </div>
   );
 }
