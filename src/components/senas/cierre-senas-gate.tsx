@@ -3,11 +3,19 @@ import { HandCoins } from "lucide-react";
 import { SenasPendientesModal } from "./senas-pendientes-modal";
 import { useSenasPendientes, type SenaPendiente } from "./use-senas-pendientes";
 
-/** Señas por revisar que frenan el cierre de `fecha`: las que tienen comprobante de ese día o anterior. */
+/**
+ * Señas por revisar que frenan el cierre de `fecha`: solo las que tienen comprobante de ese mismo día.
+ * Las de días anteriores siguen en «Señas por revisar» de Caja, pero no frenan el cierre de hoy.
+ */
 export function senasQueBloqueanCierre(items: SenaPendiente[], fecha: string): SenaPendiente[] {
   if (!fecha) return [];
+  const ini = new Date(`${fecha}T00:00:00.000-03:00`).getTime();
   const fin = new Date(`${fecha}T23:59:59.999-03:00`).getTime();
-  return items.filter((i) => !i.proof_uploaded_at || new Date(i.proof_uploaded_at).getTime() <= fin);
+  return items.filter((i) => {
+    if (!i.proof_uploaded_at) return false;
+    const t = new Date(i.proof_uploaded_at).getTime();
+    return t >= ini && t <= fin;
+  });
 }
 
 /**
@@ -40,8 +48,8 @@ export function CierreSenasGate({
     <>
       {n > 0 && (
         <div
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-sm"
-          style={{ background: "rgba(251,191,36,0.12)", color: "#fcd34d", boxShadow: "inset 0 0 0 1.5px rgba(251,191,36,0.5)" }}
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-sm text-amber-200"
+          style={{ background: "rgba(251,191,36,0.12)", boxShadow: "inset 0 0 0 1.5px rgba(251,191,36,0.5)" }}
         >
           <span className="flex items-center gap-2 font-semibold">
             <HandCoins className="h-4 w-4 shrink-0" />

@@ -9050,6 +9050,8 @@ function CierreCajaBtn({
   cajaRangeStartDate: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Con la ventana de cierre abierta, la pantalla de atrás no scrollea.
+  useBodyScrollLock(open);
   // Jornada a cerrar: por defecto la pendiente más vieja (fechaCierre), pero se puede
   // elegir hoy aunque haya una anterior sin cerrar (cada cierre toma un solo día).
   const hoyKey = cajaDateKeyBA();

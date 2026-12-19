@@ -13,14 +13,14 @@ const sena = (id: string, proof: string | null) => ({
   starts_at: null,
 });
 
-describe("El cierre no se confirma con señas por revisar de ese día o anteriores", () => {
+describe("El cierre no se confirma con señas por revisar de ese mismo día", () => {
   const items = [
     sena("dom", "2026-11-08T14:00:00-03:00"),
     sena("lun", "2026-11-09T23:30:00-03:00"),
     sena("mar", "2026-11-10T00:10:00-03:00"),
   ];
-  it("cerrando el lunes frenan la del domingo y la del lunes, no la del martes", () => {
-    expect(senasQueBloqueanCierre(items, "2026-11-09").map((i) => i.id)).toEqual(["dom", "lun"]);
+  it("cerrando el lunes solo frena la del lunes (ni la del domingo ni la del martes)", () => {
+    expect(senasQueBloqueanCierre(items, "2026-11-09").map((i) => i.id)).toEqual(["lun"]);
   });
   it("cerrando el domingo solo frena la del domingo", () => {
     expect(senasQueBloqueanCierre(items, "2026-11-08").map((i) => i.id)).toEqual(["dom"]);
