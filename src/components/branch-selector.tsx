@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Store } from "lucide-react";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,15 +13,43 @@ import { cn } from "@/lib/utils";
  * Con una sola sucursal se muestra su nombre sin flecha; con 2 o más, desplegable para elegir.
  * Sin sucursales (negocio todavía no migrado) no se muestra nada.
  */
+// Bloqueo temporal del selector (por ejemplo, mientras se revisa un cierre de caja): se ve la sucursal
+// activa sin flecha y no se puede cambiar hasta salir de esa pantalla.
+let bloqueos = 0;
+const oyentes = new Set<() => void>();
+function suscribir(fn: () => void) {
+  oyentes.add(fn);
+  return () => oyentes.delete(fn);
+}
+export function useBloquearSucursal(activo: boolean) {
+  React.useEffect(() => {
+    if (!activo) return;
+    bloqueos += 1;
+    oyentes.forEach((f) => f());
+    return () => {
+      bloqueos -= 1;
+      oyentes.forEach((f) => f());
+    };
+  }, [activo]);
+}
+function useSucursalBloqueada() {
+  return React.useSyncExternalStore(suscribir, () => bloqueos > 0, () => false);
+}
+
 export function BranchSelector({ className }: { className?: string }) {
   const { branches, activeBranchId, setActiveBranchId, profile, sucursalFija } = useAuth();
+  const bloqueada = useSucursalBloqueada();
 
   // Un profesional con una sola sucursal no elige; con varias asignadas, elige entre las suyas.
   if (profile?.role === "profesional" && branches.length <= 1) return null;
   if (branches.length === 0) return null;
 
   // Una sola sucursal, o la persona quedó asignada a una: solo su nombre, sin flecha.
-  const fija = sucursalFija ? branches.find((b) => b.id === sucursalFija) : null;
+  const fija = sucursalFija
+    ? branches.find((b) => b.id === sucursalFija)
+    : bloqueada
+      ? branches.find((b) => b.id === activeBranchId)
+      : null;
   if (branches.length === 1 || fija) {
     const nombre = fija?.name ?? branches[0].name;
     return (

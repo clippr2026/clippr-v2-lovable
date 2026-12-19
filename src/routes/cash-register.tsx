@@ -101,7 +101,7 @@ import { attendanceSystemAppliesToDate, getPenaltyBreakdown } from "@/lib/presen
 import { PresentismoRevisionPanel } from "@/components/professionals/presentismo-revision-panel";
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
 import { FilasJornada, ResumenDelCierre, SeccionJornada, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
-import { BarraSucursal } from "@/components/branch-selector";
+import { BarraSucursal, useBloquearSucursal } from "@/components/branch-selector";
 import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre, totalesDeAdelantos } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
 import { useCashMovements, type CashMovement, type ProfessionalAdvance } from "@/hooks/use-cash-movements";
@@ -9070,6 +9070,7 @@ function CierreCajaBtn({
   const [open, setOpen] = useState(false);
   // Con la ventana de cierre abierta, la pantalla de atrás no scrollea.
   useBodyScrollLock(open);
+  useBloquearSucursal(open);
   // Jornada a cerrar: por defecto la pendiente más vieja (fechaCierre), pero se puede
   // elegir hoy aunque haya una anterior sin cerrar (cada cierre toma un solo día).
   const hoyKey = cajaDateKeyBA();
@@ -10052,6 +10053,16 @@ function CierresTab({
   // Abre directo en el historial de cierres; la vista del día (revisar un día
   // pendiente) se abre desde un día "Pendiente de revisión" o desde el aviso.
   const [subtab, setSubtab] = useState<"dia" | "historial">("historial");
+  // Dentro de un cierre no se puede cambiar de sucursal (los montos son de la sucursal elegida al entrar).
+  useBloquearSucursal(subtab === "dia");
+  // Si la sucursal cambia igual (otra pestaña o pantalla), se vuelve al historial: nunca un cierre con montos de otra.
+  const sucursalAlEntrar = React.useRef(activeBranchId);
+  React.useEffect(() => {
+    if (sucursalAlEntrar.current !== activeBranchId) {
+      sucursalAlEntrar.current = activeBranchId;
+      setSubtab("historial");
+    }
+  }, [activeBranchId]);
 
   // `selected.detalle_metodos_pago` es una foto guardada en la fila del
   // cierre al momento de cerrarlo — si esa foto se guardó ANTES del fix de
