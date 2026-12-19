@@ -1007,7 +1007,7 @@ export function PresentismoRevisionPanel({
                     const minutos = r.confirmation?.lateMinutes ?? r.preview?.lateMinutes ?? 0;
                     const montoNum = Number(d.monto || 0);
                     return (
-                      <div key={r.employeeId} className="cj-tarjeta space-y-3 rounded-2xl p-4">
+                      <div key={r.employeeId} className="asis-tarjeta asis-tarjeta-tarde space-y-3 p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="cj-texto truncate text-base font-bold">{r.name}</div>
