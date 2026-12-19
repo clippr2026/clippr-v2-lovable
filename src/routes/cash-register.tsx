@@ -7687,12 +7687,19 @@ function CierreMovimientosDetalleList({
   const retiros = movimientos.filter((m) => m.tipo === "retiro");
   const ingresosManuales = movimientos.filter((m) => m.tipo === "ingreso");
   // El filtro «Retiros» muestra solo retiros, «Ingresos» solo ingresos; «Todos», los dos juntos.
-  const movsCaja = filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales];
+  // El medio de pago elegido también filtra retiros, ingresos y gastos (efectivo / dinero en cuenta).
+  const medioMov = (m: any) => (m.metodo === "cuenta" ? "transfer" : "cash");
+  const movsCaja = (filtro === "retiros" ? retiros : filtro === "ingresos" ? ingresosManuales : [...retiros, ...ingresosManuales]).filter(
+    (m: any) => medioFiltro === "todos" || medioMov(m) === medioFiltro,
+  );
+  const gastosMedio = gastos.filter(
+    (g: any) => medioFiltro === "todos" || normalizeCierreMethodKey(g.metodo ?? "cash") === medioFiltro,
+  );
   const tituloMovsCaja =
     filtro === "retiros"
-      ? `${retiros.length} ${retiros.length === 1 ? "retiro" : "retiros"}`
+      ? `${movsCaja.length} ${movsCaja.length === 1 ? "retiro" : "retiros"}`
       : filtro === "ingresos"
-        ? `${ingresosManuales.length} ${ingresosManuales.length === 1 ? "ingreso" : "ingresos"}`
+        ? `${movsCaja.length} ${movsCaja.length === 1 ? "ingreso" : "ingresos"}`
         : `${movsCaja.length} retiros e ingresos`;
   const { servicios: serviciosRows, productos: productosRows } = splitServiciosYProductos(cobros);
   // Ventas anuladas/reembolsadas — mismo split (una venta mixta igual
@@ -8422,7 +8429,7 @@ function CierreMovimientosDetalleList({
                       tono="verde"
                       titulo={`${it.nombre ?? "Producto"}${it.cantidad > 1 ? ` x${it.cantidad}` : ""}`}
                       sub={it.cliente ?? "Cliente"}
-                      linea={[it.profesional, medioFiltro === "todos" ? paymentMethodLabel(it.metodo ?? "cash") : null].filter(Boolean).join(" · ")}
+                      linea={[it.profesional, paymentMethodLabel(medioFiltro === "todos" ? (it.metodo ?? "cash") : medioFiltro)].filter(Boolean).join(" · ")}
                       pie={it.usuario ? autorMov(quien(it.usuario), "Cobrado por") : null}
                     />
                   );
@@ -8480,16 +8487,16 @@ function CierreMovimientosDetalleList({
         </div>
       )}
 
-      {((filtro === "todos" && gastos.length > 0) || filtro === "gastos") && (
+      {((filtro === "todos" && gastosMedio.length > 0) || filtro === "gastos") && (
         <div className={cn(ocultarFacturacion ? "mt-3" : "mt-4 rounded-2xl border border-white/[0.075] bg-white/[0.03] p-4", filtro === "todos" && "lg:hidden")}>
           <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
-            {ocultarFacturacion ? `${gastos.length} ${gastos.length === 1 ? "gasto" : "gastos"}` : `Gastos (${gastos.length})`}
+            {ocultarFacturacion ? `${gastosMedio.length} ${gastosMedio.length === 1 ? "gasto" : "gastos"}` : `Gastos (${gastosMedio.length})`}
           </div>
           <div className="space-y-2">
-            {gastos.length === 0 ? (
+            {gastosMedio.length === 0 ? (
               <p className="text-sm text-muted-foreground">Sin gastos.</p>
             ) : (
-              gastos.map((g: any, idx: number) => (
+              gastosMedio.map((g: any, idx: number) => (
                 tarjetas ? (
                 <TarjetaMov
                   key={`${g.id ?? idx}`}
