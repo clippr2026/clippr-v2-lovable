@@ -101,9 +101,9 @@ import { allocateProportional, hasCatalogItems, serviceCommissionOf } from "@/li
 import { attendanceSystemAppliesToDate, getPenaltyBreakdown } from "@/lib/presentismo";
 import { PresentismoRevisionPanel } from "@/components/professionals/presentismo-revision-panel";
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
-import { FilasJornada, ResumenDelCierre, SeccionJornada, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
+import { ResumenDelCierre, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
 import { BarraSucursal, useBloquearSucursal } from "@/components/branch-selector";
-import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre, totalesDeAdelantos } from "@/lib/cierre-historial";
+import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
 import { useCashMovements, type CashMovement, type ProfessionalAdvance } from "@/hooks/use-cash-movements";
 import { useCajaSummary, type CajaSummary } from "@/hooks/use-caja-summary";
@@ -9834,35 +9834,7 @@ function CierreDetalleView({
   const cobros = (snapshot?.cobrosSnapshot ?? []) as any[];
   const cobrosAnulados = (snapshot?.cobrosAnuladosSnapshot ?? []) as any[];
   const gastos = (snapshot?.gastosSnapshot ?? []) as any[];
-  const retiros = movimientos.filter((m) => m.tipo === "retiro");
-  const ingresosManuales = movimientos.filter((m) => m.tipo === "ingreso");
-
-  // detalleMetodosRecibido (a diferencia de detalleMetodos) suma cobro +
-  // propina por método — "Efectivo"/"Transferencias"/etc tienen que
-  // mostrar la plata que de verdad entró por ese medio, propina incluida,
-  // nunca solo la facturación. "Ingresos totales" (abajo) sigue siendo
-  // pura facturación — las dos cosas conviven sin pisarse.
-  const metodosRecibidos = (snapshot?.detalleMetodosRecibido ?? {}) as Record<string, CierreMetodoDetalle>;
-  const metodoRecibido = (key: string) => metodosRecibidos[key]?.ingresos ?? 0;
-  const metodosConocidos = ["cash", "transfer", "debit", "credit", "qr"];
-  const otrosMetodos = Object.entries(metodosRecibidos).filter(([k]) => !metodosConocidos.includes(k));
-  const otrosTotal = otrosMetodos.reduce((s, [, v]) => s + (v?.ingresos ?? 0), 0);
-
   const ingresosTotales = Number(snapshot?.totalCobrado ?? 0);
-  const totalPropinas = Number(snapshot?.totalPropinas ?? 0);
-  const totalRecibido = Number(snapshot?.totalRecibido ?? 0);
-  const totalGastos = Number(snapshot?.totalGastos ?? 0);
-  // Ingreso/retiro de efectivo: EXCLUSIVAMENTE movimientos manuales de
-  // caja (cash_movements, method="efectivo") — nunca cobros. Un cobro en
-  // efectivo entra por la tarjeta "Efectivo" (fila 2), no acá.
-  const ingresoEfectivoManual = ingresosManuales
-    .filter((m) => m.metodo !== "cuenta")
-    .reduce((s, m) => s + m.monto, 0);
-  const retiroEfectivoManual = retiros.filter((m) => m.metodo !== "cuenta").reduce((s, m) => s + m.monto, 0);
-  const dineroEnCuentaRecibido = Object.entries(metodosRecibidos)
-    .filter(([k]) => k !== "cash")
-    .reduce((s, [, v]) => s + (v?.ingresos ?? 0), 0);
-
   const totalGuardado = Number(cierre?.total_cobrado ?? 0);
   const hayDiferenciaConLoGuardado = !loading && Math.abs(ingresosTotales - totalGuardado) >= 1;
 
@@ -9908,59 +9880,6 @@ function CierreDetalleView({
     : null;
 
   const ventasSinSumar = (snapshot?.cobrosPendientesSnapshot ?? []) as any[];
-  // «Pagos pendientes» muestra solo lo que sigue sin cobrar.
-  const pendientes = ventasSinSumar.filter((p) => !p.cobradaDespues);
-  const adelantos = preview?.adelantosDetalle ?? [];
-  const { servicios: conServicio, productos } = splitServiciosYProductos(cobros as any);
-  const idsConServicio = new Set(conServicio.map((p: any) => p.id));
-  const registros =
-    conServicio.length +
-    productos.filter((p) => !idsConServicio.has(p.id as any)).length +
-    cobrosAnulados.length +
-    ventasSinSumar.length +
-    gastos.length +
-    movimientos.length +
-    adelantos.length;
-  const totalProductos = productos.reduce((s, p) => s + Number(p.monto ?? 0), 0);
-  const sumaGastos = gastos.reduce((s: number, g: any) => s + Number(g.monto ?? 0), 0);
-  const gastosFuera = gastos
-    .filter((g: any) => !expenseAffectsCaja(g.origen))
-    .reduce((s: number, g: any) => s + Number(g.monto ?? 0), 0);
-  const saldoDe = (p: any) => Math.max(0, Number(p.monto ?? 0) - Number(p.cobrado ?? 0));
-  const totalPendiente = pendientes.reduce((s, p) => s + saldoDe(p), 0);
-  const adelantado = totalesDeAdelantos(adelantos);
-  const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-  // Los filtros solo aparecen si la sección tiene más de un movimiento (con 0 o 1 no hay nada que filtrar).
-  const movimientosDe = (fijo?: DetalleFiltro) =>
-    fijo === "productos"
-      ? productos.length
-      : fijo === "gastos"
-        ? gastos.length
-        : fijo === "adelantos"
-          ? adelantos.length
-          : fijo === "retiros"
-            ? movimientos.length
-            : registros;
-  const lista = (fijo?: DetalleFiltro) => (
-    <CierreMovimientosDetalleList
-      tarjetas
-      ocultarFacturacion
-      filtrosOcultos
-      sinFiltros={movimientosDe(fijo) < 2}
-      fijo={fijo}
-      nombreDe={nombre}
-      cobros={cobros}
-      cobrosAnulados={cobrosAnulados}
-      cobrosPendientes={ventasSinSumar}
-      cobranzas={(snapshot as any)?.cobranzasSnapshot}
-      cortesias={(preview as any)?.cortesiasDetalle}
-      gastos={gastos}
-      movimientos={movimientos}
-      adelantos={preview?.adelantosDetalle}
-      onRowClick={openDetail}
-    />
-  );
-
   return (
     <div className="cierre-detalle pt-0">
       <button
@@ -10004,100 +9923,38 @@ function CierreDetalleView({
           <ResumenDelCierre
             efectivo={{ esperado: efectivoEsperado, contado: efectivoContadoNum, diferencia: diferenciaCierre }}
             digital={{ esperado: cuentaEsperada, contado: cuentaReal, diferencia: cuentaAjuste }}
-            ajustesEfectivo={ajustesDia.filter((r) => r.metodo === "efectivo").reduce((t, r) => t + (Number(r.monto) || 0), 0)}
-            ajustesCuenta={ajustesDia.filter((r) => r.metodo !== "efectivo").reduce((t, r) => t + (Number(r.monto) || 0), 0)}
+            ajustes={ajustesDia.reduce((t, r) => t + (Number(r.monto) || 0), 0)}
             ajustesDetalle={ajustesDia.length > 0 ? <ListaAjustes rows={ajustesDia} /> : null}
           />
           <CierreExtensionesNota businessId={businessId} branchId={branchId} fecha={fecha} />
 
-          {observacion && (
-            <div className="cj-tarjeta px-4 py-3">
-              <div className="cj-suave text-[12px] font-semibold">Observación</div>
-              <div className="cj-texto mt-0.5 text-sm">{observacion}</div>
-            </div>
-          )}
-
-          <h2 className="cj-texto pt-2 text-base font-bold">Detalle de la jornada</h2>
-          <div className="space-y-2">
-            <SeccionJornada titulo="Todos los movimientos" detalle={cuantos(registros, "registro", "registros")} Icono={ArrowLeftRight}>
-              {lista()}
-            </SeccionJornada>
-            <SeccionJornada
-              titulo="Ventas de productos"
-              vacia={productos.length === 0}
-              detalle={cuantos(productos.length, "venta", "ventas")}
-              total={productos.length > 0 ? money(totalProductos) : null}
-              tono="verde"
-              Icono={Package}
-            >
-              {lista("productos")}
-            </SeccionJornada>
-            <SeccionJornada
-              titulo="Pagos pendientes"
-              vacia={pendientes.length === 0}
-              detalle={cuantos(pendientes.length, "pendiente", "pendientes")}
-              total={pendientes.length > 0 ? money(totalPendiente) : null}
-              tono="amarillo"
-              Icono={Clock}
-            >
-              <FilasJornada
-                vacio="Sin pagos pendientes."
-                filas={pendientes.map((p: any) => ({
-                  id: String(p.id),
-                  titulo: p.cliente ?? "Cliente",
-                  detalle: [p.hora, p.profesional, p.servicio].filter(Boolean).join(" · "),
-                  nota: p.estado === "parcial" ? `Pago parcial · cobrado ${money(Number(p.cobrado ?? 0))}` : "Pago pendiente",
-                  monto: money(saldoDe(p)),
-                  claseMonto: "cj-amarillo",
-                  onClick: p.id ? () => openDetail(p.id) : undefined,
-                }))}
-              />
-            </SeccionJornada>
-            <SeccionJornada
-              titulo="Gastos"
-              vacia={gastos.length === 0}
-              detalle={`${cuantos(gastos.length, "gasto", "gastos")}${gastosFuera > 0 ? ` · ${money(gastosFuera)} fuera de la caja` : ""}`}
-              total={gastos.length > 0 ? `-${money(sumaGastos)}` : null}
-              tono="rojo"
-              Icono={TrendingDown}
-            >
-              {lista("gastos")}
-            </SeccionJornada>
-            <SeccionJornada
-              titulo="Adelantos"
-              vacia={adelantos.length === 0}
-              detalle={cuantos(adelantos.length, "adelanto", "adelantos")}
-              total={adelantos.length > 0 ? money(adelantado.total) : null}
-              tono="rojo"
-              Icono={HandCoins}
-            >
-              {adelantos.length > 0 && (
-                <dl className="cj-tarjeta mb-2 px-4 py-3 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="cj-suave">Total de adelantos</dt>
-                    <dd className="cj-texto font-bold tabular-nums">{money(adelantado.total)}</dd>
-                  </div>
-                  <div className="cj-linea mt-2 space-y-1 border-t pt-2">
-                    {[
-                      ["Descontado de caja", adelantado.caja],
-                      ["No descontado de caja", adelantado.externo],
-                    ].map(([etiqueta, monto]) => (
-                      <div key={etiqueta as string} className="flex justify-between gap-3">
-                        <dt className="cj-suave">{etiqueta}</dt>
-                        <dd className="cj-texto font-semibold tabular-nums">{money(monto as number)}</dd>
-                      </div>
-                    ))}
-                  </div>
-                </dl>
-              )}
-              {lista("adelantos")}
-            </SeccionJornada>
-            {movimientos.length > 0 && (
-              <SeccionJornada titulo="Ingresos y retiros" detalle={cuantos(movimientos.length, "movimiento", "movimientos")} Icono={Wallet}>
-                {lista("retiros")}
-              </SeccionJornada>
-            )}
+          {/* Mismo lugar que en «Revisar cierre», sin edición. */}
+          <div className="asis-campo flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm">
+            <span className={observacion ? "cj-texto" : "cj-suave"}>{observacion || "Sin observación"}</span>
           </div>
+
+          {/* Misma lista, filtros y tarjetas que «Revisar cierre». */}
+          <details className="asis-lista group">
+            <summary className="cj-texto flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
+              <span>Ver movimientos</span>
+              <ChevronDown className="cj-suave size-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="px-3 pb-4">
+              <CierreMovimientosDetalleList
+                cobros={cobros}
+                cobrosAnulados={cobrosAnulados}
+                cobrosPendientes={ventasSinSumar}
+                cobranzas={(snapshot as any)?.cobranzasSnapshot}
+                cortesias={(preview as any)?.cortesiasDetalle}
+                gastos={gastos}
+                movimientos={movimientos}
+                adelantos={preview?.adelantosDetalle}
+                onRowClick={openDetail}
+                ocultarFacturacion
+                nombreDe={nombre}
+              />
+            </div>
+          </details>
 
           {reaperturas.length > 0 && (
             <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3">
