@@ -4288,6 +4288,14 @@ if (errorLecturaCfg) {
 
   // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
   const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
+  // Perfil adicional en otra sucursal: la persona tiene su perfil principal aparte, así que este se puede eliminar
+  // sin tocar su cuenta ni el principal.
+  const esPerfilAdicional = (emp: EmployeeRow | null | undefined) => {
+    if (!emp?.user_id) return false;
+    const acceso = accessByEmployeeId.get(emp.id);
+    return !!acceso?.employee_id && acceso.employee_id !== emp.id;
+  };
+  const sucursalDe = (emp: EmployeeRow) => sucursalesNegocio.find((x) => x.id === emp.branch_id)?.name ?? "esta sucursal";
   // Profesional (o ficha sin cuenta): no tiene permisos que editar, así que no lleva pestaña Acceso.
   const sinPestanaAcceso = (() => {
     if (!editingEmp || esMiPerfilPropietario) return false;
@@ -4828,6 +4836,17 @@ if (errorLecturaCfg) {
                   />
                 </div>
               ) : null}
+              {dlgTab === "perfil" && editingEmp && esPerfilAdicional(editingEmp) && (
+                <button
+                  type="button"
+                  onClick={() => void startRemoveEmp(editingEmp)}
+                  disabled={saving || checkingRemove || deletingId === editingEmp.id}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-3 text-base font-semibold text-red-300 ring-1 ring-red-400/40 transition active:scale-95 disabled:opacity-50"
+                >
+                  {deletingId === editingEmp.id || checkingRemove ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Eliminar perfil de {sucursalDe(editingEmp)}
+                </button>
+              )}
               {dlgTab === "perfil" && !esMiPerfilPropietario && (
                 <div className="space-y-4">
                   {perfilDeSuCuenta ? null : (
@@ -5126,7 +5145,9 @@ if (errorLecturaCfg) {
             if (i.propinas) perdidas.push(`${i.propinas} propinas`);
             const conHistorial = i.pasados + i.ventas + i.comisiones + i.adelantos + i.liquidaciones + i.propinas + i.asistencia > 0;
             const yaInactivo = i.emp.is_active === false;
-            const linkedAcc = accessByEmployeeId.get(i.emp.id);
+            // Perfil adicional de otra sucursal: la cuenta es la del perfil principal, nunca se borra con este.
+            const adicional = esPerfilAdicional(i.emp);
+            const linkedAcc = adicional ? undefined : accessByEmployeeId.get(i.emp.id);
             // El acceso se va junto con el perfil, salvo el del administrador
             // principal o el de quien está usando la sesión (no se puede borrar).
             const borraAcceso =
@@ -5178,6 +5199,11 @@ if (errorLecturaCfg) {
                         ¿Deseás eliminar el perfil de <b className="text-foreground">{nombre}</b>? Solo se borra el perfil. El resto del
                         historial del negocio (cobros, turnos y caja) no se toca.
                       </p>
+                      {adicional && (
+                        <p className="rounded-xl bg-sky-400/10 px-3 py-2.5 text-xs text-sky-100 ring-1 ring-sky-300/20">
+                          Se elimina solo el perfil de <b>{sucursalDe(i.emp)}</b>: sale de su agenda. Su cuenta y su perfil de la otra sucursal <b>se conservan</b>.
+                        </p>
+                      )}
                       {linkedAcc && (
                         <p className="rounded-xl bg-sky-400/10 px-3 py-2.5 text-xs text-sky-100 ring-1 ring-sky-300/20">
                           {borraAcceso ? (
