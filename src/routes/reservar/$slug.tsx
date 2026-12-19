@@ -1692,15 +1692,18 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         .then((res) => (res.ok ? res.json() : null))
         .then((j) => (typeof j?.zona === "string" ? j.zona : null))
         .catch(() => null);
-      const guardarZona = (data: unknown) => {
-        const b = (Array.isArray(data) ? data[0] : data) as { id?: string; appointment_id?: string; manage_token?: string } | null;
-        const id = b?.id ?? b?.appointment_id;
-        const token = b?.manage_token;
-        if (!id || !token) return;
-        void zonaPromise.then((zona) => {
-          if (zona) void supabase.rpc("reserva_zona_guardar_v1" as any, { p_appointment_id: id, p_manage_token: token, p_zona: zona } as any);
-        });
+      // El pedido a Supabase solo se envía si se espera (await): sin eso la zona no se guarda.
+      const guardarZona = async (id: string, token: unknown) => {
+        try {
+          const zona = await zonaPromise;
+          if (!zona || !token) return;
+          const { error } = await (supabase.rpc as any)("reserva_zona_guardar_v1", { p_appointment_id: id, p_manage_token: token, p_zona: zona });
+          if (error) console.error("Zona de la reserva", error);
+        } catch (e) {
+          console.error("Zona de la reserva", e);
+        }
       };
+      const zonasAmigos: Promise<void>[] = [];
       const bookingResult = await supabase.rpc("create_public_booking_public_v6", {
         p_business_id: business.id,
         // Se envía como texto para evitar el 400 que PostgREST daba con arrays uuid[].
@@ -1744,7 +1747,6 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
         throw new Error(rpcMessage || "No se pudo guardar la reserva. Aplicá la migración create_public_booking_public_v6 en Supabase.");
       }
 
-      guardarZona(bookingResult.data);
       const returnedBooking = Array.isArray(bookingResult.data) ? bookingResult.data[0] : bookingResult.data;
       confirmationSnapshot.appointmentId = returnedBooking?.id ?? returnedBooking?.appointment_id ?? undefined;
       confirmationSnapshot.manageToken = returnedBooking?.manage_token ?? returnedBooking?.manageToken ?? undefined;
@@ -1791,7 +1793,23 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             p_promotion_id: effectivePromotion?.id ?? null,
           } as any);
           if (r.error) console.error("Group booking friend RPC error", r.error);
-          else guardarZona(r.data);
+          else {
+            // La reserva no devuelve el token de gestión: se pide con el teléfono, igual que el del titular.
+            const b = (Array.isArray(r.data) ? r.data[0] : r.data) as { id?: string; appointment_id?: string } | null;
+            const amigoId = b?.id ?? b?.appointment_id;
+            if (amigoId) {
+              zonasAmigos.push(
+                (async () => {
+                  try {
+                    const t = await (supabase.rpc as any)("public_booking_manage_token_v2", { p_appointment_id: amigoId, p_phone: g.friend.phone.trim(), p_email: null });
+                    await guardarZona(amigoId, t.data);
+                  } catch (e) {
+                    console.error("Zona de la reserva", e);
+                  }
+                })(),
+              );
+            }
+          }
           friendResults.push({
             name: fname,
             time: formatTime(g.start, businessTimeZone),
@@ -1827,9 +1845,12 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           }
           if (manageTok) {
             confirmationSnapshot.manageToken = manageTok as string;
+            const zonasGuardadas = Promise.all([guardarZona(confirmationSnapshot.appointmentId, manageTok), ...zonasAmigos]);
             const { data: dep } = await (supabase.rpc as any)("ensure_public_deposit_v1", { p_token: manageTok });
             if (dep?.ok && dep?.required) {
               toast.success("Turno reservado. Falta pagar la seña.");
+              // Al cambiar de página se cortan los pedidos en curso: se espera la zona, como mucho 1,5 s.
+              await Promise.race([zonasGuardadas, new Promise((ok) => setTimeout(ok, 1500))]);
               window.location.assign(`/gestion?k=${manageTok}&a=pagar`);
               return;
             }
