@@ -12722,7 +12722,20 @@ function UnifiedMovCardMobile({
   );
 }
 
-function VentaPendienteBadge({ status }: { status: string }) {
+// Cobro de una deuda de un día anterior: la venta se hizo otro día y hoy entró la plata.
+function esCobroDeDeuda(g: VentaPendienteGroup): boolean {
+  if (!(g.collectedTodayAmount > 0) || !g.saleCreatedAt) return false;
+  return formatArgFecha(new Date(g.saleCreatedAt)) !== formatArgFecha(new Date(g.ts || Date.now()));
+}
+
+function VentaPendienteBadge({ status, deuda = false }: { status: string; deuda?: boolean }) {
+  if (deuda) {
+    return (
+      <span className="shrink-0 rounded-full bg-rose-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-200 ring-1 ring-rose-400/25">
+        {status === "cobrado" ? "Deuda cobrada" : "Pago de deuda"}
+      </span>
+    );
+  }
   const map: Record<string, { label: string; cls: string }> = {
     pendiente: { label: "Pendiente", cls: "bg-amber-400/15 text-amber-200 ring-amber-400/25" },
     parcial: { label: "Parcialmente pagado", cls: "bg-sky-400/15 text-sky-200 ring-sky-400/25" },
@@ -12840,7 +12853,7 @@ function VentaPendienteRow({
       onClick={onClick}
     >
       <div className="flex min-w-0 flex-col items-start gap-1">
-        <VentaPendienteBadge status={g.status} />
+        <VentaPendienteBadge status={g.status} deuda={esCobroDeDeuda(g)} />
         <span className="flex items-center gap-1 text-[11px] tabular-nums text-white/45">
           {loading && <Loader2 className="size-3 shrink-0 animate-spin" />}
           {formatArgFecha(dt)} · {formatArgHora(dt)}
@@ -12850,6 +12863,9 @@ function VentaPendienteRow({
         <div className="truncate text-sm font-semibold text-white">{g.clientName ?? "—"}</div>
         <div className="mt-0.5 truncate text-white/60">
           {g.serviceName ?? "—"}
+          {esCobroDeDeuda(g) && (
+            <span className="ml-2 text-[10px] font-semibold text-rose-200">Deuda del {formatArgFecha(new Date(g.saleCreatedAt))}</span>
+          )}
           <span className="ml-2 text-[10px] text-white/45">
             Venta ${Math.round(g.total).toLocaleString("es-AR")} · Cobrado ${Math.round(g.collectedToDate).toLocaleString("es-AR")} · Saldo ${saldo.toLocaleString("es-AR")}
           </span>
@@ -12917,7 +12933,7 @@ function VentaPendienteCardMobile({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {loading && <Loader2 className="size-3 shrink-0 animate-spin text-white/50" />}
-          <VentaPendienteBadge status={g.status} />
+          <VentaPendienteBadge status={g.status} deuda={esCobroDeDeuda(g)} />
           <span className="truncate text-[11px] tabular-nums text-white/45">
             {formatArgFecha(dt)} · {formatArgHora(dt)}
           </span>
@@ -12935,6 +12951,11 @@ function VentaPendienteCardMobile({
           <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] text-white/75 ring-1 ring-white/10">
             <UserRound className="size-3 shrink-0 text-white/50" />
             <span className="truncate">{empName}</span>
+          </span>
+        )}
+        {esCobroDeDeuda(g) && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-[12px] font-semibold text-rose-200 ring-1 ring-rose-400/25">
+            Deuda del {formatArgFecha(new Date(g.saleCreatedAt))}
           </span>
         )}
         {g.externo && (
