@@ -180,6 +180,8 @@ export type CajaProductoRow = {
   cliente: unknown;
   profesional: unknown;
   usuario: unknown;
+  // Lo retiró un profesional y lo pagó en el momento (no es venta a un cliente).
+  consumoProfesional?: boolean;
   nombre: string | null;
   cantidad: number;
   monto: number;
@@ -216,6 +218,7 @@ export function splitServiciosYProductos(
         cliente: (p as any).cliente,
         profesional: (p as any).profesional,
         usuario: (p as any).usuario,
+        consumoProfesional: Boolean((p as any).consumo_profesional),
         nombre: it.nombre ?? null,
         cantidad: Number(it.cantidad ?? 1),
         monto: Number(it.monto ?? 0),
@@ -740,7 +743,7 @@ export async function buildCierreSnapshotForDate(
   let payQuery = supabase
     .from("payments")
     .select(
-      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount,payment_collections(id)",
+      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount,payment_collections(id),observations",
     )
     .eq("business_id", businessId)
     .gte("created_at", dayStart.toISOString())
@@ -1020,6 +1023,8 @@ export async function buildCierreSnapshotForDate(
       // Costo financiero del medio de pago (débito/crédito/QR), por cobro.
       comision_medio: Number((p as any).fee_amount ?? 0),
       usuario: resolveUsuario(p.charged_by),
+      // Producto que retiró un profesional y pagó en el momento (Inventario → Retirar stock → Pagar ahora).
+      consumo_profesional: String((p as any).observations ?? "").startsWith("[[STOCK_WITHDRAWAL]]"),
       // Desglose real de pago múltiple (payments.splits) — null/[] = pagó
       // con un solo medio (metodo de arriba alcanza). Con splits, la fila
       // sigue siendo UNA sola venta (nunca se duplica en la lista), pero
@@ -1206,6 +1211,8 @@ export type CierreAdelantoDetalle = {
   origen: "caja" | "externo" | null;
   medio: string | null;
   nota: string | null;
+  // Ya entró en una liquidación (un adelanto de producto ya se le descontó).
+  liquidado?: boolean;
 };
 
 export type ExpectedCashDigital = {
@@ -1703,6 +1710,7 @@ export async function buildSingleDayCierrePreview(
       origen: (a.funds_source ?? null) as CierreAdelantoDetalle["origen"],
       medio: a.payment_method ?? null,
       nota: a.note ?? null,
+      liquidado: Boolean(a.settlement_run_id),
     }))
     .sort((x, y) => x.advancedAt.localeCompare(y.advancedAt));
   const cashMovements = movimientosManuales.map((m) => ({

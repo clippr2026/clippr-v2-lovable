@@ -7495,6 +7495,15 @@ function montoParaMedio(
 }
 
 // Estilo Clippr de las tarjetas del cierre: fondo oscuro, borde y luz del color del tipo.
+/** Adelanto de producto (Inventario → Retirar stock → A cuenta): «Retiro de stock: Cepita x2» → { nombre, cantidad }. */
+function productoDeAdelanto(nota: string | null | undefined): { nombre: string; cantidad: number } | null {
+  const t = String(nota ?? "");
+  if (!t.startsWith("Retiro de stock:")) return null;
+  const resto = t.slice("Retiro de stock:".length).trim();
+  const m = resto.match(/^(.*?)\s*[x×]\s*(\d+)\s*$/i);
+  return m ? { nombre: m[1].trim() || "Producto", cantidad: Number(m[2]) } : { nombre: resto || "Producto", cantidad: 1 };
+}
+
 /** «Sistema · Seña» → «Registro automático»; el resto, «Registrado por X». */
 function autorMov(nombre: string | null, prefijo: string): string | null {
   if (!nombre) return null;
@@ -7516,24 +7525,28 @@ function TarjetaMov({
   linea,
   pie,
   aviso,
+  avisoTono = "rojo",
   onClick,
 }: {
   hora: string;
   tipo: string;
   monto: string;
-  tono: "verde" | "rojo" | "gris";
+  tono: "verde" | "rojo" | "gris" | "violeta";
   titulo: string;
   sub?: string | null;
   linea?: string | null;
   pie?: string | null;
   aviso?: string | null;
+  // Rojo: plata que salió de la caja. Gris: no la afectó.
+  avisoTono?: "rojo" | "gris";
   onClick?: () => void;
 }) {
-  const color = tono === "verde" ? "text-emerald-300" : tono === "rojo" ? "text-rose-300" : "text-white/55";
+  const color =
+    tono === "verde" ? "text-emerald-300" : tono === "rojo" ? "text-rose-300" : tono === "violeta" ? "text-violet-300" : "text-white/55";
   const estilo: React.CSSProperties =
     tono === "gris"
       ? { borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0b0a14" }
-      : cierreTarjetaStyle(tono === "verde" ? "emerald" : "rose");
+      : cierreTarjetaStyle(tono === "verde" ? "emerald" : tono === "violeta" ? "violet" : "rose");
   return (
     <div
       onClick={onClick}
@@ -7550,7 +7563,7 @@ function TarjetaMov({
       {sub && <div className="truncate text-[13px] text-white/65">{sub}</div>}
       {linea && <div className="truncate text-[12px] text-white/60">{linea}</div>}
       {aviso && (
-        <div className="text-[12px] font-semibold text-rose-300">{aviso}</div>
+        <div className={cn("text-[12px] font-semibold", avisoTono === "gris" ? "text-white/55" : "text-rose-300")}>{aviso}</div>
       )}
       {pie && <div className="truncate text-[12px] text-white/50">{pie}</div>}
     </div>
@@ -7670,6 +7683,8 @@ function CierreMovimientosDetalleList({
   const quien = (u: unknown) =>
     u ? (nombreDe?.(String(u)) ?? nombreVisible(String(u), nombresEquipo ?? {}) ?? String(u)) : null;
   const [profesionalFiltro, setProfesionalFiltro] = React.useState<string>("todos");
+  // Dentro de Adelantos: todos, solo de dinero o solo de productos.
+  const [adelantoTipo, setAdelantoTipo] = React.useState<"todos" | "dinero" | "productos">("todos");
   // "todos" | cash | transfer | debit | credit | qr — mismo vocabulario
   // que ACTIVE_PAY_METHODS, combinable con profesionalFiltro/filtro (las
   // 3 dimensiones se aplican en conjunto, nunca una pisa a la otra).
@@ -7764,6 +7779,7 @@ function CierreMovimientosDetalleList({
   // de pago elegido (si hay uno) — un adelanto de otro profesional no se mezcla.
   const adelantosVisibles = (adelantos ?? []).filter((a) => {
     if (profesionalFiltro !== "todos" && a.profesional !== profesionalFiltro) return false;
+    if (filtro === "adelantos" && adelantoTipo !== "todos" && (adelantoTipo === "productos") !== Boolean(productoDeAdelanto(a.nota))) return false;
     if (medioFiltro === "todos") return true;
     // Sin medio registrado (p. ej. retiro de stock): solo con «Todos los medios».
     if (!a.medio) return false;
@@ -7847,9 +7863,11 @@ function CierreMovimientosDetalleList({
       out.push({
         key: `adel-${a.id}`,
         hora: new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: ARG_TIME_ZONE }),
-        cliente: "Adelanto",
+        cliente: productoDeAdelanto(a.nota) ? "Adelanto de producto" : "Adelanto",
         profesional: a.profesional,
-        concepto: `Adelanto · ${advanceOriginLabel(a.origen)}`,
+        concepto: productoDeAdelanto(a.nota)
+          ? `${productoDeAdelanto(a.nota)!.nombre} × ${productoDeAdelanto(a.nota)!.cantidad} · ${a.liquidado ? "Descontado en liquidación" : "A descontar de liquidación"}`
+          : `Adelanto · ${advanceOriginLabel(a.origen)}`,
         cobrado: Number(a.monto ?? 0),
         signo: "-",
         metodo,
@@ -8436,7 +8454,7 @@ function CierreMovimientosDetalleList({
                       monto={`+${money(montoMostrado)}`}
                       tono="verde"
                       titulo={`${it.nombre ?? "Producto"}${it.cantidad > 1 ? ` x${it.cantidad}` : ""}`}
-                      sub={it.cliente ?? "Cliente"}
+                      sub={it.consumoProfesional && it.profesional ? `Consumo de ${it.profesional} · pagado` : (it.cliente ?? "Cliente")}
                       linea={[it.profesional, paymentMethodLabel(medioFiltro === "todos" ? (it.metodo ?? "cash") : medioFiltro)].filter(Boolean).join(" · ")}
                       pie={it.usuario ? autorMov(quien(it.usuario), "Cobrado por") : null}
                     />
@@ -8458,7 +8476,7 @@ function CierreMovimientosDetalleList({
                       <span className="font-bold text-emerald-300">{money(montoMostrado)}</span>
                     </div>
                     <div className="mt-1 truncate text-white/45">
-                      {it.hora ?? "—"} · {it.cliente ?? "Cliente"}
+                      {it.hora ?? "—"} · {it.consumoProfesional && it.profesional ? `Consumo de ${it.profesional} · pagado` : (it.cliente ?? "Cliente")}
                       {it.profesional ? ` · ${it.profesional}` : ""}
                       {medioFiltro === "todos" && <> · {paymentMethodLabel(it.metodo ?? "cash")}</>}
                     </div>
@@ -8626,32 +8644,77 @@ function CierreMovimientosDetalleList({
           <div className={cn("mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/45", ocultarFacturacion && "text-sm font-semibold normal-case tracking-normal text-white/75", filtrosOcultos && "hidden")}>
             {ocultarFacturacion ? `${adelantosVisibles.length} ${adelantosVisibles.length === 1 ? "adelanto" : "adelantos"}` : `Adelantos (${adelantosVisibles.length})`}
           </div>
+          {filtro === "adelantos" && (adelantos ?? []).some((a) => productoDeAdelanto(a.nota)) && (
+            <div className="mb-3 flex gap-1.5">
+              {(["todos", "dinero", "productos"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setAdelantoTipo(k)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-semibold ring-1 transition",
+                    adelantoTipo === k ? "bg-violet-500/20 text-violet-200 ring-violet-400/50" : "text-white/60 ring-white/15",
+                  )}
+                >
+                  {k === "todos" ? "Todos" : k === "dinero" ? "Dinero" : "Productos"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="space-y-2">
             {adelantosVisibles.length === 0 ? (
               <p className="text-sm text-muted-foreground">Sin adelantos.</p>
             ) : (
               adelantosVisibles.map((a) => (
                 tarjetas ? (
-                <TarjetaMov
-                  key={a.id}
-                  hora={new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
-                  tipo="Adelanto"
-                  monto={`${advanceAffectsCaja(a.origen) ? "-" : ""}${money(a.monto)}`}
-                  tono="rojo"
-                  titulo={a.profesional}
-                  linea={advanceMethodLabel(a.medio) === "—" ? "Medio no registrado" : advanceMethodLabel(a.medio)}
-                  aviso={advanceAffectsCaja(a.origen) ? "Descontado de caja" : "No afectó la caja"}
-                />
+                (() => {
+                  const hora = new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE });
+                  const prod = productoDeAdelanto(a.nota);
+                  // Adelanto de producto: sin pago ni medio; se descuenta en la liquidación y no toca la caja.
+                  if (prod)
+                    return (
+                      <TarjetaMov
+                        key={a.id}
+                        hora={hora}
+                        tipo="Adelanto de producto"
+                        monto={money(a.monto)}
+                        tono="violeta"
+                        titulo={a.profesional}
+                        sub={`${prod.nombre} × ${prod.cantidad}`}
+                        linea={a.liquidado ? "Descontado en liquidación" : "A descontar de liquidación"}
+                        aviso="No afectó la caja"
+                        avisoTono="gris"
+                      />
+                    );
+                  const afecta = advanceAffectsCaja(a.origen);
+                  return (
+                    <TarjetaMov
+                      key={a.id}
+                      hora={hora}
+                      tipo="Adelanto de dinero"
+                      monto={`${afecta ? "-" : ""}${money(a.monto)}`}
+                      tono={afecta ? "rojo" : "gris"}
+                      titulo={a.profesional}
+                      linea={advanceMethodLabel(a.medio) === "—" ? null : advanceMethodLabel(a.medio)}
+                      aviso={afecta ? "Descontado de caja" : "No afectó la caja"}
+                      avisoTono={afecta ? "rojo" : "gris"}
+                    />
+                  );
+                })()
                 ) : (
                 <div key={a.id} className={cn("rounded-xl bg-black/22 px-3 py-2 text-xs", !advanceAffectsCaja(a.origen) && "opacity-70")}>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate font-semibold text-white">Adelanto · {a.profesional}</span>
+                    <span className="truncate font-semibold text-white">
+                      {productoDeAdelanto(a.nota) ? `Adelanto de producto · ${a.profesional}` : `Adelanto · ${a.profesional}`}
+                    </span>
                     <span className="font-bold text-rose-300">-{money(a.monto)}</span>
                   </div>
                   <div className="mt-1 truncate text-white/45">
                     {new Date(a.advancedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ARG_TIME_ZONE })}
                     {" · "}
-                    {advanceOriginLabel(a.origen)} · {advanceMethodLabel(a.medio)}
+                    {productoDeAdelanto(a.nota)
+                      ? `${productoDeAdelanto(a.nota)!.nombre} × ${productoDeAdelanto(a.nota)!.cantidad} · ${a.liquidado ? "Descontado en liquidación" : "A descontar de liquidación"}`
+                      : `${advanceOriginLabel(a.origen)} · ${advanceMethodLabel(a.medio)}`}
                   </div>
                 </div>
                 )
@@ -12312,7 +12375,8 @@ function buildUnifiedMovements(
       id: `adelanto-${a.id ?? a.advanced_at}`,
       kind: "adelanto",
       ts: Number.isFinite(ts) ? ts : 0,
-      color: "rojo",
+      // Rojo solo si salió plata de la caja; un adelanto de producto o de fondos externos no la afectó.
+      color: !productoDeAdelanto(a.note) && advanceAffectsCaja((a.funds_source ?? null) as any) ? "rojo" : "gris",
       amount: Number(a.amount ?? 0),
       advance: a,
     });
@@ -12455,8 +12519,22 @@ function unifiedMovView(
     const a = item.advance;
     const dt = new Date(a.advanced_at);
     const profName = employees.find((e) => e.id === a.professional_id)?.name ?? "—";
+    const prod = productoDeAdelanto(a.note);
+    if (prod)
+      return {
+        typeLabel: "Adelanto de producto",
+        fecha: formatArgFecha(dt),
+        hora: formatArgHora(dt),
+        quien: `${a.registered_by_name?.trim() || "—"} → Adelantó`,
+        clienteOConcepto: `${prod.nombre} × ${prod.cantidad}`,
+        profesional: profName,
+        servicio: a.settlement_run_id ? "Descontado en liquidación" : "A descontar de liquidación",
+        metodoLabel: "No afectó la caja",
+        nota: null,
+        notaTitle: null,
+      };
     return {
-      typeLabel: "Adelanto",
+      typeLabel: "Adelanto de dinero",
       fecha: formatArgFecha(dt),
       hora: formatArgHora(dt),
       quien: `${a.registered_by_name?.trim() || "—"} → Adelantó`,
@@ -12583,6 +12661,9 @@ function UnifiedMovRow({
 // Color del movimiento: ingresos en verde, gastos en rojo/rosa, retiros en ámbar, adelantos en
 // violeta, pendientes en celeste y lo anulado en gris.
 function movTone(item: UnifiedMov) {
+  // Adelanto de producto: violeta (no es plata que salió de la caja).
+  if (item.kind === "adelanto" && productoDeAdelanto(item.advance?.note))
+    return { text: "text-violet-300", chip: "bg-violet-400/10 text-violet-200 ring-violet-300/25", border: "rgba(167,139,250,0.4)", glow: "rgba(139,92,246,0.12)" };
   if (item.color === "gris") return { text: "text-white/45", chip: "bg-white/[0.06] text-white/55 ring-white/15", border: "rgba(255,255,255,0.12)", glow: "transparent" };
   if (item.kind === "gasto") return { text: "text-rose-300", chip: "bg-rose-400/10 text-rose-200 ring-rose-300/25", border: "rgba(251,113,133,0.35)", glow: "rgba(244,63,94,0.10)" };
   // Adelanto: plata que sale de la caja, en rojo como los gastos.
@@ -12656,7 +12737,8 @@ function MovimientoDetalleModal({
     ["Fecha", `${view.fecha} · ${view.hora}`],
     ["Registró", view.quien],
   ].filter(([, v]) => v && v !== "—") as Array<[string, string]>;
-  const signo = item.color === "rojo" ? "-" : "+";
+  // Un adelanto que no tocó la caja (de producto o de fondos externos) va sin signo: no entró ni salió plata.
+  const signo = item.color === "rojo" ? "-" : item.kind === "adelanto" ? "" : "+";
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
@@ -13159,9 +13241,9 @@ function MovimientosUnificados({
   // o histórico sin origen, que siempre se trató como de la caja).
   const advancesOnlyToday = React.useMemo(
     () =>
-      filterToDayBA(movementsData.advances, (a) => a.advanced_at, todayKeyBA).filter(
-        (a) => advanceAffectsCaja(a.funds_source),
-      ),
+      // Todos los adelantos del día se listan (de dinero y de producto); el color dice si afectaron la caja.
+      // Esta lista no suma en ningún total: el saldo y el cierre restan los de la caja por su cuenta.
+      filterToDayBA(movementsData.advances, (a) => a.advanced_at, todayKeyBA),
     [movementsData.advances, todayKeyBA],
   );
 

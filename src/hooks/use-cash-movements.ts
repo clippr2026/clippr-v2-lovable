@@ -37,6 +37,8 @@ export type ProfessionalAdvance = {
   // forma de separar un adelanto de hoy de uno de un día anterior sin
   // cerrar dentro de este mismo array acumulado.
   advanced_at: string;
+  // Ya entró en una liquidación (un adelanto de producto ya se descontó).
+  settlement_run_id?: string | null;
 };
 
 // Pago de liquidación con origen "caja" (settlement_payments.funds_source):
