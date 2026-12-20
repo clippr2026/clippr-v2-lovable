@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { BadgeCheck, Flag, MessageCircle, MoreHorizontal, Star, Store, User } from "lucide-react";
+import { Flag, MessageCircle, MoreHorizontal, Star, Store, User } from "lucide-react";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -116,14 +116,7 @@ export function TarjetaResena({ r, como = "business", detalle, denunciada, onCam
       <div className="flex items-start gap-3">
         <AvatarCliente foto={r.client_avatar} className="h-10 w-10" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <span className="cj-texto text-base font-bold leading-tight">{r.client_name}</span>
-            {r.verified ? (
-              <span className="cj-verde inline-flex items-center gap-1 text-xs font-semibold">
-                <BadgeCheck className="h-3.5 w-3.5" /> Cliente verificado
-              </span>
-            ) : null}
-          </div>
+          <div className="cj-texto text-base font-bold leading-tight">{r.client_name}</div>
           <p className="cj-suave text-sm leading-snug">{detalle}</p>
         </div>
         {r.status !== "removed" ? (
