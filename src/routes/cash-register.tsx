@@ -9905,10 +9905,16 @@ function CierreDetalleView({
       </p>
 
       {hayDiferenciaConLoGuardado && (
-        <div className="cj-amarillo mb-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-xs">
-          Este cierre se registró con {money(totalGuardado)}, pero los movimientos actuales de este día suman{" "}
-          {money(ingresosTotales)}. No se modificó el cierre automáticamente — si la diferencia no corresponde a un
-          error, puede deberse a un movimiento agregado o editado después del cierre.
+        <div
+          className={cn(
+            "mb-3 rounded-2xl border px-4 py-3 text-xs",
+            isCajaCerradaRow(cierre) ? "cj-amarillo border-amber-400/25 bg-amber-400/[0.07]" : "cj-suave border-white/10 bg-white/[0.04]",
+          )}
+        >
+          {/* Con la caja reabierta es lo esperable: no es un error, solo falta volver a cerrar. */}
+          {isCajaCerradaRow(cierre)
+            ? `Después del cierre cambiaron los cobros de este día: eran ${money(totalGuardado)} y ahora son ${money(ingresosTotales)}.`
+            : `${ingresosTotales > totalGuardado ? "Se sumaron" : "Se restaron"} ${money(Math.abs(ingresosTotales - totalGuardado))} en cobros desde el cierre. Cerrá la caja de nuevo para actualizar estos importes.`}
         </div>
       )}
 

@@ -1494,7 +1494,7 @@ describe("Operaciones registradas después de un cierre — identificadas, nunca
     const fnMatch = src.match(/function CierreDetalleView\(([\s\S]*?)\n\}\n/);
     expect(fnMatch).not.toBeNull();
     expect(fnMatch![1]).toMatch(/hayDiferenciaConLoGuardado && \(/);
-    expect(fnMatch![1]).toMatch(/No se modificó el cierre automáticamente/);
+    expect(fnMatch![1]).toMatch(/Después del cierre cambiaron los cobros de este día/);
   });
 
   it("el único camino para corregir un cierre con diferencia sigue siendo 'Reabrir caja' con motivo obligatorio — nunca un re-cierre silencioso", () => {
