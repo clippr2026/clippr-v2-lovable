@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calcularFinanzas, construirMovimientos, explicarRetiro, filtrarMovimientos, finDeMes, gastosFijosMensuales, gastosFijosPendientes, retirosPorSocio, simularRetiro, type LibroRow } from "./finanzas";
 
-const base = { efectivo: 500_000, banco: 1_500_000, reservaSeparada: 0, reservaMeses: 6, gastosFijosMensuales: null, comisionesPendientes: 0, fijosPendientes: 0, otrosPendientes: 0 };
+const base = { efectivo: 500_000, banco: 1_500_000, reservaSeparada: 0, reservaMeses: 3, gastosFijosMensuales: null, comisionesPendientes: 0, fijosPendientes: 0, otrosPendientes: 0 };
 const $ = (n: number) => `$${n}`;
 
 describe("calcularFinanzas", () => {
@@ -18,7 +18,15 @@ describe("calcularFinanzas", () => {
     expect(c.mesesCubiertos).toBe(16);
     expect(c.retiroExacto).toBe(1_300_000);
   });
-  it("sin reserva separada retiene la mínima de 3 meses", () => {
+  it("retiene los meses que eligió el negocio y recomienda entre 3 y 5", () => {
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaMeses: 1 });
+    expect(c.reservaRetenida).toBe(100_000);
+    expect(c.retiroRecomendado).toBe(1_900_000);
+    expect([c.reservaRecomendadaDesde, c.reservaRecomendadaHasta]).toEqual([300_000, 500_000]);
+    expect(simularRetiro(c, 1_900_000).mesesReservaDespues).toBe(1);
+    expect(calcularFinanzas({ ...base, gastosFijosMensuales: 3_000_000, reservaMeses: 1 }).motivos[0]).toContain("reserva de 1 mes.");
+  });
+  it("con 3 meses elegidos retiene 3 meses", () => {
     const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
     expect(c.reservaRetenida).toBe(300_000);
     expect(c.retiroRecomendado).toBe(1_700_000);

@@ -8,7 +8,7 @@ import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { filtrarMovimientos, resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
+import { RESERVA_RECOMENDADA, filtrarMovimientos, resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
 import type { FinanzasDatos } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, campoCls, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
@@ -70,7 +70,7 @@ const BotonTexto = ({ children, onClick }: { children: React.ReactNode; onClick:
 
 // Explicación corta del asesor según la situación; las advertencias largas solo aparecen al retirar de más.
 function textoAsesor(c: FinanzasCalculo): string {
-  if (c.retiroRecomendado > 0) return "Cubre las obligaciones pendientes y la reserva mínima. Podés retirar este importe sin comprometer el negocio.";
+  if (c.retiroRecomendado > 0) return "Cubre las obligaciones pendientes y la reserva que elegiste. Podés retirar este importe sin comprometer el negocio.";
   if (c.total <= 0) return "No hay fondos disponibles.";
   if (c.obligaciones > c.total) return `Te faltan ${plata(c.obligaciones - c.total)} para cubrir todas las obligaciones pendientes. Te recomiendo priorizar esos pagos.`;
   return "Te recomiendo conservar los fondos para cubrir las obligaciones pendientes y la reserva.";
@@ -247,8 +247,8 @@ export function PantallaFinanzas({
 
         {/* 4. Reserva financiera */}
         <Seccion titulo="Reserva acumulada" icono={<PiggyBank className="size-4 text-emerald-300" />}
-          info={info("Reserva acumulada", "Se recomienda mantener entre 3 y 6 meses de gastos fijos. La reserva no se separa: es el dinero que queda acumulado en los fondos después de cubrir las obligaciones. Es una recomendación, no una condición para retirar.")}
-          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Objetivo</BotonTexto>}>
+          info={info("Reserva acumulada", "Es el dinero que queda en los fondos después de cubrir las obligaciones pendientes.\n\nVos elegís cuántos meses de gastos fijos querés dejar guardados. Recomendamos llegar a entre 3 y 5 meses.\n\nEs una guía: no te impide retirar.")}
+          accion={<BotonTexto onClick={() => setDialogo({ t: "reserva" })}>Cambiar meses</BotonTexto>}>
           {c.faltanGastosFijos ? (
             <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: null })} className="w-full rounded-2xl bg-amber-400/10 px-4 py-3 text-left text-sm font-semibold text-amber-300">
               Cargar gastos fijos para calcular cuánto dinero tener en reserva
@@ -257,7 +257,7 @@ export function PantallaFinanzas({
             <>
               <div className="text-3xl font-extrabold tracking-tight tabular-nums text-white">{plata(c.reservaSeparada)}</div>
               <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
-                <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaMinima ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
+                <div className={cn("h-full rounded-full bg-gradient-to-r", c.reservaSeparada >= c.reservaObjetivo ? "from-emerald-400 to-teal-400" : "from-amber-400 to-orange-400")} style={{ width: `${Math.round(c.progresoReserva * 100)}%` }} />
               </div>
               <div className="mt-1.5 flex items-center justify-between text-xs text-white/60">
                 <span>{Math.round(c.progresoReserva * 100)}% alcanzado</span>
@@ -265,8 +265,11 @@ export function PantallaFinanzas({
               </div>
               <div className="mt-3 border-t border-white/10 pt-2">
                 <FilaDato etiqueta="Gastos fijos mensuales" valor={plata(datos.gastosFijosMes ?? 0)} />
-                <FilaDato etiqueta="Objetivo de reserva" valor={plata(c.reservaObjetivo)} fuerte />
+                <FilaDato etiqueta={`Reserva elegida (${Math.max(1, datos.reserveMeses)} ${Math.max(1, datos.reserveMeses) === 1 ? "mes" : "meses"})`} valor={plata(c.reservaObjetivo)} fuerte />
               </div>
+              <p className="mt-2 text-[13px] leading-snug text-white/60">
+                Recomendamos llegar a entre {RESERVA_RECOMENDADA.desde} y {RESERVA_RECOMENDADA.hasta} meses: de {plata(c.reservaRecomendadaDesde)} a {plata(c.reservaRecomendadaHasta)}.
+              </p>
               {datos.gastosFijosOrigen === "historial" && (
                 <p className="mt-1 text-xs text-white/50">Calculado con el promedio de los gastos fijos que cargaste en Caja. Cargalos en Obligaciones pendientes para que sea exacto.</p>
               )}

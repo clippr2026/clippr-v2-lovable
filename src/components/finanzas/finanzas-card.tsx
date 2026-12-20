@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 import { plata } from "./finanzas-ui";
 
 /**
- * Tarjeta de Inicio (solo propietarios y socios): reemplaza a "Caja de hoy". Responde cuánto hay, cuánto se debe y
- * cuánto se puede retirar. El aviso de vencimientos se ve aunque los montos estén ocultos; el detalle está adentro.
+ * Tarjeta de Inicio (solo propietarios y socios): reemplaza a "Caja de hoy". Muestra cuánto hay y cuánto falta
+ * pagar. El aviso de vencimientos se ve aunque los montos estén ocultos; el detalle está adentro.
  */
 export function FinanzasCard({
   datos,
@@ -75,24 +75,9 @@ export function FinanzasCard({
             <span className="cj-texto mt-0.5 block font-display text-3xl font-semibold tracking-tight tabular-nums">
               {m(c.total)}
             </span>
-            <span className="mt-3 grid grid-cols-2 gap-3">
-              <span className="min-w-0">
-                <span className="cj-suave block text-[13px]">Por pagar</span>
-                <span className="cj-texto block text-lg font-semibold tabular-nums">
-                  {m(c.obligaciones)}
-                </span>
-              </span>
-              <span className="min-w-0">
-                <span className="cj-suave block text-[13px]">Podés retirar</span>
-                <span
-                  className={cn(
-                    "block text-lg font-semibold tabular-nums",
-                    !ocultos && !datos.loading && c.retiroRecomendado > 0 ? "cj-verde" : "cj-texto",
-                  )}
-                >
-                  {m(c.retiroRecomendado)}
-                </span>
-              </span>
+            <span className="cj-suave mt-3 block text-sm">Por pagar</span>
+            <span className="cj-texto block text-xl font-semibold tabular-nums">
+              {m(c.obligaciones)}
             </span>
           </button>
           {aviso ? (

@@ -3,8 +3,8 @@
 //
 // Reglas:
 //  - Fondos disponibles = efectivo + fondos bancarios. NO se descuenta nada pendiente hasta que se paga.
-//  - Retiro recomendado = fondos − obligaciones pendientes − reserva retenida. La reserva retenida es la mayor entre el
-//    dinero separado y la reserva mínima (3 meses de gastos fijos), así un peso reservado no se cuenta dos veces.
+//  - Retiro recomendado = fondos − obligaciones pendientes − reserva retenida. La reserva retenida son los meses
+//    de gastos fijos que eligió el negocio (1 por defecto). Siempre se recomienda llegar a entre 3 y 5 meses.
 //  - Un retiro personal baja los fondos pero no es un gasto: no se mezcla con los gastos ni con la rentabilidad.
 
 export type Cuenta = "efectivo" | "banco";
@@ -75,11 +75,16 @@ export function avisoVencimientos(
   return { tono: "proximo", texto: `${proximos[0].name} vence ${n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`}` };
 }
 
+/** Meses de gastos fijos que se guardan si el negocio no eligió otra cosa. */
+export const RESERVA_MESES_DEFECTO = 1;
+/** Lo que siempre se recomienda tener guardado. No frena los retiros. */
+export const RESERVA_RECOMENDADA = { desde: 3, hasta: 5 } as const;
+
 export type FinanzasEntrada = {
   efectivo: number;
   banco: number;
   reservaSeparada: number;
-  reservaMeses: number; // objetivo configurado (3 a 12)
+  reservaMeses: number; // meses que eligió el negocio (1 a 12)
   gastosFijosMensuales: number | null; // null = todavía no hay gastos fijos cargados
   comisionesPendientes: number;
   fijosPendientes: number;
@@ -93,8 +98,9 @@ export type FinanzasCalculo = {
   banco: number;
   total: number;
   obligaciones: number;
-  reservaMinima: number;
-  reservaIdeal: number;
+  gastosFijosMensuales: number;
+  reservaRecomendadaDesde: number;
+  reservaRecomendadaHasta: number;
   reservaObjetivo: number;
   reservaSeparada: number;
   reservaRetenida: number;
@@ -112,13 +118,12 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   const total = i.efectivo + i.banco;
   const obligaciones = Math.max(0, i.comisionesPendientes) + Math.max(0, i.fijosPendientes) + Math.max(0, i.otrosPendientes);
   const fm = i.gastosFijosMensuales != null && i.gastosFijosMensuales > 0 ? i.gastosFijosMensuales : 0;
-  const reservaMinima = fm * 3;
-  const reservaIdeal = fm * 6;
-  const reservaObjetivo = fm * Math.max(1, i.reservaMeses);
+  const meses = Math.max(1, i.reservaMeses);
+  const reservaObjetivo = fm * meses;
   // La reserva no se separa: es lo que queda acumulado en los fondos después de cubrir las obligaciones.
   const disponibleRetirar = Math.max(0, total - obligaciones);
   const reservaSeparada = disponibleRetirar;
-  const reservaRetenida = reservaMinima;
+  const reservaRetenida = reservaObjetivo;
   const retiroExacto = Math.max(0, total - obligaciones - reservaRetenida);
   const retiroRecomendado = retiroExacto >= 1000 ? Math.floor(retiroExacto / 1000) * 1000 : 0;
   const faltanGastosFijos = fm === 0;
@@ -130,21 +135,22 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   else {
     if (obligaciones > total) motivos.push("Las obligaciones pendientes superan los fondos disponibles.");
     else if (total - obligaciones < reservaRetenida && retiroRecomendado === 0) {
-      motivos.push("Después de pagar lo pendiente, los fondos no alcanzan para la reserva mínima de 3 meses.");
+      motivos.push(`Después de pagar lo pendiente, los fondos no alcanzan para la reserva de ${meses} ${meses === 1 ? "mes" : "meses"}.`);
     } else if (retiroRecomendado === 0) motivos.push("Lo disponible es muy poco una vez cubiertas las obligaciones y la reserva.");
   }
 
   let semaforo: Semaforo = "ok";
   if (total <= 0 || obligaciones > total) semaforo = "alerta";
-  else if (retiroRecomendado === 0 || (!faltanGastosFijos && reservaSeparada < reservaMinima)) semaforo = "atencion";
+  else if (retiroRecomendado === 0 || (!faltanGastosFijos && reservaSeparada < reservaObjetivo)) semaforo = "atencion";
 
   return {
     efectivo: i.efectivo,
     banco: i.banco,
     total,
     obligaciones,
-    reservaMinima,
-    reservaIdeal,
+    gastosFijosMensuales: fm,
+    reservaRecomendadaDesde: fm * RESERVA_RECOMENDADA.desde,
+    reservaRecomendadaHasta: fm * RESERVA_RECOMENDADA.hasta,
     reservaObjetivo,
     reservaSeparada,
     reservaRetenida,
@@ -180,7 +186,7 @@ export function explicarRetiro(c: FinanzasCalculo, moneda: (n: number) => string
 export function simularRetiro(c: FinanzasCalculo, importe: number) {
   const totalDespues = c.total - importe;
   const reservaDespues = Math.max(0, totalDespues - c.obligaciones);
-  const fm = c.reservaMinima > 0 ? c.reservaMinima / 3 : 0;
+  const fm = c.gastosFijosMensuales;
   const superaRecomendado = importe > c.retiroExacto;
   const dejaSinObligaciones = totalDespues < c.obligaciones;
   return {

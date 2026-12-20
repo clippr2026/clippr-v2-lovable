@@ -5,7 +5,7 @@ import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { simularRetiro, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
+import { RESERVA_MESES_DEFECTO, RESERVA_RECOMENDADA, simularRetiro, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
 import { BotonPrimario, avisarRetiro, campoCls, conPuntos, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function ConfigInicialDialog({ businessId, branchId = null, userName, onC
 
   async function confirmar() {
     const ok = await ejecutar(async () => {
-      const ins = await sb.from("finance_settings").insert({ business_id: businessId, branch_id: branchId, start_date: fecha, reserve_target_months: 3 });
+      const ins = await sb.from("finance_settings").insert({ business_id: businessId, branch_id: branchId, start_date: fecha, reserve_target_months: RESERVA_MESES_DEFECTO });
       if (ins.error) return ins;
       for (const [cuenta, valor] of [["efectivo", aNumero(efectivo)], ["banco", aNumero(banco)]] as const) {
         if (valor > 0) {
@@ -170,23 +170,23 @@ export function ReservaDialog({ businessId, branchId = null, calculo, meses, onC
 
   async function confirmar() {
     const m = Math.round(aNumero(objetivo));
-    if (m < 1 || m > 12) return toast.error("El objetivo va de 1 a 12 meses.");
+    if (m < 1 || m > 12) return toast.error("La reserva va de 1 a 12 meses.");
     const ok = await ejecutar(
       async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId).eq("branch_id", branchId as string),
-      "Objetivo actualizado",
+      "Reserva actualizada",
     );
     if (ok) onListo();
   }
 
   return (
-    <VentanaClippr titulo="Objetivo de reserva" subtitulo="Es una recomendación, no una condición" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
+    <VentanaClippr titulo="Reserva del negocio" subtitulo="Es una guía, no te impide retirar" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
       <p className="text-sm text-white/65">
-        Elegí cuántos meses de gastos fijos querés tener como reserva, después de cubrir las obligaciones pendientes de tu negocio.
+        Elegí cuántos meses de gastos fijos querés dejar guardados. Se tienen en cuenta para calcular cuánto te conviene retirar.
       </p>
       <div>
-        <Etiqueta>Objetivo (meses de gastos fijos)</Etiqueta>
+        <Etiqueta>Meses de gastos fijos</Etiqueta>
         <input className={campoCls} type="number" min={1} max={12} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
-        <div className="mt-1 text-xs text-white/50">Recomendado: entre 3 y 6 meses</div>
+        <div className="mt-1 text-xs text-white/50">Recomendamos entre {RESERVA_RECOMENDADA.desde} y {RESERVA_RECOMENDADA.hasta} meses</div>
       </div>
     </VentanaClippr>
   );
