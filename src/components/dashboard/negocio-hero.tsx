@@ -5,6 +5,7 @@ import { Loader2, Megaphone, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EVENTO_IDENTIDAD, guardarConfig, identidadSucursal, leerConfig, sucursalSecundaria } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
+import { BarraEmojis } from "@/components/ui/barra-emojis";
 import { PublicHero, AnnouncementBubble } from "@/components/public-hero";
 import { normalizePublicDecor, type PublicDecorKey } from "@/components/public-decor";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
@@ -58,6 +59,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
   const [now, setNow] = React.useState(() => Date.now());
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState("");
+  const campoAnuncio = React.useRef<HTMLTextAreaElement>(null);
   const [saving, setSaving] = React.useState(false);
 
   // Si se cambia de sucursal mientras una carga sigue en curso, solo vale la última (antes una carga lenta de la
@@ -260,6 +262,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
               Lo que escribas se muestra en tu página pública, arriba del logo, durante 24 horas. Después se borra solo.
             </p>
             <textarea
+              ref={campoAnuncio}
               autoFocus
               value={draft}
               maxLength={ANNOUNCEMENT_MAX_CHARS}
@@ -270,6 +273,7 @@ export function NegocioHero({ businessId, children }: { businessId: string | nul
             <div className="text-right text-[11px] text-white/45">
               {draft.length}/{ANNOUNCEMENT_MAX_CHARS}
             </div>
+            <BarraEmojis campo={campoAnuncio} valor={draft} onChange={setDraft} maximo={ANNOUNCEMENT_MAX_CHARS} />
             <div className="flex gap-2">
               <button
                 type="button"
