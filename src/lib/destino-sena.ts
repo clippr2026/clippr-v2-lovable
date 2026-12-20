@@ -25,7 +25,7 @@ export function diaCorto(fecha: string): string {
 }
 
 /**
- * Aviso al aprobar una seña, con la fecha en que se envió. Mismo texto aunque la caja de ese día esté cerrada
+ * Aviso al aprobar una seña de otro día, con la fecha en que se envió; si es de hoy no hay nada que aclarar. Mismo texto aunque la caja de ese día esté cerrada
  * (en ese caso la base lo guarda como ajuste posterior de ese día; el cierre original no cambia).
  */
 export function destinoSena({ fecha, hoy }: EstadoDia): { alerta: boolean; texto: string | null } {
@@ -34,7 +34,7 @@ export function destinoSena({ fecha, hoy }: EstadoDia): { alerta: boolean; texto
     alerta: false,
     texto:
       fecha >= hoy
-        ? `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de hoy.`
+        ? null
         : `Seña del ${dia}: al aprobarla, el ingreso se registrará en la caja de ese día, no en la de hoy.`,
   };
 }
