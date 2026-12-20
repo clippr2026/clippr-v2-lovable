@@ -21,6 +21,12 @@ const tabla = (name: string) => (supabase as any).from(name);
 
 /** ¿Esta persona puede ver Finanzas? La respuesta la da la base de datos (propietario o socio), no la pantalla. */
 const accesoCache = new Map<string, boolean>();
+// Dispositivo compartido: al cerrar sesión se olvida, así quien entra después no hereda el acceso ni por un instante.
+if (typeof window !== "undefined") {
+  supabase.auth.onAuthStateChange((evento) => {
+    if (evento === "SIGNED_OUT") accesoCache.clear();
+  });
+}
 
 export function useFinanzasAcceso(businessId: string | null) {
   const [acceso, setAcceso] = React.useState<boolean | null>(() => (businessId ? (accesoCache.get(businessId) ?? null) : null));
