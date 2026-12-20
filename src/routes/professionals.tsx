@@ -611,7 +611,7 @@ function ProfessionalsPage() {
           return (
             <button
               key={key}
-              onClick={() => (key === "mi-perfil" ? void irAMiPerfil({ to: "/mi-perfil" }) : setTab(key as typeof tab))}
+              onClick={() => (key === "mi-perfil" ? void irAMiPerfil({ to: "/mi-perfil", search: { desde: "panel" } }) : setTab(key as typeof tab))}
               data-activo={isActive || undefined}
               className={cn(
                 "panel-tab glass rounded-2xl min-w-0 px-1.5 py-2.5 flex flex-col items-center gap-1 transition-all col-span-2 sm:col-span-1",

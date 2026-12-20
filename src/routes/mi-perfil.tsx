@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, KeyRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -7,7 +7,13 @@ import type { ApiFormulario } from "@/components/auth/professional-profile-form"
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 import { VentanaAcceso } from "@/components/seguridad/ventanas-seguridad";
 
+/** Pantallas desde las que se abre «Mi perfil»: al volver o guardar se regresa a la misma. */
+const ORIGENES = { panel: "/professionals", configuracion: "/settings" } as const;
+type Origen = keyof typeof ORIGENES;
+
 export const Route = createFileRoute("/mi-perfil")({
+  validateSearch: (search: Record<string, unknown>): { desde?: Origen } =>
+    search.desde === "panel" || search.desde === "configuracion" ? { desde: search.desde } : {},
   head: () => ({ meta: [{ title: "Mi perfil · Clippr" }, { name: "robots", content: "noindex" }] }),
   component: MiPerfilPage,
 });
@@ -23,9 +29,11 @@ function MiPerfilPage() {
   const [sucioProfesional, setSucioProfesional] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
   const [cambiandoClave, setCambiandoClave] = React.useState(false);
-  // Al guardar o volver, siempre va a su pantalla de inicio.
-  const primeraVez = true;
-  const inicio = profile?.role === "profesional" ? "/professionals" : "/dashboard";
+  const router = useRouter();
+  const puedeVolver = useCanGoBack();
+  const { desde } = Route.useSearch();
+  // Vuelve a la pantalla desde la que se abrió. En el primer ingreso (o entrando directo) va a su inicio.
+  const destino = desde ? ORIGENES[desde] : profile?.role === "profesional" ? "/professionals" : "/dashboard";
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
@@ -35,17 +43,14 @@ function MiPerfilPage() {
       <div className="cj-linea sticky top-0 z-20 border-b">
         <div className="cj-hoja mx-auto flex max-w-md items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+12px)]">
           <Link
-            to={profile?.role === "profesional" ? "/professionals" : "/dashboard"}
+            to={destino}
             aria-label="Volver"
             onClick={(e) => {
-              // Vuelve a la pantalla desde la que se abrió; si se entró directo, al panel.
-              if (primeraVez) {
-                e.preventDefault();
-                window.location.assign(inicio);
-              } else if (window.history.length > 1) {
-                e.preventDefault();
-                window.history.back();
-              }
+              e.preventDefault();
+              // Con pantalla de origen, vuelve sin recargar la página.
+              if (desde && puedeVolver) router.history.back();
+              else if (desde) void navigate({ to: destino, replace: true });
+              else window.location.assign(destino);
             }}
             className="pr-opcion grid h-10 w-10 shrink-0 place-items-center rounded-full"
           >
@@ -82,7 +87,8 @@ function MiPerfilPage() {
                 setGuardando(false);
                 if (a && b) {
                   toast.success("Perfil guardado");
-                  if (primeraVez) window.location.assign(inicio);
+                  // Recarga a propósito: la foto y el nombre nuevos se tienen que ver en toda la app.
+                  window.location.assign(destino);
                 }
               }}
               className="pr-guardar mt-4 h-12 w-full rounded-full text-base font-bold disabled:opacity-50"

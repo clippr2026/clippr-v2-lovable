@@ -287,7 +287,7 @@ export function PerfilCabecera() {
         <div className="min-w-0 flex-1 pr-[7.5rem] text-left max-[380px]:pr-[6.5rem]">
           <div className="flex min-w-0 items-center gap-1">
             <h2 className="perfil-cabecera-nombre truncate text-lg font-bold leading-tight">{nombre || "Mi cuenta"}</h2>
-            <Link to="/mi-perfil" aria-label="Editar perfil" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
+            <Link to="/mi-perfil" search={{ desde: "configuracion" }} aria-label="Editar perfil" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-violet-300 transition hover:bg-white/10">
               <Pencil className="h-3.5 w-3.5" />
             </Link>
           </div>
