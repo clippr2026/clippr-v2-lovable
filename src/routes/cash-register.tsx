@@ -9782,6 +9782,7 @@ function CierreDetalleView({
   onReabrir,
   puedeReabrir,
   reabriendo,
+  onCerrar,
 }: {
   cierre: any;
   businessId: string | null;
@@ -9796,6 +9797,8 @@ function CierreDetalleView({
   onReabrir: () => void;
   puedeReabrir: boolean;
   reabriendo: boolean;
+  /** Caja reabierta: abre la revisión de ese día para volver a cerrarla. */
+  onCerrar: () => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof buildSingleDayCierrePreview>> | null>(null);
@@ -9987,7 +9990,15 @@ function CierreDetalleView({
             </div>
           )}
 
-          {puedeReabrir && (
+          {!isCajaCerradaRow(cierre) ? (
+            <button
+              type="button"
+              onClick={onCerrar}
+              className="texto-sobre-color h-12 w-full rounded-full bg-gradient-to-b from-blue-400 to-violet-500 px-4 text-sm font-bold text-white transition hover:brightness-110"
+            >
+              Cerrar caja
+            </button>
+          ) : puedeReabrir && (
             <button
               type="button"
               disabled={reabriendo}
@@ -10520,7 +10531,7 @@ function CierresTab({
           <div className="pt-5">
             {selected ? (
               <CierreDetalleView
-                cierre={selected}
+                cierre={cierres.find((c) => c.id === selected.id) ?? selected}
                 businessId={businessId}
                 branchId={activeBranchId}
                 employees={employees}
@@ -10534,7 +10545,12 @@ function CierresTab({
                   setReopenTarget(selected);
                   setReopenNote("");
                 }}
-                puedeReabrir={selected.fecha === cajaDateKey() && selected.estado !== "reabierta"}
+                puedeReabrir={selected.fecha === cajaDateKey()}
+                onCerrar={() => {
+                  setJumpToDate(String(selected.fecha));
+                  setSelected(null);
+                  setSubtab("dia");
+                }}
                 reabriendo={reopeningId === selected.id}
               />
             ) : (
