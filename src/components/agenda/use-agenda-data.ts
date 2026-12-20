@@ -697,7 +697,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     const { data, error } = await apptQuery.order("starts_at");
     if (claveVigenteRef.current !== miClave) return;
     if (!error) {
-      setAppointments((data ?? []) as Appointment[]);
+      const nuevos = (data ?? []) as Appointment[];
+      // Si no cambió nada se conserva la lista: la relectura periódica no vuelve a dibujar la Agenda.
+      setAppointments((prev) => (JSON.stringify(prev) === JSON.stringify(nuevos) ? prev : nuevos));
       return;
     }
     // created_at puede no existir todavía (ver comentario en `load` más
@@ -775,9 +777,12 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     }
 
     setRealtimeStatus("connecting");
+    let vigente = true;
 
+    // Nombre único por suscripción: al cambiar de día o sucursal, el canal anterior todavía se está
+    // cerrando y con el mismo nombre Supabase devolvía ese, así que la Agenda dejaba de recibir cambios.
     const channel = supabase
-      .channel(`agenda-realtime-${businessId}`)
+      .channel(`agenda-realtime-${businessId}-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {
@@ -830,22 +835,40 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
         },
       )
       .subscribe((status) => {
+        if (!vigente) return;
         if (status === "SUBSCRIBED") {
           setRealtimeStatus("connected");
+          // Trae lo que haya cambiado mientras no había conexión.
+          loadAppointments();
         }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setRealtimeStatus("disconnected");
         }
       });
 
-    const handleOnline = () => setRealtimeStatus("connected");
+    const handleOnline = () => {
+      setRealtimeStatus(channel.state === "joined" ? "connected" : "connecting");
+      loadAppointments();
+    };
     const handleOffline = () => setRealtimeStatus("disconnected");
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
+    // Red de seguridad: los avisos en vivo pueden perderse sin dar error (PC suspendida, wifi inestable).
+    const releer = () => {
+      if (document.visibilityState === "visible") loadAppointments();
+    };
+    const cadaMedioMinuto = window.setInterval(releer, 30_000);
+    document.addEventListener("visibilitychange", releer);
+    window.addEventListener("focus", releer);
+
     const cadaDiezMin = window.setInterval(correrTopUp, 10 * 60_000);
 
     return () => {
+      vigente = false;
+      window.clearInterval(cadaMedioMinuto);
+      document.removeEventListener("visibilitychange", releer);
+      window.removeEventListener("focus", releer);
       window.clearInterval(cadaDiezMin);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
