@@ -152,7 +152,6 @@ type DatoComparado = {
   titulo: string;
   propio: number | null;
   equipo: number | null;
-  menosEsMejor?: boolean;
 };
 
 /** «Vos» y «Equipo» en columnas. En verde cuando el número propio es mejor; lo que no tiene datos va en una sola línea. */
@@ -171,8 +170,8 @@ function Comparacion({ datos }: { datos: DatoComparado[] }) {
             </tr>
           </thead>
           <tbody>
-            {conDatos.map(({ titulo, propio, equipo, menosEsMejor }) => {
-              const mejor = equipo !== null && (menosEsMejor ? propio! < equipo : propio! > equipo);
+            {conDatos.map(({ titulo, propio, equipo }) => {
+              const mejor = equipo !== null && propio! > equipo;
               return (
                 <tr key={titulo} className="cj-linea border-t border-current/10">
                   <th scope="row" className="cj-texto py-2.5 pr-2 text-left text-sm font-medium">
@@ -570,17 +569,6 @@ export function MisEstadisticas({
                         titulo: "Clientes recurrentes",
                         propio: ind.recurrentes,
                         equipo: datos.equipo.recurrentes,
-                      },
-                      {
-                        titulo: "Inasistencias de clientes",
-                        propio: ind.inasistencias,
-                        equipo: datos.equipo.inasistencias,
-                        menosEsMejor: true,
-                      },
-                      {
-                        titulo: "Retención de nuevos",
-                        propio: ind.retencionPropia,
-                        equipo: datos.equipo.retencion_propia,
                       },
                     ]}
                   />
