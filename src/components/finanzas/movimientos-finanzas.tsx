@@ -36,6 +36,20 @@ function quienHizo(m: Movimiento, socio?: Socio | null): string | null {
 const tituloMovimiento = (m: Movimiento) =>
   m.profesional ? `${m.tipo === "adelanto" ? "Adelanto a" : "Liquidación a"} ${m.profesional}` : m.concepto;
 
+/** Importe como se ve en la lista. */
+function importeMovimiento(m: Movimiento): string {
+  const importe = m.dEfectivo + m.dBanco;
+  if (m.informativo) return plata(Math.abs(importe) || 0);
+  if (tonoMovimiento(m) === "neutro") return plata(Math.abs(m.dEfectivo));
+  return `${importe > 0 ? "+" : ""}${plata(importe)}`;
+}
+
+/** Lo que muestra la fila de un movimiento, para explicarlo con el ejemplo real. */
+export function resumenMovimiento(m: Movimiento, socios: Socio[]) {
+  const socio = m.partnerId ? socios.find((s) => s.user_id === m.partnerId) : null;
+  return { titulo: tituloMovimiento(m), importe: importeMovimiento(m), quien: quienHizo(m, socio) };
+}
+
 /** Contenedor de la lista: una sola superficie con líneas divisorias en lugar de una tarjeta por movimiento. */
 export function ListaMovimientos({ children }: { children: React.ReactNode }) {
   return <div className="divide-y divide-white/10 overflow-hidden rounded-2xl bg-white/[0.04] px-3">{children}</div>;
@@ -68,7 +82,7 @@ export function FilaMovimiento({ m, socios, onAbrir, onAnular }: { m: Movimiento
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <span className={cn("text-right text-sm font-bold tabular-nums", colorImporte, m.anulado && "line-through")}>
-            {m.informativo ? plata(Math.abs(importe) || 0) : tono === "neutro" ? plata(Math.abs(m.dEfectivo)) : `${importe > 0 ? "+" : ""}${plata(importe)}`}
+            {importeMovimiento(m)}
           </span>
           {onAbrir ? <ChevronRight className="size-4 text-white/40" /> : <ChevronDown className={cn("size-4 text-white/40 transition-transform", abierto && "rotate-180")} />}
         </span>

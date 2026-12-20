@@ -16,9 +16,9 @@ import {
 } from "./finanzas-dialogos";
 import { ReservaAcumulada, ReservaInfo } from "./reserva-acumulada";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
-import { pasosFinanzas } from "@/lib/finanzas-explicacion";
+import { PASOS_POR_TARJETA, pasosFinanzas, type TarjetaFinanzas } from "@/lib/finanzas-explicacion";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
-import { FilaMovimiento, ListaMovimientos, MovimientosPantalla } from "./movimientos-finanzas";
+import { FilaMovimiento, ListaMovimientos, MovimientosPantalla, resumenMovimiento } from "./movimientos-finanzas";
 
 const desbloqueos = new Set<string>();
 
@@ -147,14 +147,18 @@ export function PantallaFinanzas({
   // Guía paso a paso: cada ícono de información la abre en lo que explica.
   const raiz = React.useRef<HTMLDivElement>(null);
   const [guia, setGuia] = React.useState<{ pasos: PasoRecorrido[]; inicio: number } | null>(null);
-  const abrirGuia = (clave: string) => () => {
+  const abrirGuia = (tarjeta: TarjetaFinanzas) => () => {
     const primero = (fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3))[0];
-    const pasos = pasosVisibles(raiz.current, pasosFinanzas({
+    const claves: readonly string[] = PASOS_POR_TARJETA[tarjeta];
+    const todos = pasosFinanzas({
       calculo: c, meses: Math.max(1, datos.reserveMeses), profesionales: datos.comisionesPendientes,
       gastos: datos.fijosPendientes.reduce((s, d) => s + d.pendiente, 0),
       primerGasto: primero ? { nombre: primero.name, importe: datos.fijosPendientes.find((p) => p.id === primero.id)?.pendiente ?? primero.amount, vencido: primero.next_due < hoy } : null,
-    })).map((p) => (p.clave === "objetivo" ? { ...p, accion: { texto: "Ver niveles y alternativas para tus fondos", onClick: () => setDialogo({ t: "info-reserva" }) } } : p));
-    if (pasos.length) setGuia({ pasos, inicio: Math.max(0, pasos.findIndex((p) => p.clave === clave)) });
+      ultimoMovimiento: ultimos[0] ? resumenMovimiento(ultimos[0], datos.socios) : null,
+    });
+    const pasos = pasosVisibles(raiz.current, todos.filter((p) => claves.includes(p.clave)))
+      .map((p) => (p.clave === "objetivo" ? { ...p, accion: { texto: "Ver niveles y alternativas para tus fondos", onClick: () => setDialogo({ t: "info-reserva" }) } } : p));
+    if (pasos.length) setGuia({ pasos, inicio: 0 });
   };
 
   const cuerpo = () => {
@@ -185,7 +189,7 @@ export function PantallaFinanzas({
               <div className="text-base font-bold leading-tight text-white">Alan</div>
               <div className="text-[13px] leading-tight text-white/60">Asesor financiero virtual</div>
             </div>
-            <button type="button" onClick={abrirGuia("retirar")} aria-label="Cómo funciona Finanzas" className="-mr-1.5 grid size-10 shrink-0 touch-manipulation place-items-center self-start rounded-full text-white/50">
+            <button type="button" onClick={abrirGuia("retirar")} aria-label="Qué es Disponible para retirar" className="-mr-1.5 grid size-10 shrink-0 touch-manipulation place-items-center self-start rounded-full text-white/50">
               <Info className="size-4" />
             </button>
           </div>
@@ -275,8 +279,8 @@ export function PantallaFinanzas({
           onObjetivo={() => setDialogo({ t: "reserva" })} onCargarGastos={() => setDialogo({ t: "gasto", gasto: null })} />
 
         {/* 5. Movimientos (incluye retiros personales) */}
-        <Seccion titulo="Movimientos" accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
-          <select value={tabMov} onChange={(e) => setTabMov(e.target.value as TabMov)} aria-label="Filtrar movimientos" className={cn(campoCls, "mb-3")}>
+        <Seccion titulo="Movimientos" info={abrirGuia("movimientos")} accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
+          <select value={tabMov} onChange={(e) => setTabMov(e.target.value as TabMov)} aria-label="Filtrar movimientos" data-guia="movimientos-filtro" className={cn(campoCls, "mb-3")}>
             {TABS_MOV.map((t) => <option key={t.id} value={t.id}>{t.l}</option>)}
           </select>
           {tabMov === "retiros" && datos.socios.some((s) => (retiros.get(s.user_id) ?? 0) > 0) && (

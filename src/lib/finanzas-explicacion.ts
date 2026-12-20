@@ -17,7 +17,19 @@ export type DatosGuiaFinanzas = {
   gastos: number;
   /** El gasto que se ve primero en la lista. */
   primerGasto: { nombre: string; importe: number; vencido: boolean } | null;
+  /** El primero de la lista de movimientos, como se ve en pantalla. */
+  ultimoMovimiento?: { titulo: string; importe: string; quien: string | null } | null;
 };
+
+/** Cada tarjeta explica solo lo suyo. */
+export const PASOS_POR_TARJETA = {
+  retirar: ["retirar"],
+  fondos: ["fondos"],
+  pendiente: ["pendiente", "gasto"],
+  reserva: ["reserva", "cobertura", "objetivo"],
+  movimientos: ["movimientos-filtro", "movimientos"],
+} as const satisfies Record<string, readonly string[]>;
+export type TarjetaFinanzas = keyof typeof PASOS_POR_TARJETA;
 
 function ejemploRetiro(c: FinanzasCalculo): string | null {
   if (c.total <= 0 || c.faltanGastosFijos) return null;
@@ -116,10 +128,19 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
           : `tu objetivo es ${cuantos}, ${pesos(c.reservaObjetivo)}. Ya lo alcanzaste.`,
     },
     {
-      clave: "movimientos",
-      titulo: "Movimientos",
+      clave: "movimientos-filtro",
+      titulo: "Qué movimientos ver",
       texto:
-        "Los últimos ingresos, gastos, retiros y pagos a profesionales. Tocá uno para ver el detalle.",
+        "Elegí ingresos, retiros, gastos o pagos a profesionales. «Ver todo» abre el historial completo, con filtros por período, cuenta y socio.",
+    },
+    {
+      clave: "movimientos",
+      titulo: "Últimos movimientos",
+      texto:
+        "Cada entrada o salida de los fondos, con quién la registró. Tocá uno para ver de qué cuenta salió y cómo quedaron los fondos.",
+      ejemplo: d.ultimoMovimiento
+        ? `el último es «${d.ultimoMovimiento.titulo}» por ${d.ultimoMovimiento.importe}${d.ultimoMovimiento.quien ? `, registrado por ${d.ultimoMovimiento.quien}` : ""}.`
+        : null,
     },
   ];
 }

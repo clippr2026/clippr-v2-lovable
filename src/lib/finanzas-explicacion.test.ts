@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calcularFinanzas } from "./finanzas";
-import { pasosFinanzas, type DatosGuiaFinanzas } from "./finanzas-explicacion";
+import { PASOS_POR_TARJETA, pasosFinanzas, type DatosGuiaFinanzas } from "./finanzas-explicacion";
 
 const entrada = {
   efectivo: 824_100,
@@ -54,6 +54,32 @@ describe("guía de Finanzas", () => {
     const gasto = { nombre: "Luz", importe: 162_138, vencido: true };
     expect(guia({}, { primerGasto: gasto }).gasto).toContain("Luz figura vencido por $162.138.");
     expect(guia({}, { primerGasto: { ...gasto, vencido: false } }).gasto).toBeNull();
+  });
+  it("cada tarjeta tiene sus pasos y todos existen", () => {
+    const claves = pasosFinanzas({
+      calculo: calcularFinanzas(entrada),
+      meses: 1,
+      profesionales: 0,
+      gastos: 0,
+      primerGasto: null,
+    }).map((p) => p.clave);
+    const agrupadas = Object.values(PASOS_POR_TARJETA).flat();
+    expect([...agrupadas].sort()).toEqual([...claves].sort());
+  });
+  it("explica el último movimiento como se ve", () => {
+    expect(
+      guia(
+        {},
+        {
+          ultimoMovimiento: {
+            titulo: "Expensas",
+            importe: "−$792.594",
+            quien: "Maximiliano Carli",
+          },
+        },
+      ).movimientos,
+    ).toBe("el último es «Expensas» por −$792.594, registrado por Maximiliano Carli.");
+    expect(guia({}, { ultimoMovimiento: null }).movimientos).toBeNull();
   });
   it("sin datos no inventa ejemplos", () => {
     const g = guia({ gastosFijosMensuales: null, fijosPendientes: 0 });
