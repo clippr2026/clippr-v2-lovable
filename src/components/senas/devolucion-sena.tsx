@@ -2,6 +2,7 @@ import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 
 export type DevolucionSena = { motivo: string; origen: "caja" | "otros"; medio: "efectivo" | "cuenta" | null };
 
@@ -25,7 +26,8 @@ export async function devolverSena(depositId: string, d: DevolucionSena): Promis
 
 /**
  * Formulario único de devolución de seña (panel de la seña, cancelar turno y "No asistió"): motivo, de dónde sale la
- * plata (Caja del día o Fondos externos) y, si sale de la caja, de Efectivo o de Dinero en cuenta. Sin contraseña.
+ * plata (Caja del día o Fondos externos) y, si sale de la caja, de Efectivo o de Dinero en cuenta.
+ * Si sale de los fondos del negocio, pide su autorización antes de confirmar (nunca al dueño ni a los socios).
  */
 export function DevolucionSenaForm({
   monto,
@@ -47,6 +49,7 @@ export function DevolucionSenaForm({
   const [medio, setMedio] = React.useState<"efectivo" | "cuenta" | null>(null);
   // null = todavía no se sabe. Con la caja de hoy cerrada no se puede descontar de ahí.
   const [cajaCerrada, setCajaCerrada] = React.useState<boolean | null>(null);
+  const [autorizando, setAutorizando] = React.useState(false);
 
   React.useEffect(() => {
     if (!businessId) return;
@@ -73,6 +76,16 @@ export function DevolucionSenaForm({
 
   const motivo = (motivoExterno ?? motivoPropio).trim();
   const listo = motivo.length > 0 && origen !== null && (origen === "otros" || medio !== null);
+  const confirmar = async () => {
+    if (!origen || autorizando) return;
+    if (origen === "otros" && businessId) {
+      setAutorizando(true);
+      const ok = await pedirAutorizacionFondos({ businessId, concepto: "Devolución de seña", importe: Number(monto) || 0, branchId: activeBranchId });
+      setAutorizando(false);
+      if (!ok) return;
+    }
+    onConfirm({ motivo, origen, medio: origen === "caja" ? medio : null });
+  };
   const opcion = (activo: boolean) =>
     `h-10 rounded-full border px-2 text-xs font-semibold transition disabled:opacity-40 ${
       activo ? "border-violet-400/50 bg-violet-500/20 text-violet-100" : "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/[0.08]"
@@ -131,8 +144,8 @@ export function DevolucionSenaForm({
       )}
       <button
         type="button"
-        disabled={busy || !listo}
-        onClick={() => origen && onConfirm({ motivo, origen, medio: origen === "caja" ? medio : null })}
+        disabled={busy || autorizando || !listo}
+        onClick={() => void confirmar()}
         className="h-11 w-full rounded-full border border-rose-400/50 bg-rose-500/15 text-sm font-bold text-rose-100 transition hover:bg-rose-500/25 disabled:opacity-40"
       >
         {monto ? `Devolver ${money(monto)}` : "Devolver la seña"}

@@ -4706,7 +4706,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             if (pendingChanges) e.preventDefault();
           }}
           onInteractOutside={(e) => {
-            if (pendingChanges) e.preventDefault();
+            // Tocar la ventana de la contraseña, que va por encima, no cierra el turno.
+            const enVentana = (e.target as HTMLElement | null)?.closest?.("[data-ventana-seguridad]");
+            if (pendingChanges || enVentana) e.preventDefault();
           }}
           className="turno-detalle cj-hoja cj-texto cj-linea fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-3xl border shadow-2xl sm:w-[min(94vw,560px)]"
         >

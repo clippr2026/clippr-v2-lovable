@@ -9,7 +9,7 @@ import { DevolucionSenaForm } from "@/components/senas/devolucion-sena";
 import { DestinoSena } from "@/components/senas/destino-sena";
 import { CampoImporteRecibido } from "@/components/senas/campo-importe-recibido";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
-import { useAutorizacionActiva, pedirAutorizacionFondos } from "@/lib/autorizaciones";
+import { useAutorizacionActiva } from "@/lib/autorizaciones";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 import { useAuth } from "@/hooks/use-auth";
 import { leerSenasConfig } from "@/lib/config-sucursal";
@@ -647,9 +647,7 @@ export function DepositPanel({
             <DevolucionSenaForm
               monto={dep.paid_amount}
               busy={busy}
-              onConfirm={async (d) => {
-                const negocio = businessId ?? negocioActual;
-                if (d.origen !== "caja" && negocio && !(await pedirAutorizacionFondos({ businessId: negocio, concepto: "Devolución de seña", importe: dep.paid_amount }))) return;
+              onConfirm={(d) => {
                 setRefunding(false);
                 void run(
                   "refund_deposit_v1",
