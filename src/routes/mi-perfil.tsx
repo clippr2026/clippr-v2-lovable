@@ -34,6 +34,9 @@ function MiPerfilPage() {
   const { desde } = Route.useSearch();
   // Vuelve a la pantalla desde la que se abrió. En el primer ingreso (o entrando directo) va a su inicio.
   const destino = desde ? ORIGENES[desde] : profile?.role === "profesional" ? "/professionals" : "/dashboard";
+  // Quien atiende (profesional, o propietario, socio o encargado con ficha propia) edita también su perfil público.
+  // Los demás integrantes del negocio, solo foto y nombre.
+  const atiende = profile?.role === "profesional" || Boolean(profile?.employee_id);
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
@@ -66,7 +69,7 @@ function MiPerfilPage() {
               userId={user.id}
               defaultName={profile?.full_name ?? ""}
               sinBotones
-              basico={Boolean(businessId) && profile?.role !== "profesional"}
+              basico={Boolean(businessId) && !atiende}
               registrarPersonal={(api) => {
                 apiPersonal.current = api;
                 setSucioPersonal(api.sucio);
