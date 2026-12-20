@@ -2608,13 +2608,7 @@ html.modo-claro .cierres-fila + .cierres-fila { border-top-color: #e2dcf3; }
 html:not(.modo-claro) .est-panel .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 html.modo-claro .est-panel .cj-tarjeta { background: #ffffff; border-color: #ecebf3; box-shadow: none; }
 .est-cuadro { background: rgba(255, 255, 255, 0.05); }
-.est-azul { background: rgba(59, 130, 246, 0.13); }
-.est-violeta { background: rgba(124, 58, 237, 0.17); }
-.est-estado { background: rgba(255, 255, 255, 0.12); }
 html.modo-claro .est-cuadro { background: #f4f4f9; }
-html.modo-claro .est-azul { background: #edf3ff; }
-html.modo-claro .est-violeta { background: #f0ebfd; }
-html.modo-claro .est-estado { background: #e2e1ea; }
 .est-serie { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 .est-serie span { font-size: 0.9375rem; font-weight: 500; color: rgba(255, 255, 255, 0.62); }
 html.modo-claro .est-serie span { color: #5a5870 !important; }

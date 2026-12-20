@@ -33,19 +33,19 @@ export function rangoDePeriodo(
   return { desde: iso(new Date(y, m - (meses - 1), 1)), hasta: iso(new Date(y, m + 1, 0)) };
 }
 
-const MESES_TEXTO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MESES_TEXTO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-/** «Del 1 al 20 de diciembre»: las fechas que abarca el período, sin pasar de hoy. */
+/** «1 al 20 dic»: las fechas que abarca el período, sin pasar de hoy. */
 export function textoDelRango(desde: string, hasta: string, hoy: Date): string {
   const tope = iso(hoy);
   const fin = hasta > tope && desde <= tope ? tope : hasta;
   const [y1, m1, d1] = desde.split("-").map(Number);
   const [y2, m2, d2] = fin.split("-").map(Number);
-  const mes1 = MESES_TEXTO[m1 - 1];
-  const mes2 = MESES_TEXTO[m2 - 1];
-  if (desde === fin) return `${d1} de ${mes1}`;
-  if (y1 !== y2) return `Del ${d1} de ${mes1} de ${y1} al ${d2} de ${mes2} de ${y2}`;
-  return m1 === m2 ? `Del ${d1} al ${d2} de ${mes2}` : `Del ${d1} de ${mes1} al ${d2} de ${mes2}`;
+  const a = `${d1} ${MESES_TEXTO[m1 - 1]}`;
+  const b = `${d2} ${MESES_TEXTO[m2 - 1]}`;
+  if (desde === fin) return a;
+  if (y1 !== y2) return `${a} ${y1} al ${b} ${y2}`;
+  return m1 === m2 ? `${d1} al ${b}` : `${a} al ${b}`;
 }
 
 /** Porcentaje redondeado, o null si no hay casos suficientes (nunca un 0% engañoso). */

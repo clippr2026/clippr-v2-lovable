@@ -116,9 +116,9 @@ it("las horas atendidas y sin atender siempre suman las disponibles", () => {
 
 it("texto de las fechas del período", () => {
   const hoy = new Date(2026, 11, 20);
-  expect(textoDelRango("2026-12-01", "2026-12-31", hoy)).toBe("Del 1 al 20 de diciembre");
-  expect(textoDelRango("2026-11-01", "2026-11-30", hoy)).toBe("Del 1 al 30 de noviembre");
-  expect(textoDelRango("2026-10-01", "2026-12-31", hoy)).toBe("Del 1 de octubre al 20 de diciembre");
-  expect(textoDelRango("2025-09-01", "2026-02-28", hoy)).toBe("Del 1 de septiembre de 2025 al 28 de febrero de 2026");
-  expect(textoDelRango("2026-12-20", "2026-12-31", hoy)).toBe("20 de diciembre");
+  expect(textoDelRango("2026-12-01", "2026-12-31", hoy)).toBe("1 al 20 dic");
+  expect(textoDelRango("2026-11-01", "2026-11-30", hoy)).toBe("1 al 30 nov");
+  expect(textoDelRango("2026-10-01", "2026-12-31", hoy)).toBe("1 oct al 20 dic");
+  expect(textoDelRango("2025-09-01", "2026-02-28", hoy)).toBe("1 sep 2025 al 28 feb 2026");
+  expect(textoDelRango("2026-12-20", "2026-12-31", hoy)).toBe("20 dic");
 });
