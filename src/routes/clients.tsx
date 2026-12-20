@@ -9,7 +9,6 @@ import { ResumenClientes } from "@/components/clientes/resumen-clientes";
 import { BarraSucursal } from "@/components/branch-selector";
 import { FilaCliente } from "@/components/clientes/fila-cliente";
 import { ListadoGrupo } from "@/components/clientes/listado-grupo";
-import { ClasificacionClientes } from "@/components/clientes/clasificacion-clientes";
 import { ComoNosConocieron } from "@/components/clientes/como-nos-conocieron";
 import { ZonaAproximada } from "@/components/clientes/zona-aproximada";
 import { SelectorOrden } from "@/components/clientes/selector-orden";
@@ -1316,7 +1315,6 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const [sort, setSort] = useState<"gasto" | "recientes" | "nombre">("gasto");
   const [selected, setSelected] = useState<string | null>(() => deepLink.clientId ?? null);
   const [segmentModal, setSegmentModal] = useState<{ grupo: ClientGrupo; clients: ClientListRow[]; loading?: boolean } | null>(null);
-  const [verClasificaciones, setVerClasificaciones] = useState(false);
   const [acquisitionModalOpen, setAcquisitionModalOpen] = useState(false);
   const [zonaAbierta, setZonaAbierta] = useState(false);
   // Debounce the search so we don't hit the server on every keystroke.
@@ -1503,7 +1501,6 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
             counts={grupos?.counts ?? {}}
             seleccionado={segmentModal?.grupo ?? null}
             onGrupo={showGroup}
-            onInfo={() => setVerClasificaciones(true)}
             onOrigen={() => setAcquisitionModalOpen(true)}
             onZona={() => setZonaAbierta(true)}
           />
@@ -1600,8 +1597,6 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
 
       <ComoNosConocieron businessId={businessId} abierta={acquisitionModalOpen} onClose={() => setAcquisitionModalOpen(false)} onCliente={setSelected} />
       <ZonaAproximada businessId={businessId} abierta={zonaAbierta} onClose={() => setZonaAbierta(false)} onCliente={setSelected} />
-
-      <ClasificacionClientes abierta={verClasificaciones} onClose={() => setVerClasificaciones(false)} />
 
       <ListadoGrupo
         grupo={segmentModal?.grupo ?? null}
