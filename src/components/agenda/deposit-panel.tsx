@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { DevolucionSenaForm } from "@/components/senas/devolucion-sena";
 import { DestinoSena } from "@/components/senas/destino-sena";
+import { CampoImporteRecibido } from "@/components/senas/campo-importe-recibido";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
 import { useAutorizacionActiva, pedirAutorizacionFondos } from "@/lib/autorizaciones";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
@@ -189,25 +190,7 @@ export function DepositPanel({
   // null = el monto pedido (sin cambios); si lo editó, se aprueba con el monto recibido.
   const montoAprobado = dep && montoValido && Math.round(recibidoNum) !== Math.round(dep.amount) ? recibidoNum : null;
   const campoMonto = dep ? (
-    <label className="block space-y-1.5">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-bold text-white">Importe recibido</span>
-        <span className="text-[11px] text-white/55">
-          Seña solicitada: <span className="tabular-nums">{money(dep.amount)}</span>
-        </span>
-      </span>
-      <span className="flex h-12 items-center gap-1.5 rounded-xl bg-white/5 px-3 ring-1 ring-white/15 focus-within:ring-violet-400/60">
-        <span className="text-lg font-bold text-white/60">$</span>
-        <input
-          type="text"
-          inputMode="numeric"
-          placeholder="0"
-          value={conPuntos(recibido)}
-          onChange={(e) => setRecibido(soloDigitos(e.target.value))}
-          className="h-full w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-white outline-none placeholder:text-white/30"
-        />
-      </span>
-    </label>
+    <CampoImporteRecibido solicitado={dep.amount} value={recibido} onChange={setRecibido} />
   ) : null;
 
   const load = React.useCallback(async () => {

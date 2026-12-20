@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronRight, FileText, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { SenaPendiente } from "./use-senas-pendientes";
 import { DestinoSena } from "./destino-sena";
+import { CampoImporteRecibido } from "./campo-importe-recibido";
 import { VistaComprobante } from "./vista-comprobante";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 
@@ -36,6 +37,9 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
   const [rejecting, setRejecting] = React.useState(false);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  // Sin carga predeterminada: se escribe el monto que figura en el comprobante.
+  const [recibido, setRecibido] = React.useState("");
+  const montoRecibido = Number(recibido);
 
   React.useEffect(() => {
     if (!showProof || proof) return;
@@ -58,7 +62,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
       const { data, error } = await (supabase.rpc as any)("review_deposit_v1", {
         p_deposit_id: item.id,
         p_approve: approve,
-        p_amount: null,
+        p_amount: approve ? montoRecibido : null,
         p_note: approve ? null : note.trim(),
       });
       if (error) throw error;
@@ -96,7 +100,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
           const { data, error } = await (supabase.rpc as any)("review_deposit_v1", {
             p_deposit_id: item.id,
             p_approve: true,
-            p_amount: null,
+            p_amount: montoRecibido,
             p_note: reason,
             p_password: password,
           });
@@ -147,6 +151,8 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
 
       <DestinoSena appointmentId={item.appointment_id} method={item.method} proofUploadedAt={item.proof_uploaded_at} />
 
+      {!rejecting && <CampoImporteRecibido solicitado={item.amount} value={recibido} onChange={setRecibido} />}
+
       {!rejecting ? (
         <div className="grid grid-cols-2 gap-2.5">
           <button
@@ -159,7 +165,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !(montoRecibido > 0)}
             onClick={() => void review(true)}
             className="texto-sobre-color flex h-11 items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
             style={{ background: "linear-gradient(135deg, #7c5cff, #4f7dff)", boxShadow: "0 0 22px rgba(99,102,241,.55), inset 0 0 0 1px rgba(255,255,255,.28)" }}
