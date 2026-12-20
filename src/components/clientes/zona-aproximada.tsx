@@ -3,7 +3,6 @@ import { ChevronRight, MapPin } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useClientsData } from "@/hooks/use-clients-data";
 import { DateRangePicker, type DateRange } from "@/components/date-range-picker";
 import { ordenarCanales, textoVisitas } from "@/lib/clientes-vista";
 import { useClientGroups } from "@/components/clientes/grupo-cliente";
@@ -29,10 +28,9 @@ export function ZonaAproximada({ businessId, abierta, onClose, onCliente }: { bu
   const { activeBranchId } = useAuth();
   const [rango, setRango] = React.useState<DateRange>(rangoInicial);
   const [zona, setZona] = React.useState<string | null>(null);
-  const { data: clientes } = useClientsData(abierta ? businessId : null);
-  const { data: grupos } = useClientGroups(businessId);
+  const { data: grupos, isLoading: cargandoGrupos } = useClientGroups(businessId);
 
-  const { data: turnos, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["zona-reservas", businessId, activeBranchId, rango.from, rango.to],
     enabled: abierta && !!businessId,
     queryFn: async () => {
@@ -49,27 +47,39 @@ export function ZonaAproximada({ businessId, abierta, onClose, onCliente }: { bu
       if (activeBranchId) q = q.eq("branch_id", activeBranchId);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []) as unknown as Array<{ client_id: string; zona_reserva: string; created_at: string }>;
+      const turnos = (data ?? []) as unknown as Array<{ client_id: string; zona_reserva: string; created_at: string }>;
+      // Solo los nombres de quienes reservaron: traer todos los clientes con su historial demoraba varios segundos.
+      const ids = [...new Set(turnos.map((t) => t.client_id))];
+      const tandas = Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => ids.slice(i * 150, (i + 1) * 150));
+      const respuestas = await Promise.all(
+        tandas.map((tanda) => supabase.from("clients").select("id,full_name").eq("business_id", businessId!).eq("es_generico" as never, false as never).in("id", tanda)),
+      );
+      const nombres = new Map<string, string>();
+      for (const res of respuestas) {
+        if (res.error) throw res.error;
+        for (const c of res.data ?? []) nombres.set(c.id, c.full_name ?? "Sin nombre");
+      }
+      return { turnos, nombres };
     },
   });
 
   const { porZona, resumen } = React.useMemo(() => {
-    const porCliente = new Map((clientes ?? []).map((c) => [c.id, c]));
     const porZona = new Map<string, Map<string, Fila>>();
     // Ordenados del más nuevo al más viejo: la primera vez que aparece un cliente en una zona queda su última reserva.
-    for (const t of turnos ?? []) {
-      const c = porCliente.get(t.client_id);
-      if (!c || grupos?.genericos.has(c.id)) continue;
+    for (const t of data?.turnos ?? []) {
+      const id = t.client_id;
+      const nombre = data?.nombres.get(id);
+      if (!nombre || grupos?.genericos.has(id)) continue;
       const lista = porZona.get(t.zona_reserva) ?? new Map<string, Fila>();
-      if (!lista.has(c.id)) {
-        const g = grupos?.porCliente.get(c.id);
-        lista.set(c.id, { id: c.id, nombre: c.name, desde: t.created_at, visitas: g?.dias_visitas ?? c.visits, valor: Number(g?.gasto ?? c.spent) });
+      if (!lista.has(id)) {
+        const g = grupos?.porCliente.get(id);
+        lista.set(id, { id, nombre, desde: t.created_at, visitas: g?.dias_visitas ?? 0, valor: Number(g?.gasto ?? 0) });
       }
       porZona.set(t.zona_reserva, lista);
     }
     const resumen = [...porZona].map(([id, lista]) => ({ id, nombre: id, clientes: lista.size, valor: [...lista.values()].reduce((s, x) => s + x.valor, 0) }));
     return { porZona, resumen };
-  }, [turnos, clientes, grupos]);
+  }, [data, grupos]);
 
   const lista = zona ? [...(porZona.get(zona)?.values() ?? [])] : [];
   const filas = ordenarCanales(resumen, "clientes");
@@ -91,14 +101,19 @@ export function ZonaAproximada({ businessId, abierta, onClose, onCliente }: { bu
         </div>
       }
     >
-      {isLoading ? (
+      {isLoading || cargandoGrupos ? (
         <p className="cj-suave py-10 text-center text-sm">Cargando zonas…</p>
+      ) : isError ? (
+        <div className="py-10 text-center">
+          <p className="cj-suave text-sm">No se pudieron cargar las zonas.</p>
+          <button type="button" onClick={() => void refetch()} className="cj-violeta mt-2 min-h-11 px-4 text-sm font-semibold">Reintentar</button>
+        </div>
       ) : zona ? (
         lista.map((c) => (
           <FilaCliente key={c.id} nombre={c.nombre} detalle={`Reservó ${fechaCorta(c.desde)} · ${textoVisitas(c.visitas)}`} valor={c.valor} onClick={() => { cerrar(); onCliente(c.id); }} />
         ))
       ) : filas.length === 0 ? (
-        <p className="cj-suave py-10 text-center text-sm">Todavía no hay reservas online con zona en ese rango de fechas.</p>
+        <p className="cj-suave py-10 text-center text-sm">Todavía no hay reservas online con zona {activeBranchId ? "en esta sucursal " : ""}para esas fechas. Aparecen cuando un cliente reserva desde tu página.</p>
       ) : (
         <>
           <p className="cj-suave text-[12.5px] leading-snug">
