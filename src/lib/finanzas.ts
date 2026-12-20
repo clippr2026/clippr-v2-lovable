@@ -59,6 +59,22 @@ export function gastosFijosPendientes<T extends Pick<GastoFijoDef, "active" | "n
   return defs.filter((d) => d.active && d.next_due <= limite);
 }
 
+/** Aviso de gastos fijos de la tarjeta de Inicio: primero los vencidos; si no hay, los que vencen en los próximos 7 días. */
+export function avisoVencimientos(
+  defs: Pick<GastoFijoDef, "active" | "next_due" | "name">[],
+  hoy: string,
+): { tono: "vencido" | "proximo"; texto: string } | null {
+  const dias = (f: string) => Math.round((Date.parse(`${f}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
+  const activos = defs.filter((d) => d.active);
+  const vencidos = activos.filter((d) => dias(d.next_due) < 0);
+  if (vencidos.length) return { tono: "vencido", texto: vencidos.length === 1 ? `1 gasto vencido: ${vencidos[0].name}` : `${vencidos.length} gastos vencidos` };
+  const proximos = activos.filter((d) => dias(d.next_due) <= 7);
+  if (!proximos.length) return null;
+  if (proximos.length > 1) return { tono: "proximo", texto: `${proximos.length} gastos vencen en los próximos 7 días` };
+  const n = dias(proximos[0].next_due);
+  return { tono: "proximo", texto: `${proximos[0].name} vence ${n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`}` };
+}
+
 export type FinanzasEntrada = {
   efectivo: number;
   banco: number;

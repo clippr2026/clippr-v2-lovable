@@ -24,15 +24,15 @@ export function FinanzasInicio({
 }
 
 function FinanzasConAcceso({ businessId, branchId, caja, onCajaCambio }: { businessId: string; branchId: string | null; caja: { cashExpected: number; bankExpected: number }; onCajaCambio: () => void }) {
-  const [abierta, setAbierta] = React.useState(false);
+  const [abierta, setAbierta] = React.useState<false | "todo" | "pagos">(false);
   const cajaAbierta = React.useMemo(() => ({ efectivo: caja.cashExpected, banco: caja.bankExpected }), [caja.cashExpected, caja.bankExpected]);
   const { branches } = useAuth();
   const sucursal = branches.filter((b) => b.is_active).length > 1 ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
   const datos = useFinanzas(businessId, cajaAbierta, branchId);
   return (
     <>
-      <FinanzasCard datos={datos} sucursal={sucursal} onVerTodo={() => setAbierta(true)} />
-      <PantallaFinanzas sucursal={sucursal} abierta={abierta} onClose={() => setAbierta(false)} businessId={businessId} datos={datos} caja={cajaAbierta} onCajaCambio={onCajaCambio} />
+      <FinanzasCard datos={datos} onVerTodo={() => setAbierta("todo")} onVerPagos={() => setAbierta("pagos")} />
+      <PantallaFinanzas sucursal={sucursal} abierta={abierta !== false} irAPagos={abierta === "pagos"} onClose={() => setAbierta(false)} businessId={businessId} datos={datos} caja={cajaAbierta} onCajaCambio={onCajaCambio} />
     </>
   );
 }

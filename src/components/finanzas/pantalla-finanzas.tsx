@@ -41,9 +41,9 @@ type Dialogo =
   | { t: "info"; titulo: string; texto: string; nota?: string }
   | null;
 
-function Seccion({ titulo, icono, accion, pie, children, info }: { titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; pie?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
+function Seccion({ titulo, icono, accion, pie, children, info, refSeccion }: { refSeccion?: React.Ref<HTMLElement>; titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; pie?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
   return (
-    <section className="cj-tarjeta p-4">
+    <section ref={refSeccion} className="cj-tarjeta scroll-mt-3 p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[15px] font-bold text-white">
           {icono}
@@ -77,9 +77,9 @@ function textoAsesor(c: FinanzasCalculo): string {
 }
 
 export function PantallaFinanzas({
-  abierta, onClose, businessId, datos, caja, onCajaCambio, sucursal = null,
+  abierta, onClose, businessId, datos, caja, onCajaCambio, sucursal = null, irAPagos = false,
 }: {
-  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void; sucursal?: string | null;
+  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void; sucursal?: string | null; irAPagos?: boolean;
 }) {
   const { session, profile } = useAuth();
   const userId = session?.user?.id ?? "";
@@ -123,6 +123,16 @@ export function PantallaFinanzas({
     return datos.movimientos.filter((m) => !ids || ids.has(m.id)).slice(-3).reverse();
   }, [datos.movimientos, tabMov]);
   const mes = React.useMemo(() => resumirPeriodo(datos.movimientos, inicioMes), [datos.movimientos, inicioMes]);
+
+  // Desde el aviso de Inicio se llega directo a los gastos, con todos a la vista.
+  const seccionPagos = React.useRef<HTMLElement>(null);
+  const mostrarPagos = abierta && irAPagos && pinEstado === "libre" && !datos.loading && datos.configurado;
+  React.useEffect(() => {
+    if (!mostrarPagos) return;
+    setFijosVerTodos(true);
+    const cuadro = requestAnimationFrame(() => seccionPagos.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(cuadro);
+  }, [mostrarPagos]);
 
   const listo = () => {
     setDialogo(null);
@@ -184,7 +194,7 @@ export function PantallaFinanzas({
         </Seccion>
 
         {/* 3. Gastos fijos y obligaciones pendientes */}
-        <Seccion titulo="Obligaciones pendientes" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
+        <Seccion refSeccion={seccionPagos} titulo="Obligaciones pendientes" accion={<BotonTexto onClick={() => setDialogo({ t: "gasto", gasto: null })}><Plus className="size-3.5" /> Agregar</BotonTexto>}
           info={info("Obligaciones pendientes", "No bajan los fondos disponibles hasta que se pagan, pero sí se tienen en cuenta para calcular el retiro recomendado. Las comisiones incluyen lo ya cobrado que todavía no se liquidó.")}>
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
           <div className="mt-2">
@@ -217,7 +227,7 @@ export function PantallaFinanzas({
               })}
             </div>
           )}
-          {fijosActivos.length > 5 && (
+          {fijosActivos.length > 3 && (
             <div className="mt-2 flex justify-center"><BotonTexto onClick={() => setFijosVerTodos((v) => !v)}>{fijosVerTodos ? "Ver menos" : `Ver todos (${fijosActivos.length})`}</BotonTexto></div>
           )}
           {datos.pagos.length > 0 && (
