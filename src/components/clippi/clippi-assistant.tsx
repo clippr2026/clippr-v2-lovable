@@ -187,6 +187,33 @@ export function ClippiAssistant() {
   );
 }
 
+/** true mientras se baja por la pantalla: Clippi se corre al borde para no tapar datos. Vuelve al subir o al llegar arriba. */
+function useBajando() {
+  const [bajando, setBajando] = React.useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  React.useEffect(() => setBajando(false), [pathname]);
+  React.useEffect(() => {
+    const previos = new WeakMap<object, number>();
+    const alMover = (e: Event) => {
+      const doc = document.scrollingElement;
+      const el = e.target === document ? doc : e.target instanceof Element ? e.target : null;
+      // Solo el contenido principal: las listas chicas no cuentan.
+      if (!el || (el !== doc && el.clientHeight < window.innerHeight * 0.6)) return;
+      const y = el.scrollTop;
+      const antes = previos.get(el) ?? 0;
+      if (y < 24) setBajando(false);
+      else if (Math.abs(y - antes) < 8) return;
+      // El rebote del final en iPhone no cuenta como subir.
+      else if (y > antes) setBajando(true);
+      else if (y + el.clientHeight < el.scrollHeight - 4) setBajando(false);
+      previos.set(el, y);
+    };
+    window.addEventListener("scroll", alMover, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", alMover, { capture: true });
+  }, []);
+  return bajando;
+}
+
 /** La cara de Clippi flotando: un toque abre el chat; arrastrando se mueve o se oculta sobre la X. */
 export function BurbujaClippi({
   posicion,
@@ -225,8 +252,17 @@ export function BurbujaClippi({
     return { en, sobre: Boolean(caja) && sobreBasurero(en, { x: caja!.x + caja!.width / 2, y: caja!.y + caja!.height / 2 }) };
   }
 
+  const bajando = useBajando();
   const libre = useLugarLibre(!posicion && !arrastre);
   const lugar = arrastre?.en ?? (posicion && dentroDePantalla(posicion, window.innerWidth, window.innerHeight)) ?? libre;
+
+  // Asomado en el borde más cercano (con una respuesta sin leer se queda a la vista).
+  const corrido =
+    bajando && !arrastre && sinLeer === 0
+      ? lugar && lugar.x + TAMANO_BURBUJA / 2 < window.innerWidth / 2
+        ? "max-lg:opacity-70 max-lg:-translate-x-11"
+        : "max-lg:opacity-70 max-lg:translate-x-11"
+      : "";
 
   return (
     <>
@@ -281,7 +317,7 @@ export function BurbujaClippi({
         onContextMenu={(e) => e.preventDefault()}
         aria-label={sinLeer ? "Abrir a Clippi: tenés una respuesta del asesor" : "Abrir a Clippi, tu asistente"}
         style={lugar ? { left: lugar.x, top: lugar.y, right: "auto", bottom: "auto" } : undefined}
-        className={`clippi-burbuja fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] right-3 h-12 w-12 touch-none select-none rounded-full border border-violet-400/70 bg-white shadow-[0_0_24px_-6px_rgba(139,92,246,0.9),0_10px_24px_-10px_rgba(0,0,0,0.8)] [-webkit-touch-callout:none] lg:bottom-6 lg:right-6 ${arrastre ? (arrastre.sobre ? "z-[10011] scale-75 opacity-30" : "z-[10011] scale-105") : "z-30 transition-[transform,left,top] duration-200 active:scale-95"}`}
+        className={`clippi-burbuja fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] right-3 h-12 w-12 touch-none select-none rounded-full border border-violet-400/70 bg-white shadow-[0_0_24px_-6px_rgba(139,92,246,0.9),0_10px_24px_-10px_rgba(0,0,0,0.8)] [-webkit-touch-callout:none] lg:bottom-6 lg:right-6 ${arrastre ? (arrastre.sobre ? "z-[10011] scale-75 opacity-30" : "z-[10011] scale-105") : `z-30 transition-[transform,translate,opacity,left,top] duration-200 active:scale-95 ${corrido}`}`}
       >
         <img src={FOTO} alt="" draggable={false} className="pointer-events-none h-full w-full rounded-full object-cover" />
         {sinLeer > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full border-2 border-black bg-rose-500" />}
