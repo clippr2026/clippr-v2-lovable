@@ -9,6 +9,8 @@ export type PasoRecorrido = {
   texto: string;
   /** Con los números reales de quien lo mira; sin datos para dar, no se muestra. */
   ejemplo?: string | null;
+  /** Para ampliar: cierra el recorrido y abre algo más. */
+  accion?: { texto: string; onClick: () => void };
 };
 
 const MARGEN = 8;
@@ -49,13 +51,16 @@ export function pasosVisibles(raiz: HTMLElement | null, pasos: PasoRecorrido[]):
 export function Recorrido({
   raiz,
   pasos,
+  inicio = 0,
   onCerrar,
 }: {
   raiz: React.RefObject<HTMLElement | null>;
   pasos: PasoRecorrido[];
+  /** Paso por el que empieza. */
+  inicio?: number;
   onCerrar: () => void;
 }) {
-  const [i, setI] = React.useState(0);
+  const [i, setI] = React.useState(inicio);
   const foco = React.useRef<HTMLDivElement>(null);
   const tarjeta = React.useRef<HTMLDivElement>(null);
   const actual = React.useRef<Caja | null>(null);
@@ -165,6 +170,18 @@ export function Recorrido({
             <p className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-2.5 text-[15px] leading-snug">
               <strong>Ejemplo:</strong> {paso.ejemplo}
             </p>
+          ) : null}
+          {paso.accion ? (
+            <button
+              type="button"
+              onClick={() => {
+                onCerrar();
+                paso.accion?.onClick();
+              }}
+              className="recorrido-titulo mt-1 min-h-10 touch-manipulation text-left text-sm font-semibold underline underline-offset-4"
+            >
+              {paso.accion.texto}
+            </button>
           ) : null}
         </div>
         <div className="mt-3.5 flex items-center justify-between gap-3">

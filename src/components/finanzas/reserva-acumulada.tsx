@@ -73,7 +73,9 @@ export function ReservaAcumulada({
       </div>
       {!estado || c.mesesCubiertos == null ? (
         <>
-          <div className="cj-texto mt-1 text-lg font-semibold">Sin datos suficientes</div>
+          <div data-guia="reserva" className="cj-texto mt-1 text-lg font-semibold">
+            Sin datos suficientes
+          </div>
           <button
             type="button"
             onClick={onCargarGastos}
@@ -84,38 +86,46 @@ export function ReservaAcumulada({
         </>
       ) : (
         <>
-          <div className="cj-texto mt-1 text-3xl font-extrabold tracking-tight tabular-nums">
+          <div
+            data-guia="reserva"
+            className="cj-texto mt-1 text-3xl font-extrabold tracking-tight tabular-nums"
+          >
             {plata(c.reservaAcumulada)}
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div
+            data-guia="cobertura"
+            className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
+          >
             <span className="cj-suave text-sm">Cobertura: {textoMeses(c.mesesCubiertos)}</span>
             <span className="cj-texto inline-flex items-center gap-2 text-sm font-semibold">
               <span aria-hidden className={cn("size-2.5 rounded-full", PUNTO[estado.id])} />
               {estado.label}
             </span>
           </div>
-          <div
-            role="progressbar"
-            aria-label="Avance hacia el objetivo"
-            aria-valuenow={avance}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="reserva-barra mt-3 h-2.5 overflow-hidden rounded-full"
-          >
-            <div className="reserva-avance h-full rounded-full" style={{ width: `${avance}%` }} />
-          </div>
-          <div className="cj-suave mt-1.5 text-[13px] tabular-nums">{avance}% del objetivo</div>
-          <div className="cj-linea mt-3 border-t pt-2">
-            <Fila etiqueta="Gastos mensuales" valor={plata(c.gastosFijosMensuales)} />
-            <Fila
-              etiqueta={`Objetivo (${meses} ${meses === 1 ? "mes" : "meses"})`}
-              valor={plata(c.reservaObjetivo)}
-            />
-            {c.faltaReserva > 0 ? (
-              <Fila etiqueta="Te falta" valor={plata(c.faltaReserva)} fuerte />
-            ) : (
-              <Fila etiqueta="Te falta" valor="Nada, objetivo alcanzado" fuerte />
-            )}
+          <div data-guia="objetivo">
+            <div
+              role="progressbar"
+              aria-label="Avance hacia el objetivo"
+              aria-valuenow={avance}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="reserva-barra mt-3 h-2.5 overflow-hidden rounded-full"
+            >
+              <div className="reserva-avance h-full rounded-full" style={{ width: `${avance}%` }} />
+            </div>
+            <div className="cj-suave mt-1.5 text-[13px] tabular-nums">{avance}% del objetivo</div>
+            <div className="cj-linea mt-3 border-t pt-2">
+              <Fila etiqueta="Gastos mensuales" valor={plata(c.gastosFijosMensuales)} />
+              <Fila
+                etiqueta={`Objetivo (${meses} ${meses === 1 ? "mes" : "meses"})`}
+                valor={plata(c.reservaObjetivo)}
+              />
+              {c.faltaReserva > 0 ? (
+                <Fila etiqueta="Te falta" valor={plata(c.faltaReserva)} fuerte />
+              ) : (
+                <Fila etiqueta="Te falta" valor="Nada, objetivo alcanzado" fuerte />
+              )}
+            </div>
           </div>
           <button
             type="button"
