@@ -1,6 +1,17 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/** Una fila del desglose de importes de un paso. */
+export type FilaDesglose = {
+  etiqueta: string;
+  valor: string;
+  tono?: "pos" | "neg" | "aviso";
+  fuerte?: boolean;
+  /** Línea divisoria antes de esta fila. */
+  separador?: boolean;
+};
 
 /** Un paso del recorrido: ilumina todo lo que tenga `data-guia={clave}` dentro del contenedor. */
 export type PasoRecorrido = {
@@ -9,6 +20,10 @@ export type PasoRecorrido = {
   texto: string;
   /** Con los números reales de quien lo mira; sin datos para dar, no se muestra. */
   ejemplo?: string | null;
+  /** Desglose de importes: se lee más fácil que un párrafo con números. */
+  desglose?: FilaDesglose[];
+  /** Cifra final del desglose, destacada aparte. */
+  resultado?: { etiqueta: string; valor: string; nota?: string };
   /** Para ampliar: cierra el recorrido y abre algo más. */
   accion?: { texto: string; onClick: () => void };
 };
@@ -166,6 +181,42 @@ export function Recorrido({
         </div>
         <div aria-live="polite">
           <p className="recorrido-suave text-[15px] leading-snug">{paso.texto}</p>
+          {paso.desglose?.length ? (
+            <div className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-1.5">
+              {paso.desglose.map((f) => (
+                <div
+                  key={f.etiqueta}
+                  className={cn(
+                    "flex items-baseline justify-between gap-3 py-1 text-[14px] leading-snug",
+                    f.separador && "recorrido-linea mt-1 border-t pt-2",
+                  )}
+                >
+                  <span className={cn(f.fuerte && "font-semibold")}>{f.etiqueta}</span>
+                  <span
+                    className={cn(
+                      "shrink-0 whitespace-nowrap text-right font-bold tabular-nums",
+                      f.tono === "neg" && "recorrido-neg",
+                      f.tono === "aviso" && "recorrido-aviso",
+                      f.tono === "pos" && "recorrido-pos",
+                    )}
+                  >
+                    {f.valor}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {paso.resultado ? (
+            <div className="recorrido-ejemplo mt-2 rounded-xl px-3 py-2.5">
+              <div className="recorrido-suave text-[13px]">{paso.resultado.etiqueta}</div>
+              <div className="text-2xl font-extrabold tabular-nums">{paso.resultado.valor}</div>
+              {paso.resultado.nota ? (
+                <div className="recorrido-suave text-[13px] leading-snug">
+                  {paso.resultado.nota}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {paso.ejemplo ? (
             <p className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-2.5 text-[15px] leading-snug">
               <strong>Ejemplo:</strong> {paso.ejemplo}
@@ -185,10 +236,12 @@ export function Recorrido({
           ) : null}
         </div>
         <div className="mt-3.5 flex items-center justify-between gap-3">
-          <span className="recorrido-suave text-[13px] tabular-nums">
-            {i + 1} de {pasos.length}
-          </span>
-          <div className="flex items-center gap-1">
+          {pasos.length > 1 ? (
+            <span className="recorrido-suave text-[13px] tabular-nums">
+              {i + 1} de {pasos.length}
+            </span>
+          ) : null}
+          <div className={cn("flex items-center gap-1", pasos.length === 1 && "w-full")}>
             {i > 0 ? (
               <button
                 type="button"
@@ -201,9 +254,12 @@ export function Recorrido({
             <button
               type="button"
               onClick={() => (ultimo ? onCerrar() : setI(i + 1))}
-              className="recorrido-seguir min-h-10 touch-manipulation rounded-full px-5 text-sm font-semibold"
+              className={cn(
+                "recorrido-seguir min-h-10 touch-manipulation rounded-full px-5 text-sm font-semibold",
+                pasos.length === 1 && "min-h-11 w-full",
+              )}
             >
-              {ultimo ? "Listo" : "Siguiente"}
+              {ultimo ? "Entendido" : "Siguiente"}
             </button>
           </div>
         </div>

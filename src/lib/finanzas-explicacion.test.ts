@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calcularFinanzas } from "./finanzas";
 import { PASOS_POR_TARJETA, pasosFinanzas, type DatosGuiaFinanzas } from "./finanzas-explicacion";
 
+// Los importes de Monserrat del 20/12.
 const entrada = {
   efectivo: 824_100,
   banco: 3_099_229,
@@ -21,80 +22,98 @@ const guia = (cambios: Partial<typeof entrada> = {}, d: Partial<DatosGuiaFinanza
     primerGasto: null,
     ...d,
   });
-  return Object.fromEntries(pasos.map((p) => [p.clave, p.ejemplo]));
+  return Object.fromEntries(pasos.map((p) => [p.clave, p]));
 };
+const filas = (p: { desglose?: Array<{ etiqueta: string; valor: string }> }) =>
+  p.desglose?.map((f) => `${f.etiqueta}: ${f.valor}`);
 
 describe("guía de Finanzas", () => {
-  it("usa las mismas cuentas que la pantalla", () => {
+  it("desglosa el disponible para retirar como lo pidió el dueño", () => {
     const g = guia();
-    expect(g.retirar).toBe(
-      "$3.923.329 menos $1.592.768 pendientes son $2.330.561. Tu reserva necesita $2.692.768, así que por ahora no hay para retirar.",
-    );
-    expect(g.fondos).toBe("$824.100 en efectivo más $3.099.229 en el banco son $3.923.329.");
-    expect(g.pendiente).toBe("debés $1.592.768 de gastos fijos.");
-    expect(g.cobertura).toBe(
-      "tus gastos son $2.692.768 por mes y te alcanza para 0,9 meses: Vulnerable.",
-    );
-    expect(g.objetivo).toBe("tu objetivo es 1 mes, $2.692.768. Te faltan $362.207.");
+    expect(filas(g.retirar)).toEqual([
+      "Fondos del negocio: $3.923.329",
+      "Obligaciones pendientes: −$1.592.768",
+      "Reserva acumulada: $2.330.561",
+      "Objetivo de reserva (1 mes): $2.692.768",
+      "Falta para completar tu reserva: $362.207",
+    ]);
+    expect(g.retirar.resultado).toEqual({
+      etiqueta: "Disponible para retirar",
+      valor: "$0",
+      nota: "Todavía no alcanzaste tu objetivo de reserva.",
+    });
   });
-  it("con excedente dice cuánto se puede retirar", () => {
+  it("con excedente, fondos − obligaciones − reserva = disponible", () => {
     const g = guia({ gastosFijosMensuales: 1_000_000 });
-    expect(g.retirar).toContain("podés retirar $1.330.561");
-    expect(g.reserva).toBe("te quedan $2.330.561 libres y tu reserva es de $1.000.000.");
-    expect(g.objetivo).toContain("Ya lo alcanzaste");
+    expect(filas(g.retirar)).toEqual([
+      "Fondos del negocio: $3.923.329",
+      "Obligaciones pendientes: −$1.592.768",
+      "Reserva (1 mes): −$1.000.000",
+    ]);
+    expect(g.retirar.resultado?.valor).toBe("$1.330.561");
+    expect(filas(g.reserva)).toContain("Pasa a disponible para retirar: −$1.330.561");
+    expect(filas(g.objetivo)).toContain("Objetivo: Alcanzado");
   });
-  it("suma todas las obligaciones", () => {
-    expect(
-      guia({ comisionesPendientes: 100, fijosPendientes: 200, otrosPendientes: 50 }).pendiente,
-    ).toBe(
-      "debés $200 de gastos fijos, $100 de profesionales y $50 de otros gastos. En total, $350.",
+  it("si lo pendiente supera los fondos lo dice", () => {
+    expect(guia({ fijosPendientes: 5_000_000 }).retirar.resultado?.nota).toBe(
+      "Los fondos no alcanzan para cubrir lo pendiente.",
     );
   });
-  it("avisa el gasto vencido solo si lo hay", () => {
-    const gasto = { nombre: "Luz", importe: 162_138, vencido: true };
-    expect(guia({}, { primerGasto: gasto }).gasto).toContain("Luz figura vencido por $162.138.");
-    expect(guia({}, { primerGasto: { ...gasto, vencido: false } }).gasto).toBeNull();
-  });
-  it("cada tarjeta tiene sus pasos y todos existen", () => {
-    const claves = pasosFinanzas({
-      calculo: calcularFinanzas(entrada),
-      meses: 1,
-      profesionales: 0,
-      gastos: 0,
-      primerGasto: null,
-    }).map((p) => p.clave);
-    const agrupadas = Object.values(PASOS_POR_TARJETA).flat();
-    expect([...agrupadas].sort()).toEqual([...claves].sort());
-  });
-  it("explica el último movimiento como se ve", () => {
-    expect(
-      guia(
-        {},
-        {
-          ultimoMovimiento: {
-            titulo: "Expensas",
-            importe: "−$792.594",
-            quien: "Maximiliano Carli",
-          },
-        },
-      ).movimientos,
-    ).toBe("el último es «Expensas» por −$792.594, registrado por Maximiliano Carli.");
-    expect(guia({}, { ultimoMovimiento: null }).movimientos).toBeNull();
-  });
-  it("sin datos no inventa ejemplos", () => {
-    const g = guia({ gastosFijosMensuales: null, fijosPendientes: 0 });
-    expect([g.retirar, g.pendiente, g.gasto, g.reserva, g.cobertura, g.objetivo]).toEqual([
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
+  it("desglosa fondos, obligaciones, cobertura y objetivo", () => {
+    const g = guia({ comisionesPendientes: 100, fijosPendientes: 200, otrosPendientes: 50 });
+    expect(filas(g.pendiente)).toEqual([
+      "Gastos fijos: $200",
+      "Profesionales: $100",
+      "Otros gastos: $50",
+      "Total pendiente: $350",
+    ]);
+    const h = guia();
+    expect(filas(h.fondos)).toEqual([
+      "Efectivo: $824.100",
+      "Fondos bancarios: $3.099.229",
+      "Fondos del negocio: $3.923.329",
+    ]);
+    expect(filas(h.cobertura)).toEqual([
+      "Te queda libre: $2.330.561",
+      "Gastos mensuales: $2.692.768",
+      "Cobertura: 0,9 meses",
+      "Estado: Vulnerable",
+    ]);
+    expect(filas(h.objetivo)).toEqual([
+      "Gastos mensuales: $2.692.768",
+      "Meses elegidos: × 1",
+      "Objetivo de reserva: $2.692.768",
+      "Reserva acumulada: $2.330.561",
+      "Falta para completar tu reserva: $362.207",
     ]);
   });
-  it("si las obligaciones superan los fondos lo dice", () => {
-    expect(guia({ fijosPendientes: 5_000_000 }).retirar).toBe(
-      "tenés $3.923.329 y debés $5.000.000. Por ahora no hay para retirar.",
+  it("cada tarjeta tiene sus pasos y todos existen", () => {
+    const claves = Object.keys(guia());
+    expect([...Object.values(PASOS_POR_TARJETA).flat()].sort()).toEqual([...claves].sort());
+  });
+  it("muestra el gasto vencido y el último movimiento reales", () => {
+    const g = guia(
+      {},
+      {
+        primerGasto: { nombre: "Luz", importe: 162_138, vencido: true },
+        ultimoMovimiento: { titulo: "Expensas", importe: "−$792.594", quien: "Maximiliano Carli" },
+      },
     );
+    expect(filas(g.gasto)).toEqual(["Luz (vencido): $162.138"]);
+    expect(filas(g.movimientos)).toEqual([
+      "Último movimiento: Expensas",
+      "Importe: −$792.594",
+      "Registrado por: Maximiliano Carli",
+    ]);
+    expect(
+      guia({}, { primerGasto: { nombre: "Luz", importe: 1, vencido: false } }).gasto.desglose,
+    ).toBeUndefined();
+  });
+  it("sin datos no inventa importes", () => {
+    const g = guia({ gastosFijosMensuales: null, fijosPendientes: 0 });
+    expect(
+      [g.retirar, g.pendiente, g.reserva, g.cobertura, g.objetivo].map((p) => p.desglose),
+    ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(g.retirar.resultado).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import type { PasoRecorrido } from "@/components/ui/recorrido";
+import type { FilaDesglose, PasoRecorrido } from "@/components/ui/recorrido";
 import {
   ESTADOS_RESERVA,
   RESERVA_RECOMENDADA,
@@ -6,9 +6,15 @@ import {
   type FinanzasCalculo,
 } from "@/lib/finanzas";
 
-// Explicación paso a paso de Finanzas, con los números de quien la mira. Tiene que respetar las cuentas de calcularFinanzas.
+// Explicación de cada tarjeta de Finanzas con un desglose de los importes reales de quien la mira.
+// Tiene que respetar las cuentas de calcularFinanzas.
 
-const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+const pesos = (n: number) => {
+  const v = Math.round(Math.abs(n));
+  return `${n < 0 && v > 0 ? "−" : ""}$${v.toLocaleString("es-AR")}`;
+};
+const menos = (n: number) => `−${pesos(n)}`;
+const deMeses = (n: number) => `${n} ${n === 1 ? "mes" : "meses"}`;
 
 export type DatosGuiaFinanzas = {
   calculo: FinanzasCalculo;
@@ -31,70 +37,117 @@ export const PASOS_POR_TARJETA = {
 } as const satisfies Record<string, readonly string[]>;
 export type TarjetaFinanzas = keyof typeof PASOS_POR_TARJETA;
 
-function ejemploRetiro(c: FinanzasCalculo): string | null {
-  if (c.total <= 0 || c.faltanGastosFijos) return null;
-  if (c.obligaciones > c.total)
-    return `tenés ${pesos(c.total)} y debés ${pesos(c.obligaciones)}. Por ahora no hay para retirar.`;
-  const libre = `${pesos(c.total)} menos ${pesos(c.obligaciones)} pendientes son ${pesos(c.libre)}`;
-  return c.disponibleRetirar > 0
-    ? `${libre}. Se guardan ${pesos(c.reservaObjetivo)} de reserva y podés retirar ${pesos(c.disponibleRetirar)}.`
-    : `${libre}. Tu reserva necesita ${pesos(c.reservaObjetivo)}, así que por ahora no hay para retirar.`;
+function pasoRetirar(
+  c: FinanzasCalculo,
+  meses: number,
+): Pick<PasoRecorrido, "desglose" | "resultado"> {
+  if (c.total <= 0 || c.faltanGastosFijos) return {};
+  const resultado = (nota: string) => ({
+    etiqueta: "Disponible para retirar",
+    valor: pesos(c.disponibleRetirar),
+    nota,
+  });
+  const base: FilaDesglose[] = [
+    { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
+    { etiqueta: "Obligaciones pendientes", valor: menos(c.obligaciones), tono: "neg" },
+  ];
+  if (c.obligaciones > c.total) {
+    return {
+      desglose: base,
+      resultado: resultado("Los fondos no alcanzan para cubrir lo pendiente."),
+    };
+  }
+  if (c.disponibleRetirar > 0) {
+    return {
+      desglose: [
+        ...base,
+        { etiqueta: `Reserva (${deMeses(meses)})`, valor: menos(c.reservaObjetivo), tono: "neg" },
+      ],
+      resultado: resultado("Ya cubriste lo pendiente y tu reserva."),
+    };
+  }
+  return {
+    desglose: [
+      ...base,
+      { etiqueta: "Reserva acumulada", valor: pesos(c.reservaAcumulada), separador: true },
+      { etiqueta: `Objetivo de reserva (${deMeses(meses)})`, valor: pesos(c.reservaObjetivo) },
+      {
+        etiqueta: "Falta para completar tu reserva",
+        valor: pesos(c.faltaReserva),
+        tono: "aviso",
+        separador: true,
+      },
+    ],
+    resultado: resultado("Todavía no alcanzaste tu objetivo de reserva."),
+  };
 }
 
-function ejemploPendiente(d: DatosGuiaFinanzas): string | null {
+function desglosePendiente(d: DatosGuiaFinanzas): FilaDesglose[] | undefined {
   const otros = d.calculo.obligaciones - d.profesionales - d.gastos;
-  const partes = [
-    d.gastos > 0 ? `${pesos(d.gastos)} de gastos fijos` : null,
-    d.profesionales > 0 ? `${pesos(d.profesionales)} de profesionales` : null,
-    otros >= 1 ? `${pesos(otros)} de otros gastos` : null,
-  ].filter(Boolean) as string[];
-  if (!partes.length) return null;
-  const lista =
-    partes.length > 1
-      ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`
-      : partes[0];
-  return partes.length > 1
-    ? `debés ${lista}. En total, ${pesos(d.calculo.obligaciones)}.`
-    : `debés ${lista}.`;
+  const filas: FilaDesglose[] = [
+    d.gastos > 0 ? { etiqueta: "Gastos fijos", valor: pesos(d.gastos) } : null,
+    d.profesionales > 0 ? { etiqueta: "Profesionales", valor: pesos(d.profesionales) } : null,
+    otros >= 1 ? { etiqueta: "Otros gastos", valor: pesos(otros) } : null,
+  ].filter((f): f is FilaDesglose => f !== null);
+  if (!filas.length) return undefined;
+  return [
+    ...filas,
+    {
+      etiqueta: "Total pendiente",
+      valor: pesos(d.calculo.obligaciones),
+      fuerte: true,
+      separador: true,
+    },
+  ];
 }
 
 /** En el mismo orden en que se ven en la pantalla. */
 export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
   const c = d.calculo;
   const estado = ESTADOS_RESERVA.find((e) => e.id === c.estadoReserva);
-  const cuantos = `${d.meses} ${d.meses === 1 ? "mes" : "meses"}`;
+  const conReserva = !c.faltanGastosFijos && c.total > 0;
+  const m = d.ultimoMovimiento;
   return [
     {
       clave: "retirar",
       titulo: "Disponible para retirar",
-      texto: "Lo que sobra después de cubrir lo pendiente y completar tu reserva.",
-      ejemplo: ejemploRetiro(c),
+      texto: "Es el dinero que podés retirar sin comprometer tus pagos pendientes ni tu reserva.",
+      ...pasoRetirar(c, d.meses),
     },
     {
       clave: "fondos",
       titulo: "Fondos del negocio",
       texto:
         "Todo el dinero del negocio, incluida la reserva. Sale de lo que registrás en Clippr, no de una conexión con tu banco.",
-      ejemplo:
-        `${pesos(c.efectivo)} en efectivo más ${pesos(c.banco)} en el banco son ${pesos(c.total)}.`.replace(
-          /\$-/g,
-          "−$",
-        ),
+      desglose: [
+        { etiqueta: "Efectivo", valor: pesos(c.efectivo) },
+        { etiqueta: "Fondos bancarios", valor: pesos(c.banco) },
+        { etiqueta: "Fondos del negocio", valor: pesos(c.total), fuerte: true, separador: true },
+      ],
     },
     {
       clave: "pendiente",
       titulo: "Obligaciones pendientes",
       texto:
         "Lo que falta pagar: lo vencido, lo que vence hasta fin de mes y lo que se les debe a los profesionales, ya descontados sus adelantos.",
-      ejemplo: ejemploPendiente(d),
+      desglose: desglosePendiente(d),
     },
     {
       clave: "gasto",
       titulo: "Pagar un gasto",
       texto:
         "Usá «Pagar»: descuenta el dinero y lo saca de lo pendiente. No lo cargues también como gasto en Caja, porque se descontaría dos veces.",
+      desglose: d.primerGasto?.vencido
+        ? [
+            {
+              etiqueta: `${d.primerGasto.nombre} (vencido)`,
+              valor: pesos(d.primerGasto.importe),
+              tono: "neg",
+            },
+          ]
+        : undefined,
       ejemplo: d.primerGasto?.vencido
-        ? `${d.primerGasto.nombre} figura vencido por ${pesos(d.primerGasto.importe)}. Si ya lo cargaste en Caja, no uses «Pagar»: tocá el gasto y cambiá su próximo vencimiento.`
+        ? "si ya lo cargaste en Caja, no uses «Pagar»: tocá el gasto y cambiá su próximo vencimiento."
         : null,
     },
     {
@@ -102,30 +155,81 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
       titulo: "Reserva acumulada",
       texto:
         "Lo que te queda después de cubrir lo pendiente, hasta llegar a tu objetivo. Lo que sobra pasa a estar disponible para retirar.",
-      ejemplo:
-        c.faltanGastosFijos || c.total <= 0
-          ? null
-          : `te quedan ${pesos(c.libre)} libres y tu reserva es de ${pesos(c.reservaAcumulada)}.`,
+      desglose: conReserva
+        ? [
+            { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
+            { etiqueta: "Obligaciones pendientes", valor: menos(c.obligaciones), tono: "neg" },
+            { etiqueta: "Te queda libre", valor: pesos(c.libre), separador: true },
+            ...(c.disponibleRetirar > 0
+              ? [
+                  {
+                    etiqueta: "Pasa a disponible para retirar",
+                    valor: menos(c.disponibleRetirar),
+                    tono: "neg" as const,
+                  },
+                ]
+              : []),
+            {
+              etiqueta: "Reserva acumulada",
+              valor: pesos(c.reservaAcumulada),
+              fuerte: true,
+              separador: true,
+            },
+          ]
+        : undefined,
     },
     {
       clave: "cobertura",
       titulo: "Cobertura y estado",
       texto:
         "Para cuántos meses de gastos te alcanza todo lo que queda libre. El estado depende de esos meses, no de tu objetivo.",
-      ejemplo:
+      desglose:
         estado && c.mesesCubiertos != null
-          ? `tus gastos son ${pesos(c.gastosFijosMensuales)} por mes y te alcanza para ${textoMeses(c.mesesCubiertos)}: ${estado.label}.`
-          : null,
+          ? [
+              { etiqueta: "Te queda libre", valor: pesos(c.libre) },
+              { etiqueta: "Gastos mensuales", valor: pesos(c.gastosFijosMensuales) },
+              {
+                etiqueta: "Cobertura",
+                valor: textoMeses(c.mesesCubiertos),
+                fuerte: true,
+                separador: true,
+              },
+              { etiqueta: "Estado", valor: estado.label, fuerte: true },
+            ]
+          : undefined,
     },
     {
       clave: "objetivo",
       titulo: "Tu objetivo",
       texto: `Vos elegís cuántos meses de gastos guardar. Recomendamos entre ${RESERVA_RECOMENDADA.desde} y ${RESERVA_RECOMENDADA.hasta} meses.`,
-      ejemplo: c.faltanGastosFijos
-        ? null
-        : c.faltaReserva > 0
-          ? `tu objetivo es ${cuantos}, ${pesos(c.reservaObjetivo)}. Te faltan ${pesos(c.faltaReserva)}.`
-          : `tu objetivo es ${cuantos}, ${pesos(c.reservaObjetivo)}. Ya lo alcanzaste.`,
+      desglose: c.faltanGastosFijos
+        ? undefined
+        : [
+            { etiqueta: "Gastos mensuales", valor: pesos(c.gastosFijosMensuales) },
+            { etiqueta: "Meses elegidos", valor: `× ${d.meses}` },
+            {
+              etiqueta: "Objetivo de reserva",
+              valor: pesos(c.reservaObjetivo),
+              fuerte: true,
+              separador: true,
+            },
+            { etiqueta: "Reserva acumulada", valor: pesos(c.reservaAcumulada) },
+            c.faltaReserva > 0
+              ? {
+                  etiqueta: "Falta para completar tu reserva",
+                  valor: pesos(c.faltaReserva),
+                  tono: "aviso",
+                  fuerte: true,
+                  separador: true,
+                }
+              : {
+                  etiqueta: "Objetivo",
+                  valor: "Alcanzado",
+                  tono: "pos",
+                  fuerte: true,
+                  separador: true,
+                },
+          ],
     },
     {
       clave: "movimientos-filtro",
@@ -138,9 +242,21 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
       titulo: "Últimos movimientos",
       texto:
         "Cada entrada o salida de los fondos, con quién la registró. Tocá uno para ver de qué cuenta salió y cómo quedaron los fondos.",
-      ejemplo: d.ultimoMovimiento
-        ? `el último es «${d.ultimoMovimiento.titulo}» por ${d.ultimoMovimiento.importe}${d.ultimoMovimiento.quien ? `, registrado por ${d.ultimoMovimiento.quien}` : ""}.`
-        : null,
+      desglose: m
+        ? [
+            { etiqueta: "Último movimiento", valor: m.titulo },
+            {
+              etiqueta: "Importe",
+              valor: m.importe,
+              tono: m.importe.startsWith("−")
+                ? "neg"
+                : m.importe.startsWith("+")
+                  ? "pos"
+                  : undefined,
+            },
+            ...(m.quien ? [{ etiqueta: "Registrado por", valor: m.quien }] : []),
+          ]
+        : undefined,
     },
   ];
 }

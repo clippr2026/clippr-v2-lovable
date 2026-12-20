@@ -2644,6 +2644,14 @@ html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
 .recorrido-suave { color: rgba(255, 255, 255, 0.74); }
 .recorrido-seguir { background: #6d28d9; color: #ffffff !important; }
 .recorrido-ejemplo { background: rgba(139, 92, 246, 0.2); color: #f1edff; }
+.recorrido-linea { border-color: rgba(255, 255, 255, 0.16); }
+.recorrido-neg { color: #fb7185; }
+.recorrido-aviso { color: #fbbf24; }
+.recorrido-pos { color: #34d399; }
+html.modo-claro .recorrido-linea { border-color: #d9d4ec; }
+html.modo-claro .recorrido-neg { color: #be123c; }
+html.modo-claro .recorrido-aviso { color: #a16207; }
+html.modo-claro .recorrido-pos { color: #047857; }
 html.modo-claro .recorrido-ejemplo { background: #efeafc; color: #17172b; }
 html.modo-claro .recorrido-tarjeta { background: #ffffff; border-color: #ffffff; }
 html.modo-claro .recorrido-titulo { color: #17172b; }
