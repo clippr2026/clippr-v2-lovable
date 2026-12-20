@@ -2615,3 +2615,6 @@ html.modo-claro .est-cuadro { background: #f4f4f9; }
 html.modo-claro .est-azul { background: #edf3ff; }
 html.modo-claro .est-violeta { background: #f0ebfd; }
 html.modo-claro .est-estado { background: #e2e1ea; }
+.est-serie { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+.est-serie span { font-size: 0.9375rem; font-weight: 500; color: rgba(255, 255, 255, 0.62); }
+html.modo-claro .est-serie span { color: #5a5870 !important; }
