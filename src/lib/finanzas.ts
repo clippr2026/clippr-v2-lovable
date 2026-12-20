@@ -3,8 +3,11 @@
 //
 // Reglas:
 //  - Fondos disponibles = efectivo + fondos bancarios. NO se descuenta nada pendiente hasta que se paga.
-//  - Retiro recomendado = fondos − obligaciones pendientes − reserva retenida. La reserva retenida son los meses
-//    de gastos fijos que eligió el negocio (1 por defecto). Siempre se recomienda llegar a entre 3 y 5 meses.
+//  - Obligaciones pendientes = todo lo comprometido y sin pagar: vencido, lo que vence hasta fin de mes y profesionales.
+//  - Libre = fondos − obligaciones. Primero llena la reserva, hasta el objetivo que eligió el negocio (1 mes por defecto);
+//    solo lo que sobra queda disponible para retirar. Ningún peso cuenta en los dos lados.
+//  - La cobertura en meses y su estado salen de lo libre y no dependen del objetivo. Se recomienda entre 3 y 6 meses.
+//  - Los importes se calculan exactos y se redondean solo al mostrarlos.
 //  - Un retiro personal baja los fondos pero no es un gasto: no se mezcla con los gastos ni con la rentabilidad.
 
 export type Cuenta = "efectivo" | "banco";
@@ -43,7 +46,7 @@ export type GastoFijoDef = {
 
 /** Gastos fijos expresados por mes (un alquiler mensual cuenta 1×, un seguro anual 1/12). */
 export function gastosFijosMensuales(defs: Pick<GastoFijoDef, "amount" | "frequency" | "active">[]): number {
-  return Math.round(defs.filter((d) => d.active).reduce((s, d) => s + Number(d.amount) * (VECES_POR_MES[d.frequency] ?? 1), 0));
+  return defs.filter((d) => d.active).reduce((s, d) => s + Number(d.amount) * (VECES_POR_MES[d.frequency] ?? 1), 0);
 }
 
 /** Último día del mes de una fecha YYYY-MM-DD. */
@@ -53,10 +56,52 @@ export function finDeMes(fecha: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Gastos fijos que vencen este mes o ya vencieron y todavía no se pagaron (al pagar, el vencimiento avanza). */
-export function gastosFijosPendientes<T extends Pick<GastoFijoDef, "active" | "next_due" | "amount">>(defs: T[], hoy: string): T[] {
+function vencimiento(desde: string, frecuencia: FrecuenciaGasto, cuota: number): string {
+  const dias = frecuencia === "semanal" ? 7 : frecuencia === "quincenal" ? 15 : 0;
+  const [y, m, d] = desde.split("-").map(Number);
+  if (dias) return new Date(Date.UTC(y, m - 1, d + dias * cuota)).toISOString().slice(0, 10);
+  const meses = Math.round(1 / (VECES_POR_MES[frecuencia] ?? 1)) * cuota;
+  const ultimoDia = new Date(Date.UTC(y, m - 1 + meses + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + meses, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
+}
+
+/**
+ * Gastos fijos vencidos o que vencen hasta fin de mes y todavía no se pagaron (al pagar una cuota, el vencimiento avanza).
+ * `cuotas`: cuántas impagas junta (uno semanal, o uno con meses atrasados); `pendiente`: el total que se debe.
+ */
+export function gastosFijosPendientes<T extends Pick<GastoFijoDef, "active" | "next_due" | "amount" | "frequency">>(
+  defs: T[],
+  hoy: string,
+): Array<T & { cuotas: number; pendiente: number }> {
   const limite = finDeMes(hoy);
-  return defs.filter((d) => d.active && d.next_due <= limite);
+  return defs
+    .filter((d) => d.active && d.next_due <= limite)
+    .map((d) => {
+      let cuotas = 1;
+      while (cuotas < 120 && vencimiento(d.next_due, d.frequency, cuotas) <= limite) cuotas++;
+      return { ...d, cuotas, pendiente: Number(d.amount) * cuotas };
+    });
+}
+
+export type EstadoReserva = "vulnerable" | "en_construccion" | "saludable" | "solida";
+
+/** Clasificación orientativa de Clippr, siempre de menor a mayor. No depende del objetivo que eligió el negocio. */
+export const ESTADOS_RESERVA: Array<{ id: EstadoReserva; desde: number; label: string; rango: string }> = [
+  { id: "vulnerable", desde: 0, label: "Vulnerable", rango: "Menos de 1 mes" },
+  { id: "en_construccion", desde: 1, label: "En construcción", rango: "De 1 a menos de 3 meses" },
+  { id: "saludable", desde: 3, label: "Saludable", rango: "De 3 a menos de 6 meses" },
+  { id: "solida", desde: 6, label: "Sólida", rango: "6 meses o más" },
+];
+
+export function estadoReserva(meses: number): EstadoReserva {
+  return [...ESTADOS_RESERVA].reverse().find((e) => meses >= e.desde)?.id ?? "vulnerable";
+}
+
+/** «0,9 meses». Si redondear lo haría parecer de un estado mejor (2,97 → 3), se redondea hacia abajo. */
+export function textoMeses(meses: number): string {
+  let v = Math.round(meses * 10) / 10;
+  if (estadoReserva(v) !== estadoReserva(meses)) v = Math.floor(meses * 10) / 10;
+  return `${v.toLocaleString("es-AR", { maximumFractionDigits: 1 })} ${v === 1 ? "mes" : "meses"}`;
 }
 
 /** Aviso de gastos fijos de la tarjeta de Inicio: primero los vencidos; si no hay, los que vencen en los próximos 7 días. */
@@ -78,12 +123,11 @@ export function avisoVencimientos(
 /** Meses de gastos fijos que se guardan si el negocio no eligió otra cosa. */
 export const RESERVA_MESES_DEFECTO = 1;
 /** Lo que siempre se recomienda tener guardado. No frena los retiros. */
-export const RESERVA_RECOMENDADA = { desde: 3, hasta: 5 } as const;
+export const RESERVA_RECOMENDADA = { desde: 3, hasta: 6 } as const;
 
 export type FinanzasEntrada = {
   efectivo: number;
   banco: number;
-  reservaSeparada: number;
   reservaMeses: number; // meses que eligió el negocio (1 a 12)
   gastosFijosMensuales: number | null; // null = todavía no hay gastos fijos cargados
   comisionesPendientes: number;
@@ -101,14 +145,14 @@ export type FinanzasCalculo = {
   gastosFijosMensuales: number;
   reservaRecomendadaDesde: number;
   reservaRecomendadaHasta: number;
+  libre: number; // fondos menos obligaciones
   reservaObjetivo: number;
-  reservaSeparada: number;
-  reservaRetenida: number;
-  mesesCubiertos: number | null;
+  reservaAcumulada: number; // lo libre, hasta el objetivo
+  faltaReserva: number;
+  mesesCubiertos: number | null; // null = sin datos suficientes
+  estadoReserva: EstadoReserva | null;
   progresoReserva: number; // 0..1 sobre el objetivo
-  disponibleRetirar: number; // fondos menos obligaciones, sin descontar la reserva
-  retiroExacto: number;
-  retiroRecomendado: number; // redondeado hacia abajo a miles
+  disponibleRetirar: number; // lo que sobra después de las obligaciones y la reserva
   faltanGastosFijos: boolean;
   semaforo: Semaforo;
   motivos: string[]; // por qué no se recomienda retirar (vacío si sí se puede)
@@ -118,30 +162,26 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
   const total = i.efectivo + i.banco;
   const obligaciones = Math.max(0, i.comisionesPendientes) + Math.max(0, i.fijosPendientes) + Math.max(0, i.otrosPendientes);
   const fm = i.gastosFijosMensuales != null && i.gastosFijosMensuales > 0 ? i.gastosFijosMensuales : 0;
-  const meses = Math.max(1, i.reservaMeses);
-  const reservaObjetivo = fm * meses;
-  // La reserva no se separa: es lo que queda acumulado en los fondos después de cubrir las obligaciones.
-  const disponibleRetirar = Math.max(0, total - obligaciones);
-  const reservaSeparada = disponibleRetirar;
-  const reservaRetenida = reservaObjetivo;
-  const retiroExacto = Math.max(0, total - obligaciones - reservaRetenida);
-  const retiroRecomendado = retiroExacto >= 1000 ? Math.floor(retiroExacto / 1000) * 1000 : 0;
   const faltanGastosFijos = fm === 0;
-  const mesesCubiertos = fm > 0 ? reservaSeparada / fm : null;
-  const progresoReserva = reservaObjetivo > 0 ? Math.min(1, reservaSeparada / reservaObjetivo) : 0;
+  const meses = Math.max(1, i.reservaMeses);
+  const libre = Math.max(0, total - obligaciones);
+  const reservaObjetivo = fm * meses;
+  const reservaAcumulada = faltanGastosFijos ? libre : Math.min(libre, reservaObjetivo);
+  // Sin gastos fijos no se sabe cuánto guardar: no se sugiere ningún retiro.
+  const disponibleRetirar = faltanGastosFijos ? 0 : Math.max(0, libre - reservaObjetivo);
+  const mesesCubiertos = faltanGastosFijos ? null : libre / fm;
 
   const motivos: string[] = [];
   if (total <= 0) motivos.push("No hay fondos disponibles.");
-  else {
-    if (obligaciones > total) motivos.push("Las obligaciones pendientes superan los fondos disponibles.");
-    else if (total - obligaciones < reservaRetenida && retiroRecomendado === 0) {
-      motivos.push(`Después de pagar lo pendiente, los fondos no alcanzan para la reserva de ${meses} ${meses === 1 ? "mes" : "meses"}.`);
-    } else if (retiroRecomendado === 0) motivos.push("Lo disponible es muy poco una vez cubiertas las obligaciones y la reserva.");
+  else if (obligaciones > total) motivos.push("Las obligaciones pendientes superan los fondos disponibles.");
+  else if (faltanGastosFijos) motivos.push("Sin datos suficientes: faltan los gastos fijos.");
+  else if (disponibleRetirar === 0) {
+    motivos.push(`Después de pagar lo pendiente, los fondos no superan la reserva de ${meses} ${meses === 1 ? "mes" : "meses"}.`);
   }
 
   let semaforo: Semaforo = "ok";
   if (total <= 0 || obligaciones > total) semaforo = "alerta";
-  else if (retiroRecomendado === 0 || (!faltanGastosFijos && reservaSeparada < reservaObjetivo)) semaforo = "atencion";
+  else if (disponibleRetirar === 0) semaforo = "atencion";
 
   return {
     efectivo: i.efectivo,
@@ -151,52 +191,33 @@ export function calcularFinanzas(i: FinanzasEntrada): FinanzasCalculo {
     gastosFijosMensuales: fm,
     reservaRecomendadaDesde: fm * RESERVA_RECOMENDADA.desde,
     reservaRecomendadaHasta: fm * RESERVA_RECOMENDADA.hasta,
+    libre,
     reservaObjetivo,
-    reservaSeparada,
-    reservaRetenida,
+    reservaAcumulada,
+    faltaReserva: Math.max(0, reservaObjetivo - libre),
     mesesCubiertos,
-    progresoReserva,
+    estadoReserva: mesesCubiertos == null ? null : estadoReserva(mesesCubiertos),
+    progresoReserva: reservaObjetivo > 0 ? Math.min(1, libre / reservaObjetivo) : 0,
     disponibleRetirar,
-    retiroExacto,
-    retiroRecomendado,
     faltanGastosFijos,
     semaforo,
     motivos,
   };
 }
 
-/** Texto del asesor: interpreta los números ya calculados, nunca inventa importes. */
-export function explicarRetiro(c: FinanzasCalculo, moneda: (n: number) => string): { titulo: string; texto: string } {
-  if (c.retiroRecomendado > 0) {
-    const partes: string[] = [];
-    partes.push(c.obligaciones > 0 ? `tenés cubiertas las obligaciones pendientes (${moneda(c.obligaciones)})` : "no tenés obligaciones pendientes");
-    partes.push(c.reservaRetenida > 0 ? "la reserva financiera" : "la reserva (todavía sin gastos fijos cargados para calcularla)");
-    return {
-      titulo: `Retiro recomendado: ${moneda(c.retiroRecomendado)}`,
-      texto: `Con los fondos actuales ${partes.join(" y ")}. Podés retirar este importe sin comprometer las finanzas del negocio.`,
-    };
-  }
-  return {
-    titulo: "Por ahora no se recomienda retirar",
-    texto: c.motivos[0] ?? "Conviene esperar a que haya más fondos disponibles.",
-  };
-}
-
 /** Qué pasaría con los fondos y la reserva si se hace un retiro (para el aviso antes de confirmar). */
 export function simularRetiro(c: FinanzasCalculo, importe: number) {
   const totalDespues = c.total - importe;
-  const reservaDespues = Math.max(0, totalDespues - c.obligaciones);
-  const fm = c.gastosFijosMensuales;
-  const superaRecomendado = importe > c.retiroExacto;
-  const dejaSinObligaciones = totalDespues < c.obligaciones;
+  const libreDespues = Math.max(0, totalDespues - c.obligaciones);
   return {
     totalDespues,
-    reservaDespues,
-    mesesReservaDespues: fm > 0 ? reservaDespues / fm : null,
-    superaRecomendado,
-    dejaSinObligaciones,
-    // Cuánto del retiro pasa lo recomendado (se come obligaciones o reserva).
-    excede: Math.max(0, importe - c.retiroExacto),
+    reservaDespues: c.faltanGastosFijos ? libreDespues : Math.min(libreDespues, c.reservaObjetivo),
+    mesesReservaDespues: c.faltanGastosFijos ? null : libreDespues / c.gastosFijosMensuales,
+    // Sin gastos fijos no hay reserva contra la cual avisar: solo importa cubrir las obligaciones.
+    superaDisponible: importe > (c.faltanGastosFijos ? c.libre : c.disponibleRetirar),
+    dejaSinObligaciones: totalDespues < c.obligaciones,
+    // Cuánto del retiro sale de la reserva (o de las obligaciones).
+    excede: Math.max(0, importe - c.disponibleRetirar),
   };
 }
 

@@ -5,7 +5,7 @@ import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
-import { RESERVA_MESES_DEFECTO, RESERVA_RECOMENDADA, simularRetiro, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
+import { RESERVA_MESES_DEFECTO, RESERVA_RECOMENDADA, simularRetiro, textoMeses, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
 import { BotonPrimario, avisarRetiro, campoCls, conPuntos, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
 import { cn } from "@/lib/utils";
@@ -173,15 +173,15 @@ export function ReservaDialog({ businessId, branchId = null, calculo, meses, onC
     if (m < 1 || m > 12) return toast.error("La reserva va de 1 a 12 meses.");
     const ok = await ejecutar(
       async () => sb.from("finance_settings").update({ reserve_target_months: m, updated_at: new Date().toISOString() }).eq("business_id", businessId).eq("branch_id", branchId as string),
-      "Reserva actualizada",
+      "Objetivo actualizado",
     );
     if (ok) onListo();
   }
 
   return (
-    <VentanaClippr titulo="Reserva del negocio" subtitulo="Es una guía, no te impide retirar" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
+    <VentanaClippr titulo="Objetivo de reserva" subtitulo="Es una guía, no te impide retirar" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />}>
       <p className="text-sm text-white/65">
-        Elegí cuántos meses de gastos fijos querés dejar guardados. Se tienen en cuenta para calcular cuánto te conviene retirar.
+        Elegí cuántos meses de gastos fijos querés dejar guardados. Se tienen en cuenta para calcular cuánto podés retirar.
       </p>
       <div>
         <Etiqueta>Meses de gastos fijos</Etiqueta>
@@ -305,20 +305,20 @@ export function RetirarDialog({
         <div className="my-1 border-t border-white/10" />
         <FilaDato etiqueta="Saldo restante" valor={plata(sim.totalDespues)} fuerte tono={sim.totalDespues < 0 ? "neg" : undefined} />
         <FilaDato
-          etiqueta="Reserva financiera después"
-          valor={`${plata(sim.reservaDespues)}${sim.mesesReservaDespues != null ? ` · ${sim.mesesReservaDespues.toFixed(1).replace(".", ",")} meses` : ""}`}
+          etiqueta="Reserva después"
+          valor={`${plata(sim.reservaDespues)}${sim.mesesReservaDespues != null ? ` · cubre ${textoMeses(sim.mesesReservaDespues)}` : ""}`}
         />
       </div>
 
       {monto > 0 && excede && (
         <Aviso tono="alerta">No podés retirar más de lo disponible en el origen elegido ({plata(disponible)}).</Aviso>
       )}
-      {monto > 0 && !excede && sim.superaRecomendado && (
+      {monto > 0 && !excede && sim.superaDisponible && (
         <Aviso tono="aviso">
-          Supera el retiro recomendado ({plata(calculo.retiroRecomendado)}).{" "}
+          {calculo.faltanGastosFijos ? "" : `Supera lo disponible para retirar (${plata(calculo.disponibleRetirar)}). `}
           {sim.dejaSinObligaciones
             ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes. "
-            : `Vas a usar ${plata(sim.excede)} que el asesor sugiere conservar como reserva${sim.mesesReservaDespues != null ? `, que quedaría en ${sim.mesesReservaDespues.toFixed(1).replace(".", ",")} meses de gastos fijos` : ""}. `}
+            : `Vas a usar ${plata(sim.excede)} de tu reserva${sim.mesesReservaDespues != null ? `, que pasaría a cubrir ${textoMeses(sim.mesesReservaDespues)}` : ""}. `}
           La decisión es tuya, podés hacerlo igual.
         </Aviso>
       )}

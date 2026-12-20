@@ -1936,6 +1936,12 @@ html.modo-claro .cj-azul { color: #1d4ed8 !important; }
 .cli-color { color: rgb(var(--cli)); }
 .cli-punto { background: rgb(var(--cli)); }
 .cli-riesgo { background: #1f1710; border-color: rgba(253, 186, 116, 0.28); }
+.reserva-barra { background: rgba(255, 255, 255, 0.12); }
+.reserva-avance { background: linear-gradient(90deg, #7c5cf6, #a78bfa); }
+.reserva-actual { background: rgba(139, 92, 246, 0.2); }
+html.modo-claro .reserva-barra { background: #dedcea; }
+html.modo-claro .reserva-avance { background: linear-gradient(90deg, #5b21b6, #7c3aed); }
+html.modo-claro .reserva-actual { background: #efeafc; }
 html.modo-claro .cli-riesgo { background: #fff7ed; border-color: #fcd9b0; }
 /* Página de reservas (Configuración): campos, opciones e interruptores en violeta liso. */
 .pr-campo { background-color: #0b0a12 !important; background-image: none !important; border: 1px solid rgba(255, 255, 255, 0.09) !important; color: #ffffff; color-scheme: dark; }

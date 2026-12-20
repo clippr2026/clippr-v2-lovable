@@ -1,5 +1,5 @@
 import type { FinanzasDatos, Socio } from "@/hooks/use-finanzas";
-import type { ResumenPeriodo } from "@/lib/finanzas";
+import { ESTADOS_RESERVA, textoMeses, type ResumenPeriodo } from "@/lib/finanzas";
 import { plata, fechaHoraCorta } from "./finanzas-ui";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
@@ -21,10 +21,9 @@ export function abrirReporteFinanzas(opts: { negocio: string; datos: FinanzasDat
 <h1>Finanzas · ${esc(opts.negocio)}</h1>
 <div class="s">Generado el ${esc(fechaHoraCorta(new Date().toISOString()))}. Los saldos son los registrados en Clippr, no una consulta al banco. Documento confidencial.</div>
 <h2>Fondos del negocio</h2><table>${fila("Efectivo", plata(c.efectivo))}${fila("Fondos bancarios", plata(c.banco))}${fila("Total disponible", plata(c.total), true)}</table>
-<h2>Retiro recomendado</h2><div class="rec">${c.retiroRecomendado > 0 ? esc(plata(c.retiroRecomendado)) : "No se recomienda retirar"}</div>
-<table>${fila("Obligaciones pendientes", plata(c.obligaciones))}${fila("Reserva a conservar", plata(c.reservaRetenida))}</table>
-<h2>Reserva financiera</h2><table>${fila("Gastos fijos mensuales", plata(datos.gastosFijosMes ?? 0))}${fila(`Reserva elegida (${datos.reserveMeses} ${datos.reserveMeses === 1 ? "mes" : "meses"})`, plata(c.reservaObjetivo))}${fila("Reserva recomendada (3 a 5 meses)", `${plata(c.reservaRecomendadaDesde)} a ${plata(c.reservaRecomendadaHasta)}`)}${fila("Reserva acumulada", plata(c.reservaSeparada))}${fila("Meses cubiertos", c.mesesCubiertos == null ? "—" : c.mesesCubiertos.toFixed(1).replace(".", ","))}</table>
-<h2>Obligaciones pendientes</h2><table>${fila("Comisiones de profesionales", plata(datos.comisionesPendientes))}${fila("Gastos fijos del período", plata(datos.fijosPendientes.reduce((s, d) => s + d.amount, 0)))}${fila("Otros gastos pendientes", plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)))}</table>
+<h2>Disponible para retirar</h2><div class="rec">${c.faltanGastosFijos ? "Sin datos suficientes" : esc(plata(c.disponibleRetirar))}</div>
+<h2>Reserva acumulada</h2><table>${fila("Reserva acumulada", plata(c.reservaAcumulada), true)}${fila("Cobertura", c.mesesCubiertos == null ? "Sin datos suficientes" : `${textoMeses(c.mesesCubiertos)} · ${ESTADOS_RESERVA.find((e) => e.id === c.estadoReserva)?.label ?? ""}`)}${fila("Gastos mensuales", plata(c.gastosFijosMensuales))}${fila("Objetivo de reserva", plata(c.reservaObjetivo))}${fila("Falta para el objetivo", plata(c.faltaReserva))}</table>
+<h2>Obligaciones pendientes</h2><table>${fila("Profesionales", plata(datos.comisionesPendientes))}${fila("Gastos fijos del período", plata(datos.fijosPendientes.reduce((s, d) => s + d.pendiente, 0)))}${fila("Otros gastos pendientes", plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0)))}</table>
 <h2>Este mes</h2><table>${fila("Ingresos netos de jornadas", plata(mes.ingresosNetos))}${fila("Gastos fijos pagados", plata(mes.gastosFijos))}${fila("Otros gastos con fondos del negocio", plata(mes.gastosOperativos))}${fila("Liquidaciones y adelantos con fondos del negocio", plata(mes.liquidaciones))}${fila("Aportes de capital", plata(mes.aportes))}${fila("Retiros personales (no son gasto)", plata(mes.retirosPersonales))}</table>
 <h2>Retiros personales este mes</h2><table>${socios.map((s) => fila(s.full_name || "Sin nombre", plata(retiros.get(s.user_id) ?? 0))).join("") || fila("—", "—")}</table>
 <h2>Últimos movimientos</h2><table>${movs.map((m) => `<tr><td>${esc(fechaHoraCorta(m.at))} · ${esc(m.concepto)}</td><td class="n">${m.informativo ? "" : esc(plata(m.dEfectivo + m.dBanco))}</td><td class="n">${m.informativo ? "" : esc(plata(m.saldoDespues))}</td></tr>`).join("")}</table>

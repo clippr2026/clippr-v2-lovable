@@ -1,52 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { calcularFinanzas, construirMovimientos, explicarRetiro, filtrarMovimientos, finDeMes, gastosFijosMensuales, gastosFijosPendientes, retirosPorSocio, simularRetiro, type LibroRow } from "./finanzas";
+import { calcularFinanzas, construirMovimientos, estadoReserva, textoMeses, filtrarMovimientos, finDeMes, gastosFijosMensuales, gastosFijosPendientes, retirosPorSocio, simularRetiro, type LibroRow } from "./finanzas";
 
-const base = { efectivo: 500_000, banco: 1_500_000, reservaSeparada: 0, reservaMeses: 3, gastosFijosMensuales: null, comisionesPendientes: 0, fijosPendientes: 0, otrosPendientes: 0 };
-const $ = (n: number) => `$${n}`;
+const base = { efectivo: 500_000, banco: 1_500_000, reservaMeses: 3, gastosFijosMensuales: 100_000 as number | null, comisionesPendientes: 0, fijosPendientes: 0, otrosPendientes: 0 };
 
 describe("calcularFinanzas", () => {
-  it("el ejemplo del pedido: 2.000.000 con 1.000.000 de comisiones", () => {
-    const c = calcularFinanzas({ ...base, comisionesPendientes: 1_000_000, gastosFijosMensuales: 0 });
-    expect(c.total).toBe(2_000_000);
-    expect(c.retiroRecomendado).toBe(1_000_000);
-    expect(c.faltanGastosFijos).toBe(true);
+  it("el ejemplo del pedido: 1.600.000 con 1.500.000 pendientes y objetivo de 1.500.000", () => {
+    const c = calcularFinanzas({ ...base, efectivo: 1_600_000, banco: 0, reservaMeses: 1, gastosFijosMensuales: 1_500_000, fijosPendientes: 1_500_000 });
+    expect(c).toMatchObject({ reservaAcumulada: 100_000, reservaObjetivo: 1_500_000, faltaReserva: 1_400_000, disponibleRetirar: 0, estadoReserva: "vulnerable" });
   });
-  it("la reserva no se separa: es lo acumulado después de las obligaciones", () => {
-    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaSeparada: 600_000, comisionesPendientes: 400_000 });
-    expect(c.reservaSeparada).toBe(1_600_000);
-    expect(c.reservaRetenida).toBe(300_000);
-    expect(c.mesesCubiertos).toBe(16);
-    expect(c.retiroExacto).toBe(1_300_000);
+  it("la reserva llega hasta el objetivo y el excedente queda disponible, sin contarse dos veces", () => {
+    const c = calcularFinanzas({ ...base, comisionesPendientes: 400_000 });
+    expect(c).toMatchObject({ libre: 1_600_000, reservaAcumulada: 300_000, disponibleRetirar: 1_300_000, faltaReserva: 0, progresoReserva: 1 });
+    expect(c.obligaciones + c.reservaAcumulada + c.disponibleRetirar).toBe(c.total);
   });
-  it("retiene los meses que eligió el negocio y recomienda entre 3 y 5", () => {
-    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000, reservaMeses: 1 });
-    expect(c.reservaRetenida).toBe(100_000);
-    expect(c.retiroRecomendado).toBe(1_900_000);
-    expect([c.reservaRecomendadaDesde, c.reservaRecomendadaHasta]).toEqual([300_000, 500_000]);
-    expect(simularRetiro(c, 1_900_000).mesesReservaDespues).toBe(1);
-    expect(calcularFinanzas({ ...base, gastosFijosMensuales: 3_000_000, reservaMeses: 1 }).motivos[0]).toContain("reserva de 1 mes.");
+  it("el estado sale de la cobertura, no del objetivo", () => {
+    const c = calcularFinanzas({ ...base, efectivo: 100_000, banco: 0, reservaMeses: 1 });
+    expect(c).toMatchObject({ progresoReserva: 1, mesesCubiertos: 1, estadoReserva: "en_construccion" });
+    expect(calcularFinanzas({ ...base, reservaMeses: 1 }).mesesCubiertos).toBe(20);
   });
-  it("con 3 meses elegidos retiene 3 meses", () => {
-    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
-    expect(c.reservaRetenida).toBe(300_000);
-    expect(c.retiroRecomendado).toBe(1_700_000);
-  });
-  it("no recomienda retirar si las obligaciones superan los fondos", () => {
+  it("si las obligaciones superan los fondos no hay reserva ni retiro", () => {
     const c = calcularFinanzas({ ...base, comisionesPendientes: 2_500_000 });
-    expect(c.retiroRecomendado).toBe(0);
-    expect(c.semaforo).toBe("alerta");
-    expect(explicarRetiro(c, $).titulo).toMatch(/no se recomienda/);
+    expect(c).toMatchObject({ reservaAcumulada: 0, disponibleRetirar: 0, semaforo: "alerta" });
   });
-  it("redondea hacia abajo a miles y nunca da negativo", () => {
-    expect(calcularFinanzas({ ...base, efectivo: 10_999, banco: 0 }).retiroRecomendado).toBe(10_000);
-    expect(calcularFinanzas({ ...base, efectivo: -5, banco: 0 }).retiroRecomendado).toBe(0);
+  it("sin gastos fijos no hay datos suficientes ni retiro sugerido", () => {
+    const c = calcularFinanzas({ ...base, gastosFijosMensuales: null });
+    expect(c).toMatchObject({ faltanGastosFijos: true, mesesCubiertos: null, estadoReserva: null, disponibleRetirar: 0 });
+    expect(simularRetiro(c, 500_000).superaDisponible).toBe(false);
   });
-  it("simula el retiro y avisa si supera lo recomendado", () => {
-    const c = calcularFinanzas({ ...base, gastosFijosMensuales: 100_000 });
-    const s = simularRetiro(c, 1_800_000);
-    expect(s.totalDespues).toBe(200_000);
-    expect(s.superaRecomendado).toBe(true);
-    expect(s.reservaDespues).toBe(200_000);
+  it("no redondea los importes", () => {
+    expect(calcularFinanzas({ ...base, efectivo: 300_999.5, banco: 0 }).disponibleRetirar).toBeCloseTo(999.5);
+  });
+  it("simula el retiro y avisa si toca la reserva", () => {
+    const s = simularRetiro(calcularFinanzas(base), 1_800_000);
+    expect(s).toMatchObject({ totalDespues: 200_000, superaDisponible: true, reservaDespues: 200_000, mesesReservaDespues: 2, excede: 100_000 });
+  });
+  it("clasifica en los límites exactos y el texto nunca aparenta un estado mejor", () => {
+    expect([0, 0.99, 1, 2.99, 3, 5.99, 6, 12].map(estadoReserva)).toEqual(["vulnerable", "vulnerable", "en_construccion", "en_construccion", "saludable", "saludable", "solida", "solida"]);
+    expect([0.8655, 0.97, 1, 2.99, 6].map(textoMeses)).toEqual(["0,9 meses", "0,9 meses", "1 mes", "2,9 meses", "6 meses"]);
   });
 });
 
@@ -64,13 +54,24 @@ describe("gastos fijos", () => {
     expect(finDeMes("2026-12-07")).toBe("2026-12-31");
     const r = gastosFijosPendientes(
       [
-        { active: true, next_due: "2026-12-20", amount: 1 },
-        { active: true, next_due: "2027-01-05", amount: 2 },
-        { active: true, next_due: "2026-11-01", amount: 3 },
+        { active: true, next_due: "2026-12-20", frequency: "mensual" as const, amount: 1 },
+        { active: true, next_due: "2027-01-05", frequency: "mensual" as const, amount: 2 },
+        { active: true, next_due: "2026-11-01", frequency: "mensual" as const, amount: 3 },
       ],
       "2026-12-07",
     );
     expect(r.map((x) => x.amount)).toEqual([1, 3]);
+    // El de noviembre debe noviembre y diciembre.
+    expect(r.map((x) => [x.cuotas, x.pendiente])).toEqual([[1, 1], [2, 6]]);
+  });
+  it("cuenta todas las cuotas impagas hasta fin de mes", () => {
+    const cuotas = (next_due: string, frequency: "semanal" | "quincenal" | "mensual" | "bimestral" | "anual") =>
+      gastosFijosPendientes([{ active: true, amount: 10, next_due, frequency }], "2026-12-20").map((x) => x.pendiente);
+    expect(cuotas("2026-12-04", "semanal")).toEqual([40]); // 4, 11, 18 y 25
+    expect(cuotas("2026-12-10", "quincenal")).toEqual([20]);
+    expect(cuotas("2026-10-31", "mensual")).toEqual([30]); // 31/10, 30/11 y 31/12
+    expect(cuotas("2026-12-10", "bimestral")).toEqual([10]);
+    expect(cuotas("2026-12-31", "anual")).toEqual([10]);
   });
 });
 
