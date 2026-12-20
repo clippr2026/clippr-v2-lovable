@@ -72,11 +72,11 @@ const BotonTexto = ({ children, onClick }: { children: React.ReactNode; onClick:
 
 // Explicación corta del asesor según la situación; las advertencias largas solo aparecen al retirar de más.
 function textoAsesor(c: FinanzasCalculo): string {
-  if (c.disponibleRetirar > 0) return "Es lo que sobra después de cubrir las obligaciones pendientes y tu reserva.";
+  if (c.disponibleRetirar > 0) return "Es lo que sobra después de cubrir los pagos pendientes y tu reserva.";
   if (c.total <= 0) return "No hay fondos disponibles.";
-  if (c.obligaciones > c.total) return `Te faltan ${plata(c.obligaciones - c.total)} para cubrir todas las obligaciones pendientes. Te recomiendo priorizar esos pagos.`;
+  if (c.obligaciones > c.total) return `Te faltan ${plata(c.obligaciones - c.total)} para cubrir todos los pagos pendientes. Te recomiendo priorizarlos.`;
   if (c.faltanGastosFijos) return "Cargá tus gastos fijos para saber cuánto podés retirar sin comprometer el negocio.";
-  return "Te recomiendo conservar los fondos para cubrir las obligaciones pendientes y la reserva.";
+  return "Te recomiendo conservar los fondos para cubrir los pagos pendientes y la reserva.";
 }
 
 export function PantallaFinanzas({
@@ -189,12 +189,12 @@ export function PantallaFinanzas({
               <div className="text-base font-bold leading-tight text-white">Alan</div>
               <div className="text-[13px] leading-tight text-white/60">Asesor financiero virtual</div>
             </div>
-            <button type="button" onClick={abrirGuia("retirar")} aria-label="Qué es Disponible para retirar" className="-mr-1.5 grid size-10 shrink-0 touch-manipulation place-items-center self-start rounded-full text-white/50">
+            <button type="button" onClick={abrirGuia("retirar")} aria-label="Qué es el retiro recomendado" className="-mr-1.5 grid size-10 shrink-0 touch-manipulation place-items-center self-start rounded-full text-white/50">
               <Info className="size-4" />
             </button>
           </div>
           <div data-guia="retirar">
-            <div className="text-sm text-white/65">Disponible para retirar</div>
+            <div className="text-sm text-white/65">Retiro recomendado</div>
             {c.faltanGastosFijos && c.total > 0 && c.obligaciones <= c.total ? (
               <div className="text-xl font-bold leading-tight text-white">Sin datos suficientes</div>
             ) : (

@@ -22,6 +22,8 @@ export type PasoRecorrido = {
   ejemplo?: string | null;
   /** Desglose de importes: se lee más fácil que un párrafo con números. */
   desglose?: FilaDesglose[];
+  /** Barra de avance al pie del desglose (0 a 1). */
+  progreso?: { avance: number; izquierda: string; derecha: string };
   /** Cifra final del desglose, destacada aparte. */
   resultado?: { etiqueta: string; valor: string; nota?: string };
   /** Para ampliar: cierra el recorrido y abre algo más. */
@@ -204,12 +206,32 @@ export function Recorrido({
                   </span>
                 </div>
               ))}
+              {paso.progreso ? (
+                <div className="pb-1 pt-1.5">
+                  <div className="recorrido-barra h-1.5 overflow-hidden rounded-full">
+                    <div
+                      className="recorrido-avance h-full rounded-full"
+                      style={{
+                        width: `${Math.round(Math.min(1, Math.max(0, paso.progreso.avance)) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="mt-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="recorrido-suave">{paso.progreso.izquierda}</span>
+                    <span className="recorrido-aviso whitespace-nowrap text-[14px] font-bold tabular-nums">
+                      {paso.progreso.derecha}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
           {paso.resultado ? (
-            <div className="recorrido-resultado mt-2 rounded-xl border px-3 py-2.5">
+            <div className="recorrido-resultado mt-2 rounded-xl border px-3 py-2">
               <div className="recorrido-suave text-[13px]">{paso.resultado.etiqueta}</div>
-              <div className="text-2xl font-extrabold tabular-nums">{paso.resultado.valor}</div>
+              <div className="text-xl font-extrabold leading-tight tabular-nums">
+                {paso.resultado.valor}
+              </div>
               {paso.resultado.nota ? (
                 <div className="mt-0.5 text-[14px] leading-snug">{paso.resultado.nota}</div>
               ) : null}

@@ -315,7 +315,7 @@ export function RetirarDialog({
       )}
       {monto > 0 && !excede && sim.superaDisponible && (
         <Aviso tono="aviso">
-          {calculo.faltanGastosFijos ? "" : `Supera lo disponible para retirar (${plata(calculo.disponibleRetirar)}). `}
+          {calculo.faltanGastosFijos ? "" : `Supera el retiro recomendado (${plata(calculo.disponibleRetirar)}). `}
           {sim.dejaSinObligaciones
             ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes. "
             : `Vas a usar ${plata(sim.excede)} de tu reserva${sim.mesesReservaDespues != null ? `, que pasaría a cubrir ${textoMeses(sim.mesesReservaDespues)}` : ""}. `}

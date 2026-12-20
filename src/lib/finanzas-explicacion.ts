@@ -40,7 +40,7 @@ export type TarjetaFinanzas = keyof typeof PASOS_POR_TARJETA;
 function pasoRetirar(
   c: FinanzasCalculo,
   meses: number,
-): Pick<PasoRecorrido, "desglose" | "resultado"> {
+): Pick<PasoRecorrido, "desglose" | "progreso" | "resultado"> {
   if (c.total <= 0 || c.faltanGastosFijos) return {};
   const resultado = (nota: string) => ({
     etiqueta: "Retiro recomendado",
@@ -54,9 +54,7 @@ function pasoRetirar(
   if (c.obligaciones > c.total) {
     return {
       desglose: base,
-      resultado: resultado(
-        "Los fondos no alcanzan para cubrir los pagos pendientes. Te recomendamos priorizar esos pagos.",
-      ),
+      resultado: resultado("Priorizá los pagos pendientes antes de retirar dinero."),
     };
   }
   if (c.disponibleRetirar > 0) {
@@ -65,26 +63,22 @@ function pasoRetirar(
         ...base,
         { etiqueta: `Reserva (${deMeses(meses)})`, valor: menos(c.reservaObjetivo), tono: "neg" },
       ],
-      resultado: resultado(
-        "Ya cubriste los pagos pendientes y tu reserva. Podés retirar este importe sin afectarla.",
-      ),
+      resultado: resultado("Podés retirarlo sin afectar tu reserva."),
     };
   }
   return {
     desglose: [
       ...base,
       { etiqueta: "Reserva acumulada", valor: pesos(c.reservaAcumulada), separador: true },
-      { etiqueta: `Objetivo de reserva (${deMeses(meses)})`, valor: pesos(c.reservaObjetivo) },
-      {
-        etiqueta: "Faltan para completar tu reserva",
-        valor: pesos(c.faltaReserva),
-        tono: "aviso",
-        separador: true,
-      },
+      { etiqueta: `Objetivo (${deMeses(meses)})`, valor: pesos(c.reservaObjetivo) },
     ],
-    resultado: resultado(
-      "Todavía no completaste tu reserva. Por eso, te recomendamos conservar el dinero en el negocio.",
-    ),
+    // Mismo porcentaje que la tarjeta de la reserva (hacia abajo: nunca muestra 100% sin haber llegado).
+    progreso: {
+      avance: c.progresoReserva,
+      izquierda: `${Math.floor(c.progresoReserva * 100)}% alcanzado`,
+      derecha: `Faltan ${pesos(c.faltaReserva)}`,
+    },
+    resultado: resultado("Completá tu reserva antes de retirar dinero."),
   };
 }
 
@@ -117,8 +111,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
     {
       clave: "retirar",
       titulo: "Disponible para retirar",
-      texto:
-        "Es el dinero que podés retirar sin comprometer los gastos pendientes ni la reserva de tu negocio.",
+      texto: "Dinero que podés retirar sin afectar tus pagos pendientes ni tu reserva.",
       ...pasoRetirar(c, d.meses),
     },
     {
@@ -161,7 +154,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
       clave: "reserva",
       titulo: "Reserva acumulada",
       texto:
-        "Lo que te queda después de cubrir lo pendiente, hasta llegar a tu objetivo. Lo que sobra pasa a estar disponible para retirar.",
+        "Lo que te queda después de cubrir lo pendiente, hasta llegar a tu objetivo. Lo que sobra pasa al retiro recomendado.",
       desglose: conReserva
         ? [
             { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
@@ -170,7 +163,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
             ...(c.disponibleRetirar > 0
               ? [
                   {
-                    etiqueta: "Pasa a disponible para retirar",
+                    etiqueta: "Pasa al retiro recomendado",
                     valor: menos(c.disponibleRetirar),
                     tono: "neg" as const,
                   },

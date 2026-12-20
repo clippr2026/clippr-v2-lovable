@@ -28,22 +28,25 @@ const filas = (p: { desglose?: Array<{ etiqueta: string; valor: string }> }) =>
   p.desglose?.map((f) => `${f.etiqueta}: ${f.valor}`);
 
 describe("guía de Finanzas", () => {
-  it("desglosa el disponible para retirar como lo pidió el dueño", () => {
+  it("desglosa el retiro recomendado como lo pidió el dueño", () => {
     const g = guia();
     expect(filas(g.retirar)).toEqual([
       "Fondos del negocio: $3.923.329",
       "Pagos pendientes: −$1.592.768",
       "Reserva acumulada: $2.330.561",
-      "Objetivo de reserva (1 mes): $2.692.768",
-      "Faltan para completar tu reserva: $362.207",
+      "Objetivo (1 mes): $2.692.768",
     ]);
+    expect(g.retirar.progreso).toMatchObject({
+      izquierda: "86% alcanzado",
+      derecha: "Faltan $362.207",
+    });
     expect(g.retirar.resultado).toEqual({
       etiqueta: "Retiro recomendado",
       valor: "$0",
-      nota: "Todavía no completaste tu reserva. Por eso, te recomendamos conservar el dinero en el negocio.",
+      nota: "Completá tu reserva antes de retirar dinero.",
     });
   });
-  it("con excedente, fondos − obligaciones − reserva = disponible", () => {
+  it("con excedente, fondos − pagos pendientes − reserva = retiro recomendado", () => {
     const g = guia({ gastosFijosMensuales: 1_000_000 });
     expect(filas(g.retirar)).toEqual([
       "Fondos del negocio: $3.923.329",
@@ -51,12 +54,13 @@ describe("guía de Finanzas", () => {
       "Reserva (1 mes): −$1.000.000",
     ]);
     expect(g.retirar.resultado?.valor).toBe("$1.330.561");
-    expect(filas(g.reserva)).toContain("Pasa a disponible para retirar: −$1.330.561");
+    expect(g.retirar.progreso).toBeUndefined();
+    expect(filas(g.reserva)).toContain("Pasa al retiro recomendado: −$1.330.561");
     expect(filas(g.objetivo)).toContain("Objetivo: Alcanzado");
   });
   it("si lo pendiente supera los fondos lo dice", () => {
     expect(guia({ fijosPendientes: 5_000_000 }).retirar.resultado?.nota).toBe(
-      "Los fondos no alcanzan para cubrir los pagos pendientes. Te recomendamos priorizar esos pagos.",
+      "Priorizá los pagos pendientes antes de retirar dinero.",
     );
   });
   it("desglosa fondos, obligaciones, cobertura y objetivo", () => {

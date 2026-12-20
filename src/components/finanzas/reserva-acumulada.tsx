@@ -158,8 +158,8 @@ export function ReservaInfo({
   return (
     <VentanaClippr titulo="Reserva acumulada" onClose={onClose} conCruz ancho="max-w-md">
       <p className="cj-suave text-sm leading-relaxed">
-        Es lo que queda después de cubrir lo pendiente, hasta tu objetivo. Lo que sobra queda
-        disponible para retirar.
+        Es lo que queda después de cubrir lo pendiente, hasta tu objetivo. Lo que sobra pasa al
+        retiro recomendado.
       </p>
       <ul className="cj-linea overflow-hidden rounded-2xl border">
         {ESTADOS_RESERVA.map((e) => (
@@ -179,8 +179,8 @@ export function ReservaInfo({
         ))}
       </ul>
       <p className="cj-suave text-[13px]">
-        La cobertura cuenta todo lo que queda libre, también lo disponible para retirar.
-        Clasificación orientativa de Clippr: no depende del objetivo que elijas.
+        La cobertura cuenta todo lo que queda libre, también el retiro recomendado. Clasificación
+        orientativa de Clippr: no depende del objetivo que elijas.
       </p>
       <Bloque titulo="Reserva recomendada">
         Recomendamos contar con una reserva de entre 3 y 6 meses de gastos esenciales para afrontar
