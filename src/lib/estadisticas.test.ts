@@ -5,7 +5,6 @@ import {
   indicadores,
   porcentaje,
   rangoDePeriodo,
-  resumenEnFrases,
   textoDelRango,
   type MetricasPropias,
 } from "./estadisticas";
@@ -122,35 +121,4 @@ it("texto de las fechas del período", () => {
   expect(textoDelRango("2026-10-01", "2026-12-31", hoy)).toBe("1 oct al 20 dic");
   expect(textoDelRango("2025-09-01", "2026-02-28", hoy)).toBe("1 sep 2025 al 28 feb 2026");
   expect(textoDelRango("2026-12-20", "2026-12-31", hoy)).toBe("20 dic");
-});
-
-it("resumen en frases: solo lo que se puede afirmar", () => {
-  const equipo = {
-    profesionales: 5,
-    ocupacion: 60,
-    retencion_propia: null,
-    recurrentes: 55,
-    inasistencias: 3,
-  };
-  const p = {
-    ...base,
-    turnos: 58,
-    clientes: 43,
-    nuevos: 9,
-    una: 13,
-    dos: 5,
-    tres_mas: 25,
-    min_disponible: 4620,
-    min_atendido: 3570,
-  };
-  expect(resumenEnFrases(p, 15, equipo)).toEqual([
-    "Atendiste 58 turnos y 43 clientes en 15 días de trabajo.",
-    "30 clientes ya volvieron con vos y 9 vinieron por primera vez.",
-    "Ocupaste cerca del 77% de tus horas; el promedio del equipo es 60%.",
-  ]);
-  expect(resumenEnFrases({ ...base, turnos: 1, clientes: 1, nuevos: 1, una: 1 }, null, null)).toEqual([
-    "Atendiste 1 turno y 1 cliente.",
-    "1 vino por primera vez.",
-  ]);
-  expect(resumenEnFrases(base, 0, equipo)).toEqual([]);
 });

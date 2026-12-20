@@ -16,7 +16,6 @@ import {
   ocupacionMes,
   porcentaje,
   rangoDePeriodo,
-  resumenEnFrases,
   textoDelRango,
   type Estadisticas,
   type Periodo,
@@ -378,7 +377,6 @@ export function MisEstadisticas({
   const evolucion = evolucionConDatos(datos?.evolucion ?? []);
   const a = datos?.asistencia ?? null;
   const diasTrabajados = a?.jornadas_trabajadas ?? null;
-  const resumen = p ? resumenEnFrases(p, diasTrabajados, datos?.equipo ?? null) : [];
   const conVisitas = p ? p.una + p.dos + p.tres_mas : 0;
   const ficha = a ? (a.fichaje ?? a.jornadas !== undefined) : false;
   const jornadasFichadas = a?.jornadas_fichadas ?? a?.jornadas ?? 0;
@@ -416,16 +414,6 @@ export function MisEstadisticas({
 
       {p && ind ? (
         <div className={cn("space-y-3 transition-opacity", cargando && "opacity-60")}>
-          {resumen.length > 0 ? (
-            <Tarjeta titulo="En resumen">
-              <div className="cj-texto space-y-1.5 text-[15px] leading-snug">
-                {resumen.map((frase) => (
-                  <p key={frase}>{frase}</p>
-                ))}
-              </div>
-            </Tarjeta>
-          ) : null}
-
           <Tarjeta
             titulo="Mi trabajo"
             info={{
