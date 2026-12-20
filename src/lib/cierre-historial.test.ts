@@ -37,16 +37,25 @@ describe("historial de cierres", () => {
 });
 
 describe("volver a cerrar una caja reabierta", () => {
-  const fila = { efectivo_contado: 151000, dinero_cuenta_real: "419200.50", observacion: "falta 4mil ef" };
-  it("trae lo contado, el saldo y la nota del cierre anterior", () => {
-    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }] })).toEqual({ contado: "151.000", saldoReal: "419.200,5", observacion: "falta 4mil ef" });
+  const cierre = (efectivo_esperado?: number) => ({ tipo: "cierre", efectivo_esperado });
+  const reabierta = { tipo: "reapertura" };
+  const esperado = (cashExpected: number, digitalExpected = 0) => ({ cashExpected, digitalExpected });
+  it("cerró con 150.000 y se sumaron 20.000: viene 170.000", () => {
+    expect(datosDelCierreReabierto({ efectivo_contado: 150000, eventos: [cierre(150000), reabierta] }, esperado(170000))?.contado).toBe("170.000");
   });
-  it("sin dato anterior queda vacío, pero un cero se conserva", () => {
-    expect(datosDelCierreReabierto({ efectivo_contado: 0, dinero_cuenta_real: null, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }] })).toEqual({ contado: "0", saldoReal: "", observacion: "" });
+  it("mantiene el faltante anotado, suma lo digital y trae la nota", () => {
+    const fila = { efectivo_contado: 151000, dinero_cuenta_real: "419200", dinero_cuenta_esperado: "419200", observacion: "falta 4mil ef", eventos: [cierre(155000), reabierta] };
+    expect(datosDelCierreReabierto(fila, esperado(155000, 443200))).toEqual({ contado: "151.000", saldoReal: "443.200", observacion: "falta 4mil ef" });
+  });
+  it("si después salió plata, resta; con dos reaperturas usa el último cierre", () => {
+    expect(datosDelCierreReabierto({ efectivo_contado: 170000, eventos: [cierre(150000), reabierta, cierre(170000), reabierta] }, esperado(160000))?.contado).toBe("160.000");
+  });
+  it("un cierre viejo sin el esperado guardado trae lo contado, y sin contado queda vacío", () => {
+    expect(datosDelCierreReabierto({ efectivo_contado: 0, dinero_cuenta_real: null, eventos: [cierre(), reabierta] }, esperado(9000, 5000))).toEqual({ contado: "0", saldoReal: "", observacion: "" });
   });
   it("si nunca se cerró o ya está cerrada, no completa nada", () => {
-    expect(datosDelCierreReabierto(null)).toBeNull();
-    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }] })).toBeNull();
-    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }, { tipo: "cierre" }] })).toBeNull();
+    expect(datosDelCierreReabierto(null, esperado(1))).toBeNull();
+    expect(datosDelCierreReabierto({ efectivo_contado: 1, eventos: [cierre(1)] }, esperado(1))).toBeNull();
+    expect(datosDelCierreReabierto({ efectivo_contado: 1, eventos: [cierre(1), reabierta, cierre(1)] }, esperado(1))).toBeNull();
   });
 });

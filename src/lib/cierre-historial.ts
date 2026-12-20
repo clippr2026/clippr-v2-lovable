@@ -94,19 +94,32 @@ export function totalesDeAdelantos(adelantos: Array<{ monto: number; origen?: st
 
 const comoCampo = (n: unknown) => (n == null || n === "" || !Number.isFinite(Number(n)) ? "" : conPuntosYSigno(String(Number(n)).replace(".", ",")));
 
+/** Lo contado antes, más (o menos) lo que cambió lo esperado desde ese cierre. Sin el esperado anterior queda lo contado. */
+function actualizado(antes: unknown, esperadoAntes: unknown, esperadoAhora: number): string {
+  if (antes == null || antes === "" || !Number.isFinite(Number(antes))) return "";
+  const cambio = esperadoAntes == null || esperadoAntes === "" ? 0 : esperadoAhora - Number(esperadoAntes);
+  return comoCampo(Math.round((Number(antes) + (Number.isFinite(cambio) ? cambio : 0)) * 100) / 100);
+}
+
 /**
- * Al volver a cerrar una caja reabierta, los campos arrancan con lo que se había contado y anotado, para corregir solo lo
- * que cambió. Un día que nunca se cerró arranca vacío: hay que contar.
+ * Al volver a cerrar una caja reabierta, los campos arrancan con lo del cierre anterior más lo que se movió después: cerró
+ * con $150.000 y se cobraron $20.000, viene $170.000. Así el sobrante o faltante ya anotado se mantiene. Un día que nunca
+ * se cerró arranca vacío: hay que contar.
  */
 export function datosDelCierreReabierto(
-  cierre: { efectivo_contado?: unknown; dinero_cuenta_real?: unknown; observacion?: string | null; eventos?: unknown } | null | undefined,
+  cierre:
+    | { efectivo_contado?: unknown; dinero_cuenta_real?: unknown; dinero_cuenta_esperado?: unknown; observacion?: string | null; eventos?: unknown }
+    | null
+    | undefined,
+  esperado: { cashExpected: number; digitalExpected: number },
 ): { contado: string; saldoReal: string; observacion: string } | null {
-  const eventos = Array.isArray(cierre?.eventos) ? (cierre.eventos as Array<{ tipo?: string } | null>) : [];
-  const ultimo = [...eventos].reverse().find((e) => e?.tipo === "cierre" || e?.tipo === "reapertura");
-  if (!cierre || ultimo?.tipo !== "reapertura") return null;
+  const eventos = Array.isArray(cierre?.eventos) ? (cierre.eventos as Array<{ tipo?: string; efectivo_esperado?: unknown } | null>) : [];
+  const alReves = [...eventos].reverse();
+  if (!cierre || alReves.find((e) => e?.tipo === "cierre" || e?.tipo === "reapertura")?.tipo !== "reapertura") return null;
+  const ultimoCierre = alReves.find((e) => e?.tipo === "cierre");
   return {
-    contado: comoCampo(cierre.efectivo_contado),
-    saldoReal: comoCampo(cierre.dinero_cuenta_real),
+    contado: actualizado(cierre.efectivo_contado, ultimoCierre?.efectivo_esperado, esperado.cashExpected),
+    saldoReal: actualizado(cierre.dinero_cuenta_real, cierre.dinero_cuenta_esperado, esperado.digitalExpected),
     observacion: observacionDelUsuario(cierre.observacion ?? null) ?? "",
   };
 }

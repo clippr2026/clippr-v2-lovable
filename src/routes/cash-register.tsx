@@ -9205,6 +9205,32 @@ function CierreConfirmarStep({
   );
 }
 
+/**
+ * Caja reabierta: completa contado, saldo real y observación con lo del cierre anterior más lo que se movió después.
+ * Si entra otro movimiento se actualiza, pero nunca pisa lo que la persona escribió.
+ */
+function usePrecargaCierreReabierto(
+  cierre: any | null,
+  esperado: { cashExpected: number; digitalExpected: number } | null | undefined,
+  setContado: React.Dispatch<React.SetStateAction<string>>,
+  setSaldo: React.Dispatch<React.SetStateAction<string>>,
+  setObs: React.Dispatch<React.SetStateAction<string>>,
+) {
+  const puesto = React.useRef({ contado: "", saldoReal: "", observacion: "" });
+  const efectivo = esperado?.cashExpected;
+  const digital = esperado?.digitalExpected;
+  useEffect(() => {
+    if (efectivo == null || digital == null) return;
+    const datos = datosDelCierreReabierto(cierre, { cashExpected: efectivo, digitalExpected: digital });
+    if (!datos) return;
+    const antes = puesto.current;
+    puesto.current = datos;
+    setContado((v) => (v === "" || v === antes.contado ? datos.contado : v));
+    setSaldo((v) => (v === "" || v === antes.saldoReal ? datos.saldoReal : v));
+    setObs((v) => (v === "" || v === antes.observacion ? datos.observacion : v));
+  }, [cierre, efectivo, digital, setContado, setSaldo, setObs]);
+}
+
 function CierreCajaBtn({
   businessId,
   branchId,
@@ -9307,13 +9333,16 @@ function CierreCajaBtn({
     };
   }, [open, businessId, branchId, fechaCierre, refreshTick]);
 
-  // Caja reabierta: se completa con lo del cierre anterior (sin pisar lo que ya se haya escrito).
+  // Cierre anterior de este día, si la caja se reabrió.
+  const [cierreAnterior, setCierreAnterior] = useState<any | null>(null);
+  usePrecargaCierreReabierto(cierreAnterior, preview?.expected, setEfectivoContado, setSaldoReal, setObs);
   useEffect(() => {
+    setCierreAnterior(null);
     if (!open || !businessId) return;
     let vigente = true;
     let consulta = supabase
       .from("caja_cierres" as any)
-      .select("efectivo_contado,dinero_cuenta_real,observacion,eventos")
+      .select("efectivo_contado,dinero_cuenta_real,dinero_cuenta_esperado,observacion,eventos")
       .eq("business_id", businessId)
       .eq("fecha", fechaCierre);
     consulta = branchId ? consulta.eq("branch_id", branchId) : consulta.is("branch_id", null);
@@ -9321,11 +9350,7 @@ function CierreCajaBtn({
       .order("updated_at", { ascending: false })
       .limit(1)
       .then(({ data }) => {
-        const anterior = vigente ? datosDelCierreReabierto((data as any[] | null)?.[0]) : null;
-        if (!anterior) return;
-        setEfectivoContado((v) => v || anterior.contado);
-        setSaldoReal((v) => v || anterior.saldoReal);
-        setObs((v) => v || anterior.observacion);
+        if (vigente) setCierreAnterior((data as any[] | null)?.[0] ?? null);
       });
     return () => {
       vigente = false;
@@ -9543,6 +9568,11 @@ function CerrarDiaAnteriorCard({
     [cierresExistentes],
   );
   const yaCerrado = selectedDate ? closedDates.has(selectedDate) : false;
+  const cierreAnterior = useMemo(
+    () => cierresExistentes.find((c) => c.fecha === selectedDate) ?? null,
+    [cierresExistentes, selectedDate],
+  );
+  usePrecargaCierreReabierto(cierreAnterior, preview?.expected, setEfectivoContado, setSaldoReal, setObs);
 
   function resetReview() {
     setPreview(null);
@@ -9560,12 +9590,6 @@ function CerrarDiaAnteriorCard({
     if (!businessId || !date || closedDates.has(date)) return;
     setLoadingPreview(true);
     resetReview();
-    const anterior = datosDelCierreReabierto(cierresExistentes.find((c) => c.fecha === date));
-    if (anterior) {
-      setEfectivoContado(anterior.contado);
-      setSaldoReal(anterior.saldoReal);
-      setObs(anterior.observacion);
-    }
     try {
       const result = await buildSingleDayCierrePreview(businessId, branchId, date);
       setPreview(result);
