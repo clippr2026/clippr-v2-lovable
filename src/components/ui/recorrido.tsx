@@ -105,7 +105,15 @@ export function Recorrido({
   }, [pasos.length]);
 
   // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
+  // Con una sola explicación no hay nada que recorrer: ventana quieta en el centro, sin mover la pantalla.
+  const sola = pasos.length === 1;
+
   React.useLayoutEffect(() => {
+    if (sola) {
+      const t = tarjeta.current;
+      if (t) t.style.opacity = "1";
+      return;
+    }
     const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     // Acomoda la pantalla para que entren juntos el dato y su explicación, uno debajo del otro.
     const els = elementos(raiz.current, paso.clave);
@@ -162,11 +170,19 @@ export function Recorrido({
       cancelAnimationFrame(cuadro);
       if (primero) primero.style.scrollMarginTop = margenPrevio;
     };
-  }, [paso.clave, raiz]);
+  }, [paso.clave, raiz, sola]);
 
   return createPortal(
-    <div className="recorrido" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
-      <div ref={foco} className="recorrido-foco" />
+    <div
+      className={cn("recorrido", sola && "recorrido-sola")}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={idTitulo}
+      onClick={(e) => {
+        if (sola && e.target === e.currentTarget) onCerrar();
+      }}
+    >
+      {sola ? null : <div ref={foco} className="recorrido-foco" />}
       <div ref={tarjeta} tabIndex={-1} className="recorrido-tarjeta" style={{ opacity: 0 }}>
         <div className="flex items-start justify-between gap-2">
           <h4 id={idTitulo} className="recorrido-titulo text-base font-bold leading-snug">
