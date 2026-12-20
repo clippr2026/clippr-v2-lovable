@@ -43,7 +43,7 @@ type Dialogo =
 
 function Seccion({ titulo, icono, accion, pie, children, info, refSeccion }: { refSeccion?: React.Ref<HTMLElement>; titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; pie?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
   return (
-    <section ref={refSeccion} className="cj-tarjeta scroll-mt-3 p-4">
+    <section ref={refSeccion} className="cj-tarjeta scroll-mt-24 p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[15px] font-bold text-white">
           {icono}
@@ -77,9 +77,9 @@ function textoAsesor(c: FinanzasCalculo): string {
 }
 
 export function PantallaFinanzas({
-  abierta, onClose, businessId, datos, caja, onCajaCambio, sucursal = null, irAPagos = false,
+  abierta, onClose, businessId, datos, caja, onCajaCambio, sucursal = null, irAPagos = false, incrustada = false,
 }: {
-  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void; sucursal?: string | null; irAPagos?: boolean;
+  abierta: boolean; onClose: () => void; businessId: string; datos: FinanzasDatos; caja: { efectivo: number; banco: number }; onCajaCambio: () => void; sucursal?: string | null; irAPagos?: boolean; /** Como sección de Caja, sin ventana propia. */ incrustada?: boolean;
 }) {
   const { session, profile } = useAuth();
   const userId = session?.user?.id ?? "";
@@ -302,9 +302,13 @@ export function PantallaFinanzas({
 
   return (
     <>
+      {incrustada ? (
+        <div className="mx-auto w-full max-w-3xl space-y-3 pb-4">{cuerpo()}</div>
+      ) : (
       <PantallaClientes sinBloqueo abierta={abierta} titulo="Finanzas" detalle={sucursal ? `${sucursal} · tu dinero, tus obligaciones y tus retiros` : "Tu dinero, tus obligaciones y tus retiros"} soloVolver onClose={onClose}>
         {cuerpo()}
       </PantallaClientes>
+      )}
 
       {abierta && pinEstado === "pedir" && (
         <PinGate businessId={businessId} onCancelar={onClose} onDesbloqueado={() => { desbloqueos.add(businessId); setPinEstado("libre"); }} />

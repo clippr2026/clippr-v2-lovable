@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 import { plata } from "./finanzas-ui";
 
 /**
- * Tarjeta de Inicio (solo propietarios y socios): reemplaza a "Caja de hoy". Muestra cuánto hay y cuánto falta
- * pagar. El aviso de vencimientos se ve aunque los montos estén ocultos; el detalle está adentro.
+ * Resumen de Inicio (solo propietarios y socios): cuánto hay y cuánto falta pagar. La gestión está en Caja → Finanzas.
+ * El aviso de vencimientos se ve aunque los montos estén ocultos.
  */
 export function FinanzasCard({
   datos,
@@ -26,6 +26,7 @@ export function FinanzasCard({
   });
   const c = datos.calculo;
   const m = (n: number) => (datos.loading ? "…" : ocultos ? MONTO_OCULTO : plata(n));
+  const neutro = ocultos || datos.loading;
   const aviso = datos.loading ? null : avisoVencimientos(datos.defs, cajaDateKeyBA());
   const vencido = aviso?.tono === "vencido";
   const color = vencido ? "cj-rojo" : "cj-naranja";
@@ -37,23 +38,14 @@ export function FinanzasCard({
           <Wallet className="cj-violeta size-5 shrink-0" />
           Finanzas
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onVerTodo}
-            className="cj-violeta inline-flex min-h-10 touch-manipulation items-center gap-0.5 whitespace-nowrap px-1 text-sm font-semibold"
-          >
-            Ver todo <ChevronRight className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={alternar}
-            aria-label={ocultos ? "Mostrar montos" : "Ocultar montos"}
-            className="cj-suave -mr-2 grid size-10 touch-manipulation place-items-center rounded-full active:scale-95"
-          >
-            {ocultos ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={alternar}
+          aria-label={ocultos ? "Mostrar montos" : "Ocultar montos"}
+          className="cj-suave -mr-2 grid size-10 shrink-0 touch-manipulation place-items-center rounded-full active:scale-95"
+        >
+          {ocultos ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+        </button>
       </div>
 
       {!datos.configurado && !datos.loading ? (
@@ -66,38 +58,49 @@ export function FinanzasCard({
         </button>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={onVerTodo}
-            className="mt-1 block w-full touch-manipulation text-left"
+          <div className="cj-suave mt-1 text-sm">Fondos del negocio</div>
+          <div
+            className={cn(
+              "mt-0.5 font-display text-3xl font-semibold tracking-tight tabular-nums",
+              neutro ? "cj-texto" : c.total > 0 ? "cj-verde" : "cj-rojo",
+            )}
           >
-            <span className="cj-suave block text-sm">Fondos del negocio</span>
-            <span className="cj-texto mt-0.5 block font-display text-3xl font-semibold tracking-tight tabular-nums">
-              {m(c.total)}
-            </span>
-            <span className="cj-suave mt-3 block text-sm">Por pagar</span>
-            <span className="cj-texto block text-xl font-semibold tabular-nums">
+            {m(c.total)}
+          </div>
+          <div className="cj-linea mt-3.5 flex items-baseline justify-between gap-3 border-t pt-3">
+            <span className="cj-suave text-[15px]">Pendiente de pago</span>
+            <span
+              className={cn(
+                "text-lg font-semibold tabular-nums",
+                neutro || c.obligaciones <= 0 ? "cj-texto" : "cj-naranja",
+              )}
+            >
               {m(c.obligaciones)}
             </span>
-          </button>
+          </div>
           {aviso ? (
             <button
               type="button"
               onClick={onVerPagos}
               className={cn(
                 vencido ? "cj-perdida" : "cli-riesgo",
-                "mt-3.5 flex min-h-12 w-full touch-manipulation items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-left active:scale-[0.99]",
+                "mt-3 flex min-h-12 w-full touch-manipulation items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-left active:scale-[0.99]",
               )}
             >
               <Icono className={cn(color, "size-5 shrink-0")} />
               <span className={cn(color, "min-w-0 flex-1 text-[15px] font-semibold leading-tight")}>
                 {aviso.texto}
               </span>
-              <span className={cn(color, "flex shrink-0 items-center text-sm font-semibold")}>
-                Ver <ChevronRight className="size-4" />
-              </span>
+              <ChevronRight className={cn(color, "size-5 shrink-0")} />
             </button>
           ) : null}
+          <button
+            type="button"
+            onClick={onVerTodo}
+            className="cj-violeta -mb-2 mt-1.5 flex min-h-11 w-full touch-manipulation items-center justify-center gap-1 text-[15px] font-semibold"
+          >
+            Ver finanzas <ChevronRight className="size-4" />
+          </button>
         </>
       )}
     </SuperficieClippr>

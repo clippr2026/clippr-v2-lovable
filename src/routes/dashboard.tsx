@@ -170,25 +170,16 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
 
   return (
     <div className="dashboard-premium-shell space-y-6 animate-fade-in-safe">
-      {/* Fichaje de jornada, justo debajo del banner. */}
+      {/* Primero el dinero: la caja del día y, para propietario y socios, el resumen de Finanzas. */}
+      <CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />
+      <FinanzasInicio businessId={businessId} caja={cajaHoy} onCajaCambio={() => void cajaHoy.refresh()} />
+      <SenasExtensionBanner businessId={businessId} branchId={activeBranchId} onClosed={() => void cajaHoy.refresh()} />
       <FichajeHoyCard
         fichaje={fichajeHoy}
         branchId={fichajeBranchId}
         activeBranches={activeBranches}
         branchesLoading={branchesLoading}
       />
-      {businessId ? (
-        <FinanzasInicio
-          businessId={businessId}
-          branchId={fichajeBranchId}
-          caja={cajaHoy}
-          onCajaCambio={() => void cajaHoy.refresh()}
-          alternativa={<CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />}
-        />
-      ) : (
-        <CajaHoyCard caja={cajaHoy} data={data} userEmail={userEmail} />
-      )}
-      <SenasExtensionBanner businessId={businessId} branchId={activeBranchId} onClosed={() => void cajaHoy.refresh()} />
       <JornadaRecepcionCard businessId={businessId} branchId={fichajeBranchId} />
 
       {/* Próximos turnos */}

@@ -188,6 +188,7 @@ import {
   Image as ImageIcon,
   ChevronDown,
   History as IconoHistorial,
+  Landmark,
   RotateCcw,
   ArrowLeftRight,
   UserRound,
@@ -242,6 +243,7 @@ import {
 } from "@/lib/historial-movimientos";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { displayResponsable, liquidacionesCerradas, realNote } from "@/components/liquidaciones/movimiento-format";
+import { FinanzasCaja } from "@/components/finanzas/finanzas-inicio";
 import { HistorialPanelView } from "@/components/liquidaciones/historial-panel-view";
 import {
   PagoDetalleContent,
@@ -846,7 +848,8 @@ type Tab =
   | "inventario"
   | "gastos"
   | "profesionales"
-  | "cierres";
+  | "cierres"
+  | "finanzas";
 
 // Sin el permiso de esta sección (por ejemplo, una cuenta Profesional), no se muestra aunque entre por el link.
 function CashRegisterPageGuarded() {
@@ -972,7 +975,9 @@ function CashRegisterPage() {
         ? "cierres"
         : search.tab === "profesionales" || search.tab === "inventario"
           ? search.tab
-          : "resumen",
+          : search.tab?.startsWith("finanzas")
+            ? "finanzas"
+            : "resumen",
   );
   const [adelantoPara, setAdelantoPara] = useState<string | null>(null);
   const [pendingToCharge, setPendingToCharge] = useState<
@@ -1361,6 +1366,18 @@ function CashRegisterPage() {
               onGoToCierres={() => setTab("cierres")}
             />
           )}
+          {tab === "finanzas" && data.businessId && (
+            <FinanzasCaja
+              businessId={data.businessId}
+              caja={summary}
+              irAPagos={search.tab === "finanzas-pagos"}
+              onCajaCambio={() => void data.refresh("finanzas")}
+              onSalir={() => {
+                clearChargeSearchParams();
+                setTab("resumen");
+              }}
+            />
+          )}
           {tab === "cierres" && (
             <CierresTab
               businessId={data.businessId}
@@ -1427,6 +1444,7 @@ const TABS: {
   { id: "inventario", label: "Inventario", icon: ClipboardList },
   { id: "profesionales", label: "Liquidaciones", icon: Wallet },
   { id: "cierres", label: "Historial de cierres", shortLabel: "Cierres", icon: CalendarDays },
+  { id: "finanzas", label: "Finanzas", icon: Landmark },
 ];
 
 // Botón de pestaña usado solo en la fila mobile de 2 filas (ver Tabs). `compact`
@@ -1490,11 +1508,13 @@ function Tabs({
   userEmail: string | null;
   onCajaCerrada: (closedDate?: string) => void;
 }) {
-  const tabs = TABS;
+  // Finanzas: solo propietario y socios (lo decide la base de datos).
+  const verFinanzas = useFinanzasAcceso(data.businessId);
+  const tabs = verFinanzas ? TABS : TABS.filter((t) => t.id !== "finanzas");
   return (
     <div className="mt-2 flex flex-wrap items-end justify-between gap-5 border-b border-white/[0.055] pb-1.5 sm:mt-3 sm:pb-2">
-      {/* Celular: una sola fila con las cinco, ícono arriba y nombre abajo; las de nombre largo con más ancho. */}
-      <div className="relative grid w-full grid-cols-[1fr_0.9fr_1.1fr_1.3fr_0.9fr] gap-0.5 rounded-[24px] cj-menu p-1 sm:hidden">
+      {/* Celular: una sola fila con todas, ícono arriba y nombre abajo; las de nombre largo con más ancho. */}
+      <div className={cn("relative grid w-full gap-0.5 rounded-[24px] cj-menu p-1 sm:hidden", verFinanzas ? "grid-cols-[repeat(6,auto)]" : "grid-cols-[1fr_0.9fr_1.1fr_1.3fr_0.9fr]")}>
         {tabs.map((t) => (
           <TabButton key={t.id} t={t} tab={tab} onChange={onChange} compact />
         ))}
