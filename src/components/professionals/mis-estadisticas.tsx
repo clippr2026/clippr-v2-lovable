@@ -13,6 +13,7 @@ import {
   horasOcupacion,
   indicadores,
   mesEnCurso,
+  nuevosMedibles,
   ocupacionMes,
   porcentaje,
   rangoDePeriodo,
@@ -209,7 +210,13 @@ const SERIES: Array<{ id: Serie; label: string; sufijo: string }> = [
   { id: "retencion", label: "Retención de nuevos", sufijo: "%" },
 ];
 
-function Evolucion({ meses }: { meses: Estadisticas["evolucion"] }) {
+function Evolucion({
+  meses,
+  nuevosDesde,
+}: {
+  meses: Estadisticas["evolucion"];
+  nuevosDesde?: string | null;
+}) {
   const [serie, setSerie] = React.useState<Serie>("atendidos");
   const conf = SERIES.find((s) => s.id === serie)!;
   const puntos = meses.map((m) => ({
@@ -219,7 +226,9 @@ function Evolucion({ meses }: { meses: Estadisticas["evolucion"] }) {
       serie === "atendidos"
         ? m.turnos
         : serie === "nuevos"
-          ? m.nuevos
+          ? nuevosMedibles(nuevosDesde, `${m.mes}-31`)
+            ? m.nuevos
+            : null
           : serie === "ocupacion"
             ? ocupacionMes(m)
             : porcentaje(m.volvieron_propio, m.evaluables),
@@ -274,13 +283,13 @@ export function MisEstadisticas({
   businessId?: string | null;
 }) {
   // Dueño, administrador general o socio: no fichan su jornada, así que no se muestran «sin fichaje» ni la puntualidad.
-  const [noFicha, setNoFicha] = React.useState(false);
+  const [noFicha, setNoFicha] = React.useState<boolean | null>(null);
   React.useEffect(() => {
     if (!empId || !businessId) return;
     let vigente = true;
     isAdminGeneralBarber(businessId, empId)
       .then((v) => vigente && setNoFicha(v))
-      .catch(() => undefined);
+      .catch(() => vigente && setNoFicha(false));
     return () => {
       vigente = false;
     };
@@ -338,7 +347,12 @@ export function MisEstadisticas({
   const diasTrabajados = a?.jornadas_trabajadas ?? null;
   const ficha = a ? (a.fichaje ?? a.jornadas !== undefined) : false;
   const jornadasFichadas = a?.jornadas_fichadas ?? a?.jornadas ?? 0;
-  const sinFichar = noFicha ? 0 : Math.max(0, (diasTrabajados ?? 0) - jornadasFichadas);
+  const midenNuevos = nuevosMedibles(datos?.nuevos_desde, rango.hasta, hoy);
+  // La aclaración solo hace falta si el período elegido empieza antes de poder contarlos.
+  const desdeNuevos =
+    datos?.nuevos_desde && datos.nuevos_desde > rango.desde
+      ? textoDelRango(datos.nuevos_desde, datos.nuevos_desde, hoy)
+      : null;
 
   return (
     <div className="est-panel space-y-3 pb-6">
@@ -437,7 +451,14 @@ export function MisEstadisticas({
             titulo="Mis clientes"
             info={{
               conceptos: [
-                ["Nuevos", "Vinieron al negocio por primera vez y se atendieron con vos."],
+                [
+                  "Nuevos",
+                  `Vinieron al negocio por primera vez y se atendieron con vos.${
+                    desdeNuevos
+                      ? ` Se cuentan desde el ${desdeNuevos}: antes no se puede saber quién ya era cliente, porque la sucursal recién empezaba a usar Clippr.`
+                      : ""
+                  }`,
+                ],
                 [
                   "Recurrentes",
                   "De los que atendiste en el período, los que ya se atendieron con vos dos veces o más, contando las visitas de antes.",
@@ -453,7 +474,7 @@ export function MisEstadisticas({
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  [p.nuevos, "Nuevos", "cj-azul", "est-azul"],
+                  [midenNuevos ? p.nuevos : "—", "Nuevos", "cj-azul", "est-azul"],
                   [ind.recurrentesCantidad, "Recurrentes", "cj-violeta", "est-violeta"],
                 ] as const
               ).map(([valor, texto, tono, fondo]) => (
@@ -477,7 +498,9 @@ export function MisEstadisticas({
             </div>
             <div className="cj-linea flex items-center justify-between gap-3 border-t border-current/10 pt-3">
               <span className="cj-texto text-[15px] font-medium">Retención de nuevos</span>
-              {p.nuevos === 0 ? (
+              {!midenNuevos ? (
+                <span className="cj-suave text-sm">{SIN_DATOS}</span>
+              ) : p.nuevos === 0 ? (
                 <span className="cj-suave text-sm">Sin clientes nuevos</span>
               ) : ind.retencionPropia !== null ? (
                 <span className="cj-violeta text-lg font-bold tabular-nums">
@@ -509,11 +532,11 @@ export function MisEstadisticas({
                 ],
               }}
             >
-              <Evolucion meses={evolucion} />
+              <Evolucion meses={evolucion} nuevosDesde={datos?.nuevos_desde} />
             </Tarjeta>
           ) : null}
 
-          {a && ficha && (jornadasFichadas > 0 || !noFicha) ? (
+          {a && ficha && noFicha === false ? (
             <Tarjeta titulo="Mi puntualidad">
               {jornadasFichadas > 0 ? (
                 <p className="text-sm font-medium">
@@ -523,9 +546,11 @@ export function MisEstadisticas({
                     {a.tardanzas ?? 0} tarde
                     {(a.minutos_tarde ?? 0) > 0 ? ` (${a.minutos_tarde} min)` : ""}
                   </span>
-                  {sinFichar > 0 ? (
-                    <span className="cj-suave"> · {sinFichar} sin fichar</span>
-                  ) : null}
+                  <span className="cj-suave">
+                    {" "}
+                    · {jornadasFichadas} de {Math.max(diasTrabajados ?? 0, jornadasFichadas)} días
+                    fichados
+                  </span>
                 </p>
               ) : (
                 <p className="cj-suave text-sm">Todavía no fichaste en el período.</p>

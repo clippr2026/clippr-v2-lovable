@@ -3,6 +3,7 @@ import {
   evolucionConDatos,
   horasOcupacion,
   indicadores,
+  nuevosMedibles,
   porcentaje,
   rangoDePeriodo,
   textoDelRango,
@@ -121,4 +122,12 @@ it("texto de las fechas del período", () => {
   expect(textoDelRango("2026-10-01", "2026-12-31", hoy)).toBe("1 oct al 20 dic");
   expect(textoDelRango("2025-09-01", "2026-02-28", hoy)).toBe("1 sep 2025 al 28 feb 2026");
   expect(textoDelRango("2026-12-20", "2026-12-31", hoy)).toBe("20 dic");
+});
+
+it("clientes nuevos: solo cuando la sucursal ya lleva 60 días", () => {
+  const hoy = new Date(2026, 11, 20);
+  expect(nuevosMedibles("2026-11-10", "2026-10-31", hoy)).toBe(false);
+  expect(nuevosMedibles("2026-11-10", "2026-11-30", hoy)).toBe(true);
+  expect(nuevosMedibles("2027-02-10", "2027-02-28", hoy)).toBe(false);
+  expect(nuevosMedibles(undefined, "2026-10-31", hoy)).toBe(true);
 });

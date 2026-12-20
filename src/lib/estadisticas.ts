@@ -101,6 +101,8 @@ export type Estadisticas = {
     tardanzas?: number;
     minutos_tarde?: number;
   } | null;
+  /** Desde qué día se pueden contar clientes nuevos en la sucursal (60 días después de su primer cobro en Clippr). */
+  nuevos_desde?: string | null;
 };
 
 export async function cargarEstadisticas(
@@ -153,6 +155,13 @@ export function horasOcupacion(p: Pick<MetricasPropias, "min_disponible" | "min_
   const disponibles = Math.round(p.min_disponible / 60);
   const atendidas = Math.round(Math.min(p.min_atendido, p.min_disponible) / 60);
   return { disponibles, atendidas, sinAtender: disponibles - atendidas };
+}
+
+/** Si en el período (hasta hoy) ya se podían contar clientes nuevos. Sin el dato del servidor, se asume que sí. */
+export function nuevosMedibles(desde: string | null | undefined, hasta: string, hoy = new Date()): boolean {
+  if (!desde) return true;
+  const tope = iso(hoy);
+  return desde <= (hasta > tope ? tope : hasta);
 }
 
 /** Mes «YYYY-MM» que todavía no terminó. */
