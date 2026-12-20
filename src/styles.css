@@ -2644,6 +2644,8 @@ html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
 .recorrido-suave { color: rgba(255, 255, 255, 0.74); }
 .recorrido-seguir { background: #6d28d9; color: #ffffff !important; }
 .recorrido-ejemplo { background: rgba(139, 92, 246, 0.2); color: #f1edff; }
+.recorrido-resultado { border-color: rgba(167, 139, 250, 0.45); color: #ffffff; }
+html.modo-claro .recorrido-resultado { border-color: #d6ccf5; color: #17172b; }
 .recorrido-linea { border-color: rgba(255, 255, 255, 0.16); }
 .recorrido-neg { color: #fb7185; }
 .recorrido-aviso { color: #fbbf24; }

@@ -32,22 +32,22 @@ describe("guía de Finanzas", () => {
     const g = guia();
     expect(filas(g.retirar)).toEqual([
       "Fondos del negocio: $3.923.329",
-      "Obligaciones pendientes: −$1.592.768",
+      "Pagos pendientes: −$1.592.768",
       "Reserva acumulada: $2.330.561",
       "Objetivo de reserva (1 mes): $2.692.768",
-      "Falta para completar tu reserva: $362.207",
+      "Faltan para completar tu reserva: $362.207",
     ]);
     expect(g.retirar.resultado).toEqual({
-      etiqueta: "Disponible para retirar",
+      etiqueta: "Retiro recomendado",
       valor: "$0",
-      nota: "Todavía no alcanzaste tu objetivo de reserva.",
+      nota: "Todavía no completaste tu reserva. Por eso, te recomendamos conservar el dinero en el negocio.",
     });
   });
   it("con excedente, fondos − obligaciones − reserva = disponible", () => {
     const g = guia({ gastosFijosMensuales: 1_000_000 });
     expect(filas(g.retirar)).toEqual([
       "Fondos del negocio: $3.923.329",
-      "Obligaciones pendientes: −$1.592.768",
+      "Pagos pendientes: −$1.592.768",
       "Reserva (1 mes): −$1.000.000",
     ]);
     expect(g.retirar.resultado?.valor).toBe("$1.330.561");
@@ -56,7 +56,7 @@ describe("guía de Finanzas", () => {
   });
   it("si lo pendiente supera los fondos lo dice", () => {
     expect(guia({ fijosPendientes: 5_000_000 }).retirar.resultado?.nota).toBe(
-      "Los fondos no alcanzan para cubrir lo pendiente.",
+      "Los fondos no alcanzan para cubrir los pagos pendientes. Te recomendamos priorizar esos pagos.",
     );
   });
   it("desglosa fondos, obligaciones, cobertura y objetivo", () => {
@@ -84,7 +84,7 @@ describe("guía de Finanzas", () => {
       "Meses elegidos: × 1",
       "Objetivo de reserva: $2.692.768",
       "Reserva acumulada: $2.330.561",
-      "Falta para completar tu reserva: $362.207",
+      "Faltan para completar tu reserva: $362.207",
     ]);
   });
   it("cada tarjeta tiene sus pasos y todos existen", () => {

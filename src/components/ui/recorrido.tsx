@@ -207,13 +207,11 @@ export function Recorrido({
             </div>
           ) : null}
           {paso.resultado ? (
-            <div className="recorrido-ejemplo mt-2 rounded-xl px-3 py-2.5">
+            <div className="recorrido-resultado mt-2 rounded-xl border px-3 py-2.5">
               <div className="recorrido-suave text-[13px]">{paso.resultado.etiqueta}</div>
               <div className="text-2xl font-extrabold tabular-nums">{paso.resultado.valor}</div>
               {paso.resultado.nota ? (
-                <div className="recorrido-suave text-[13px] leading-snug">
-                  {paso.resultado.nota}
-                </div>
+                <div className="mt-0.5 text-[14px] leading-snug">{paso.resultado.nota}</div>
               ) : null}
             </div>
           ) : null}

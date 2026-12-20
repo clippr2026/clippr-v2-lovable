@@ -43,18 +43,20 @@ function pasoRetirar(
 ): Pick<PasoRecorrido, "desglose" | "resultado"> {
   if (c.total <= 0 || c.faltanGastosFijos) return {};
   const resultado = (nota: string) => ({
-    etiqueta: "Disponible para retirar",
+    etiqueta: "Retiro recomendado",
     valor: pesos(c.disponibleRetirar),
     nota,
   });
   const base: FilaDesglose[] = [
     { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
-    { etiqueta: "Obligaciones pendientes", valor: menos(c.obligaciones), tono: "neg" },
+    { etiqueta: "Pagos pendientes", valor: menos(c.obligaciones), tono: "neg" },
   ];
   if (c.obligaciones > c.total) {
     return {
       desglose: base,
-      resultado: resultado("Los fondos no alcanzan para cubrir lo pendiente."),
+      resultado: resultado(
+        "Los fondos no alcanzan para cubrir los pagos pendientes. Te recomendamos priorizar esos pagos.",
+      ),
     };
   }
   if (c.disponibleRetirar > 0) {
@@ -63,7 +65,9 @@ function pasoRetirar(
         ...base,
         { etiqueta: `Reserva (${deMeses(meses)})`, valor: menos(c.reservaObjetivo), tono: "neg" },
       ],
-      resultado: resultado("Ya cubriste lo pendiente y tu reserva."),
+      resultado: resultado(
+        "Ya cubriste los pagos pendientes y tu reserva. Podés retirar este importe sin afectarla.",
+      ),
     };
   }
   return {
@@ -72,13 +76,15 @@ function pasoRetirar(
       { etiqueta: "Reserva acumulada", valor: pesos(c.reservaAcumulada), separador: true },
       { etiqueta: `Objetivo de reserva (${deMeses(meses)})`, valor: pesos(c.reservaObjetivo) },
       {
-        etiqueta: "Falta para completar tu reserva",
+        etiqueta: "Faltan para completar tu reserva",
         valor: pesos(c.faltaReserva),
         tono: "aviso",
         separador: true,
       },
     ],
-    resultado: resultado("Todavía no alcanzaste tu objetivo de reserva."),
+    resultado: resultado(
+      "Todavía no completaste tu reserva. Por eso, te recomendamos conservar el dinero en el negocio.",
+    ),
   };
 }
 
@@ -111,7 +117,8 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
     {
       clave: "retirar",
       titulo: "Disponible para retirar",
-      texto: "Es el dinero que podés retirar sin comprometer tus pagos pendientes ni tu reserva.",
+      texto:
+        "Es el dinero que podés retirar sin comprometer los gastos pendientes ni la reserva de tu negocio.",
       ...pasoRetirar(c, d.meses),
     },
     {
@@ -216,7 +223,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
             { etiqueta: "Reserva acumulada", valor: pesos(c.reservaAcumulada) },
             c.faltaReserva > 0
               ? {
-                  etiqueta: "Falta para completar tu reserva",
+                  etiqueta: "Faltan para completar tu reserva",
                   valor: pesos(c.faltaReserva),
                   tono: "aviso",
                   fuerte: true,
