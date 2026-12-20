@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CalendarDays, ChevronDown, Info, Loader2 } from "lucide-react";
+import { CalendarDays, Info, Loader2 } from "lucide-react";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { cn } from "@/lib/utils";
@@ -300,7 +300,6 @@ export function MisEstadisticas({
   );
   const [datos, setDatos] = React.useState<Estadisticas | null>(null);
   const [cargando, setCargando] = React.useState(false);
-  const [masDatos, setMasDatos] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -514,72 +513,59 @@ export function MisEstadisticas({
             </Tarjeta>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => setMasDatos((v) => !v)}
-            aria-expanded={masDatos}
-            className="cj-violeta flex min-h-11 w-full touch-manipulation items-center justify-center gap-1.5 text-[15px] font-semibold"
-          >
-            {masDatos ? "Ocultar detalles" : "Ver más detalles"}
-            <ChevronDown className={cn("size-4 transition-transform", masDatos && "rotate-180")} />
-          </button>
-          {masDatos ? (
-            <>
-              {a && ficha && (jornadasFichadas > 0 || !noFicha) ? (
-                <Tarjeta titulo="Mi puntualidad">
-                  {jornadasFichadas > 0 ? (
-                    <p className="text-sm font-medium">
-                      <span className="cj-verde">{a.a_horario ?? 0} a horario</span>
-                      <span className="cj-suave"> · </span>
-                      <span className={(a.tardanzas ?? 0) > 0 ? "cj-rojo" : "cj-suave"}>
-                        {a.tardanzas ?? 0} tarde
-                        {(a.minutos_tarde ?? 0) > 0 ? ` (${a.minutos_tarde} min)` : ""}
-                      </span>
-                      {sinFichar > 0 ? (
-                        <span className="cj-suave"> · {sinFichar} sin fichar</span>
-                      ) : null}
-                    </p>
-                  ) : (
-                    <p className="cj-suave text-sm">Todavía no fichaste en el período.</p>
-                  )}
-                </Tarjeta>
-              ) : null}
-
-              <Tarjeta
-                titulo="Comparación con el equipo"
-                info={{
-                  conceptos: [
-                    [
-                      "Equipo",
-                      "Promedio de los profesionales de tu sucursal que atendieron en el período, incluyéndote. No se muestran nombres.",
-                    ],
-                    ["En verde", "Estás mejor que el promedio."],
-                  ],
-                }}
-              >
-                {datos?.equipo ? (
-                  <Comparacion
-                    datos={[
-                      {
-                        titulo: "Ocupación atendida",
-                        propio: ind.ocupacionAtendida,
-                        equipo: datos.equipo.ocupacion,
-                      },
-                      {
-                        titulo: "Clientes recurrentes",
-                        propio: ind.recurrentes,
-                        equipo: datos.equipo.recurrentes,
-                      },
-                    ]}
-                  />
-                ) : (
-                  <p className="cj-suave text-sm">
-                    {SIN_DATOS}: hacen falta al menos 3 profesionales con actividad en tu sucursal.
-                  </p>
-                )}
-              </Tarjeta>
-            </>
+          {a && ficha && (jornadasFichadas > 0 || !noFicha) ? (
+            <Tarjeta titulo="Mi puntualidad">
+              {jornadasFichadas > 0 ? (
+                <p className="text-sm font-medium">
+                  <span className="cj-verde">{a.a_horario ?? 0} a horario</span>
+                  <span className="cj-suave"> · </span>
+                  <span className={(a.tardanzas ?? 0) > 0 ? "cj-rojo" : "cj-suave"}>
+                    {a.tardanzas ?? 0} tarde
+                    {(a.minutos_tarde ?? 0) > 0 ? ` (${a.minutos_tarde} min)` : ""}
+                  </span>
+                  {sinFichar > 0 ? (
+                    <span className="cj-suave"> · {sinFichar} sin fichar</span>
+                  ) : null}
+                </p>
+              ) : (
+                <p className="cj-suave text-sm">Todavía no fichaste en el período.</p>
+              )}
+            </Tarjeta>
           ) : null}
+
+          <Tarjeta
+            titulo="Comparación con el equipo"
+            info={{
+              conceptos: [
+                [
+                  "Equipo",
+                  "Promedio de los profesionales de tu sucursal que atendieron en el período, incluyéndote. No se muestran nombres.",
+                ],
+                ["En verde", "Estás mejor que el promedio."],
+              ],
+            }}
+          >
+            {datos?.equipo ? (
+              <Comparacion
+                datos={[
+                  {
+                    titulo: "Ocupación atendida",
+                    propio: ind.ocupacionAtendida,
+                    equipo: datos.equipo.ocupacion,
+                  },
+                  {
+                    titulo: "Clientes recurrentes",
+                    propio: ind.recurrentes,
+                    equipo: datos.equipo.recurrentes,
+                  },
+                ]}
+              />
+            ) : (
+              <p className="cj-suave text-sm">
+                {SIN_DATOS}: hacen falta al menos 3 profesionales con actividad en tu sucursal.
+              </p>
+            )}
+          </Tarjeta>
         </div>
       ) : null}
     </div>
