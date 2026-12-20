@@ -202,45 +202,6 @@ function Comparacion({ datos }: { datos: DatoComparado[] }) {
   );
 }
 
-/** Frecuencia de visitas: barra dividida en tres tonos y la cantidad de clientes de cada grupo. */
-function Frecuencia({ una, dos, tres }: { una: number; dos: number; tres: number }) {
-  const total = una + dos + tres;
-  const grupos = [
-    { texto: "Una visita", n: una, color: "#c4b5fd" },
-    { texto: "Dos visitas", n: dos, color: VIOLETA },
-    { texto: "Tres visitas o más", n: tres, color: "#6d28d9" },
-  ];
-  return (
-    <div className="space-y-1.5">
-      <p className="cj-suave text-[13px]">Visitas totales con vos, desde siempre</p>
-      {total > 0 ? (
-        <div className="flex h-2 w-full gap-1 overflow-hidden rounded-full">
-          {grupos
-            .filter((g) => g.n > 0)
-            .map((g) => (
-              <div
-                key={g.texto}
-                className="h-full rounded-full"
-                style={{ width: `${(100 * g.n) / total}%`, background: g.color }}
-              />
-            ))}
-        </div>
-      ) : null}
-      <div>
-        {grupos.map((g) => (
-          <div key={g.texto} className="flex items-center justify-between gap-3 py-1">
-            <span className="cj-suave flex min-w-0 items-center gap-2 text-sm">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: g.color }} />
-              {g.texto}
-            </span>
-            <span className="cj-texto text-sm font-semibold tabular-nums">{g.n}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 type Serie = "atendidos" | "ocupacion" | "nuevos" | "retencion";
 const SERIES: Array<{ id: Serie; label: string; sufijo: string }> = [
   { id: "atendidos", label: "Turnos atendidos", sufijo: "" },
@@ -582,25 +543,6 @@ export function MisEstadisticas({
                   ) : (
                     <p className="cj-suave text-sm">Todavía no fichaste en el período.</p>
                   )}
-                </Tarjeta>
-              ) : null}
-
-              <Tarjeta titulo="Frecuencia de visitas">
-                <Frecuencia una={p.una} dos={p.dos} tres={p.tres_mas} />
-              </Tarjeta>
-
-              {/* Antes de cumplir el plazo no se muestra: serían ceros engañosos. */}
-              {p.evaluables > 0 ? (
-                <Tarjeta titulo="Clientes nuevos">
-                  <div className="cj-linea divide-y divide-current/10">
-                    <Fila texto={`Hace menos de ${DIAS_PARA_VOLVER} días`} valor={p.recientes} />
-                    <Fila texto="Volvieron con vos" valor={p.volvieron_propio} />
-                    <Fila texto="Volvieron al negocio" valor={p.volvieron_negocio} />
-                    <Fila
-                      texto="Todavía no volvieron"
-                      valor={Math.max(0, p.evaluables - p.volvieron_negocio)}
-                    />
-                  </div>
                 </Tarjeta>
               ) : null}
 
