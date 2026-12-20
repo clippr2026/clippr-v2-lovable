@@ -290,6 +290,9 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
   }
 
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  // Un propietario puede tener una fila vieja o suspendida en el equipo: no le quita permisos ni le cambia el rol.
+  const esPropietario = !memberActive && !!ownedBizId;
+  const rolEquipo = esPropietario && teamMember && teamMember.role !== "admin_general" ? "owner" : teamMember?.role;
   const profileData: Profile = {
     id: uid,
     full_name:
@@ -298,16 +301,16 @@ async function resolveBusinessId(user: User): Promise<{ businessId: string | nul
       (meta.full_name as string | undefined) ||
       email?.split("@")[0] ||
       "Usuario",
-    role: teamMember?.role || profile?.role || (meta.role as string | undefined) || "owner",
+    role: rolEquipo || profile?.role || (meta.role as string | undefined) || "owner",
     email,
     business_id: bizId,
     employee_id: perfilVinculado(teamMember, memberActive, !!ownedBizId, profile?.employee_id ?? null),
   };
 
   // Permisos reales del usuario: si es team_member, salen de su fila.
-  // Revocado/suspendido → sin permisos. Dueño (sin team_member) → null (defaults de rol).
+  // Revocado/suspendido → sin permisos. Propietario → null (defaults de rol).
   let teamPermissions: Record<PermKey, boolean> | null = null;
-  if (teamMember) {
+  if (teamMember && !esPropietario) {
     teamPermissions = !memberActive
       ? { ...ALL_FALSE_PERMS }
       : mapTeamPermissions(teamMember.permissions);
