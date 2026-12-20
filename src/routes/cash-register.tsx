@@ -9751,6 +9751,11 @@ function CerrarDiaAnteriorCard({
           <p className="text-base font-semibold text-white">
             {confirmStep ? "Confirmar cierre de caja" : "Revisar cierre"} — {fechaDDMMYYYY(selectedDate)}
           </p>
+          {!confirmStep && !prereqStep && cierreAnterior && !isCajaCerradaRow(cierreAnterior) && (
+            <p className="mt-1 text-xs text-white/60">
+              Caja reabierta: vienen los importes del cierre anterior con lo que se movió después. Podés editarlos.
+            </p>
+          )}
           <div className="mt-3">
             {confirmStep ? (
               <CierreConfirmarStep
@@ -10698,7 +10703,8 @@ function CierresTab({
                                 if (row.kind === "fuera")
                                   return fila(`fuera-${row.date}`, fechaDetalleLabel(row.date), <span className="cj-suave">Fuera de jornada</span>, () => setFueraDeJornadaSel(row.date));
                                 if (row.kind !== "cierre") return null;
-                                const reabierta = row.cierre.estado === "reabierta";
+                                // Manda el último evento: `estado` queda 'cerrada' aunque se haya reabierto.
+                                const reabierta = !isCajaCerradaRow(row.cierre);
                                 const fecha = String(row.cierre.fecha);
                                 const conAjuste = fechasConAjuste.has(fecha);
                                 const original = totalDelCierre(row.cierre);
@@ -10707,7 +10713,7 @@ function CierresTab({
                                   fechaDetalleLabel(row.cierre.fecha),
                                   <>
                                     {reabierta ? (
-                                      <span className="cj-amarillo block">Reabierta</span>
+                                      <span className="cj-amarillo block">Reabierta · falta volver a cerrar</span>
                                     ) : (
                                       <span className="cj-verde inline-flex items-center gap-1">
                                         <CheckCircle2 className="size-3.5" /> Caja cerrada
@@ -10719,7 +10725,12 @@ function CierresTab({
                                     )}
                                     {conAjuste && <span className="cj-amarillo block text-xs">Con ajustes posteriores</span>}
                                   </>,
-                                  () => setSelected(row.cierre),
+                                  () => {
+                                    if (!reabierta) return setSelected(row.cierre);
+                                    // Reabierta: directo a la revisión, con el contado y el saldo real editables.
+                                    setSubtab("dia");
+                                    setJumpToDate(fecha);
+                                  },
                                   original == null ? null : original + (ajustesPorFecha.get(fecha) ?? 0),
                                 );
                               })}
