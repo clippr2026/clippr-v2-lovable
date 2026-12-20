@@ -2514,8 +2514,10 @@ function LiquidacionesPanelView({
     };
   }, [businessId, empId]);
 
-  // Ventas sin comisión ni propina ($0) y anuladas: se muestran siempre en Movimientos, así ningún
-  // día queda "sin servicios" aunque haya habido ventas (ver fetchVentasSinComision).
+  // Ventas sin comisión ni propina ($0) y anuladas: se muestran en Movimientos, así ningún día queda
+  // "sin servicios" aunque haya habido ventas. Solo las posteriores a la última liquidación, igual que en
+  // Caja > Liquidaciones: lo ya liquidado queda en Historial.
+  const ventasDesde = summary?.periodStartAt ?? null;
   const [anuladasRows, setAnuladasRows] = useState<any[]>([]);
   React.useEffect(() => {
     if (!businessId || !empId) {
@@ -2523,13 +2525,13 @@ function LiquidacionesPanelView({
       return;
     }
     let cancelled = false;
-    void fetchVentasSinComision(businessId, empId).then((rows) => {
+    void fetchVentasSinComision(businessId, empId, ventasDesde).then((rows) => {
       if (!cancelled) setAnuladasRows(rows);
     });
     return () => {
       cancelled = true;
     };
-  }, [businessId, empId]);
+  }, [businessId, empId, ventasDesde]);
 
   const [detailRunId, setDetailRunId] = useState<string | null>(null);
   const [detailRows, setDetailRows] = useState<any[] | null>(null);
