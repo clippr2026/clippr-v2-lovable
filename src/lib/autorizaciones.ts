@@ -40,6 +40,12 @@ export async function llamarFondos(p: PedidoFondos, contrasena: string | null): 
   if (error) throw new Error(error.message || "No se pudo validar la autorización");
 }
 
+/** Dueño y socios no necesitan contraseña para usar fondos. Ante cualquier duda (error de red), se pide. */
+export async function exentoDeClaveFondos(businessId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("exento_clave_fondos_v1" as any, { p_business: businessId });
+  return !error && (data as unknown) === true;
+}
+
 /** ¿Esta autorización está activa en el negocio? null = todavía no se sabe. */
 export function useAutorizacionActiva(businessId: string | null | undefined, tipo: CajaAuthorizationActionType): boolean | null {
   const [activa, setActiva] = React.useState<boolean | null>(null);

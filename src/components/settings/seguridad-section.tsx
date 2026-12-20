@@ -50,7 +50,7 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 const CAJA: Record<CajaAuthorizationActionType, { titulo: string; ventana: string; detalle: string }> = {
   correction: { titulo: "Corregir cobros", ventana: "Contraseña para corregir cobros", detalle: "Se pedirá cada vez que alguien intente corregir un cobro en Caja." },
   void: { titulo: "Anular ventas", ventana: "Contraseña para anular ventas", detalle: "Se pedirá cada vez que alguien intente anular una venta en Caja." },
-  fondos: { titulo: "Usar fondos del negocio", ventana: "Contraseña para usar fondos del negocio", detalle: "Se pedirá al registrar un gasto, adelanto, liquidación u otro pago con origen «Fondos del negocio»." },
+  fondos: { titulo: "Usar fondos del negocio", ventana: "Contraseña para usar fondos del negocio", detalle: "Se pedirá al registrar un gasto, adelanto, liquidación u otro pago con origen «Fondos del negocio». Al dueño y a los socios no se les pide." },
 };
 
 function VentanaCaja({ businessId, accion, configurada, email, onCerrar, onGuardada }: { businessId: string; accion: CajaAuthorizationActionType; configurada: boolean | null; email: string | null; onCerrar: () => void; onGuardada: () => void }) {
@@ -420,7 +420,7 @@ function HistorialActividad({ businessId, onVolver }: { businessId: string; onVo
 const TARJETAS: Array<{ accion: CajaAuthorizationActionType; icono: typeof Pencil; tono: string; descripcion: string }> = [
   { accion: "correction", icono: Pencil, tono: "cj-azul", descripcion: "Solicitar contraseña al modificar un cobro." },
   { accion: "void", icono: ShieldX, tono: "cj-rojo", descripcion: "Solicitar contraseña al anular una venta." },
-  { accion: "fondos", icono: Wallet, tono: "cj-violeta", descripcion: "Solicitar contraseña para realizar pagos o gastos con fondos del negocio." },
+  { accion: "fondos", icono: Wallet, tono: "cj-violeta", descripcion: "Solicitar contraseña para realizar pagos o gastos con fondos del negocio. Al dueño y a los socios no se les pide." },
 ];
 
 /** Desactivar una protección: confirma la identidad de quien lo pide. */

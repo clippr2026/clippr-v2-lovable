@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Lock } from "lucide-react";
 import { Ventana, CampoClave } from "@/components/seguridad/ventanas-seguridad";
 import { hasCajaAuthorizationPassword } from "@/components/cash-register/caja-authorization";
-import { llamarFondos, registrarAnfitrionFondos, type SolicitudFondos } from "@/lib/autorizaciones";
+import { exentoDeClaveFondos, llamarFondos, registrarAnfitrionFondos, type SolicitudFondos } from "@/lib/autorizaciones";
 
 const pesos = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
@@ -29,8 +29,8 @@ export function AutorizacionFondosAnfitrion() {
       actualRef.current = s; // reserva el turno mientras se consulta
       try {
         const activa = await hasCajaAuthorizationPassword(s.pedido.businessId, "fondos");
-        if (!activa) {
-          // Sin protección: solo queda el registro de la operación; si ese registro falla no se frena el movimiento.
+        if (!activa || (await exentoDeClaveFondos(s.pedido.businessId))) {
+          // Sin protección, o es el dueño o un socio: solo queda el registro de la operación; si ese registro falla no se frena el movimiento.
           void llamarFondos(s.pedido, null).catch(() => undefined);
           s.resolver(true);
           const otra = cola.current.shift();
