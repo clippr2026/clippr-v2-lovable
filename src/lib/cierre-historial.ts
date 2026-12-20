@@ -1,3 +1,4 @@
+import { conPuntosYSigno } from "@/lib/monto-input";
 // Cómo se muestran los cierres de caja: meses, semanas, total de cada cierre y textos.
 // Solo presentación: nunca recalcula ni modifica lo guardado al cerrar.
 import { inicioDeSemana } from "@/lib/semanas-movimientos";
@@ -89,4 +90,23 @@ export function totalesDeAdelantos(adelantos: Array<{ monto: number; origen?: st
     else caja += Number(a.monto ?? 0);
   }
   return { total: caja + externo, caja, externo };
+}
+
+const comoCampo = (n: unknown) => (n == null || n === "" || !Number.isFinite(Number(n)) ? "" : conPuntosYSigno(String(Number(n)).replace(".", ",")));
+
+/**
+ * Al volver a cerrar una caja reabierta, los campos arrancan con lo que se había contado y anotado, para corregir solo lo
+ * que cambió. Un día que nunca se cerró arranca vacío: hay que contar.
+ */
+export function datosDelCierreReabierto(
+  cierre: { efectivo_contado?: unknown; dinero_cuenta_real?: unknown; observacion?: string | null; eventos?: unknown } | null | undefined,
+): { contado: string; saldoReal: string; observacion: string } | null {
+  const eventos = Array.isArray(cierre?.eventos) ? (cierre.eventos as Array<{ tipo?: string } | null>) : [];
+  const ultimo = [...eventos].reverse().find((e) => e?.tipo === "cierre" || e?.tipo === "reapertura");
+  if (!cierre || ultimo?.tipo !== "reapertura") return null;
+  return {
+    contado: comoCampo(cierre.efectivo_contado),
+    saldoReal: comoCampo(cierre.dinero_cuenta_real),
+    observacion: observacionDelUsuario(cierre.observacion ?? null) ?? "",
+  };
 }

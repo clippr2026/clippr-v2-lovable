@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, tituloDeSemana, totalDelCierre, totalesDeAdelantos } from "./cierre-historial";
+import { datosDelCierreReabierto, mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, tituloDeSemana, totalDelCierre, totalesDeAdelantos } from "./cierre-historial";
 
 describe("historial de cierres", () => {
   it("meses y semanas", () => {
@@ -33,5 +33,20 @@ describe("historial de cierres", () => {
       caja: 21100,
       externo: 3500,
     });
+  });
+});
+
+describe("volver a cerrar una caja reabierta", () => {
+  const fila = { efectivo_contado: 151000, dinero_cuenta_real: "419200.50", observacion: "falta 4mil ef" };
+  it("trae lo contado, el saldo y la nota del cierre anterior", () => {
+    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }] })).toEqual({ contado: "151.000", saldoReal: "419.200,5", observacion: "falta 4mil ef" });
+  });
+  it("sin dato anterior queda vacío, pero un cero se conserva", () => {
+    expect(datosDelCierreReabierto({ efectivo_contado: 0, dinero_cuenta_real: null, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }] })).toEqual({ contado: "0", saldoReal: "", observacion: "" });
+  });
+  it("si nunca se cerró o ya está cerrada, no completa nada", () => {
+    expect(datosDelCierreReabierto(null)).toBeNull();
+    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }] })).toBeNull();
+    expect(datosDelCierreReabierto({ ...fila, eventos: [{ tipo: "cierre" }, { tipo: "reapertura" }, { tipo: "cierre" }] })).toBeNull();
   });
 });

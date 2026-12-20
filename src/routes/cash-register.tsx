@@ -103,7 +103,7 @@ import { PresentismoRevisionPanel } from "@/components/professionals/presentismo
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
 import { ResumenDelCierre, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
 import { BarraSucursal, useBloquearSucursal } from "@/components/branch-selector";
-import { mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre } from "@/lib/cierre-historial";
+import { datosDelCierreReabierto, mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
 import { useCashMovements, type CashMovement, type ProfessionalAdvance } from "@/hooks/use-cash-movements";
 import { useCajaSummary, type CajaSummary } from "@/hooks/use-caja-summary";
@@ -9307,9 +9307,34 @@ function CierreCajaBtn({
     };
   }, [open, businessId, branchId, fechaCierre, refreshTick]);
 
+  // Caja reabierta: se completa con lo del cierre anterior (sin pisar lo que ya se haya escrito).
+  useEffect(() => {
+    if (!open || !businessId) return;
+    let vigente = true;
+    let consulta = supabase
+      .from("caja_cierres" as any)
+      .select("efectivo_contado,dinero_cuenta_real,observacion,eventos")
+      .eq("business_id", businessId)
+      .eq("fecha", fechaCierre);
+    consulta = branchId ? consulta.eq("branch_id", branchId) : consulta.is("branch_id", null);
+    void consulta
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        const anterior = vigente ? datosDelCierreReabierto((data as any[] | null)?.[0]) : null;
+        if (!anterior) return;
+        setEfectivoContado((v) => v || anterior.contado);
+        setSaldoReal((v) => v || anterior.saldoReal);
+        setObs((v) => v || anterior.observacion);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [open, businessId, branchId, fechaCierre]);
+
   const expected = preview?.expected ?? { cashExpected: 0, cashOutflows: 0, cashInflows: 0, digitalExpected: 0, digitalOutflows: 0 };
 
-  // «Efectivo contado» y «Saldo real» arrancan vacíos: hay que contar la caja y mirar el banco para que el arqueo
+  // Salvo al volver a cerrar una caja reabierta, «Efectivo contado» y «Saldo real» arrancan vacíos: hay que contar la caja y mirar el banco para que el arqueo
   // detecte faltantes o sobrantes (antes se completaban con lo esperado y la diferencia daba siempre $0).
 
   const efectivoContadoNum = parseMoneyInput(efectivoContado);
@@ -9535,6 +9560,12 @@ function CerrarDiaAnteriorCard({
     if (!businessId || !date || closedDates.has(date)) return;
     setLoadingPreview(true);
     resetReview();
+    const anterior = datosDelCierreReabierto(cierresExistentes.find((c) => c.fecha === date));
+    if (anterior) {
+      setEfectivoContado(anterior.contado);
+      setSaldoReal(anterior.saldoReal);
+      setObs(anterior.observacion);
+    }
     try {
       const result = await buildSingleDayCierrePreview(businessId, branchId, date);
       setPreview(result);
@@ -9604,7 +9635,7 @@ function CerrarDiaAnteriorCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId, branchId, selectedDate, !!preview, yaCerrado]);
 
-  // Contado y saldo real arrancan vacíos (igual que CierreCajaBtn).
+  // Contado y saldo real arrancan vacíos, salvo en una caja reabierta (igual que CierreCajaBtn).
 
   const efectivoContadoNum = parseMoneyInput(efectivoContado);
   const diferencia = preview ? efectivoContadoNum - preview.expected.cashExpected : 0;
