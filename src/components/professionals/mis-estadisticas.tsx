@@ -503,8 +503,14 @@ export function MisEstadisticas({
               ) : p.nuevos === 0 ? (
                 <span className="cj-suave text-sm">Sin clientes nuevos</span>
               ) : ind.retencionPropia !== null ? (
-                <span className="cj-violeta text-lg font-bold tabular-nums">
-                  {ind.retencionPropia}%
+                <span className="flex shrink-0 items-baseline gap-2">
+                  <span className="cj-suave text-[13px]">
+                    {p.volvieron_propio === 1 ? "Volvió" : "Volvieron"} {p.volvieron_propio} de{" "}
+                    {p.evaluables}
+                  </span>
+                  <span className="cj-violeta text-lg font-bold tabular-nums">
+                    {ind.retencionPropia}%
+                  </span>
                 </span>
               ) : p.recientes > 0 ? (
                 <span className="est-estado cj-texto shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold">
@@ -514,6 +520,12 @@ export function MisEstadisticas({
                 <span className="cj-suave text-sm">{SIN_DATOS}</span>
               )}
             </div>
+            {midenNuevos && p.recientes > 0 ? (
+              <p className="cj-suave -mt-1.5 text-[13px]">
+                {p.recientes} {p.recientes === 1 ? "nuevo todavía" : "nuevos todavía"} en plazo para
+                volver ({DIAS_PARA_VOLVER} días)
+              </p>
+            ) : null}
           </Tarjeta>
 
           {evolucion.length > 0 ? (
