@@ -165,3 +165,32 @@ export const ocupacionMes = (m: { min_disponible: number; min_atendido: number }
   m.min_disponible > 0
     ? Math.min(100, Math.round((100 * m.min_atendido) / m.min_disponible))
     : null;
+
+/** Resumen en frases: solo lo que los datos permiten afirmar. Lo que no tiene casos suficientes no se dice. */
+export function resumenEnFrases(
+  p: MetricasPropias,
+  dias: number | null,
+  equipo: Estadisticas["equipo"],
+): string[] {
+  if (p.turnos <= 0) return [];
+  const n = (c: number, uno: string, varios: string) => `${c} ${c === 1 ? uno : varios}`;
+  const ind = indicadores(p);
+  const frases = [
+    `Atendiste ${n(p.turnos, "turno", "turnos")} y ${n(p.clientes, "cliente", "clientes")}${
+      dias ? ` en ${n(dias, "día", "días")} de trabajo` : ""
+    }.`,
+  ];
+  const partes = [
+    ind.recurrentesCantidad > 0
+      ? n(ind.recurrentesCantidad, "cliente ya volvió con vos", "clientes ya volvieron con vos")
+      : "",
+    p.nuevos > 0 ? n(p.nuevos, "vino por primera vez", "vinieron por primera vez") : "",
+  ].filter(Boolean);
+  if (partes.length) frases.push(`${partes.join(" y ")}.`);
+  if (ind.ocupacionAtendida !== null) {
+    const grupo =
+      equipo?.ocupacion != null ? `; el promedio del equipo es ${Math.round(equipo.ocupacion)}%` : "";
+    frases.push(`Ocupaste cerca del ${ind.ocupacionAtendida}% de tus horas${grupo}.`);
+  }
+  return frases;
+}
