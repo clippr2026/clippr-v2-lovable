@@ -16,6 +16,7 @@ import {
   ocupacionMes,
   porcentaje,
   rangoDePeriodo,
+  textoDelRango,
   type Estadisticas,
   type Periodo,
 } from "@/lib/estadisticas";
@@ -206,7 +207,10 @@ function Frecuencia({ una, dos, tres }: { una: number; dos: number; tres: number
   ];
   return (
     <div className="space-y-1.5">
-      <h4 className="cj-texto text-[15px] font-semibold">Frecuencia de visitas</h4>
+      <div>
+        <h4 className="cj-texto text-[15px] font-semibold">Frecuencia de visitas</h4>
+        <p className="cj-suave text-[13px]">Visitas totales con vos, desde siempre</p>
+      </div>
       {total > 0 ? (
         <div className="flex h-2 w-full gap-1 overflow-hidden rounded-full">
           {grupos
@@ -375,6 +379,9 @@ export function MisEstadisticas({
             <DateClippr value={desdeP} onChange={setDesdeP} max={hastaP} placeholder="Desde" />
             <DateClippr value={hastaP} onChange={setHastaP} placeholder="Hasta" />
           </div>
+        ) : null}
+        {rango.desde && rango.hasta && rango.desde <= rango.hasta ? (
+          <p className="cj-suave px-1 text-[13px]">{textoDelRango(rango.desde, rango.hasta, hoy)}</p>
         ) : null}
         {periodo === "personalizado" && hastaP < desdeP ? (
           <p className="cj-rojo px-1 text-sm">

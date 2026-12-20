@@ -5,6 +5,7 @@ import {
   indicadores,
   porcentaje,
   rangoDePeriodo,
+  textoDelRango,
   type MetricasPropias,
 } from "./estadisticas";
 
@@ -111,4 +112,13 @@ describe("evolución: mes en curso y ocupación", () => {
 it("las horas atendidas y sin atender siempre suman las disponibles", () => {
   expect(horasOcupacion({ min_disponible: 4620, min_atendido: 3570 })).toEqual({ disponibles: 77, atendidas: 60, sinAtender: 17 });
   expect(horasOcupacion({ min_disponible: 600, min_atendido: 900 }).sinAtender).toBe(0);
+});
+
+it("texto de las fechas del período", () => {
+  const hoy = new Date(2026, 11, 20);
+  expect(textoDelRango("2026-12-01", "2026-12-31", hoy)).toBe("Del 1 al 20 de diciembre");
+  expect(textoDelRango("2026-11-01", "2026-11-30", hoy)).toBe("Del 1 al 30 de noviembre");
+  expect(textoDelRango("2026-10-01", "2026-12-31", hoy)).toBe("Del 1 de octubre al 20 de diciembre");
+  expect(textoDelRango("2025-09-01", "2026-02-28", hoy)).toBe("Del 1 de septiembre de 2025 al 28 de febrero de 2026");
+  expect(textoDelRango("2026-12-20", "2026-12-31", hoy)).toBe("20 de diciembre");
 });
