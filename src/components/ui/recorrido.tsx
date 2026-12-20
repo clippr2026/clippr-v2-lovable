@@ -1,0 +1,178 @@
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+
+/** Un paso del recorrido: ilumina todo lo que tenga `data-guia={clave}` dentro del contenedor. */
+export type PasoRecorrido = { clave: string; titulo: string; texto: string };
+
+const MARGEN = 8;
+const BORDE = 16;
+const SEPARACION = 14;
+/** Lo que tarda la luz en pasar de un dato al siguiente. */
+const PASE_MS = 320;
+
+type Caja = { x: number; y: number; w: number; h: number };
+
+function elementos(raiz: HTMLElement | null, clave: string): HTMLElement[] {
+  if (!raiz) return [];
+  return Array.from(raiz.querySelectorAll<HTMLElement>("[data-guia]")).filter(
+    (el) => el.dataset.guia === clave && el.getClientRects().length > 0,
+  );
+}
+
+/** Rectángulo que abarca a todos los elementos del paso (por ejemplo, una columna entera de una tabla). */
+function cajaDe(els: HTMLElement[]): Caja | null {
+  if (!els.length) return null;
+  const rs = els.map((e) => e.getBoundingClientRect());
+  const x = Math.min(...rs.map((r) => r.left)) - MARGEN;
+  const y = Math.min(...rs.map((r) => r.top)) - MARGEN;
+  return {
+    x,
+    y,
+    w: Math.max(...rs.map((r) => r.right)) + MARGEN - x,
+    h: Math.max(...rs.map((r) => r.bottom)) + MARGEN - y,
+  };
+}
+
+/** Pasos que tienen algo a la vista para iluminar; los demás se saltean. */
+export function pasosVisibles(raiz: HTMLElement | null, pasos: PasoRecorrido[]): PasoRecorrido[] {
+  return pasos.filter((p) => elementos(raiz, p.clave).length > 0);
+}
+
+/** Recorrido paso a paso: el dato explicado queda iluminado y el resto de la pantalla, apagado. */
+export function Recorrido({
+  raiz,
+  pasos,
+  onCerrar,
+}: {
+  raiz: React.RefObject<HTMLElement | null>;
+  pasos: PasoRecorrido[];
+  onCerrar: () => void;
+}) {
+  const [i, setI] = React.useState(0);
+  const foco = React.useRef<HTMLDivElement>(null);
+  const tarjeta = React.useRef<HTMLDivElement>(null);
+  const actual = React.useRef<Caja | null>(null);
+  const paso = pasos[i];
+  const ultimo = i === pasos.length - 1;
+  const idTitulo = React.useId();
+
+  const cerrarRef = React.useRef(onCerrar);
+  cerrarRef.current = onCerrar;
+
+  React.useEffect(() => {
+    const previo = document.activeElement as HTMLElement | null;
+    tarjeta.current?.focus({ preventScroll: true });
+    return () => previo?.focus?.({ preventScroll: true });
+  }, []);
+
+  React.useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cerrarRef.current();
+      else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, pasos.length - 1));
+      else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [pasos.length]);
+
+  // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
+  React.useLayoutEffect(() => {
+    const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    elementos(raiz.current, paso.clave)[0]?.scrollIntoView({
+      block: "center",
+      behavior: quieto ? "auto" : "smooth",
+    });
+    let cuadro = 0;
+    const desde = actual.current;
+    const inicio = performance.now();
+    const seguir = () => {
+      const meta = cajaDe(elementos(raiz.current, paso.clave));
+      if (!meta) {
+        cerrarRef.current();
+        return;
+      }
+      // Durante el pase va del dato anterior al nuevo; después queda pegada al dato aunque la pantalla se siga moviendo.
+      const t01 = !desde || quieto ? 1 : Math.min(1, (performance.now() - inicio) / PASE_MS);
+      const k = 1 - (1 - t01) ** 3;
+      const mezcla = (a: number, b: number) => a + (b - a) * k;
+      const c = desde
+        ? {
+            x: mezcla(desde.x, meta.x),
+            y: mezcla(desde.y, meta.y),
+            w: mezcla(desde.w, meta.w),
+            h: mezcla(desde.h, meta.h),
+          }
+        : meta;
+      actual.current = c;
+      if (foco.current) {
+        foco.current.style.transform = `translate3d(${c.x}px, ${c.y}px, 0)`;
+        foco.current.style.width = `${c.w}px`;
+        foco.current.style.height = `${c.h}px`;
+      }
+      const t = tarjeta.current;
+      if (t) {
+        const alto = t.offsetHeight;
+        const ancho = t.offsetWidth;
+        const vh = window.innerHeight;
+        const vw = document.documentElement.clientWidth;
+        const abajo = c.y + c.h + SEPARACION;
+        const y = abajo + alto + BORDE <= vh ? abajo : c.y - SEPARACION - alto;
+        const x = c.x + c.w / 2 - ancho / 2;
+        t.style.transform = `translate3d(${Math.max(BORDE, Math.min(x, vw - ancho - BORDE))}px, ${Math.max(BORDE, Math.min(y, vh - alto - BORDE))}px, 0)`;
+        t.style.opacity = "1";
+      }
+      cuadro = requestAnimationFrame(seguir);
+    };
+    seguir();
+    return () => cancelAnimationFrame(cuadro);
+  }, [paso.clave, raiz]);
+
+  return createPortal(
+    <div className="recorrido" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
+      <div ref={foco} className="recorrido-foco" />
+      <div ref={tarjeta} tabIndex={-1} className="recorrido-tarjeta" style={{ opacity: 0 }}>
+        <div className="flex items-start justify-between gap-2">
+          <h4 id={idTitulo} className="recorrido-titulo text-base font-bold leading-snug">
+            {paso.titulo}
+          </h4>
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar explicación"
+            className="recorrido-suave -mr-2 -mt-2 grid size-10 shrink-0 touch-manipulation place-items-center rounded-full"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <p aria-live="polite" className="recorrido-suave text-[15px] leading-snug">
+          {paso.texto}
+        </p>
+        <div className="mt-3.5 flex items-center justify-between gap-3">
+          <span className="recorrido-suave text-[13px] tabular-nums">
+            {i + 1} de {pasos.length}
+          </span>
+          <div className="flex items-center gap-1">
+            {i > 0 ? (
+              <button
+                type="button"
+                onClick={() => setI(i - 1)}
+                className="recorrido-suave min-h-10 touch-manipulation rounded-full px-3.5 text-sm font-semibold"
+              >
+                Anterior
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => (ultimo ? onCerrar() : setI(i + 1))}
+              className="recorrido-seguir min-h-10 touch-manipulation rounded-full px-5 text-sm font-semibold"
+            >
+              {ultimo ? "Listo" : "Siguiente"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
