@@ -3,7 +3,13 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /** Un paso del recorrido: ilumina todo lo que tenga `data-guia={clave}` dentro del contenedor. */
-export type PasoRecorrido = { clave: string; titulo: string; texto: string };
+export type PasoRecorrido = {
+  clave: string;
+  titulo: string;
+  texto: string;
+  /** Con los números reales de quien lo mira; sin datos para dar, no se muestra. */
+  ejemplo?: string | null;
+};
 
 const MARGEN = 8;
 const BORDE = 16;
@@ -79,10 +85,15 @@ export function Recorrido({
   // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
   React.useLayoutEffect(() => {
     const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    elementos(raiz.current, paso.clave)[0]?.scrollIntoView({
-      block: "center",
-      behavior: quieto ? "auto" : "smooth",
-    });
+    // Acomoda la pantalla para que entren juntos el dato y su explicación, uno debajo del otro.
+    const els = elementos(raiz.current, paso.clave);
+    const primero = els[0];
+    const margenPrevio = primero?.style.scrollMarginTop ?? "";
+    if (primero) {
+      const alto = (cajaDe(els)?.h ?? 0) + SEPARACION + (tarjeta.current?.offsetHeight ?? 0);
+      primero.style.scrollMarginTop = `${Math.max(BORDE, (window.innerHeight - alto) / 2) + MARGEN}px`;
+      primero.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
+    }
     let cuadro = 0;
     const desde = actual.current;
     const inicio = performance.now();
@@ -125,7 +136,10 @@ export function Recorrido({
       cuadro = requestAnimationFrame(seguir);
     };
     seguir();
-    return () => cancelAnimationFrame(cuadro);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      if (primero) primero.style.scrollMarginTop = margenPrevio;
+    };
   }, [paso.clave, raiz]);
 
   return createPortal(
@@ -145,9 +159,14 @@ export function Recorrido({
             <X className="size-4" />
           </button>
         </div>
-        <p aria-live="polite" className="recorrido-suave text-[15px] leading-snug">
-          {paso.texto}
-        </p>
+        <div aria-live="polite">
+          <p className="recorrido-suave text-[15px] leading-snug">{paso.texto}</p>
+          {paso.ejemplo ? (
+            <p className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-2.5 text-[15px] leading-snug">
+              <strong>Ejemplo:</strong> {paso.ejemplo}
+            </p>
+          ) : null}
+        </div>
         <div className="mt-3.5 flex items-center justify-between gap-3">
           <span className="recorrido-suave text-[13px] tabular-nums">
             {i + 1} de {pasos.length}

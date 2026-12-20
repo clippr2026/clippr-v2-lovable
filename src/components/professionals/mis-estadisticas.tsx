@@ -4,6 +4,12 @@ import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 import { cn } from "@/lib/utils";
+import {
+  pasosClientes,
+  pasosEquipo,
+  pasosEvolucion,
+  pasosRendimiento,
+} from "@/lib/estadisticas-explicacion";
 import { isAdminGeneralBarber } from "@/lib/fichaje-cobro-gate";
 import {
   DIAS_PARA_VOLVER,
@@ -378,41 +384,7 @@ export function MisEstadisticas({
 
       {p && ind ? (
         <div className={cn("space-y-3 transition-opacity", cargando && "opacity-60")}>
-          <Tarjeta
-            titulo="Mi rendimiento"
-            info={[
-              {
-                clave: "turnos",
-                titulo: "Turnos atendidos",
-                texto: "Los turnos que atendiste en el período.",
-              },
-              {
-                clave: "clientes",
-                titulo: "Clientes atendidos",
-                texto: "Personas distintas. Quien vino varias veces cuenta una sola vez.",
-              },
-              {
-                clave: "jornadas",
-                titulo: "Jornadas registradas",
-                texto: "Los días en que atendiste o fichaste.",
-              },
-              {
-                clave: "ocupacion",
-                titulo: "Ocupación atendida",
-                texto: `${conOcupacion ? `De tus ${hs!.disponibles} horas disponibles, atendiste ${hs!.atendidas}. ` : ""}Cuenta la duración de cada servicio, con o sin reserva, en las jornadas ya terminadas.`,
-              },
-              {
-                clave: "cancelaciones",
-                titulo: "Cancelaciones",
-                texto: "Turnos que fueron cancelados.",
-              },
-              {
-                clave: "inasistencias",
-                titulo: "Inasistencias",
-                texto: "Turnos en los que el cliente no se presentó.",
-              },
-            ]}
-          >
+          <Tarjeta titulo="Mi rendimiento" info={pasosRendimiento(p, diasTrabajados)}>
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
@@ -461,46 +433,23 @@ export function MisEstadisticas({
             </div>
           </Tarjeta>
 
-          <Tarjeta
-            titulo="Mis clientes"
-            info={[
-              {
-                clave: "nuevos",
-                titulo: "Nuevos",
-                texto: `Vinieron al negocio por primera vez y se atendieron con vos.${
-                  desdeNuevos
-                    ? ` Se cuentan desde el ${desdeNuevos}: antes no se puede saber quién ya era cliente, porque la sucursal recién empezaba a usar Clippr.`
-                    : ""
-                }`,
-              },
-              {
-                clave: "recurrentes",
-                titulo: "Recurrentes",
-                texto:
-                  "Clientes del período que ya se atendieron con vos dos veces o más, contando las visitas de antes.",
-              },
-              {
-                clave: "porcentaje",
-                titulo: "Clientes recurrentes",
-                texto: "Qué parte de los clientes que atendiste en el período son recurrentes.",
-              },
-              {
-                clave: "retencion",
-                titulo: "Retención de nuevos",
-                texto: `De tus clientes nuevos, cuántos volvieron con vos. Cada uno se cuenta cuando pasaron ${DIAS_PARA_VOLVER} días desde su primera visita. Con menos de ${MINIMO_CASOS} todavía no se calcula.`,
-              },
-            ]}
-          >
+          <Tarjeta titulo="Mis clientes" info={pasosClientes(p, { midenNuevos, desdeNuevos })}>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  [midenNuevos ? p.nuevos : "—", "Nuevos", "cj-azul", "est-azul", "nuevos"],
+                  [
+                    midenNuevos ? p.nuevos : "—",
+                    "Clientes nuevos",
+                    "cj-azul",
+                    "est-azul",
+                    "nuevos",
+                  ],
                   [
                     ind.recurrentesCantidad,
-                    "Recurrentes",
+                    "Clientes recurrentes",
                     "cj-violeta",
                     "est-violeta",
-                    "recurrentes",
+                    "total-recurrentes",
                   ],
                 ] as const
               ).map(([valor, texto, tono, fondo, guia]) => (
@@ -516,8 +465,10 @@ export function MisEstadisticas({
                 </div>
               ))}
             </div>
-            <div data-guia="porcentaje" className="flex items-baseline justify-between gap-3">
-              <span className="cj-texto text-[15px] font-medium">Clientes recurrentes</span>
+            <div data-guia="recurrentes" className="flex items-baseline justify-between gap-3">
+              <span className="cj-texto text-[15px] font-medium">
+                Clientes que ya te eligieron antes
+              </span>
               {ind.recurrentes !== null ? (
                 <span className="cj-violeta text-lg font-bold tabular-nums">
                   {ind.recurrentes}%
@@ -560,23 +511,7 @@ export function MisEstadisticas({
           </Tarjeta>
 
           {evolucion.length > 0 ? (
-            <Tarjeta
-              titulo="Mi evolución"
-              info={[
-                {
-                  clave: "serie",
-                  titulo: "Qué ver",
-                  texto:
-                    "Tocá acá para cambiar el dato: turnos, ocupación, clientes nuevos o retención.",
-                },
-                {
-                  clave: "meses",
-                  titulo: "Mes a mes",
-                  texto:
-                    "Tus últimos meses con actividad. El mes en curso va en un tono más claro porque todavía no terminó. «—» quiere decir que no hay datos suficientes.",
-                },
-              ]}
-            >
+            <Tarjeta titulo="Mi evolución" info={pasosEvolucion(evolucion)}>
               <Evolucion meses={evolucion} nuevosDesde={datos?.nuevos_desde} />
             </Tarjeta>
           ) : null}
@@ -605,24 +540,7 @@ export function MisEstadisticas({
 
           <Tarjeta
             titulo="Comparación con el equipo"
-            info={
-              datos?.equipo
-                ? [
-                    {
-                      clave: "vos",
-                      titulo: "Vos",
-                      texto:
-                        "Tus números del período. En verde, cuando estás mejor que el promedio.",
-                    },
-                    {
-                      clave: "equipo",
-                      titulo: "Equipo",
-                      texto:
-                        "El promedio de los profesionales de tu sucursal que atendieron en el período, incluyéndote. No se muestran nombres.",
-                    },
-                  ]
-                : undefined
-            }
+            info={datos?.equipo ? pasosEquipo(p, datos.equipo) : undefined}
           >
             {datos?.equipo ? (
               <Comparacion

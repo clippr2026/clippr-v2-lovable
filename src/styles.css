@@ -2637,6 +2637,8 @@ html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
 .recorrido-titulo { color: #ffffff; }
 .recorrido-suave { color: rgba(255, 255, 255, 0.74); }
 .recorrido-seguir { background: #6d28d9; color: #ffffff !important; }
+.recorrido-ejemplo { background: rgba(139, 92, 246, 0.2); color: #f1edff; }
+html.modo-claro .recorrido-ejemplo { background: #efeafc; color: #17172b; }
 html.modo-claro .recorrido-tarjeta { background: #ffffff; border-color: #ffffff; }
 html.modo-claro .recorrido-titulo { color: #17172b; }
 html.modo-claro .recorrido-suave { color: #55536b; }
