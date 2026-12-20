@@ -133,7 +133,12 @@ export function evolucionConDatos<T extends { turnos: number }>(meses: T[]): T[]
   return primero < 0 ? [] : meses.slice(primero);
 }
 
-export const horas = (min: number) => `${Math.round(min / 60)} h`;
+/** Horas enteras de la ocupación. «Sin atender» sale de las otras dos ya redondeadas, para que siempre sumen igual. */
+export function horasOcupacion(p: Pick<MetricasPropias, "min_disponible" | "min_atendido">) {
+  const disponibles = Math.round(p.min_disponible / 60);
+  const atendidas = Math.round(Math.min(p.min_atendido, p.min_disponible) / 60);
+  return { disponibles, atendidas, sinAtender: disponibles - atendidas };
+}
 
 /** Mes «YYYY-MM» que todavía no terminó. */
 export function mesEnCurso(mes: string, hoy = new Date()): boolean {

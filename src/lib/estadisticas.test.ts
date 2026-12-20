@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evolucionConDatos,
+  horasOcupacion,
   indicadores,
   porcentaje,
   rangoDePeriodo,
@@ -105,4 +106,9 @@ describe("evolución: mes en curso y ocupación", () => {
     expect(ocupacionMes({ min_disponible: 600, min_atendido: 420 })).toBe(70);
     expect(ocupacionMes({ min_disponible: 100, min_atendido: 300 })).toBe(100);
   });
+});
+
+it("las horas atendidas y sin atender siempre suman las disponibles", () => {
+  expect(horasOcupacion({ min_disponible: 4620, min_atendido: 3570 })).toEqual({ disponibles: 77, atendidas: 60, sinAtender: 17 });
+  expect(horasOcupacion({ min_disponible: 600, min_atendido: 900 }).sinAtender).toBe(0);
 });
