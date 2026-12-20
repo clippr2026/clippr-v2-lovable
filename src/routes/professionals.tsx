@@ -637,8 +637,7 @@ function ProfessionalsPage() {
           onClick={() => setTab("embajador")}
           data-activo={tab === "embajador" || undefined}
           className={cn(
-            "flex w-full touch-manipulation items-center gap-3 rounded-2xl border border-violet-400/35 bg-violet-500/[0.12] px-4 py-2.5 text-left transition-all active:scale-[0.99]",
-            tab === "embajador" ? "ring-1 ring-violet-400/60 shadow-[0_0_30px_-10px_rgba(139,92,246,0.8)]" : "hover:bg-violet-500/[0.18]",
+            "panel-tab panel-tab-ancha flex w-full touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition-all active:scale-[0.99]",
           )}
         >
           <Gift className="h-5 w-5 shrink-0 text-violet-300" />

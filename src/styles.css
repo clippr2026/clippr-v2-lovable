@@ -1791,12 +1791,6 @@ html.app-oscuro:not(.modo-claro) :is(div, section, article)[class*="rounded-2xl"
 }
 /* Caja, modo claro: los accesos de «Caja de hoy» como en Inicio claro. */
 html.modo-claro .caja-mini { background: #f7f7fb; background-image: none; box-shadow: none; --tw-ring-color: #e4e2ee; }
-/* Mi Panel: la pestaña elegida con fondo violeta bien identificable. */
-html.app-oscuro.neon-skin:not(.modo-claro) .panel-tab.panel-tab.panel-tab.glass[data-activo] {
-  background-color: var(--ds-superficie-2);
-  background-image: var(--ds-seleccion);
-  border-color: rgb(196 181 253 / 0.65);
-}
 /* Ventanas con fondo azul casi negro propio → fondo, degradé y borde de las ventanas de Inicio. */
 html.app-oscuro:not(.modo-claro) :is([class*="bg-[oklch(0.1_"], [class*="bg-[oklch(0.10_"], [class*="bg-[oklch(0.11_"], [class*="bg-[oklch(0.12_"]) {
   background-color: var(--ds-fondo);
@@ -2618,3 +2612,13 @@ html.modo-claro .est-serie span { color: #5a5870 !important; }
 html.modo-claro .est-azul { background: #edf3ff; }
 html.modo-claro .est-violeta { background: #f0ebfd; }
 html.modo-claro .est-estado { background: #e2e1ea; }
+
+/* Mi Panel: solo el botón elegido lleva color (violeta lleno, letra blanca); los demás, «Recomendá y ganá» incluido, quedan neutros. */
+.panel-tab-ancha { background: #16141f; border-color: rgba(255, 255, 255, 0.09); }
+html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
+.panel-tab[data-activo] {
+  background: linear-gradient(135deg, #6d28d9, #7c3aed) !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 20px -10px rgba(109, 40, 217, 0.75) !important;
+}
+.panel-tab[data-activo] :is(svg, span) { color: #ffffff !important; }
