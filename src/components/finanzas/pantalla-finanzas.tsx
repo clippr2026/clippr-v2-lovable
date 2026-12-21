@@ -318,7 +318,7 @@ export function PantallaFinanzas({
       {dialogo?.t === "fondos" && <MovimientoFondosDialog {...base} calculo={c} inicial={dialogo.modo} />}
       {dialogo?.t === "cuidar-reserva" && <CuidarReserva gastosMensuales={c.faltanGastosFijos ? 0 : c.gastosFijosMensuales} onClose={() => setDialogo(null)} />}
       {dialogo?.t === "reserva" && <ReservaDialog {...base} calculo={c} meses={datos.reserveMeses} reservaActual={datos.reserveAmount} />}
-      {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.socios} calculo={c} caja={caja} />}
+      {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.sociosQueRetiran} calculo={c} caja={caja} />}
       {dialogo?.t === "gasto" && <GastoFijoDialog {...base} gasto={dialogo.gasto} />}
       {dialogo?.t === "pagar" && <PagarGastoFijoDialog {...base} gasto={dialogo.gasto} calculo={c} caja={caja} />}
       {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}

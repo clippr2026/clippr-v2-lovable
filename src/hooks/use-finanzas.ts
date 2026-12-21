@@ -83,6 +83,8 @@ export type FinanzasDatos = {
   reserveAmount: number;
   reserveMeses: number;
   socios: Socio[];
+  /** Quienes pueden retirar en esta sucursal: el propietario y los socios asignados a ella o sin sucursal. */
+  sociosQueRetiran: Socio[];
   defs: GastoFijoDef[];
   pagos: PagoGastoFijo[];
   otrosPendientes: GastoPendiente[];
@@ -179,7 +181,7 @@ export async function comisionesPendientes(businessId: string, profesionales: st
 }
 
 export function useFinanzas(businessId: string | null, caja: { efectivo: number; banco: number }, branchId: string | null = null): FinanzasDatos {
-  const [state, setState] = React.useState<Omit<FinanzasDatos, "branchId" | "calculo" | "refresh" | "movimientos" | "fijosPendientes" | "gastosFijosMes">>({
+  const [state, setState] = React.useState<Omit<FinanzasDatos, "branchId" | "calculo" | "refresh" | "movimientos" | "fijosPendientes" | "gastosFijosMes" | "sociosQueRetiran">>({
     loading: true,
     error: null,
     configurado: false,
@@ -194,6 +196,9 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
     libro: [],
   });
   const [bases, setBases] = React.useState({ efectivo: 0, banco: 0 });
+  // Sucursal asignada a cada socio (auth_user_id → branch_id). Se carga junto con el resto para que «Quién retira»
+  // ya esté resuelto al abrir Retirar dinero (sin aparecer y desaparecer).
+  const [sucursalDeSocio, setSucursalDeSocio] = React.useState<Map<string, string | null> | null>(null);
   const [movData, setMovData] = React.useState<{ jornadas: JornadaRow[]; salidas: SalidaRow[] }>({ jornadas: [], salidas: [] });
   // De qué negocio y sucursal son los datos guardados. Al cambiar de sucursal no se muestran los de la anterior
   // mezclados con los nuevos, y una respuesta vieja que llega tarde no pisa a la nueva.
@@ -214,7 +219,7 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
         profesionales = ((emp ?? []) as { id: string }[]).map((e) => e.id);
       }
       const delaSucursal = (q: any) => (branchId ? q.eq("branch_id", branchId) : q);
-      const [res, movs, sociosRes, defsRes, pagosRes, otrosRes, comisiones] = await Promise.all([
+      const [res, movs, sociosRes, defsRes, pagosRes, otrosRes, comisiones, equipoRes] = await Promise.all([
         rpc("finanzas_resumen_v1", { p_business: businessId, p_branch: branchId }),
         rpc("finanzas_movimientos_v1", { p_business: businessId, p_branch: branchId }),
         rpc("finanzas_socios_v1", { p_business: businessId }),
@@ -222,6 +227,9 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
         delaSucursal(tabla("fixed_expense_payments").select("*").eq("business_id", businessId)).order("paid_at", { ascending: false }).limit(200),
         delaSucursal(tabla("payable_expenses").select("id,name,amount,due_date").eq("business_id", businessId).eq("status", "pending")).order("due_date"),
         profesionales && profesionales.length === 0 ? Promise.resolve(0) : comisionesPendientes(businessId, profesionales),
+        branchId
+          ? tabla("team_members").select("auth_user_id,branch_id").eq("business_id", businessId).eq("status", "active")
+          : Promise.resolve({ data: null }),
       ]);
       if (res.error) throw new Error(res.error.message);
       if (!vigente()) return;
@@ -248,6 +256,8 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
       }
       if (!vigente()) return;
       setMovData({ jornadas: (mv.jornadas ?? []) as JornadaRow[], salidas });
+      const equipo = ((equipoRes as any)?.data ?? null) as { auth_user_id: string | null; branch_id: string | null }[] | null;
+      setSucursalDeSocio(equipo ? new Map(equipo.filter((m) => m.auth_user_id).map((m) => [m.auth_user_id as string, m.branch_id])) : null);
       setCargadoPara(para);
       setState({
         loading: false,
@@ -303,5 +313,15 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
     [movData, state.libro],
   );
 
-  return { ...state, loading: state.loading || cargadoPara !== clave, branchId, gastosFijosMes, fijosPendientes, calculo, movimientos, refresh: cargar };
+  // Cada socio retira en SU sucursal: quien está asignado a otra no aparece. Sin sucursal asignada = todas.
+  const sociosQueRetiran = React.useMemo(
+    () =>
+      state.socios.filter((s) => {
+        if (!branchId || s.role === "owner" || !sucursalDeSocio) return true;
+        const b = sucursalDeSocio.get(s.user_id);
+        return b == null || b === branchId;
+      }),
+    [state.socios, sucursalDeSocio, branchId],
+  );
+  return { ...state, sociosQueRetiran, loading: state.loading || cargadoPara !== clave, branchId, gastosFijosMes, fijosPendientes, calculo, movimientos, refresh: cargar };
 }
