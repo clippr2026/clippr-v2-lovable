@@ -61,6 +61,7 @@ describe("guía de Finanzas", () => {
       "6 meses o más: Sólida",
     ]);
     expect(g.reserva.desglose?.find((f) => f.fuerte)?.valor).toBe("Vulnerable");
+    expect(g.reserva.desglose?.map((f) => f.tono)).toEqual(["neg", "aviso", "pos", "pos"]);
     expect(JSON.stringify(Object.values(g))).not.toContain("Te queda libre");
   });
   it("una sola explicación por tarjeta", () => {

@@ -1,5 +1,5 @@
-import type { PasoRecorrido } from "@/components/ui/recorrido";
-import { ESTADOS_RESERVA, type FinanzasCalculo } from "@/lib/finanzas";
+import type { FilaDesglose, PasoRecorrido } from "@/components/ui/recorrido";
+import { ESTADOS_RESERVA, type EstadoReserva, type FinanzasCalculo } from "@/lib/finanzas";
 
 // Explicación de cada tarjeta de Finanzas con un desglose de los importes reales de quien la mira.
 // Tiene que respetar las cuentas de calcularFinanzas.
@@ -59,6 +59,13 @@ function pasoRetirar(c: FinanzasCalculo, meses: number): Pick<PasoRecorrido, "de
   };
 }
 
+const TONO_ESTADO: Record<EstadoReserva, FilaDesglose["tono"]> = {
+  vulnerable: "neg",
+  en_construccion: "aviso",
+  saludable: "pos",
+  solida: "pos",
+};
+
 /** En el mismo orden en que se ven en la pantalla. */
 export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
   const c = d.calculo;
@@ -100,6 +107,8 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
         etiqueta: e.rango,
         valor: e.label,
         fuerte: !c.faltanGastosFijos && e.id === c.estadoReserva,
+        // Mismos colores que el punto de estado de la tarjeta.
+        tono: TONO_ESTADO[e.id],
       })),
       nota: "Clasificación orientativa de Clippr según los meses de gastos que podés cubrir.",
     },
