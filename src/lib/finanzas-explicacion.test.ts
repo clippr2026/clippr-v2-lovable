@@ -61,7 +61,18 @@ describe("guía de Finanzas", () => {
       "6 meses o más: Sólida",
     ]);
     expect(g.reserva.desglose?.find((f) => f.fuerte)?.valor).toBe("Vulnerable");
-    expect(g.reserva.desglose?.map((f) => f.tono)).toEqual(["neg", "aviso", "pos", "pos"]);
+    expect(g.reserva.desglose?.map((f) => f.tono)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(g.reserva.desglose?.map((f) => f.punto)).toEqual([
+      "bg-rose-500",
+      "bg-[#f5b301]",
+      "bg-emerald-500",
+      "bg-emerald-500",
+    ]);
     expect(JSON.stringify(Object.values(g))).not.toContain("Te queda libre");
   });
   it("una sola explicación por tarjeta", () => {

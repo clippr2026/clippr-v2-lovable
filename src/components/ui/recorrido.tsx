@@ -9,6 +9,8 @@ export type FilaDesglose = {
   valor: string;
   tono?: "pos" | "neg" | "aviso" | "reserva";
   fuerte?: boolean;
+  /** Punto de color antes del valor (clase de fondo). */
+  punto?: string;
   /** Resultado del cálculo: más grande. */
   grande?: boolean;
   /** Línea divisoria antes de esta fila. */
@@ -246,6 +248,12 @@ export function Recorrido({
                       f.grande && "text-[22px] font-extrabold",
                     )}
                   >
+                    {f.punto ? (
+                      <span
+                        aria-hidden
+                        className={cn("mr-2 inline-block size-2.5 rounded-full", f.punto)}
+                      />
+                    ) : null}
                     {f.valor}
                   </span>
                 </div>

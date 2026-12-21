@@ -59,11 +59,12 @@ function pasoRetirar(c: FinanzasCalculo, meses: number): Pick<PasoRecorrido, "de
   };
 }
 
-const TONO_ESTADO: Record<EstadoReserva, FilaDesglose["tono"]> = {
-  vulnerable: "neg",
-  en_construccion: "aviso",
-  saludable: "pos",
-  solida: "pos",
+/** Mismo punto de color que el estado de la tarjeta. */
+const PUNTO_ESTADO: Record<EstadoReserva, NonNullable<FilaDesglose["punto"]>> = {
+  vulnerable: "bg-rose-500",
+  en_construccion: "bg-[#f5b301]",
+  saludable: "bg-emerald-500",
+  solida: "bg-emerald-500",
 };
 
 /** En el mismo orden en que se ven en la pantalla. */
@@ -107,8 +108,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
         etiqueta: e.rango,
         valor: e.label,
         fuerte: !c.faltanGastosFijos && e.id === c.estadoReserva,
-        // Mismos colores que el punto de estado de la tarjeta.
-        tono: TONO_ESTADO[e.id],
+        punto: PUNTO_ESTADO[e.id],
       })),
       nota: "Clasificación orientativa de Clippr según los meses de gastos que podés cubrir.",
     },
