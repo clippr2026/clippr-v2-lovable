@@ -2665,3 +2665,11 @@ html.modo-claro .recorrido-ejemplo { background: #efeafc; color: #17172b; }
 html.modo-claro .recorrido-tarjeta { background: #ffffff; border-color: #ffffff; }
 html.modo-claro .recorrido-titulo { color: #17172b; }
 html.modo-claro .recorrido-suave { color: #55536b; }
+
+/* Finanzas: «Cómo cuidar tu reserva» */
+.cj-relleno { background: rgba(255, 255, 255, 0.06); }
+html.modo-claro .cj-relleno { background: #f2f0f8; }
+.cj-cuidar-verde { color: #34d399; }
+html.modo-claro .cj-cuidar-verde { color: #047857; }
+.cj-cuidar-consejo { background: rgba(16, 185, 129, 0.12); }
+html.modo-claro .cj-cuidar-consejo { background: #e9f6ef; }

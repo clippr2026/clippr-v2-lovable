@@ -14,7 +14,7 @@ import { BotonPrimario, FilaDato, campoCls, diaBA, fechaHoraCorta, plata } from 
 import {
   ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
-import { ReservaAcumulada } from "./reserva-acumulada";
+import { CuidarReserva, ReservaAcumulada } from "./reserva-acumulada";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 import { PASOS_POR_TARJETA, pasosFinanzas, type TarjetaFinanzas } from "@/lib/finanzas-explicacion";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
@@ -35,6 +35,7 @@ type Dialogo =
   | { t: "config" }
   | { t: "fondos"; modo: "aporte" | "ajuste" | "traspaso" }
   | { t: "reserva" }
+  | { t: "cuidar-reserva" }
   | { t: "retirar" }
   | { t: "gasto"; gasto: GastoFijoDef | null }
   | { t: "pagar"; gasto: GastoFijoDef }
@@ -268,7 +269,7 @@ export function PantallaFinanzas({
 
         {/* 4. Reserva financiera */}
         <ReservaAcumulada calculo={c} meses={Math.max(1, datos.reserveMeses)} onInfo={abrirGuia("reserva")}
-          onObjetivo={() => setDialogo({ t: "reserva" })} onCargarGastos={() => setDialogo({ t: "gasto", gasto: null })} />
+          onObjetivo={() => setDialogo({ t: "reserva" })} onCuidar={() => setDialogo({ t: "cuidar-reserva" })} onCargarGastos={() => setDialogo({ t: "gasto", gasto: null })} />
 
         {/* 5. Movimientos (incluye retiros personales) */}
         <Seccion titulo="Movimientos" info={abrirGuia("movimientos")} accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
@@ -315,6 +316,7 @@ export function PantallaFinanzas({
 
       {dialogo?.t === "config" && <ConfigInicialDialog {...base} />}
       {dialogo?.t === "fondos" && <MovimientoFondosDialog {...base} calculo={c} inicial={dialogo.modo} />}
+      {dialogo?.t === "cuidar-reserva" && <CuidarReserva gastosMensuales={c.faltanGastosFijos ? 0 : c.gastosFijosMensuales} onClose={() => setDialogo(null)} />}
       {dialogo?.t === "reserva" && <ReservaDialog {...base} calculo={c} meses={datos.reserveMeses} reservaActual={datos.reserveAmount} />}
       {dialogo?.t === "retirar" && <RetirarDialog {...base} userId={userId} esPropietario={esPropietario} socios={datos.socios} calculo={c} caja={caja} />}
       {dialogo?.t === "gasto" && <GastoFijoDialog {...base} gasto={dialogo.gasto} />}

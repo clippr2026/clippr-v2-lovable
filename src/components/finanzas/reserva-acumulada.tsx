@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
-import { Info, PiggyBank } from "lucide-react";
+import { Banknote, Info, Landmark, PiggyBank, ShieldCheck, TrendingUp } from "lucide-react";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import {
   ESTADOS_RESERVA,
+  RESERVA_RECOMENDADA,
   textoMeses,
   type EstadoReserva,
   type FinanzasCalculo,
 } from "@/lib/finanzas";
 import { cn } from "@/lib/utils";
-import { plata } from "./finanzas-ui";
+import { BotonPrimario, plata } from "./finanzas-ui";
 
 const PUNTO: Record<EstadoReserva, string> = {
   vulnerable: "bg-rose-500",
@@ -46,10 +46,12 @@ export function ReservaAcumulada({
   onInfo,
   onObjetivo,
   onCargarGastos,
+  onCuidar,
 }: {
   calculo: FinanzasCalculo;
   meses: number;
   onInfo: () => void;
+  onCuidar: () => void;
   onObjetivo: () => void;
   onCargarGastos: () => void;
 }) {
@@ -124,86 +126,111 @@ export function ReservaAcumulada({
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onObjetivo}
-            className="cj-violeta mt-1 -mb-1.5 min-h-11 touch-manipulation text-sm font-semibold"
-          >
-            Cambiar objetivo
-          </button>
+          <div className="-mb-1.5 mt-1 flex flex-wrap items-center justify-between gap-x-4">
+            <button
+              type="button"
+              onClick={onObjetivo}
+              className="cj-violeta min-h-11 touch-manipulation text-sm font-semibold"
+            >
+              Cambiar objetivo
+            </button>
+            <button
+              type="button"
+              onClick={onCuidar}
+              className="cj-violeta min-h-11 touch-manipulation text-sm font-semibold"
+            >
+              Cómo cuidar mi reserva
+            </button>
+          </div>
         </>
       )}
     </section>
   );
 }
 
-const Bloque = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
-  <section>
-    <h3 className="cj-texto text-[15px] font-bold">{titulo}</h3>
-    <div className="cj-suave mt-1 text-sm leading-relaxed">{children}</div>
-  </section>
-);
+const ALTERNATIVAS = [
+  {
+    icono: Banknote,
+    titulo: "Dólares (USD)",
+    texto: "Una alternativa para diversificar tus ahorros.",
+  },
+  {
+    icono: Landmark,
+    titulo: "Plazos fijos",
+    texto: "Para el dinero que no necesitás utilizar de inmediato.",
+  },
+  {
+    icono: TrendingUp,
+    titulo: "Fondos comunes de inversión",
+    texto:
+      "Priorizá opciones de bajo riesgo y rápida disponibilidad, como los fondos money market.",
+  },
+];
 
-/** Contenido del ícono de información de la reserva. Información educativa: no es asesoramiento de inversión. */
-export function ReservaInfo({
-  estado,
+/** «Cómo cuidar tu reserva»: información educativa, no es asesoramiento de inversión. Sin criptomonedas. */
+export function CuidarReserva({
+  gastosMensuales,
   onClose,
 }: {
-  estado: EstadoReserva | null;
+  /** Gastos fijos mensuales de la sucursal; sin ellos no se sugieren importes. */
+  gastosMensuales: number;
   onClose: () => void;
 }) {
+  const sugeridas = [RESERVA_RECOMENDADA.desde, RESERVA_RECOMENDADA.hasta];
   return (
-    <VentanaClippr titulo="Reserva acumulada" onClose={onClose} conCruz ancho="max-w-md">
-      <p className="cj-suave text-sm leading-relaxed">
-        Es lo que queda después de cubrir lo pendiente, hasta tu objetivo. Lo que sobra pasa al
-        retiro recomendado.
+    <VentanaClippr
+      titulo="Cómo cuidar tu reserva"
+      onClose={onClose}
+      conCruz
+      ancho="max-w-md"
+      footer={<BotonPrimario onClick={onClose} className="w-full">Entendido</BotonPrimario>}
+    >
+      <p className="cj-texto text-[15px] leading-snug">
+        Como objetivo orientativo, procurá contar con una reserva de entre{" "}
+        {RESERVA_RECOMENDADA.desde} y {RESERVA_RECOMENDADA.hasta} meses de gastos del negocio.
       </p>
-      <ul className="cj-linea overflow-hidden rounded-2xl border">
-        {ESTADOS_RESERVA.map((e) => (
-          <li
-            key={e.id}
-            className={cn(
-              "cj-linea flex items-center justify-between gap-3 border-b px-3.5 py-2.5 last:border-b-0",
-              e.id === estado && "reserva-actual",
-            )}
-          >
-            <span className="cj-suave text-sm">{e.rango}</span>
-            <span className="cj-texto inline-flex shrink-0 items-center gap-2 text-sm font-semibold">
-              <span aria-hidden className={cn("size-2.5 rounded-full", PUNTO[e.id])} />
-              {e.label}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="cj-suave text-[13px]">
-        La cobertura cuenta todo lo que queda libre, también el retiro recomendado. Clasificación
-        orientativa de Clippr: no depende del objetivo que elijas.
-      </p>
-      <Bloque titulo="Reserva recomendada">
-        Recomendamos contar con una reserva de entre 3 y 6 meses de gastos esenciales para afrontar
-        imprevistos y períodos de menores ingresos.
-      </Bloque>
-      <Bloque titulo="Alternativas para tus fondos">
-        <ul className="list-disc space-y-1 pl-5">
-          <li>
-            <strong className="cj-texto">Dólares (USD):</strong> para diversificar tus ahorros.
-          </li>
-          <li>
-            <strong className="cj-texto">Plazos fijos:</strong> para fondos que no necesitás
-            utilizar inmediatamente.
-          </li>
-          <li>
-            <strong className="cj-texto">Fondos comunes de inversión (FCI):</strong> priorizá
-            alternativas de bajo riesgo y alta liquidez.
-          </li>
+      {gastosMensuales > 0 ? (
+        <div className="cj-relleno rounded-2xl px-4 py-3">
+          <div className="cj-suave text-[13px]">Reserva sugerida para tu negocio</div>
+          {sugeridas.map((m, i) => (
+            <div key={m} className={cn(i > 0 && "cj-linea mt-2.5 border-t pt-2.5")}>
+              <div className="cj-texto text-2xl font-extrabold tracking-tight tabular-nums">
+                {plata(gastosMensuales * m)}
+              </div>
+              <div className="cj-suave text-[13px]">{m} meses de gastos</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <section>
+        <h3 className="cj-texto text-[15px] font-bold">
+          ¿Dónde podés guardar o invertir tu reserva?
+        </h3>
+        <ul className="mt-1">
+          {ALTERNATIVAS.map(({ icono: Icono, titulo, texto }) => (
+            <li key={titulo} className="cj-linea flex gap-3 border-b py-3 last:border-b-0">
+              <span className="cj-relleno grid size-9 shrink-0 place-items-center rounded-xl">
+                <Icono className="size-[18px] cj-cuidar-verde" />
+              </span>
+              <div>
+                <div className="cj-texto text-sm font-bold">{titulo}</div>
+                <div className="cj-suave text-sm leading-snug">{texto}</div>
+              </div>
+            </li>
+          ))}
         </ul>
-      </Bloque>
-      <Bloque titulo="Consejo de Clippr">
-        Mantené dinero disponible para imprevistos, diversificá tus fondos y evitá comprometer el
-        capital necesario para el funcionamiento de tu negocio.
-      </Bloque>
-      <p className="cj-suave text-[13px] leading-relaxed">
-        Información educativa. Toda inversión implica riesgos y no garantiza rendimientos.
+      </section>
+      <div className="cj-cuidar-consejo rounded-2xl px-4 py-3">
+        <div className="flex items-center gap-1.5 text-sm font-bold cj-cuidar-verde">
+          <ShieldCheck className="size-4" /> Consejo de Clippr
+        </div>
+        <p className="cj-texto mt-1 text-sm leading-snug">
+          La prioridad de tu reserva es proteger tu negocio, no maximizar la rentabilidad. Mantené
+          una parte disponible para emergencias.
+        </p>
+      </div>
+      <p className="cj-suave text-[13px] leading-snug">
+        Información orientativa. Toda inversión implica riesgos y no garantiza rendimientos.
       </p>
     </VentanaClippr>
   );
