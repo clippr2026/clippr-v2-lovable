@@ -235,7 +235,6 @@ export function RetirarDialog({
   const sim = simularRetiro(calculo, origen === "fondos" ? monto : monto);
   const excede = monto > disponible;
   // Un retiro de la caja del día ya está dentro de los fondos (los cierres suman lo que queda en caja), así que también baja el total.
-  const totalAntes = calculo.total;
 
   async function confirmar() {
     // En iPhone un teclado que queda abierto deja la pantalla desplazada y el botón sin responder: se suelta el foco primero.
@@ -258,7 +257,13 @@ export function RetirarDialog({
   }
 
   return (
-    <VentanaClippr titulo="Retirar dinero" subtitulo="Retiro personal: no es un gasto del negocio" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Confirmar retiro" disabled={!(monto > 0)} />}>
+    <VentanaClippr titulo="Retirar dinero" subtitulo="Retiro personal · No es un gasto del negocio" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Confirmar retiro" disabled={!(monto > 0)} />}>
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+        <div className="text-[13px] text-white/60">Retiro recomendado</div>
+        <div className={cn("text-2xl font-extrabold tabular-nums", !calculo.faltanGastosFijos && calculo.disponibleRetirar > 0 ? "text-emerald-300" : "text-white")}>
+          {calculo.faltanGastosFijos ? "Sin datos suficientes" : plata(calculo.disponibleRetirar)}
+        </div>
+      </div>
       {elegibles.length > 1 && (
         <div>
           <Etiqueta>Quién retira</Etiqueta>
@@ -272,65 +277,64 @@ export function RetirarDialog({
         </div>
       )}
       <div>
-        <Etiqueta>Importe</Etiqueta>
+        <Etiqueta>¿Cuánto querés retirar?</Etiqueta>
         <Importe value={importe} onChange={setImporte} autoFocus />
       </div>
       <div>
-        <Etiqueta>Medio de pago</Etiqueta>
+        <Etiqueta>Medio de retiro</Etiqueta>
         <Opciones<"efectivo" | "transferencia"> valor={medio} onChange={setMedio} opciones={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
       </div>
       <div>
-        <Etiqueta>Origen de los fondos</Etiqueta>
+        <Etiqueta>¿De dónde sale el dinero?</Etiqueta>
         <Opciones<"caja" | "fondos">
           valor={origen}
           onChange={setOrigen}
           opciones={[
-            { value: "fondos", label: "Fondos del negocio", detalle: "Dinero acumulado" },
-            { value: "caja", label: "Caja del día", detalle: "Sale de la caja de hoy" },
+            { value: "fondos", label: "Fondos del negocio" },
+            { value: "caja", label: "Caja del día" },
           ]}
         />
         <div className="mt-1 text-xs text-white/50">
-          Disponible: {plata(disponible)}
-          {origen === "caja" ? " (caja abierta)" : ""}
+          {origen === "fondos"
+            ? `Saldo registrado ${medio === "efectivo" ? "en efectivo" : "en cuentas bancarias"}: `
+            : `Disponible en la caja del día (${medio === "efectivo" ? "efectivo" : "transferencias"}): `}
+          {plata(disponible)}
         </div>
       </div>
       <div>
         <Etiqueta>Nota (opcional)</Etiqueta>
-        <input className={campoCls} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
+        <input className={campoCls} value={nota} maxLength={500} placeholder="Motivo del retiro" onChange={(e) => setNota(e.target.value)} />
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
-        <FilaDato etiqueta="Saldo actual" valor={plata(totalAntes)} />
-        <FilaDato etiqueta="Importe a retirar" valor={`−${plata(monto)}`} tono={monto > 0 ? "neg" : undefined} />
-        <div className="my-1 border-t border-white/10" />
-        <FilaDato etiqueta="Saldo restante" valor={plata(sim.totalDespues)} fuerte tono={sim.totalDespues < 0 ? "neg" : undefined} />
-        <FilaDato
-          etiqueta="Reserva después"
-          valor={`${plata(sim.reservaDespues)}${sim.mesesReservaDespues != null ? ` · cubre ${textoMeses(sim.mesesReservaDespues)}` : ""}`}
-        />
+        <div className="pb-1 text-[15px] font-bold text-white">Después del retiro</div>
+        <FilaDato etiqueta="Fondos restantes" valor={plata(sim.totalDespues)} fuerte tono={sim.totalDespues < 0 ? "neg" : undefined} />
+        <FilaDato etiqueta="Reserva restante" valor={plata(sim.reservaDespues)} />
+        {sim.mesesReservaDespues != null && <FilaDato etiqueta="Cobertura" valor={textoMeses(sim.mesesReservaDespues)} />}
       </div>
 
       {monto > 0 && excede && (
         <Aviso tono="alerta">No podés retirar más de lo disponible en el origen elegido ({plata(disponible)}).</Aviso>
       )}
       {monto > 0 && !excede && sim.superaDisponible && (
-        <Aviso tono="aviso">
-          {calculo.faltanGastosFijos ? "" : `Supera el retiro recomendado (${plata(calculo.disponibleRetirar)}). `}
+        <Aviso tono="aviso" titulo="Superás el retiro recomendado">
           {sim.dejaSinObligaciones
-            ? "Después del retiro no alcanzarían los fondos para pagar las obligaciones pendientes. "
-            : `Vas a usar ${plata(sim.excede)} de tu reserva${sim.mesesReservaDespues != null ? `, que pasaría a cubrir ${textoMeses(sim.mesesReservaDespues)}` : ""}. `}
-          La decisión es tuya, podés hacerlo igual.
+            ? "Después del retiro no alcanzarían los fondos para cubrir tus pagos pendientes."
+            : "Este retiro reduce los fondos destinados a tu reserva."}
         </Aviso>
       )}
     </VentanaClippr>
   );
 }
 
-export function Aviso({ tono, children }: { tono: "aviso" | "alerta"; children: React.ReactNode }) {
+export function Aviso({ tono, titulo, children }: { tono: "aviso" | "alerta"; titulo?: string; children: React.ReactNode }) {
   return (
     <div className={cn("flex items-start gap-2 rounded-2xl px-3.5 py-3 text-[13px] leading-snug", tono === "alerta" ? "bg-rose-500/12 text-rose-300" : "bg-amber-400/12 text-amber-300")}>
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-      <span>{children}</span>
+      <span>
+        {titulo ? <span className="block text-[14px] font-bold">{titulo}</span> : null}
+        {children}
+      </span>
     </div>
   );
 }
