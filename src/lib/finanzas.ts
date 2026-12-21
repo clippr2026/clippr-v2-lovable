@@ -88,10 +88,18 @@ export type EstadoReserva = "vulnerable" | "en_construccion" | "saludable" | "so
 /** Clasificación orientativa de Clippr, siempre de menor a mayor. No depende del objetivo que eligió el negocio. */
 export const ESTADOS_RESERVA: Array<{ id: EstadoReserva; desde: number; label: string; rango: string }> = [
   { id: "vulnerable", desde: 0, label: "Vulnerable", rango: "Menos de 1 mes" },
-  { id: "en_construccion", desde: 1, label: "En construcción", rango: "De 1 a 3 meses" },
-  { id: "saludable", desde: 3, label: "Saludable", rango: "De 3 a 6 meses" },
+  { id: "en_construccion", desde: 1, label: "En construcción", rango: "De 1 a menos de 3 meses" },
+  { id: "saludable", desde: 3, label: "Saludable", rango: "De 3 a menos de 6 meses" },
   { id: "solida", desde: 6, label: "Sólida", rango: "6 meses o más" },
 ];
+
+/** Punto de color de cada estado, igual en toda Finanzas: rojo, amarillo, verde y verde oscuro. */
+export const PUNTO_ESTADO_RESERVA: Record<EstadoReserva, string> = {
+  vulnerable: "bg-rose-500",
+  en_construccion: "bg-[#f5b301]",
+  saludable: "bg-[#4ade80]",
+  solida: "bg-green-700",
+};
 
 export function estadoReserva(meses: number): EstadoReserva {
   return [...ESTADOS_RESERVA].reverse().find((e) => meses >= e.desde)?.id ?? "vulnerable";

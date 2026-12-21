@@ -2,20 +2,13 @@ import { Banknote, Info, Landmark, PiggyBank, ShieldCheck, TrendingUp } from "lu
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import {
   ESTADOS_RESERVA,
+  PUNTO_ESTADO_RESERVA,
   RESERVA_RECOMENDADA,
   textoMeses,
-  type EstadoReserva,
   type FinanzasCalculo,
 } from "@/lib/finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, plata } from "./finanzas-ui";
-
-const PUNTO: Record<EstadoReserva, string> = {
-  vulnerable: "bg-rose-500",
-  en_construccion: "bg-[#f5b301]",
-  saludable: "bg-emerald-500",
-  solida: "bg-emerald-500",
-};
 
 const Fila = ({
   etiqueta,
@@ -97,7 +90,10 @@ export function ReservaAcumulada({
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <span className="cj-suave text-sm">Cobertura: {textoMeses(c.mesesCubiertos)}</span>
             <span className="cj-texto inline-flex items-center gap-2 text-sm font-semibold">
-              <span aria-hidden className={cn("size-2.5 rounded-full", PUNTO[estado.id])} />
+              <span
+                aria-hidden
+                className={cn("size-2.5 rounded-full", PUNTO_ESTADO_RESERVA[estado.id])}
+              />
               {estado.label}
             </span>
           </div>
@@ -183,7 +179,11 @@ export function CuidarReserva({
       onClose={onClose}
       conCruz
       ancho="max-w-md"
-      footer={<BotonPrimario onClick={onClose} className="w-full">Entendido</BotonPrimario>}
+      footer={
+        <BotonPrimario onClick={onClose} className="w-full">
+          Entendido
+        </BotonPrimario>
+      }
     >
       <p className="cj-texto text-[15px] leading-snug">
         Como objetivo orientativo, procurá contar con una reserva de entre{" "}
