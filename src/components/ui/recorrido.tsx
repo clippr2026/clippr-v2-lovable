@@ -257,6 +257,8 @@ export function Recorrido({
                     "flex items-baseline justify-between gap-3 py-1 text-[14px] leading-snug",
                     f.separador && "recorrido-linea mt-1 border-t pt-2",
                     f.grande && "items-center pt-2.5 text-[16px]",
+                    // Tabla de niveles: un poco más chica para que cada nivel entre en un renglón.
+                    f.punto && "gap-2 text-[13px]",
                   )}
                 >
                   <span className={cn(f.fuerte && "font-semibold")}>{f.etiqueta}</span>
@@ -273,7 +275,7 @@ export function Recorrido({
                     {f.punto ? (
                       <span
                         aria-hidden
-                        className={cn("mr-2 inline-block size-2.5 rounded-full", f.punto)}
+                        className={cn("mr-1.5 inline-block size-2 rounded-full", f.punto)}
                       />
                     ) : null}
                     {f.valor}
