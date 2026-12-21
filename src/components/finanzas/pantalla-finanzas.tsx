@@ -1,8 +1,9 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ChevronRight, FileText, History, Info, KeyRound, Loader2, Plus, Sparkles, Users, Wallet } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, FileText, History, Image as ImageIcon, Info, KeyRound, Loader2, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
+import { BUCKET_COMPROBANTES_FINANZAS } from "@/lib/comprobante";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useIdentidadComercial } from "@/hooks/use-identidad";
@@ -140,6 +141,17 @@ export function PantallaFinanzas({
     if (dias === 0) return { t: "Vence hoy", c: "bg-rose-400/15 text-rose-300" };
     if (dias <= 7) return { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"} · ${dm}`, c: "bg-amber-400/15 text-amber-300" };
     return { t: `Vence el ${dm}`, c: "bg-white/10 text-white/70" };
+  };
+  // Comprobante privado: enlace firmado de 5 minutos. La pestaña se abre antes de pedirlo (el iPhone bloquea las que se abren después).
+  const verComprobante = async (path: string) => {
+    const pestaña = window.open("", "_blank");
+    const { data, error } = await (supabase as any).storage.from(BUCKET_COMPROBANTES_FINANZAS).createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) {
+      pestaña?.close();
+      return toast.error("No se pudo abrir el comprobante.");
+    }
+    if (pestaña) pestaña.location.href = data.signedUrl;
+    else window.location.href = data.signedUrl;
   };
   const fijosActivos = React.useMemo(() => [...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)), [datos.defs]);
   const ultimos = React.useMemo(() => {
@@ -391,7 +403,22 @@ export function PantallaFinanzas({
           ) : (
             <div>
               {datos.pagos.map((p) => (
-                <FilaDato key={p.id} etiqueta={<span>{p.name}<span className="block text-xs text-white/45">{fechaHoraCorta(p.paid_at)} · {p.payment_method} · {p.origin === "caja" ? "Caja del día" : "Fondos acumulados"}</span></span>} valor={`−${plata(p.amount)}`} tono="neg" />
+                <FilaDato
+                  key={p.id}
+                  etiqueta={
+                    <span>
+                      {p.name}
+                      <span className="block text-xs text-white/45">{fechaHoraCorta(p.paid_at)} · {p.payment_method} · {p.origin === "caja" ? "Caja del día" : "Fondos acumulados"}</span>
+                      {p.receipt_path && (
+                        <button type="button" onClick={() => void verComprobante(p.receipt_path as string)} className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-violet-300">
+                          <ImageIcon className="size-3.5" /> Ver comprobante
+                        </button>
+                      )}
+                    </span>
+                  }
+                  valor={`−${plata(p.amount)}`}
+                  tono="neg"
+                />
               ))}
             </div>
           )}

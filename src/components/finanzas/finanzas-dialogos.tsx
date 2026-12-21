@@ -1,8 +1,9 @@
 import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
+import { BUCKET_COMPROBANTES_FINANZAS, comprimirFotoChica } from "@/lib/comprobante";
 import { OrigenDinero, PREGUNTA_ORIGEN } from "@/components/cash-register/origen-caja";
 import * as React from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Camera, Check, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
@@ -450,7 +451,21 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
   const [medio, setMedio] = React.useState<"efectivo" | "transferencia">("transferencia");
   const [origen, setOrigen] = React.useState<"caja" | "fondos">("fondos");
   const [nota, setNota] = React.useState("");
+  // Comprobante opcional: se comprime al elegirlo (foto chica) y se sube después de registrar el pago.
+  const [foto, setFoto] = React.useState<{ blob: Blob; url: string } | null>(null);
+  const [subiendo, setSubiendo] = React.useState(false);
+  React.useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
   const { guardando, ejecutar } = useGuardar();
+
+  async function elegirFoto(file: File | undefined) {
+    if (!file) return;
+    try {
+      const blob = await comprimirFotoChica(file);
+      setFoto({ blob, url: URL.createObjectURL(blob) });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
   const monto = aNumero(importe);
   const disponible = origen === "fondos" ? (medio === "efectivo" ? calculo.efectivo : calculo.banco) : medio === "efectivo" ? caja.efectivo : caja.banco;
 
@@ -458,15 +473,32 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (monto > disponible) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos acumulados" : "la caja del día"}.`);
     if (origen === "fondos" && !(await pedirAutorizacionFondos({ businessId, concepto: `Gasto fijo: ${gasto.name ?? ""}`, importe: monto }))) return;
+    let pagoId: string | null = null;
     const ok = await ejecutar(
-      () => rpc("finanzas_pagar_gasto_fijo_v1", { p_def: gasto.id, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName }),
+      () =>
+        rpc("finanzas_pagar_gasto_fijo_v1", { p_def: gasto.id, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName }).then(
+          (r: { data: string | null; error: { message: string } | null }) => {
+            pagoId = r.data;
+            return r;
+          },
+        ),
       "Pago registrado",
     );
-    if (ok) onListo();
+    if (!ok) return;
+    if (foto && pagoId) {
+      // El pago ya quedó registrado; si el comprobante falla, se avisa sin deshacer el pago.
+      setSubiendo(true);
+      const path = `${businessId}/${pagoId}.jpg`;
+      const subida = await sb.storage.from(BUCKET_COMPROBANTES_FINANZAS).upload(path, foto.blob, { contentType: "image/jpeg", upsert: true });
+      const union = subida.error ? subida : await rpc("finanzas_comprobante_gasto_fijo_v1", { p_pago: pagoId, p_path: path });
+      setSubiendo(false);
+      if (union.error) toast.error("El pago quedó registrado, pero no se pudo guardar el comprobante.");
+    }
+    onListo();
   }
 
   return (
-    <VentanaClippr titulo="Pagar gasto fijo" subtitulo={gasto.name} onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Registrar el pago" />}>
+    <VentanaClippr titulo="Pagar gasto fijo" subtitulo={gasto.name} onClose={onClose} footer={<Guardar guardando={guardando || subiendo} onClick={confirmar} texto="Registrar el pago" />}>
       <div>
         <Etiqueta>Importe</Etiqueta>
         <Importe value={importe} onChange={setImporte} />
@@ -483,6 +515,21 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
       <div>
         <Etiqueta>Nota (opcional)</Etiqueta>
         <input className={campoCls} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
+      </div>
+      <div>
+        <Etiqueta>Comprobante (opcional)</Etiqueta>
+        {foto ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-2">
+            <img src={foto.url} alt="Comprobante" className="size-14 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1 text-xs text-white/60">Foto lista · {Math.max(1, Math.round(foto.blob.size / 1024))} KB</div>
+            <button type="button" onClick={() => setFoto(null)} className="px-2 text-sm font-semibold text-rose-400">Quitar</button>
+          </div>
+        ) : (
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 px-3 py-3 text-sm font-semibold text-white/70">
+            <Camera className="size-4" /> Agregar foto del comprobante
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => { void elegirFoto(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+        )}
       </div>
       <p className="text-xs text-white/50">{origen === "caja" ? "En Caja solo aparece como “Gasto del negocio”, sin el nombre del gasto." : "Queda solo en Finanzas: no aparece en Caja."}</p>
     </VentanaClippr>

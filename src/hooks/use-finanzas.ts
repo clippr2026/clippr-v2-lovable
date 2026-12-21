@@ -70,6 +70,8 @@ export type PagoGastoFijo = {
   note: string | null;
   paid_by: string | null;
   paid_at: string;
+  /** Foto chica del comprobante en «comprobantes-finanzas» (negocio/pago.jpg), si se cargó. */
+  receipt_path?: string | null;
 };
 
 export type GastoPendiente = { id: string; name: string; amount: number; due_date: string };
