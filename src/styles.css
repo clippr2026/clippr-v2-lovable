@@ -2639,9 +2639,8 @@ html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
   position: absolute; top: 0; left: 0; width: min(22rem, calc(100vw - 32px)); padding: 16px; border-radius: 20px;
   background: #1d1a2b; border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6);
 }
+.recorrido-tarjeta { transition: opacity 0.18s ease-out; }
 .recorrido-tarjeta:focus { outline: none; }
-.recorrido-sola { display: grid; place-items: center; padding: 16px; background: rgba(8, 6, 20, 0.74); }
-.recorrido-sola .recorrido-tarjeta { position: relative; max-height: calc(100dvh - 32px); overflow-y: auto; touch-action: pan-y; }
 .recorrido-titulo { color: #ffffff; }
 .recorrido-suave { color: rgba(255, 255, 255, 0.74); }
 .recorrido-seguir { background: #6d28d9; color: #ffffff !important; }

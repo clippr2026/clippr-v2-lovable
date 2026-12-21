@@ -105,15 +105,7 @@ export function Recorrido({
   }, [pasos.length]);
 
   // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
-  // Con una sola explicación no hay nada que recorrer: ventana quieta en el centro, sin mover la pantalla.
-  const sola = pasos.length === 1;
-
   React.useLayoutEffect(() => {
-    if (sola) {
-      const t = tarjeta.current;
-      if (t) t.style.opacity = "1";
-      return;
-    }
     const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     // Acomoda la pantalla para que entren juntos el dato y su explicación, uno debajo del otro.
     const els = elementos(raiz.current, paso.clave);
@@ -125,6 +117,10 @@ export function Recorrido({
       primero.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
     }
     let cuadro = 0;
+    // La explicación aparece recién cuando la pantalla deja de moverse, para no tapar lo que se resalta.
+    let quietos = 0;
+    let ultimaY: number | null = null;
+    let visible = tarjeta.current?.style.opacity === "1";
     const desde = actual.current;
     const inicio = performance.now();
     const seguir = () => {
@@ -161,28 +157,29 @@ export function Recorrido({
         const y = abajo + alto + BORDE <= vh ? abajo : c.y - SEPARACION - alto;
         const x = c.x + c.w / 2 - ancho / 2;
         t.style.transform = `translate3d(${Math.max(BORDE, Math.min(x, vw - ancho - BORDE))}px, ${Math.max(BORDE, Math.min(y, vh - alto - BORDE))}px, 0)`;
-        t.style.opacity = "1";
+        quietos = ultimaY !== null && Math.abs(meta.y - ultimaY) < 0.5 ? quietos + 1 : 0;
+        ultimaY = meta.y;
+        if (!visible && (quietos >= 6 || performance.now() - inicio > 1200)) {
+          visible = true;
+          t.style.opacity = "1";
+        }
       }
       cuadro = requestAnimationFrame(seguir);
     };
+    if (tarjeta.current && primero && !quieto) {
+      tarjeta.current.style.opacity = "0";
+      visible = false;
+    }
     seguir();
     return () => {
       cancelAnimationFrame(cuadro);
       if (primero) primero.style.scrollMarginTop = margenPrevio;
     };
-  }, [paso.clave, raiz, sola]);
+  }, [paso.clave, raiz]);
 
   return createPortal(
-    <div
-      className={cn("recorrido", sola && "recorrido-sola")}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={idTitulo}
-      onClick={(e) => {
-        if (sola && e.target === e.currentTarget) onCerrar();
-      }}
-    >
-      {sola ? null : <div ref={foco} className="recorrido-foco" />}
+    <div className="recorrido" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
+      <div ref={foco} className="recorrido-foco" />
       <div ref={tarjeta} tabIndex={-1} className="recorrido-tarjeta" style={{ opacity: 0 }}>
         <div className="flex items-start justify-between gap-2">
           <h4 id={idTitulo} className="recorrido-titulo text-base font-bold leading-snug">
