@@ -1,4 +1,5 @@
 import * as React from "react";
+import { OrigenDinero } from "@/components/cash-register/origen-caja";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
@@ -26,7 +27,7 @@ export async function devolverSena(depositId: string, d: DevolucionSena): Promis
 
 /**
  * Formulario único de devolución de seña (panel de la seña, cancelar turno y "No asistió"): motivo, de dónde sale la
- * plata (Caja del día o Fondos externos) y, si sale de la caja, de Efectivo o de Dinero en cuenta.
+ * plata (Caja del día o Fondos acumulados) y, si sale de la caja, de Efectivo o de Dinero en cuenta.
  * Si sale de los fondos del negocio, pide su autorización antes de confirmar (nunca al dueño ni a los socios).
  */
 export function DevolucionSenaForm({
@@ -106,26 +107,18 @@ export function DevolucionSenaForm({
         </div>
       )}
       <div>
-        <div className="mb-1.5 text-sm font-semibold text-white">¿De dónde sale el dinero?</div>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" disabled={busy || cajaCerrada === true} onClick={() => setOrigen("caja")} className={opcion(origen === "caja")}>
-            Descontar de caja
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setOrigen("otros");
-              setMedio(null);
-            }}
-            className={opcion(origen === "otros")}
-          >
-            No descontar de caja
-          </button>
-        </div>
+        <OrigenDinero
+          fondos={origen === null ? null : origen === "otros"}
+          deshabilitado={busy}
+          cajaDeshabilitada={cajaCerrada === true}
+          onChange={(fondos) => {
+            setOrigen(fondos ? "otros" : "caja");
+            if (fondos) setMedio(null);
+          }}
+        />
         {cajaCerrada === true && (
           <p className="mt-1.5 text-[11px] leading-snug text-amber-200/90">
-            La caja de hoy ya está cerrada: no se puede descontar de ahí. Elegí «No descontar de caja», o reabrí la caja de hoy.
+            La caja de hoy ya está cerrada: no se puede descontar de ahí. Elegí «Fondos acumulados», o reabrí la caja de hoy.
           </p>
         )}
       </div>

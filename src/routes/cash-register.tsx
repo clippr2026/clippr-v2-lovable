@@ -10,7 +10,7 @@ import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { SenasCajaCard } from "@/components/senas/senas-caja-card";
 import { CajaHoyBloque } from "@/components/caja/caja-hoy-bloque";
-import { NoDescontarCaja } from "@/components/cash-register/origen-caja";
+import { NoDescontarCaja, OrigenDinero } from "@/components/cash-register/origen-caja";
 import { useFinanzasAcceso } from "@/hooks/use-finanzas";
 import { avisarRetiro } from "@/components/finanzas/finanzas-ui";
 import { MovimientosEfectivoDialog } from "@/components/caja/movimientos-efectivo";
@@ -7288,27 +7288,8 @@ function NuevoGastoTab({
                 </div>
               </div>
               <div>
-                <span className={labelCls}>Origen de los fondos</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {([
-                    { v: "caja", t: "Caja del día", d: "Se descuenta del saldo de la caja actual." },
-                    { v: "otros", t: "Fondos del negocio", d: "Se descuenta de los fondos acumulados, sin afectar la caja del día." },
-                  ] as const).map((o) => (
-                    <button
-                      key={o.v}
-                      type="button"
-                      onClick={() => setForm((f) => ({ ...f, source: o.v }))}
-                      aria-pressed={form.source === o.v}
-                      className={cn(
-                        "rounded-2xl border px-3 py-2.5 text-left transition",
-                        form.source === o.v ? "border-violet-400/60 bg-violet-500/20 text-white" : "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/[0.08]",
-                      )}
-                    >
-                      <span className="block text-sm font-semibold">{o.t}</span>
-                      <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{o.d}</span>
-                    </button>
-                  ))}
-                </div>
+                <span className={labelCls}>¿De dónde sale el dinero?</span>
+                <OrigenDinero titulo={null} fondos={form.source === "otros"} onChange={(fondos) => setForm((f) => ({ ...f, source: fondos ? "otros" : "caja" }))} />
               </div>
             </>
           )}

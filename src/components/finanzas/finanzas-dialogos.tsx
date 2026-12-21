@@ -1,4 +1,5 @@
 import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
+import { OrigenDinero, PREGUNTA_ORIGEN } from "@/components/cash-register/origen-caja";
 import * as React from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
@@ -242,7 +243,7 @@ export function RetirarDialog({
     const quien = elegibles.some((e) => e.user_id === socio) ? socio : (elegibles.find((e) => e.user_id === userId)?.user_id ?? elegibles[0]?.user_id ?? "");
     if (!quien) return toast.error("Elegí quién retira.");
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
-    if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
+    if (excede) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos acumulados" : "la caja del día"}.`);
     if (origen === "fondos" && !(await pedirAutorizacionFondos({ businessId, concepto: "Retiro de socio", importe: monto, branchId }))) return;
     let nuevoId: unknown = null;
     const ok = await ejecutar(async () => {
@@ -285,15 +286,8 @@ export function RetirarDialog({
         <Opciones<"efectivo" | "transferencia"> valor={medio} onChange={setMedio} opciones={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
       </div>
       <div>
-        <Etiqueta>¿De dónde sale el dinero?</Etiqueta>
-        <Opciones<"caja" | "fondos">
-          valor={origen}
-          onChange={setOrigen}
-          opciones={[
-            { value: "fondos", label: "Fondos del negocio" },
-            { value: "caja", label: "Caja del día" },
-          ]}
-        />
+        <Etiqueta>{PREGUNTA_ORIGEN}</Etiqueta>
+        <OrigenDinero titulo={null} fondos={origen === "fondos"} onChange={(f) => setOrigen(f ? "fondos" : "caja")} />
         <div className="mt-1 text-xs text-white/50">
           {origen === "fondos"
             ? `Saldo registrado ${medio === "efectivo" ? "en efectivo" : "en cuentas bancarias"}: `
@@ -425,7 +419,7 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
 
   async function confirmar() {
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
-    if (monto > disponible) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos del negocio" : "la caja del día"}.`);
+    if (monto > disponible) return toast.error(`No hay tanto disponible en ${origen === "fondos" ? "los fondos acumulados" : "la caja del día"}.`);
     if (origen === "fondos" && !(await pedirAutorizacionFondos({ businessId, concepto: `Gasto fijo: ${gasto.name ?? ""}`, importe: monto }))) return;
     const ok = await ejecutar(
       () => rpc("finanzas_pagar_gasto_fijo_v1", { p_def: gasto.id, p_amount: monto, p_method: medio, p_origin: origen, p_note: nota.trim() || null, p_user_name: userName }),
@@ -445,15 +439,8 @@ export function PagarGastoFijoDialog({ businessId, userName, gasto, calculo, caj
         <Opciones<"efectivo" | "transferencia"> valor={medio} onChange={setMedio} opciones={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
       </div>
       <div>
-        <Etiqueta>Origen de los fondos</Etiqueta>
-        <Opciones<"caja" | "fondos">
-          valor={origen}
-          onChange={setOrigen}
-          opciones={[
-            { value: "fondos", label: "Fondos del negocio", detalle: "No toca la caja del día" },
-            { value: "caja", label: "Caja del día", detalle: "Se descuenta de la caja" },
-          ]}
-        />
+        <Etiqueta>{PREGUNTA_ORIGEN}</Etiqueta>
+        <OrigenDinero titulo={null} fondos={origen === "fondos"} onChange={(f) => setOrigen(f ? "fondos" : "caja")} />
         <div className="mt-1 text-xs text-white/50">Disponible: {plata(disponible)}</div>
       </div>
       <div>

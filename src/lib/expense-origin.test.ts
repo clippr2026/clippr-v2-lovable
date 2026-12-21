@@ -103,14 +103,14 @@ describe("Gastos: tipos, etiquetas y formulario", () => {
     expect(form).toContain("funds_source: form.source");
     expect(form).toContain("name,");
     expect(form).not.toContain("GCATEGORIES");
-    const order = ["Datos del gasto", "Nombre del gasto", ">Monto<", "Estado del pago", "Medio de pago</span>", "Origen de los fondos", "Nota (opcional)", "Registrar gasto pendiente"].map(
+    const order = ["Datos del gasto", "Nombre del gasto", ">Monto<", "Estado del pago", "Medio de pago</span>", "¿De dónde sale el dinero?", "Nota (opcional)", "Registrar gasto pendiente"].map(
       (t) => form.indexOf(t),
     );
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("los tres formularios de gasto usan la casilla «Pagar fuera de la caja del día»", () => {
+  it("los tres formularios de gasto eligen entre Fondos acumulados y Caja del día", () => {
     for (const f of ["src/routes/cash-register.tsx", "src/components/cash-register/gastos-a-pagar.tsx", "src/components/cash-register/gastos-tab.tsx"]) {
       expect(readSrc(f)).toContain('<NoDescontarCaja');
     }
