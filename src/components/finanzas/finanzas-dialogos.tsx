@@ -8,7 +8,7 @@ import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { RESERVA_MESES_DEFECTO, RESERVA_RECOMENDADA, simularRetiro, textoMeses, FRECUENCIAS, type FinanzasCalculo, type FrecuenciaGasto, type GastoFijoDef } from "@/lib/finanzas";
 import type { Socio } from "@/hooks/use-finanzas";
-import { BotonPrimario, avisarRetiro, campoCls, conPuntos, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
+import { BotonPrimario, avisarRetiro, campoCls, campoFechaCls, conPuntos, Etiqueta, FilaDato, Importe, Opciones, aNumero, plata } from "./finanzas-ui";
 import { cn } from "@/lib/utils";
 
 const sb = supabase as any;
@@ -75,7 +75,7 @@ export function ConfigInicialDialog({ businessId, branchId = null, userName, onC
       </p>
       <div>
         <Etiqueta>Fecha de inicio</Etiqueta>
-        <input className={campoCls} type="date" value={fecha} max={cajaDateKeyBA()} onChange={(e) => setFecha(e.target.value)} />
+        <input className={campoFechaCls} type="date" value={fecha} max={cajaDateKeyBA()} onChange={(e) => setFecha(e.target.value)} />
       </div>
       <div>
         <Etiqueta>Efectivo guardado</Etiqueta>
@@ -323,34 +323,57 @@ export function Aviso({ tono, titulo, children }: { tono: "aviso" | "alerta"; ti
 
 // ── Gastos fijos ───────────────────────────────────────────────────────────
 export function GastoFijoDialog({ businessId, branchId = null, userName, gasto, onClose, onListo }: Base & { gasto: GastoFijoDef | null }) {
+  // Recurrente: se repite (gastos fijos de Finanzas; el importe se actualiza en cada vencimiento).
+  // Puntual: por única vez; queda en «Gastos a pagar» (Caja) hasta que se pague. Ninguno descuenta de los fondos al
+  // anotarlo, y solo los recurrentes cuentan para el objetivo mensual de la reserva.
+  const [tipo, setTipo] = React.useState<"recurrente" | "puntual">("recurrente");
   const [nombre, setNombre] = React.useState(gasto?.name ?? "");
   const [importe, setImporte] = React.useState(gasto ? String(gasto.amount) : "");
   const [frecuencia, setFrecuencia] = React.useState<FrecuenciaGasto>(gasto?.frequency ?? "mensual");
   const [vence, setVence] = React.useState(gasto?.next_due ?? cajaDateKeyBA());
   const [nota, setNota] = React.useState(gasto?.note ?? "");
   const { guardando, ejecutar } = useGuardar();
+  const puntual = !gasto && tipo === "puntual";
 
   async function confirmar() {
-    if (!nombre.trim()) return toast.error("Poné el nombre del gasto.");
+    if (!nombre.trim()) return toast.error("Escribí el concepto del gasto.");
     if (!(aNumero(importe) > 0)) return toast.error("Ingresá el importe.");
+    if (!vence) return toast.error("Elegí la fecha de vencimiento.");
+    if (puntual) {
+      const ok = await ejecutar(
+        () =>
+          sb.from("payable_expenses").insert({
+            business_id: businessId,
+            branch_id: branchId,
+            name: nombre.trim(),
+            amount: aNumero(importe),
+            kind: "ocasional",
+            due_date: vence,
+            note: nota.trim() || null,
+            created_by: userName,
+          }),
+        "Gasto puntual agregado. Queda pendiente hasta que lo pagues.",
+      );
+      if (ok) onListo();
+      return;
+    }
     const fila = { name: nombre.trim(), amount: aNumero(importe), frequency: frecuencia, next_due: vence, note: nota.trim() || null };
     const ok = await ejecutar(
       () => (gasto ? sb.from("fixed_expense_defs").update(fila).eq("id", gasto.id) : sb.from("fixed_expense_defs").insert({ ...fila, business_id: businessId, branch_id: branchId, created_by: userName })),
-      gasto ? "Gasto fijo actualizado" : "Gasto fijo agregado",
+      gasto ? "Gasto recurrente actualizado" : "Gasto recurrente agregado",
     );
     if (ok) onListo();
   }
 
   async function darDeBaja() {
     if (!gasto) return;
-    const ok = await ejecutar(() => sb.from("fixed_expense_defs").update({ active: false }).eq("id", gasto.id), "Gasto fijo dado de baja");
+    const ok = await ejecutar(() => sb.from("fixed_expense_defs").update({ active: false }).eq("id", gasto.id), "Gasto recurrente dado de baja");
     if (ok) onListo();
   }
 
   return (
     <VentanaClippr
-      titulo={gasto ? "Editar gasto fijo" : "Nuevo gasto fijo"}
-      subtitulo="Desde acá podés registrar y administrar los gastos fijos de tu negocio"
+      titulo={gasto ? "Editar gasto recurrente" : "Agregar gasto"}
       onClose={onClose}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
@@ -361,37 +384,63 @@ export function GastoFijoDialog({ businessId, branchId = null, userName, gasto, 
           ) : (
             <span />
           )}
-          <Guardar guardando={guardando} onClick={confirmar} texto="Guardar" />
+          <Guardar guardando={guardando} onClick={confirmar} texto="Guardar gasto" />
         </div>
       }
     >
+      {!gasto && (
+        <div>
+          <Etiqueta>Tipo de gasto</Etiqueta>
+          <Opciones<"recurrente" | "puntual">
+            valor={tipo}
+            onChange={setTipo}
+            opciones={[
+              { value: "recurrente", label: "Recurrente", detalle: "Se repite periódicamente" },
+              { value: "puntual", label: "Puntual", detalle: "Por única vez" },
+            ]}
+          />
+        </div>
+      )}
       <div>
-        <Etiqueta>Nombre</Etiqueta>
-        <input className={campoCls} value={nombre} maxLength={120} placeholder="Ej. Alquiler, internet, sueldos" onChange={(e) => setNombre(e.target.value)} />
+        <Etiqueta>Concepto</Etiqueta>
+        <input
+          className={campoCls}
+          value={nombre}
+          maxLength={120}
+          placeholder={puntual ? "Ej. Reparación del aire acondicionado" : "Ej. Alquiler, internet, luz"}
+          onChange={(e) => setNombre(e.target.value)}
+        />
       </div>
       <div>
         <Etiqueta>Importe</Etiqueta>
         <Importe value={importe} onChange={setImporte} />
-        {gasto && <div className="mt-1 text-xs text-white/50">Actualizalo cuando cambie el valor del mes.</div>}
+        {!puntual && <div className="mt-1 text-xs text-white/50">Si cambia cada mes (como la luz), actualizalo en cada vencimiento.</div>}
       </div>
+      {!puntual && (
+        <div>
+          <Etiqueta>Frecuencia</Etiqueta>
+          <select className={campoCls} value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaGasto)}>
+            {FRECUENCIAS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div>
-        <Etiqueta>Frecuencia</Etiqueta>
-        <select className={campoCls} value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaGasto)}>
-          {FRECUENCIAS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <Etiqueta>Próximo vencimiento</Etiqueta>
-        <input className={campoCls} type="date" value={vence} onChange={(e) => setVence(e.target.value)} />
+        <Etiqueta>{gasto ? "Próximo vencimiento" : "Fecha de vencimiento"}</Etiqueta>
+        <input className={campoFechaCls} type="date" value={vence} onChange={(e) => setVence(e.target.value)} />
       </div>
       <div>
         <Etiqueta>Nota (opcional)</Etiqueta>
-        <input className={campoCls} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
+        <input className={campoCls} value={nota} maxLength={500} placeholder="Agregar aclaración" onChange={(e) => setNota(e.target.value)} />
       </div>
+      <p className="text-xs text-white/50">
+        {puntual
+          ? "Se registra como pendiente hasta que confirmes su pago en Caja → Gastos a pagar."
+          : "Se registra como pendiente en cada vencimiento hasta que confirmes su pago."}
+      </p>
     </VentanaClippr>
   );
 }

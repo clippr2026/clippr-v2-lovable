@@ -218,14 +218,14 @@ export function PantallaFinanzas({
           <div className={cn("text-2xl font-extrabold tracking-tight tabular-nums", c.obligaciones > 0 ? "text-amber-400" : "text-emerald-400")}>{plata(c.obligaciones)}</div>
           <div className="mt-2">
             {datos.comisionesPendientes > 0 && <FilaDato etiqueta="Profesionales" valor={plata(datos.comisionesPendientes)} />}
-            {datos.fijosPendientes.length > 0 && <FilaDato etiqueta="Gastos fijos pendientes" valor={plata(datos.fijosPendientes.reduce((s, d) => s + d.pendiente, 0))} />}
-            {datos.otrosPendientes.length > 0 && <FilaDato etiqueta="Otros gastos pendientes" valor={plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0))} />}
+            {datos.fijosPendientes.length > 0 && <FilaDato etiqueta="Gastos recurrentes pendientes" valor={plata(datos.fijosPendientes.reduce((s, d) => s + d.pendiente, 0))} />}
+            {datos.otrosPendientes.length > 0 && <FilaDato etiqueta="Gastos puntuales pendientes" valor={plata(datos.otrosPendientes.reduce((s, o) => s + o.amount, 0))} />}
             {c.obligaciones <= 0 && <div className="text-xs text-white/55">Todo cubierto</div>}
           </div>
           </div>
           <div className="mt-3 border-t border-white/10 pt-3">
           {fijosActivos.length === 0 ? (
-            <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
+            <div className="text-sm text-white/55">Todavía no cargaste gastos recurrentes.</div>
           ) : (
             <div className="space-y-2">
               {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d) => {

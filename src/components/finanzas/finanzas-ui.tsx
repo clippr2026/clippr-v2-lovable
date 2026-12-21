@@ -22,6 +22,9 @@ export function conPuntos(v: string): string {
 export const campoCls =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-violet-400/50";
 
+// Fecha: en iPhone el campo nativo tiene un ancho propio y se sale del margen; así queda dentro.
+export const campoFechaCls = `${campoCls} block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left`;
+
 export function Etiqueta({ children }: { children: React.ReactNode }) {
   return <div className="mb-1.5 text-sm font-semibold text-white">{children}</div>;
 }
