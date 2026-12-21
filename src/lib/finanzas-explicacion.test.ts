@@ -35,7 +35,7 @@ describe("guía de Finanzas", () => {
       "reserva",
       undefined,
     ]);
-    expect(g.retirar.nota).toBe("Te faltan $362.207 para completar tu reserva.");
+    expect(g.retirar.nota).toBe("Te faltan $362.207 para completar tu objetivo.");
     expect(g.retirar.texto).toBe("");
     expect(g.retirar.formula?.map((f) => f.texto)).toEqual([
       "Fondos del negocio",
@@ -52,6 +52,12 @@ describe("guía de Finanzas", () => {
     ]);
     expect(g.retirar.desglose?.[3].tono).toBe("pos");
     expect(g.retirar.nota).toBe("Podés retirarlo sin afectar tu reserva.");
+  });
+  it("sin pagos pendientes muestra $0 sin signo", () => {
+    expect(guia({ fijosPendientes: 0 }).retirar.desglose?.[1]).toEqual({
+      etiqueta: "Pagos pendientes",
+      valor: "$0",
+    });
   });
   it("si lo pendiente supera los fondos lo dice", () => {
     expect(guia({ fijosPendientes: 5_000_000 }).retirar.nota).toBe(

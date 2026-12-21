@@ -37,14 +37,17 @@ function pasoRetirar(
       : c.disponibleRetirar > 0
         ? "Podés retirarlo sin afectar tu reserva."
         : c.faltaReserva > 0
-          ? `Te faltan ${pesos(c.faltaReserva)} para completar tu reserva.`
+          ? `Te faltan ${pesos(c.faltaReserva)} para completar tu objetivo.`
           : "Tu reserva está completa.";
   // Rojo: lo que hay que pagar. Violeta: lo que decidís conservar. Verde: lo que sobra para retirar.
   return {
     tituloDesglose: "Con los números de tu negocio",
     desglose: [
       { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
-      { etiqueta: "Pagos pendientes", valor: menos(c.obligaciones), tono: "neg" },
+      // Sin pagos pendientes se muestra $0, sin signo ni rojo.
+      c.obligaciones > 0
+        ? { etiqueta: "Pagos pendientes", valor: menos(c.obligaciones), tono: "neg" }
+        : { etiqueta: "Pagos pendientes", valor: pesos(0) },
       {
         etiqueta: `Reserva objetivo (${meses} ${meses === 1 ? "mes" : "meses"})`,
         valor: menos(c.reservaObjetivo),
