@@ -92,17 +92,14 @@ export function ReservaAcumulada({
           >
             {plata(c.reservaAcumulada)}
           </div>
-          <div
-            data-guia="cobertura"
-            className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
-          >
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <span className="cj-suave text-sm">Cobertura: {textoMeses(c.mesesCubiertos)}</span>
             <span className="cj-texto inline-flex items-center gap-2 text-sm font-semibold">
               <span aria-hidden className={cn("size-2.5 rounded-full", PUNTO[estado.id])} />
               {estado.label}
             </span>
           </div>
-          <div data-guia="objetivo">
+          <div>
             <div
               role="progressbar"
               aria-label="Avance hacia el objetivo"

@@ -20,12 +20,18 @@ export type PasoRecorrido = {
   texto: string;
   /** Con los números reales de quien lo mira; sin datos para dar, no se muestra. */
   ejemplo?: string | null;
+  /** Lista corta debajo del texto. */
+  lista?: { titulo: string; items: string[] };
+  /** Título sobre el desglose. */
+  tituloDesglose?: string;
   /** Desglose de importes: se lee más fácil que un párrafo con números. */
   desglose?: FilaDesglose[];
   /** Barra de avance al pie del desglose (0 a 1). */
   progreso?: { avance: number; izquierda: string; derecha: string };
   /** Cifra final del desglose, destacada aparte. */
   resultado?: { etiqueta: string; valor: string; nota?: string };
+  /** Aclaración breve al pie. */
+  nota?: string;
   /** Para ampliar: cierra el recorrido y abre algo más. */
   accion?: { texto: string; onClick: () => void };
 };
@@ -196,8 +202,28 @@ export function Recorrido({
         </div>
         <div aria-live="polite">
           <p className="recorrido-suave text-[15px] leading-snug">{paso.texto}</p>
+          {paso.lista ? (
+            <div className="recorrido-suave mt-2 text-[15px] leading-snug">
+              <div>{paso.lista.titulo}</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {paso.lista.items.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {paso.tituloDesglose && paso.desglose?.length ? (
+            <div className="recorrido-titulo mt-3 text-[14px] font-semibold">
+              {paso.tituloDesglose}
+            </div>
+          ) : null}
           {paso.desglose?.length ? (
-            <div className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-1.5">
+            <div
+              className={cn(
+                "recorrido-ejemplo rounded-xl px-3 py-1.5",
+                paso.tituloDesglose ? "mt-1.5" : "mt-2.5",
+              )}
+            >
               {paso.desglose.map((f) => (
                 <div
                   key={f.etiqueta}
@@ -249,6 +275,9 @@ export function Recorrido({
                 <div className="mt-0.5 text-[14px] leading-snug">{paso.resultado.nota}</div>
               ) : null}
             </div>
+          ) : null}
+          {paso.nota ? (
+            <p className="recorrido-suave mt-2.5 text-[13px] leading-snug">{paso.nota}</p>
           ) : null}
           {paso.ejemplo ? (
             <p className="recorrido-ejemplo mt-2.5 rounded-xl px-3 py-2.5 text-[15px] leading-snug">

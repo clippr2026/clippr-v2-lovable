@@ -14,11 +14,11 @@ import { BotonPrimario, FilaDato, campoCls, diaBA, fechaHoraCorta, plata } from 
 import {
   ConfigInicialDialog, GastoFijoDialog, MovimientoFondosDialog, PagarGastoFijoDialog, PinConfigDialog, PinGate, ReservaDialog, RetirarDialog, SociosDialog,
 } from "./finanzas-dialogos";
-import { ReservaAcumulada, ReservaInfo } from "./reserva-acumulada";
+import { ReservaAcumulada } from "./reserva-acumulada";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 import { PASOS_POR_TARJETA, pasosFinanzas, type TarjetaFinanzas } from "@/lib/finanzas-explicacion";
 import { abrirReporteFinanzas } from "./reporte-finanzas";
-import { FilaMovimiento, ListaMovimientos, MovimientosPantalla, resumenMovimiento } from "./movimientos-finanzas";
+import { FilaMovimiento, ListaMovimientos, MovimientosPantalla } from "./movimientos-finanzas";
 
 const desbloqueos = new Set<string>();
 
@@ -40,7 +40,6 @@ type Dialogo =
   | { t: "pagar"; gasto: GastoFijoDef }
   | { t: "socios" }
   | { t: "pin" }
-  | { t: "info-reserva" }
   | null;
 
 function Seccion({ titulo, icono, accion, pie, children, info, refSeccion }: { refSeccion?: React.Ref<HTMLElement>; titulo: string; icono?: React.ReactNode; accion?: React.ReactNode; pie?: React.ReactNode; info?: () => void; children: React.ReactNode }) {
@@ -148,16 +147,9 @@ export function PantallaFinanzas({
   const raiz = React.useRef<HTMLDivElement>(null);
   const [guia, setGuia] = React.useState<{ pasos: PasoRecorrido[]; inicio: number } | null>(null);
   const abrirGuia = (tarjeta: TarjetaFinanzas) => () => {
-    const primero = (fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3))[0];
     const claves: readonly string[] = PASOS_POR_TARJETA[tarjeta];
-    const todos = pasosFinanzas({
-      calculo: c, meses: Math.max(1, datos.reserveMeses), profesionales: datos.comisionesPendientes,
-      gastos: datos.fijosPendientes.reduce((s, d) => s + d.pendiente, 0),
-      primerGasto: primero ? { nombre: primero.name, importe: datos.fijosPendientes.find((p) => p.id === primero.id)?.pendiente ?? primero.amount, vencido: primero.next_due < hoy } : null,
-      ultimoMovimiento: ultimos[0] ? resumenMovimiento(ultimos[0], datos.socios) : null,
-    });
-    const pasos = pasosVisibles(raiz.current, todos.filter((p) => claves.includes(p.clave)))
-      .map((p) => (p.clave === "objetivo" ? { ...p, accion: { texto: "Ver niveles y alternativas para tus fondos", onClick: () => setDialogo({ t: "info-reserva" }) } } : p));
+    const todos = pasosFinanzas({ calculo: c, meses: Math.max(1, datos.reserveMeses) });
+    const pasos = pasosVisibles(raiz.current, todos.filter((p) => claves.includes(p.clave)));
     if (pasos.length) setGuia({ pasos, inicio: 0 });
   };
 
@@ -235,13 +227,13 @@ export function PantallaFinanzas({
             <div className="text-sm text-white/55">Todavía no cargaste gastos fijos.</div>
           ) : (
             <div className="space-y-2">
-              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d, orden) => {
+              {(fijosVerTodos ? fijosActivos : fijosActivos.slice(0, 3)).map((d) => {
                 const dias = Math.round((Date.parse(`${d.next_due}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000);
                 const cuotas = datos.fijosPendientes.find((p) => p.id === d.id)?.cuotas ?? 0;
                 const pagadoEsteMes = datos.pagos.some((p) => (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7)) && d.next_due.slice(0, 7) > hoy.slice(0, 7);
                 const estado = pagadoEsteMes ? { t: "✓ Pagado", c: "bg-emerald-400/15 text-emerald-300" } : dias < 0 ? { t: `Vencido hace ${-dias} ${dias === -1 ? "día" : "días"}`, c: "bg-rose-400/15 text-rose-300" } : dias === 0 ? { t: "Vence hoy", c: "bg-rose-400/15 text-rose-300" } : dias <= 7 ? { t: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, c: "bg-amber-400/15 text-amber-300" } : { t: `Faltan ${dias} días`, c: "bg-white/10 text-white/70" };
                 return (
-                  <div key={d.id} data-guia={orden === 0 ? "gasto" : undefined} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+                  <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
                     <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
                       <div className="truncate text-sm font-bold text-white">{d.name}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/55">
@@ -280,7 +272,7 @@ export function PantallaFinanzas({
 
         {/* 5. Movimientos (incluye retiros personales) */}
         <Seccion titulo="Movimientos" info={abrirGuia("movimientos")} accion={<BotonTexto onClick={() => setMovs(tabMov)}>Ver todo <ChevronRight className="size-3.5" /></BotonTexto>}>
-          <select value={tabMov} onChange={(e) => setTabMov(e.target.value as TabMov)} aria-label="Filtrar movimientos" data-guia="movimientos-filtro" className={cn(campoCls, "mb-3")}>
+          <select value={tabMov} onChange={(e) => setTabMov(e.target.value as TabMov)} aria-label="Filtrar movimientos" data-guia="movimientos" className={cn(campoCls, "mb-3")}>
             {TABS_MOV.map((t) => <option key={t.id} value={t.id}>{t.l}</option>)}
           </select>
           {tabMov === "retiros" && datos.socios.some((s) => (retiros.get(s.user_id) ?? 0) > 0) && (
@@ -329,7 +321,6 @@ export function PantallaFinanzas({
       {dialogo?.t === "pagar" && <PagarGastoFijoDialog {...base} gasto={dialogo.gasto} calculo={c} caja={caja} />}
       {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}
       {dialogo?.t === "pin" && <PinConfigDialog businessId={businessId} tienePin={tienePin} onClose={() => setDialogo(null)} onListo={() => { setTienePin(true); setDialogo(null); desbloqueos.delete(businessId); void (supabase as any).rpc("finanzas_check_pin_v1", { p_business: businessId, p_pin: null }).then(({ data }: any) => { setTienePin(data !== "sin_pin"); if (data !== "sin_pin") desbloqueos.add(businessId); }); }} />}
-      {dialogo?.t === "info-reserva" && <ReservaInfo estado={c.estadoReserva} onClose={() => setDialogo(null)} />}
     </>
   );
 }
