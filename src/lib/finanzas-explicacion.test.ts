@@ -26,22 +26,28 @@ describe("guía de Finanzas", () => {
     expect(filas(g.retirar)).toEqual([
       "Fondos del negocio: $3.923.329",
       "Pagos pendientes: −$1.592.768",
-      "Reserva objetivo: −$2.692.768",
+      "Reserva objetivo (1 mes): −$2.692.768",
+      "Retiro recomendado: $0",
     ]);
-    expect(g.retirar.resultado).toEqual({
-      etiqueta: "Retiro recomendado",
-      valor: "$0",
-      nota: "Te faltan $362.207 para completar tu reserva.",
-    });
+    expect(g.retirar.desglose?.map((f) => f.tono)).toEqual([
+      undefined,
+      "neg",
+      "reserva",
+      undefined,
+    ]);
+    expect(g.retirar.nota).toBe("Te faltan $362.207 para completar tu reserva.");
   });
-  it("con excedente, fondos − pagos pendientes − reserva objetivo = retiro recomendado", () => {
+  it("con excedente, fondos − pagos pendientes − reserva objetivo = retiro recomendado, en verde", () => {
     const g = guia({ gastosFijosMensuales: 1_000_000 });
-    expect(filas(g.retirar)?.[2]).toBe("Reserva objetivo: −$1.000.000");
-    expect(g.retirar.resultado?.valor).toBe("$1.330.561");
-    expect(g.retirar.resultado?.nota).toBe("Podés retirarlo sin afectar tu reserva.");
+    expect(filas(g.retirar)?.slice(2)).toEqual([
+      "Reserva objetivo (1 mes): −$1.000.000",
+      "Retiro recomendado: $1.330.561",
+    ]);
+    expect(g.retirar.desglose?.[3].tono).toBe("pos");
+    expect(g.retirar.nota).toBe("Podés retirarlo sin afectar tu reserva.");
   });
   it("si lo pendiente supera los fondos lo dice", () => {
-    expect(guia({ fijosPendientes: 5_000_000 }).retirar.resultado?.nota).toBe(
+    expect(guia({ fijosPendientes: 5_000_000 }).retirar.nota).toBe(
       "Priorizá los pagos pendientes antes de retirar dinero.",
     );
   });
@@ -64,6 +70,6 @@ describe("guía de Finanzas", () => {
   it("sin gastos fijos no inventa el cálculo", () => {
     const g = guia({ gastosFijosMensuales: null });
     expect(g.retirar.desglose).toBeUndefined();
-    expect(g.retirar.resultado).toBeUndefined();
+    expect(g.retirar.nota).toBeUndefined();
   });
 });

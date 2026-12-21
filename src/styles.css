@@ -2655,6 +2655,8 @@ html.modo-claro .recorrido-avance { background: linear-gradient(90deg, #5b21b6, 
 .recorrido-neg { color: #fb7185; }
 .recorrido-aviso { color: #fbbf24; }
 .recorrido-pos { color: #34d399; }
+.recorrido-reserva { color: #c4b5fd; }
+html.modo-claro .recorrido-reserva { color: #7c3aed; }
 html.modo-claro .recorrido-linea { border-color: #d9d4ec; }
 html.modo-claro .recorrido-neg { color: #be123c; }
 html.modo-claro .recorrido-aviso { color: #a16207; }

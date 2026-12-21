@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils";
 export type FilaDesglose = {
   etiqueta: string;
   valor: string;
-  tono?: "pos" | "neg" | "aviso";
+  tono?: "pos" | "neg" | "aviso" | "reserva";
   fuerte?: boolean;
+  /** Resultado del cálculo: más grande. */
+  grande?: boolean;
   /** Línea divisoria antes de esta fila. */
   separador?: boolean;
 };
@@ -230,6 +232,7 @@ export function Recorrido({
                   className={cn(
                     "flex items-baseline justify-between gap-3 py-1 text-[14px] leading-snug",
                     f.separador && "recorrido-linea mt-1 border-t pt-2",
+                    f.grande && "items-center pt-2.5 text-[16px]",
                   )}
                 >
                   <span className={cn(f.fuerte && "font-semibold")}>{f.etiqueta}</span>
@@ -239,6 +242,8 @@ export function Recorrido({
                       f.tono === "neg" && "recorrido-neg",
                       f.tono === "aviso" && "recorrido-aviso",
                       f.tono === "pos" && "recorrido-pos",
+                      f.tono === "reserva" && "recorrido-reserva",
+                      f.grande && "text-[22px] font-extrabold",
                     )}
                   >
                     {f.valor}

@@ -26,7 +26,7 @@ export const PASOS_POR_TARJETA = {
 export type TarjetaFinanzas = keyof typeof PASOS_POR_TARJETA;
 
 /** El único cálculo que se muestra: cómo se llega al retiro recomendado. */
-function pasoRetirar(c: FinanzasCalculo): Pick<PasoRecorrido, "desglose" | "resultado"> {
+function pasoRetirar(c: FinanzasCalculo, meses: number): Pick<PasoRecorrido, "desglose" | "nota"> {
   if (c.total <= 0 || c.faltanGastosFijos) return {};
   const nota =
     c.obligaciones > c.total
@@ -36,13 +36,26 @@ function pasoRetirar(c: FinanzasCalculo): Pick<PasoRecorrido, "desglose" | "resu
         : c.faltaReserva > 0
           ? `Te faltan ${pesos(c.faltaReserva)} para completar tu reserva.`
           : "Tu reserva está completa.";
+  // Rojo: lo que hay que pagar. Violeta: lo que decidís conservar. Verde: lo que sobra para retirar.
   return {
     desglose: [
       { etiqueta: "Fondos del negocio", valor: pesos(c.total) },
       { etiqueta: "Pagos pendientes", valor: menos(c.obligaciones), tono: "neg" },
-      { etiqueta: "Reserva objetivo", valor: menos(c.reservaObjetivo), tono: "neg" },
+      {
+        etiqueta: `Reserva objetivo (${meses} ${meses === 1 ? "mes" : "meses"})`,
+        valor: menos(c.reservaObjetivo),
+        tono: "reserva",
+      },
+      {
+        etiqueta: "Retiro recomendado",
+        valor: pesos(c.disponibleRetirar),
+        tono: c.disponibleRetirar > 0 ? "pos" : undefined,
+        fuerte: true,
+        grande: true,
+        separador: true,
+      },
     ],
-    resultado: { etiqueta: "Retiro recomendado", valor: pesos(c.disponibleRetirar), nota },
+    nota,
   };
 }
 
@@ -55,7 +68,7 @@ export function pasosFinanzas(d: DatosGuiaFinanzas): PasoRecorrido[] {
       titulo: "¿Cuánto puedo retirar?",
       texto:
         "Es el dinero que te sobra después de cubrir tus obligaciones pendientes y completar tu reserva.",
-      ...pasoRetirar(c),
+      ...pasoRetirar(c, d.meses),
     },
     {
       clave: "fondos",
