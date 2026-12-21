@@ -218,6 +218,7 @@ export function RetirarDialog({
     const b = sucursalDeSocio.get(s.user_id);
     return b == null || b === branchId;
   };
+  // Hasta saber la sucursal de cada socio no se muestra «Quién retira» (si no, aparece y se va).
   const elegibles = (esPropietario ? socios : socios.filter((s) => s.user_id === userId)).filter(delaSucursal);
   const [socio, setSocio] = React.useState(elegibles.find((s) => s.user_id === userId)?.user_id ?? elegibles[0]?.user_id ?? "");
   React.useEffect(() => {
@@ -265,7 +266,7 @@ export function RetirarDialog({
           {calculo.faltanGastosFijos ? "Sin datos suficientes" : plata(calculo.disponibleRetirar)}
         </div>
       </div>
-      {elegibles.length > 1 && (
+      {(!branchId || sucursalDeSocio !== null) && elegibles.length > 1 && (
         <div>
           <Etiqueta>Quién retira</Etiqueta>
           <select className={campoCls} value={socio} onChange={(e) => setSocio(e.target.value)}>
