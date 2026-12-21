@@ -56,8 +56,8 @@ describe("guía de Finanzas", () => {
     for (const k of ["fondos", "pendiente", "movimientos"]) expect(g[k].desglose).toBeUndefined();
     expect(filas(g.reserva)).toEqual([
       "Menos de 1 mes: Vulnerable",
-      "De 1 a menos de 3 meses: En construcción",
-      "De 3 a menos de 6 meses: Saludable",
+      "De 1 a 3 meses: En construcción",
+      "De 3 a 6 meses: Saludable",
       "6 meses o más: Sólida",
     ]);
     expect(g.reserva.desglose?.find((f) => f.fuerte)?.valor).toBe("Vulnerable");
