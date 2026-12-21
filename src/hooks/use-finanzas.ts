@@ -195,9 +195,17 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
   });
   const [bases, setBases] = React.useState({ efectivo: 0, banco: 0 });
   const [movData, setMovData] = React.useState<{ jornadas: JornadaRow[]; salidas: SalidaRow[] }>({ jornadas: [], salidas: [] });
+  // De qué negocio y sucursal son los datos guardados. Al cambiar de sucursal no se muestran los de la anterior
+  // mezclados con los nuevos, y una respuesta vieja que llega tarde no pisa a la nueva.
+  const clave = `${businessId ?? ""}|${branchId ?? ""}`;
+  const [cargadoPara, setCargadoPara] = React.useState<string | null>(null);
+  const ultimoPedido = React.useRef(0);
 
   const cargar = React.useCallback(async () => {
     if (!businessId) return;
+    const pedido = ++ultimoPedido.current;
+    const vigente = () => pedido === ultimoPedido.current;
+    const para = `${businessId}|${branchId ?? ""}`;
     try {
       // Con sucursal: sus profesionales (para las comisiones) y solo lo suyo en gastos fijos y otros gastos.
       let profesionales: string[] | null = null;
@@ -216,6 +224,7 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
         profesionales && profesionales.length === 0 ? Promise.resolve(0) : comisionesPendientes(businessId, profesionales),
       ]);
       if (res.error) throw new Error(res.error.message);
+      if (!vigente()) return;
       const r = res.data ?? {};
       setBases({ efectivo: Number(r.efectivo_base ?? 0), banco: Number(r.banco_base ?? 0) });
       const mv = movs.data ?? {};
@@ -237,7 +246,9 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
       } catch {
         // Sin el nombre del profesional la lista sigue funcionando.
       }
+      if (!vigente()) return;
       setMovData({ jornadas: (mv.jornadas ?? []) as JornadaRow[], salidas });
+      setCargadoPara(para);
       setState({
         loading: false,
         error: null,
@@ -253,6 +264,8 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
         libro: ((mv.libro ?? []) as LibroRow[]).map((l) => ({ ...l, delta: Number(l.delta) })),
       });
     } catch (e) {
+      if (!vigente()) return;
+      setCargadoPara(para);
       setState((s) => ({ ...s, loading: false, error: (e as Error).message }));
     }
   }, [businessId, branchId]);
@@ -290,5 +303,5 @@ export function useFinanzas(businessId: string | null, caja: { efectivo: number;
     [movData, state.libro],
   );
 
-  return { ...state, branchId, gastosFijosMes, fijosPendientes, calculo, movimientos, refresh: cargar };
+  return { ...state, loading: state.loading || cargadoPara !== clave, branchId, gastosFijosMes, fijosPendientes, calculo, movimientos, refresh: cargar };
 }
