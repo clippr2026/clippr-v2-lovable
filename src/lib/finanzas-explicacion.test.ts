@@ -36,6 +36,13 @@ describe("guía de Finanzas", () => {
       undefined,
     ]);
     expect(g.retirar.nota).toBe("Te faltan $362.207 para completar tu reserva.");
+    expect(g.retirar.texto).toBe("");
+    expect(g.retirar.formula?.map((f) => f.texto)).toEqual([
+      "Fondos del negocio",
+      "− Pagos pendientes",
+      "− Reserva objetivo",
+      "= Retiro recomendado",
+    ]);
   });
   it("con excedente, fondos − pagos pendientes − reserva objetivo = retiro recomendado, en verde", () => {
     const g = guia({ gastosFijosMensuales: 1_000_000 });

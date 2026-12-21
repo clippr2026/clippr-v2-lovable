@@ -24,6 +24,8 @@ export type PasoRecorrido = {
   texto: string;
   /** Con los números reales de quien lo mira; sin datos para dar, no se muestra. */
   ejemplo?: string | null;
+  /** Fórmula en palabras, una operación por renglón; el último es el resultado. */
+  formula?: Array<{ texto: string; tono?: FilaDesglose["tono"] }>;
   /** Lista corta debajo del texto. */
   lista?: { titulo: string; items: string[] };
   /** Título sobre el desglose. */
@@ -205,7 +207,27 @@ export function Recorrido({
           </button>
         </div>
         <div aria-live="polite">
-          <p className="recorrido-suave text-[15px] leading-snug">{paso.texto}</p>
+          {paso.texto ? (
+            <p className="recorrido-suave text-[15px] leading-snug">{paso.texto}</p>
+          ) : null}
+          {paso.formula?.length ? (
+            <div className="recorrido-resultado mt-1 rounded-xl border px-3 py-2 text-center text-[15px] font-semibold leading-snug">
+              {paso.formula.map((f, i) => (
+                <div
+                  key={f.texto}
+                  className={cn(
+                    "py-0.5",
+                    i === paso.formula!.length - 1 &&
+                      "recorrido-linea mt-1.5 border-t pt-2 text-[16px] font-extrabold",
+                    f.tono === "neg" && "recorrido-neg",
+                    f.tono === "reserva" && "recorrido-reserva",
+                  )}
+                >
+                  {f.texto}
+                </div>
+              ))}
+            </div>
+          ) : null}
           {paso.lista ? (
             <div className="recorrido-suave mt-2 text-[15px] leading-snug">
               <div>{paso.lista.titulo}</div>
