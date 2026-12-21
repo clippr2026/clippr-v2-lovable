@@ -106,6 +106,8 @@ export function MovimientoFondosDialog({ businessId, branchId = null, userName, 
     let monto = aNumero(importe);
     if (modo === "ajuste") monto = aNumero(real) - actual;
     if (!monto) return toast.error(modo === "ajuste" ? "El saldo real es igual al que figura: no hay nada que ajustar." : "Ingresá un importe.");
+    // El ajuste cambia un saldo sin un movimiento real: siempre queda el motivo.
+    if (modo === "ajuste" && !nota.trim()) return toast.error("Escribí el motivo del ajuste.");
     const ok = await ejecutar(
       () =>
         rpc("finanzas_registrar_movimiento_v1", {
@@ -118,30 +120,34 @@ export function MovimientoFondosDialog({ businessId, branchId = null, userName, 
           p_user_name: userName,
           p_branch: branchId,
         }),
-      modo === "aporte" ? "Aporte registrado" : modo === "ajuste" ? "Saldo ajustado" : "Movimiento interno registrado",
+      modo === "aporte" ? "Aporte registrado" : modo === "ajuste" ? "Saldo ajustado" : "Movimiento registrado",
     );
     if (ok) onListo();
   }
 
   return (
-    <VentanaClippr titulo="Movimiento de fondos" onClose={onClose} footer={<Guardar guardando={guardando} onClick={confirmar} texto="Registrar" />}>
+    <VentanaClippr
+      titulo="Gestionar fondos"
+      onClose={onClose}
+      footer={<Guardar guardando={guardando} onClick={confirmar} texto={modo === "aporte" ? "Registrar aporte" : modo === "ajuste" ? "Registrar ajuste" : "Registrar movimiento"} />}
+    >
       <Opciones<ModoMov>
         valor={modo}
         onChange={setModo}
         opciones={[
-          { value: "aporte", label: "Aporte" },
-          { value: "ajuste", label: "Ajuste" },
-          { value: "traspaso", label: "Pasar" },
+          { value: "aporte", label: "Aportar" },
+          { value: "ajuste", label: "Ajustar" },
+          { value: "traspaso", label: "Mover" },
         ]}
       />
       <p className="text-xs text-white/55">
-        {modo === "aporte" && "Dinero que un propietario o socio pone en el negocio. Suma a los fondos; no es un ingreso por ventas."}
-        {modo === "ajuste" && "Para igualar el saldo de Clippr con el real (por ejemplo, el del banco). Queda registrado."}
-        {modo === "traspaso" && "Mueve dinero entre efectivo y fondos bancarios. No cambia el total del negocio."}
+        {modo === "aporte" && "Agregá dinero personal al negocio. No cuenta como ingreso por ventas. Los fondos totales aumentan."}
+        {modo === "ajuste" && "Corregí un saldo incorrecto para que coincida con el real. Los fondos totales aumentan o disminuyen."}
+        {modo === "traspaso" && "Pasá dinero entre efectivo y banco, por ejemplo al depositar efectivo. Los fondos totales no cambian."}
       </p>
       <div>
-        <Etiqueta>{modo === "traspaso" ? "Sale de" : "Cuenta"}</Etiqueta>
-        <Opciones<"efectivo" | "banco"> valor={cuenta} onChange={setCuenta} opciones={[{ value: "efectivo", label: "Efectivo" }, { value: "banco", label: "Fondos bancarios" }]} />
+        <Etiqueta>{modo === "aporte" ? "¿Dónde ingresa el dinero?" : modo === "ajuste" ? "¿Qué saldo corregís?" : "¿De dónde sale el dinero?"}</Etiqueta>
+        <Opciones<"efectivo" | "banco"> valor={cuenta} onChange={setCuenta} opciones={[{ value: "efectivo", label: "Efectivo" }, { value: "banco", label: "Banco" }]} />
         <div className="mt-1 text-xs text-white/50">Saldo actual: {plata(actual)}</div>
       </div>
       {modo === "ajuste" ? (
@@ -152,13 +158,19 @@ export function MovimientoFondosDialog({ businessId, branchId = null, userName, 
         </div>
       ) : (
         <div>
-          <Etiqueta>Importe{modo === "traspaso" ? ` (a ${hacia === "efectivo" ? "efectivo" : "fondos bancarios"})` : ""}</Etiqueta>
+          <Etiqueta>{modo === "aporte" ? "Importe del aporte" : `Importe a mover (pasa a ${hacia === "efectivo" ? "efectivo" : "banco"})`}</Etiqueta>
           <Importe value={importe} onChange={setImporte} />
         </div>
       )}
       <div>
-        <Etiqueta>Nota (opcional)</Etiqueta>
-        <input className={campoCls} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
+        <Etiqueta>{modo === "ajuste" ? "Motivo del ajuste" : "Nota (opcional)"}</Etiqueta>
+        <input
+          className={campoCls}
+          value={nota}
+          maxLength={500}
+          placeholder={modo === "ajuste" ? "Por qué cambia el saldo" : "Escribí acá"}
+          onChange={(e) => setNota(e.target.value)}
+        />
       </div>
     </VentanaClippr>
   );

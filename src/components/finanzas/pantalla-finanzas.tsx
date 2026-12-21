@@ -201,7 +201,7 @@ export function PantallaFinanzas({
         {/* 2. Fondos del negocio */}
         <Seccion titulo="Fondos del negocio" icono={<Wallet className="size-4 text-sky-300" />}
           info={abrirGuia("fondos")}
-          pie={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Ajustar o mover fondos <ChevronRight className="size-3.5" /></BotonTexto>}>
+          pie={<BotonTexto onClick={() => setDialogo({ t: "fondos", modo: "aporte" })}>Gestionar fondos <ChevronRight className="size-3.5" /></BotonTexto>}>
           <div data-guia="fondos">
           <div className="text-3xl font-extrabold tracking-tight text-white tabular-nums">{plata(c.total)}</div>
           <div className="mt-1 grid grid-cols-2 gap-3">
