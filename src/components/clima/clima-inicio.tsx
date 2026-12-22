@@ -121,20 +121,21 @@ export function ClimaInicioCard({ branchId }: { branchId: string | null }) {
   if (!actual) return null;
   const deHoy = filas.filter((f) => diaKey(f.hora) === hoy);
   const r = resumenDia(deHoy);
-  const proximas = filas.filter((f) => Date.parse(f.hora) > ahora && f.horas === 1).slice(0, 6);
-  const restoHoy = filas.filter((f) => diaKey(f.hora) === hoy && Date.parse(f.hora) + f.horas * 3600_000 > ahora && f.tipo === "pronostico");
-  const lluvias = franjasLluvia(restoHoy);
-  const sinDatoLluvia = restoHoy.some((f) => f.precip_mm == null);
+  const siguientes = filas.filter((f) => Date.parse(f.hora) > ahora && f.horas === 1);
+  const deHoyRestantes = siguientes.filter((f) => diaKey(f.hora) === hoy).length;
+  const proximas = siguientes.slice(0, Math.max(6, deHoyRestantes));
   const et = etiquetaCondicion(actual.condicion, deNoche(actual.hora));
   const pron = filas.filter((f) => f.tipo === "pronostico" && f.actualizado);
   const actualizado = pron.length ? pron[pron.length - 1].actualizado : actual.actualizado;
 
   return (
     <>
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setAbierto(true)}
-        className="clima-tarjeta glass block w-full rounded-2xl p-4 text-left ring-1 ring-white/5 transition active:scale-[0.99] sm:p-5"
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setAbierto(true)}
+        className="clima-tarjeta cursor-pointer glass block w-full rounded-2xl p-4 text-left ring-1 ring-white/5 transition active:scale-[0.99] sm:p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -154,11 +155,11 @@ export function ClimaInicioCard({ branchId }: { branchId: string | null }) {
         </div>
 
         {proximas.length > 0 && (
-          <div className="mt-3 grid grid-cols-6 gap-1 text-center">
+          <div className="-mx-1 mt-3 flex snap-x gap-1 overflow-x-auto px-1 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {proximas.map((f) => {
               const e = etiquetaCondicion(f.condicion, deNoche(f.hora));
               return (
-                <div key={f.hora} className="rounded-lg bg-white/[0.04] py-1.5">
+                <div key={f.hora} className="w-[calc((100%-1.25rem)/6)] min-w-[2.75rem] shrink-0 snap-start rounded-lg bg-white/[0.04] py-1.5">
                   <div className="text-[11px] tabular-nums text-muted-foreground">{horaBA(f.hora)} h</div>
                   <div className="text-base leading-tight" title={e.label}>{e.icono}</div>
                   <div className="text-xs font-semibold tabular-nums text-foreground">{grados(f.temp)}</div>
@@ -168,25 +169,11 @@ export function ClimaInicioCard({ branchId }: { branchId: string | null }) {
           </div>
         )}
 
-        <div className="mt-2.5 text-xs text-muted-foreground">
-          {lluvias.length > 0 ? (
-            <span className="font-medium text-sky-300">
-              🌧️ Lluvia prevista{" "}
-              {lluvias.slice(0, 3).map((l) => `de ${horaBA(l.desde)} a ${horaBA(l.hasta)} h`).join(", ")}
-              {lluvias.length > 3 ? " y más" : ""} ({mm(lluvias.reduce((t, l) => t + l.mm, 0))})
-            </span>
-          ) : restoHoy.length === 0 ? null : sinDatoLluvia ? (
-            <span>Lluvia: sin datos para el resto del día</span>
-          ) : (
-            <span>Sin lluvia prevista para el resto del día</span>
-          )}
-        </div>
-        <div className="mt-1.5 text-[10px] text-muted-foreground/70">
+        <div className="mt-2.5 text-[11px] text-muted-foreground/80">
           Datos: {actual.fuente === "Meteostat" ? "Meteostat y MET Norway" : "MET Norway"}
-          {actual.tipo === "estimado" ? " · temperatura estimada" : ""}
-          {actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}
+          {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
         </div>
-      </button>
+      </div>
       {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} onClose={() => setAbierto(false)} />, document.body)}
     </>
   );
@@ -208,6 +195,17 @@ function PronosticoExtendido({ filas, onClose }: { filas: HoraClima[]; onClose: 
     return t.charAt(0).toUpperCase() + t.slice(1);
   };
   const actualizado = futuras.length ? futuras[futuras.length - 1].actualizado : null;
+  const ahora = Date.now();
+  const restoHoy = futuras.filter((f) => diaKey(f.hora) === hoy && Date.parse(f.hora) + f.horas * 3600_000 > ahora);
+  const lluvias = franjasLluvia(restoHoy);
+  const lluviaHoy =
+    restoHoy.length === 0
+      ? null
+      : lluvias.length > 0
+        ? `Lluvia prevista hoy: ${lluvias.map((l) => `de ${horaBA(l.desde)} a ${horaBA(l.hasta)} h (${mm(l.mm)})`).join(", ")}.`
+        : restoHoy.some((f) => f.precip_mm == null)
+          ? "Lluvia: sin datos para el resto del día."
+          : "Sin lluvia prevista para el resto del día.";
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
       <div
@@ -221,6 +219,12 @@ function PronosticoExtendido({ filas, onClose }: { filas: HoraClima[]; onClose: 
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+          {lluviaHoy && (
+            <p className={`mx-2 mb-1 mt-1 rounded-xl px-3 py-2 text-xs ${lluvias.length ? "bg-sky-500/10 text-sky-200" : "bg-white/[0.04] text-white/60"}`}>
+              {lluvias.length ? "🌧️ " : ""}
+              {lluviaHoy}
+            </p>
+          )}
           {dias.map(([k, fs]) => {
             const r = resumenDia(fs);
             const e = etiquetaCondicion(r.cond);
