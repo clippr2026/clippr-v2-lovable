@@ -3679,8 +3679,14 @@ const DayView = React.memo(function DayView({
                   style={{ height: slotHeightPx }}
                 >
                   <span>{minToHHMM(min)}</span>
-                  {clima && (
-                    <span className={cn("clima-hora flex items-center justify-end gap-0.5 leading-none", slotHeightPx >= 44 ? "mt-1 flex-col items-end" : "mt-0.5")} title={clima.label}>
+                  {/* Horarios bajos: solo el ícono, al lado de la hora (la temperatura queda en el título). */}
+                  {clima && slotHeightPx < 40 && clima.icono && (
+                    <span className="clima-hora ml-0.5 text-xs leading-none" title={clima.temp != null ? `${clima.label} · ${Math.round(clima.temp)}°` : clima.label}>
+                      {clima.icono}
+                    </span>
+                  )}
+                  {clima && slotHeightPx >= 40 && (
+                    <span className={cn("clima-hora flex items-center justify-end gap-0.5 leading-none", slotHeightPx >= 72 ? "mt-1 flex-col items-end" : "mt-0.5")} title={clima.label}>
                       {clima.icono && <span className="text-sm leading-none">{clima.icono}</span>}
                       {clima.temp != null && <span className="text-[10px] tabular-nums text-foreground/60">{Math.round(clima.temp)}°</span>}
                     </span>
