@@ -16,6 +16,7 @@ import {
   mm,
   resumenDia,
   textoDia,
+  tituloDia,
   type HoraClima,
 } from "./clima-inicio";
 
@@ -164,7 +165,7 @@ export function ClimaDiaAgenda({
   const titulo = mostrarAhora
     ? `${grados(tempAhora)} · ${condAhora || obs?.texto ? etiquetaAhora : "Ahora"}`
     : r.cond
-      ? (textoDia(filas) ?? e.label)
+      ? (tituloDia(filas) ?? e.label)
       : "Clima";
   const partes = [
     mostrarAhora ? "Ahora" : null,
@@ -187,7 +188,7 @@ export function ClimaDiaAgenda({
           {e.icono}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 block text-sm font-semibold leading-snug text-foreground">
+          <span className="block truncate text-sm font-semibold leading-snug text-foreground">
             {titulo}
           </span>
           <span className="block truncate text-xs tabular-nums text-muted-foreground">
@@ -275,7 +276,7 @@ function DetalleDia({
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           <div className="flex items-center gap-3 px-2 py-2.5">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-white">
+              <span className="block text-sm font-semibold text-white">
                 {r.cond ? (textoDia(filas) ?? e.label) : "Sin datos del cielo"}
               </span>
             </span>

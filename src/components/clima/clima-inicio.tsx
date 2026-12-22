@@ -363,23 +363,43 @@ const MOMENTOS: Array<[number, number, string]> = [
  * Resumen en palabras del día: si lluvia o tormenta ocupan solo parte del día,
  * «Soleado con tormentas por la tarde»; si dominan el día, la condición sola.
  */
-export function textoDia(filas: HoraClima[]): string | null {
+// Partes del resumen: condición principal y, si lluvia o tormenta ocupan solo
+// parte del día, la condición de base y los momentos con lluvia.
+function partesDia(filas: HoraClima[]) {
   const r = resumenDia(filas);
   if (!r.cond) return null;
   const conCond = filas.filter((f) => f.condicion);
   const malas = conCond.filter((f) => MALAS.has(f.condicion as string));
-  if (!malas.length || !MALAS.has(r.cond)) return etiquetaCondicion(r.cond).label;
+  if (!malas.length || !MALAS.has(r.cond)) return { cond: r.cond, solo: true as const };
   const horasMalas = malas.reduce((t, f) => t + f.horas, 0);
   const horasTodas = conCond.reduce((t, f) => t + f.horas, 0);
   const diurnas = conCond.filter((f) => !deNoche(f.hora) && !MALAS.has(f.condicion as string));
   const cuenta = new Map<string, number>();
   for (const f of diurnas) cuenta.set(f.condicion as string, (cuenta.get(f.condicion as string) ?? 0) + f.horas);
   const base = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (!base || horasMalas * 2 > horasTodas) return etiquetaCondicion(r.cond).label;
-  const tipo = r.cond === "tormenta" ? "tormentas" : r.cond === "llovizna" ? "lloviznas" : r.cond === "nieve" ? "nevadas" : "lluvias";
+  if (!base || horasMalas * 2 > horasTodas) return { cond: r.cond, solo: true as const };
   const momentos = MOMENTOS.filter(([a, b]) => malas.some((f) => horaBA(f.hora) >= a && horaBA(f.hora) < b)).map((m) => m[2]);
   const cuando = momentos.length > 1 ? `${momentos.slice(0, -1).join(", ")} y ${momentos[momentos.length - 1]}` : momentos[0];
-  return `${etiquetaCondicion(base).label} con ${tipo}${cuando ? ` por ${cuando}` : ""}`;
+  return { cond: r.cond, solo: false as const, base, cuando };
+}
+
+/** Resumen completo del día: «Soleado con tormentas por la tarde». Para el detalle. */
+export function textoDia(filas: HoraClima[]): string | null {
+  const d = partesDia(filas);
+  if (!d) return null;
+  if (d.solo) return etiquetaCondicion(d.cond).label;
+  const tipo = d.cond === "tormenta" ? "tormentas" : d.cond === "llovizna" ? "lloviznas" : d.cond === "nieve" ? "nevadas" : "lluvias";
+  return `${etiquetaCondicion(d.base).label} con ${tipo}${d.cuando ? ` por ${d.cuando}` : ""}`;
+}
+
+/** Título corto del día, de una línea, para tarjetas: «Sol y tormentas», «Nublado», «Lluvia leve». */
+export function tituloDia(filas: HoraClima[]): string | null {
+  const d = partesDia(filas);
+  if (!d) return null;
+  if (d.solo) return d.cond === "tormenta" ? "Tormentas" : etiquetaCondicion(d.cond).label;
+  const tipo = d.cond === "tormenta" ? "tormentas" : d.cond === "nieve" ? "nieve" : "lluvia";
+  const conSol = d.base === "despejado" || d.base === "parcial";
+  return `${conSol ? "Sol" : etiquetaCondicion(d.base).label} y ${tipo}`;
 }
 
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -552,7 +572,7 @@ function PronosticoExtendido({
                 <button type="button" onClick={() => alternar(k)} aria-expanded={abierto} className="flex w-full items-center gap-3 px-2 py-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-white">{nombreDia(k)}</span>
-                    <span className="block truncate text-xs text-white/60">{textoDia(fs) ?? e.label}</span>
+                    <span className={`block text-xs text-white/60 ${abierto ? "" : "truncate"}`}>{(abierto ? textoDia(fs) : tituloDia(fs)) ?? e.label}</span>
                   </span>
                   <span className="text-2xl" title={e.label}>{e.icono}</span>
                   <span className="shrink-0 text-right text-xs tabular-nums">
