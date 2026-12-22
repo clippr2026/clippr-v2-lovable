@@ -2,6 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, MapPin, Store, X } from "lucide-react";
 import { atencionDelDia, useHorarioSucursal, type Atencion } from "./horario-atencion";
+import { ATRIBUCION_GOOGLE, type DiaGoogle, type HoraGoogle } from "@/lib/clima/google";
 import { supabase } from "@/integrations/supabase/client";
 import { etiquetaCondicion, intensidadLluvia } from "@/lib/clima/condiciones";
 
@@ -23,9 +24,106 @@ export type HoraClima = {
   precip_prob: number | null;
   fuente: string;
   actualizado: string | null;
-  /** «SMN» cuando la lluvia de esa hora viene del pronóstico del SMN. */
+  /** «SMN» o «Google» cuando la lluvia de esa hora viene de ese proveedor. */
   lluvia_fuente?: string;
+  /** Resumen del día de Google (máx., mín., condición y lluvia), si está vigente. */
+  dia_google?: DiaGoogle;
 };
+
+// ---- Google Weather (proveedor principal; datos temporales) ----
+export type ClimaGoogle = {
+  actual: (HoraGoogle & { obtenido: string }) | null;
+  horas: Array<HoraGoogle & { obtenido: string }>;
+  dias: Array<DiaGoogle & { obtenido: string }>;
+};
+const cacheGoogle = new Map<string, { t: number; v: ClimaGoogle | null }>();
+
+/** Clima de Google de la zona de la sucursal (null si no hay vigente: sin cupo o sin clave). */
+export function useClimaGoogle(branchId: string | null) {
+  const [v, setV] = React.useState<ClimaGoogle | null>(() => (branchId ? (cacheGoogle.get(branchId)?.v ?? null) : null));
+  React.useEffect(() => {
+    if (!branchId) {
+      setV(null);
+      return;
+    }
+    const c = cacheGoogle.get(branchId);
+    if (c && Date.now() - c.t < 10 * 60_000) {
+      setV(c.v);
+      return;
+    }
+    let vigente = true;
+    void (supabase.rpc as any)("clima_google_v1", { p_branch: branchId })
+      .then(({ data, error }: { data: ClimaGoogle | null; error: unknown }) => {
+        if (!vigente) return;
+        const r = error ? null : (data ?? null);
+        cacheGoogle.set(branchId, { t: Date.now(), v: r });
+        setV(r);
+      })
+      .catch(() => vigente && setV(null));
+    return () => {
+      vigente = false;
+    };
+  }, [branchId]);
+  return v;
+}
+
+/** Usa Google en las horas que cubre (próximas 24 h) y su resumen diario (10 días). */
+export function combinarGoogle(filas: HoraClima[] | null, g: ClimaGoogle | null | undefined): HoraClima[] | null {
+  if (!filas || !g || (!g.horas?.length && !g.dias?.length)) return filas;
+  const porHora = new Map((g.horas ?? []).map((h) => [Date.parse(h.hora), h]));
+  const porDia = new Map((g.dias ?? []).map((d) => [d.dia, d]));
+  return filas.map((f) => {
+    let r = f;
+    const h = f.tipo === "pronostico" && f.horas === 1 ? porHora.get(Date.parse(f.hora)) : undefined;
+    if (h) {
+      r = {
+        ...r,
+        condicion: h.condicion ?? r.condicion,
+        temp: h.temp ?? r.temp,
+        sensacion: h.sensacion ?? r.sensacion,
+        humedad: h.humedad ?? r.humedad,
+        viento_kmh: h.viento_kmh ?? r.viento_kmh,
+        precip_mm: h.precip_mm ?? r.precip_mm,
+        precip_prob: h.precip_prob,
+        fuente: "Google",
+        lluvia_fuente: h.precip_mm != null ? "Google" : r.lluvia_fuente,
+        actualizado: h.obtenido,
+      };
+    }
+    const d = porDia.get(diaKey(f.hora));
+    return d ? { ...r, dia_google: d } : r;
+  });
+}
+
+/** «Ahora»: Google si está vigente; si no, la estación del SMN. */
+export type Ahora = {
+  fuente: "Google" | "SMN";
+  estacion: string | null;
+  hora: string;
+  condicion: string | null;
+  texto: string | null;
+  temp: number | null;
+  sensacion: number | null;
+};
+export function ahoraDe(g: ClimaGoogle | null | undefined, smn: ClimaSmn | null | undefined): Ahora | null {
+  if (g?.actual && g.actual.temp != null) {
+    const a = g.actual;
+    return { fuente: "Google", estacion: null, hora: a.hora, condicion: a.condicion, texto: a.texto, temp: a.temp, sensacion: a.sensacion };
+  }
+  const o = smn?.ahora;
+  return o ? { fuente: "SMN", estacion: o.estacion, hora: o.hora, condicion: o.condicion, texto: o.texto, temp: o.temp, sensacion: o.sensacion } : null;
+}
+
+/** Proveedores usados en un conjunto de horas (para mostrar la fuente). */
+export function fuentesDe(filas: HoraClima[], ahora?: Ahora | null) {
+  const usa = (x: string) => filas.some((f) => f.fuente === x || f.lluvia_fuente === x) || ahora?.fuente === x;
+  return {
+    google: usa("Google") || filas.some((f) => f.dia_google),
+    smn: usa("SMN"),
+    met: filas.some((f) => f.tipo === "pronostico" && f.fuente !== "Google"),
+  };
+}
+
 
 // ---- SMN (Servicio Meteorológico Nacional) ----
 export type ClimaSmn = {
@@ -171,6 +269,16 @@ export function resumenDia(filas: HoraClima[]) {
   const frecuente = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const peor = conds.sort((a, b) => (PESO[b] ?? 0) - (PESO[a] ?? 0))[0] ?? null;
   const cond = peor && (PESO[peor] ?? 0) >= 4 ? peor : frecuente;
+  const g = filas.find((f) => f.dia_google)?.dia_google;
+  if (g) {
+    return {
+      max: g.max ?? (temps.length ? Math.max(...temps) : null),
+      min: g.min ?? (temps.length ? Math.min(...temps) : null),
+      lluvia: g.precip_mm ?? (conLluviaDato.length ? total : null),
+      lluviaCompleta: g.precip_mm != null || conLluviaDato.length === filas.length,
+      cond: g.condicion ?? cond,
+    };
+  }
   return {
     max: temps.length ? Math.max(...temps) : null,
     min: temps.length ? Math.min(...temps) : null,
@@ -195,7 +303,8 @@ export function ClimaInicioCard({
 }) {
   const filasMet = useClimaSucursal(branchId);
   const smn = useClimaSmn(branchId);
-  const filas = React.useMemo(() => combinarSmn(filasMet, smn?.bloques), [filasMet, smn]);
+  const google = useClimaGoogle(branchId);
+  const filas = React.useMemo(() => combinarGoogle(combinarSmn(filasMet, smn?.bloques), google), [filasMet, smn, google]);
   const horario = useHorarioSucursal(businessId, branchId, branches);
   const [abierto, setAbierto] = React.useState(false);
   if (!filas || filas.length === 0) return null;
@@ -210,13 +319,14 @@ export function ClimaInicioCard({
   const siguientes = filas.filter((f) => Date.parse(f.hora) > ahora && f.horas === 1);
   const deHoyRestantes = siguientes.filter((f) => diaKey(f.hora) === hoy).length;
   const proximas = siguientes.slice(0, Math.max(6, deHoyRestantes));
-  // «Ahora»: lo observado en la estación del SMN más cercana (si hay y es reciente).
-  const obs = smn?.ahora ?? null;
+  // «Ahora»: Google si está vigente; si no, lo observado en la estación del SMN más cercana.
+  const obs = ahoraDe(google, smn);
   const tempAhora = obs?.temp ?? actual.temp;
   const sensAhora = obs ? obs.sensacion : actual.sensacion;
   const etBase = etiquetaCondicion(obs?.condicion ?? (obs ? null : actual.condicion), deNoche(obs?.hora ?? actual.hora));
   const et = obs && !obs.condicion && obs.texto ? { ...etiquetaCondicion(actual.condicion, deNoche(actual.hora)), label: obs.texto } : etBase;
-  const usaSmnLluvia = filas.some((f) => f.lluvia_fuente === "SMN");
+  const fu = fuentesDe(filas, obs);
+  const lista = [fu.google && "Google", fu.smn && "SMN", (fu.met || !obs) && "MET Norway"].filter(Boolean).join(", ");
   const pron = filas.filter((f) => f.tipo === "pronostico" && f.actualizado);
   const actualizado = pron.length ? pron[pron.length - 1].actualizado : actual.actualizado;
 
@@ -265,14 +375,16 @@ export function ClimaInicioCard({
         <div className="mt-2.5 text-[11px] text-muted-foreground/80">
           {obs ? (
             <>
-              Ahora: SMN, {obs.estacion} {hhmm(obs.hora)} · Pronóstico: {usaSmnLluvia ? "SMN y MET Norway" : "MET Norway"}
+              Ahora: {obs.fuente === "SMN" ? `SMN, ${obs.estacion} ${hhmm(obs.hora)}` : `Google ${hhmm(obs.hora)}`} · Datos: {lista}
             </>
           ) : (
             <>
-              Datos: {actual.fuente === "Meteostat" ? "Meteostat y MET Norway" : usaSmnLluvia ? "SMN y MET Norway" : "MET Norway"}
+              Datos: {actual.fuente === "Meteostat" ? "Meteostat, " : ""}
+              {lista}
               {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
             </>
           )}
+          {fu.google && <span className="block">{ATRIBUCION_GOOGLE}.</span>}
         </div>
       </div>
       {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} horario={horario} onClose={() => setAbierto(false)} />, document.body)}
@@ -366,8 +478,9 @@ function PronosticoExtendido({
           })}
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
+          {fuentesDe(futuras).google && `${ATRIBUCION_GOOGLE} (próximas 24 horas y resumen de cada día). `}
           {futuras.some((f) => f.lluvia_fuente === "SMN") && "Lluvia: Servicio Meteorológico Nacional (SMN), en bloques de 3 horas repartidos por hora. "}
-          Cielo, temperatura y días lejanos: MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas.
+          Resto: MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas.
         </p>
       </div>
     </div>

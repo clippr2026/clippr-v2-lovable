@@ -9,6 +9,7 @@ import {
   vencimientoMet,
   type FilaHistorial,
 } from "@/lib/clima/proveedores";
+import { leerActualGoogle, leerDiasGoogle, leerHorasGoogle, urlGoogle } from "@/lib/clima/google";
 import {
   SMN_BASE,
   SMN_OBS_KM,
@@ -59,7 +60,46 @@ async function traerClima(token: string) {
     pronosticos: [] as Array<Record<string, unknown>>,
     historial: [] as Array<{ estacion: string; filas?: FilaHistorial[]; completo?: boolean; error?: string }>,
     smn: undefined as undefined | Record<string, unknown>,
+    google: undefined as undefined | { llamadas: number; zonas: Array<Record<string, unknown>> },
   };
+
+  // Google Weather por zona (clima actual + 24 h cada hora; 10 días una vez por día).
+  // Cada consulta hecha se cuenta en la base, aunque falle (cupo mensual).
+  const zonasG = (pend.google ?? []) as Array<{ id: string; lat: number; lon: number; hora: boolean; dia: boolean }>;
+  if (zonasG.length) {
+    const clave = process.env.GOOGLE_WEATHER_API_KEY;
+    const g = { llamadas: 0, zonas: [] as Array<Record<string, unknown>> };
+    for (const z of zonasG) {
+      const r: Record<string, unknown> = { zona: z.id, pidio_hora: z.hora, pidio_dia: z.dia };
+      if (!clave) {
+        r.error = "sin clave de Google";
+        g.zonas.push(r);
+        continue;
+      }
+      if (!queda()) {
+        r.error = "sin tiempo en esta corrida";
+        g.zonas.push(r);
+        continue;
+      }
+      try {
+        const pedir = async (ruta: Parameters<typeof urlGoogle>[0]) => {
+          g.llamadas++;
+          const resp = await traer(urlGoogle(ruta, clave, Number(z.lat), Number(z.lon)));
+          if (!resp.ok) throw new Error(`Google ${ruta.split(":")[0]} ${resp.status}`);
+          return resp.json();
+        };
+        if (z.hora) {
+          r.actual = leerActualGoogle(await pedir("currentConditions:lookup"));
+          r.horas = leerHorasGoogle(await pedir("forecast/hours:lookup"));
+        }
+        if (z.dia) r.dias = leerDiasGoogle(await pedir("forecast/days:lookup"));
+      } catch (e) {
+        r.error = (e as Error).message;
+      }
+      g.zonas.push(r);
+    }
+    out.google = g;
+  }
 
   // 0) SMN (datos abiertos): observación actual y pronóstico de las ubicaciones cercanas a sus estaciones.
   const smnPend = (pend.smn ?? []) as Array<{ id: string; lat: number; lon: number; obs: boolean; pron: boolean }>;

@@ -61,7 +61,7 @@ import { SlotScaleSelect } from "@/components/agenda/slot-scale-select";
 import { SpecialDayEditor, findScheduleConflict } from "@/components/settings/special-hours-editor";
 import { AgendaCenteredModal, AgendaDrawer } from "@/components/agenda/agenda-drawer";
 import { atencionDelDia } from "@/components/clima/horario-atencion";
-import { combinarSmn, useClimaSmn } from "@/components/clima/clima-inicio";
+import { ahoraDe, combinarGoogle, combinarSmn, useClimaGoogle, useClimaSmn } from "@/components/clima/clima-inicio";
 import { ClimaDiaAgenda, claveDia, climaPorHora, horasDelDia, iconosPorDia, rangoMes, useClimaRango } from "@/components/clima/clima-agenda";
 import { DarkCalendar } from "@/components/agenda/dark-calendar";
 import { ClosuresModal } from "@/components/agenda/closures-button";
@@ -640,7 +640,12 @@ function AgendaPage() {
   const [climaDesde, climaHasta] = React.useMemo(() => rangoMes(cursor), [climaMesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const climaSmn = useClimaSmn(climaBranchId);
   const climaMesMet = useClimaRango(climaBranchId, climaDesde, climaHasta);
-  const climaMes = React.useMemo(() => combinarSmn(climaMesMet, climaSmn?.bloques), [climaMesMet, climaSmn]);
+  const climaGoogle = useClimaGoogle(climaBranchId);
+  const climaMes = React.useMemo(
+    () => combinarGoogle(combinarSmn(climaMesMet, climaSmn?.bloques), climaGoogle),
+    [climaMesMet, climaSmn, climaGoogle],
+  );
+  const climaAhora = React.useMemo(() => ahoraDe(climaGoogle, climaSmn), [climaGoogle, climaSmn]);
   const climaDiaFilas = React.useMemo(() => horasDelDia(climaMes, claveDia(cursor)), [climaMes, cursor]);
   const climaHoras = React.useMemo(() => (climaDiaFilas.length ? climaPorHora(climaDiaFilas) : null), [climaDiaFilas]);
   const climaAtencion = React.useMemo(
@@ -650,7 +655,10 @@ function AgendaPage() {
   const [calMes, setCalMes] = React.useState<Date | null>(null);
   const calRango = React.useMemo(() => (calMes ? rangoMes(calMes) : [null, null]), [calMes]);
   const climaCal = useClimaRango(calOpen ? climaBranchId : null, calRango[0], calRango[1]);
-  const iconosCal = React.useMemo(() => iconosPorDia(combinarSmn(climaCal, climaSmn?.bloques)), [climaCal, climaSmn]);
+  const iconosCal = React.useMemo(
+    () => iconosPorDia(combinarGoogle(combinarSmn(climaCal, climaSmn?.bloques), climaGoogle)),
+    [climaCal, climaSmn, climaGoogle],
+  );
   const dateBtnRef = React.useRef<HTMLButtonElement>(null);
   const [calPos, setCalPos] = React.useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const openCalendar = (desde?: HTMLElement | null) => {
@@ -1697,7 +1705,7 @@ function AgendaPage() {
             </div>
           </div>
         </div>
-        {view === "day" && <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaSmn?.ahora ?? null} className="mb-2.5 sm:hidden" />}
+        {view === "day" && <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} className="mb-2.5 sm:hidden" />}
 
         <div
           // relative + z-index alto: ".glass" usa backdrop-filter, que crea su
@@ -1760,7 +1768,7 @@ function AgendaPage() {
 
           {view === "day" && climaDiaFilas.length > 0 && (
             <div className="hidden w-60 shrink-0 sm:block">
-              <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaSmn?.ahora ?? null} className="!py-1" />
+              <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} className="!py-1" />
             </div>
           )}
 

@@ -4,7 +4,8 @@ import { ChevronRight, MapPin, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { etiquetaCondicion } from "@/lib/clima/condiciones";
 import type { Atencion } from "./horario-atencion";
-import type { ClimaSmn } from "./clima-inicio";
+import { fuentesDe, type Ahora } from "./clima-inicio";
+import { ATRIBUCION_GOOGLE } from "@/lib/clima/google";
 import { ListaHoras, deNoche, diaKey, grados, hhmm, horaBA, mm, resumenDia, type HoraClima } from "./clima-inicio";
 
 // Clima en la Agenda. Solo lee lo que el servidor ya guardó en la base
@@ -105,8 +106,8 @@ export function ClimaDiaAgenda({
   sucursal?: string | null;
   className?: string;
   atencion?: Atencion;
-  /** Observación actual del SMN (solo se usa si la fecha es hoy). */
-  ahora?: ClimaSmn["ahora"];
+  /** Clima actual (Google o SMN; solo se usa si la fecha es hoy). */
+  ahora?: Ahora | null;
 }) {
   const [abierto, setAbierto] = React.useState(false);
   if (filas.length === 0) return null;
@@ -212,7 +213,8 @@ function DetalleDia({
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
           {hayHistorial && "Horas pasadas: estaciones cercanas (Meteostat); el estado del cielo y parte de la lluvia son estimados. "}
-          {hayPronostico && `Pronóstico: ${filas.some((f) => f.lluvia_fuente === "SMN") ? "lluvia del SMN (bloques de 3 h repartidos por hora); cielo y temperatura de " : ""}MET Norway${actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}.`}
+          {hayPronostico && fuentesDe(filas).google && `${ATRIBUCION_GOOGLE}. `}
+          {hayPronostico && `Pronóstico: ${filas.some((f) => f.lluvia_fuente === "SMN") ? "lluvia del SMN (bloques de 3 h repartidos por hora); " : ""}${fuentesDe(filas).met ? "resto de MET Norway" : ""}${actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}.`}
         </p>
       </div>
     </div>
