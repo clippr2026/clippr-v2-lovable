@@ -105,6 +105,49 @@ export function ResumenDelCierre({
 const nombresCache = new Map<string, Record<string, string>>();
 
 /** null mientras se cargan (para no mostrar el usuario y que después cambie por el nombre). */
+// Nombre de quien cobró por su cuenta (payments.charged_by = auth user id):
+// profesionales con su nombre de profesional; recepción, encargados y socios
+// con su nombre en el equipo. Mismo criterio que useNombresPorCorreo.
+const nombresUsuarioCache = new Map<string, Record<string, string>>();
+export function useNombresPorUsuario(businessId: string | null): Record<string, string> {
+  const [mapa, setMapa] = React.useState<Record<string, string>>(() => (businessId ? (nombresUsuarioCache.get(businessId) ?? {}) : {}));
+  React.useEffect(() => {
+    if (!businessId) return;
+    const enCache = nombresUsuarioCache.get(businessId);
+    if (enCache) {
+      setMapa(enCache);
+      return;
+    }
+    let cancelado = false;
+    void Promise.all([
+      supabase.from("team_members").select("auth_user_id,professional_id,full_name").eq("business_id", businessId),
+      supabase.from("employees").select("id,full_name").eq("business_id", businessId),
+      supabase.auth.getUser().then(async ({ data }) => {
+        if (!data.user) return null;
+        const { data: perfil } = await supabase.from("profiles").select("employee_id,full_name").eq("id", data.user.id).maybeSingle();
+        return { id: data.user.id, perfil: perfil as { employee_id: string | null; full_name: string | null } | null };
+      }),
+    ]).then(([miembros, empleados, yo]) => {
+      if (cancelado) return;
+      const nombres = new Map(((empleados.data ?? []) as Array<{ id: string; full_name: string | null }>).map((e) => [e.id, e.full_name]));
+      const m: Record<string, string> = {};
+      const propio = (yo?.perfil?.employee_id ? nombres.get(yo.perfil.employee_id) : null) ?? yo?.perfil?.full_name;
+      if (yo && propio && !propio.includes("@")) m[yo.id] = propio;
+      for (const t of (miembros.data ?? []) as Array<{ auth_user_id: string | null; professional_id: string | null; full_name: string | null }>) {
+        const delEquipo = t.full_name?.trim() && !t.full_name.includes("@") ? t.full_name.trim() : null;
+        const nombre = (t.professional_id ? nombres.get(t.professional_id) : null) ?? delEquipo;
+        if (t.auth_user_id && nombre) m[t.auth_user_id] = nombre;
+      }
+      nombresUsuarioCache.set(businessId, m);
+      setMapa(m);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [businessId]);
+  return mapa;
+}
+
 export function useNombresPorCorreo(businessId: string | null): Record<string, string> | null {
   const [mapa, setMapa] = React.useState<Record<string, string> | null>(() => (businessId ? (nombresCache.get(businessId) ?? null) : {}));
   React.useEffect(() => {

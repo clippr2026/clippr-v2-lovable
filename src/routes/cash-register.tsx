@@ -101,7 +101,7 @@ import { allocateProportional, hasCatalogItems, serviceCommissionOf } from "@/li
 import { attendanceSystemAppliesToDate, getPenaltyBreakdown } from "@/lib/presentismo";
 import { PresentismoRevisionPanel } from "@/components/professionals/presentismo-revision-panel";
 import { CierrePrerequisitosStep } from "@/components/cash-register/cierre-prerequisitos-step";
-import { ResumenDelCierre, useNombresPorCorreo } from "@/components/cash-register/cierre-detalle-secciones";
+import { ResumenDelCierre, useNombresPorCorreo, useNombresPorUsuario } from "@/components/cash-register/cierre-detalle-secciones";
 import { BarraSucursal, useBloquearSucursal } from "@/components/branch-selector";
 import { datosDelCierreReabierto, mesesDe, nombreDeMes, nombreVisible, observacionDelUsuario, porSemana, totalDelCierre } from "@/lib/cierre-historial";
 import { getPendingCierresInPeriod } from "@/lib/presentismo";
@@ -10862,6 +10862,16 @@ function getChargeType(payment: Record<string, unknown>) {
   return raw || "caja";
 }
 
+// Nombres de las cuentas del equipo por auth user id, los carga
+// useNombresPorUsuario (MovimientosUnificados y DetailModal) para que
+// getChargedByLabel muestre quién cobró en vez de «Caja».
+const NOMBRES_POR_USUARIO = new Map<string, string>();
+function useNombresCobro(businessId: string | null) {
+  const mapa = useNombresPorUsuario(businessId);
+  for (const [k, v] of Object.entries(mapa)) NOMBRES_POR_USUARIO.set(k, v);
+  return mapa;
+}
+
 function getChargedByLabel(
   payment: Record<string, unknown>,
   professionalName: string | null,
@@ -10881,6 +10891,11 @@ function getChargedByLabel(
   const resolvedEvents = (payment.cobro_events as { action: string; user: string }[] | undefined) ?? [];
   const lastCobro = [...resolvedEvents].reverse().find((e) => e.action === "Cobró");
   if (lastCobro?.user) return lastCobro.user;
+
+  // Cuenta que cobró (payments.charged_by) con su nombre del equipo, antes
+  // de caer en un genérico: ventas sin turno no traen cobro_events.
+  const porCuenta = typeof payment.charged_by === "string" ? NOMBRES_POR_USUARIO.get(payment.charged_by) : undefined;
+  if (porCuenta) return porCuenta;
 
   if (chargeType === "auto") return professionalName ?? "Profesional";
   if (chargeType === "manual") return "Recepción";
@@ -10976,6 +10991,7 @@ function DetailModal({
   const method = (payment.method ??
     payment.payment_method ??
     "cash") as PayMethod;
+  useNombresCobro(((payment as Record<string, unknown>).business_id as string | null) ?? null);
   const empName =
     employees.find((e) => e.id === payment.employee_id)?.name ?? null;
   const chargeType =
@@ -13195,6 +13211,7 @@ function MovimientosUnificados({
   /** Botón de la derecha del encabezado (Cerrar caja). */
   headerAction?: React.ReactNode;
 }) {
+  useNombresCobro(data.businessId ?? null);
   const [allOpen, setAllOpen] = React.useState(false);
   const [detailPayment, setDetailPayment] = React.useState<
     ReturnType<typeof useCajaData>["paymentsToday"][number] | null
