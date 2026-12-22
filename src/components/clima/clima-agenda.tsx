@@ -15,7 +15,6 @@ import {
   horaBA,
   mm,
   resumenDia,
-  textoDia,
   tituloDia,
   type HoraClima,
 } from "./clima-inicio";
@@ -275,25 +274,32 @@ function DetalleDia({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           <div className="flex items-center gap-3 px-2 py-2.5">
+            <span className="text-3xl leading-none">{e.icono}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-white">
-                {r.cond ? (textoDia(filas) ?? e.label) : "Sin datos del cielo"}
+              <span className="block truncate text-base font-semibold text-white">
+                {r.cond ? (tituloDia(filas) ?? e.label) : "Sin datos del cielo"}
               </span>
-            </span>
-            <span className="text-2xl">{e.icono}</span>
-            <span className="shrink-0 text-right text-xs tabular-nums">
-              <span className="font-semibold text-white">{grados(r.max)}</span>
-              <span className="text-white/50"> / {grados(r.min)}</span>
-              <span className="block text-[11px] text-sky-300">
-                {r.prob != null
-                  ? `Lluvia ${Math.round(r.prob)} %`
-                  : r.lluvia == null
-                    ? "Lluvia: sin datos"
-                    : r.lluvia > 0
-                      ? `${mm(r.lluvia)}${r.lluviaCompleta ? "" : " (parcial)"}`
-                      : r.lluviaCompleta
-                        ? "Sin lluvia"
-                        : "Lluvia: datos parciales"}
+              <span className="block text-xs tabular-nums text-white/60">
+                {[
+                  r.max != null ? `${grados(r.max)} máx.` : null,
+                  r.min != null ? `${grados(r.min)} mín.` : null,
+                  r.prob != null
+                    ? `lluvia ${Math.round(r.prob)} %`
+                    : r.lluvia != null && r.lluvia > 0
+                      ? mm(r.lluvia)
+                      : r.lluvia === 0 && r.lluviaCompleta
+                        ? "sin lluvia"
+                        : null,
+                  hayPronostico
+                    ? hayHistorial
+                      ? "Registro y pronóstico"
+                      : "Pronóstico"
+                    : r.lluviaCompleta && filas.every((f) => f.condicion)
+                      ? "Registro histórico"
+                      : "Registro parcial",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </span>
           </div>
@@ -302,6 +308,7 @@ function DetalleDia({
             titulo={hayPronostico && !hayHistorial ? "Pronóstico por horario" : "Clima por horario"}
             className="mx-1 mb-3"
             atencion={atencion}
+            enfocar
           />
         </div>
         <div className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
