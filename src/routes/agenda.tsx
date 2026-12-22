@@ -1767,7 +1767,7 @@ function AgendaPage() {
           </div>
 
           {view === "day" && climaDiaFilas.length > 0 && (
-            <div className="hidden w-60 shrink-0 sm:block">
+            <div className="hidden min-w-60 max-w-[26rem] sm:block">
               <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} className="!py-1" />
             </div>
           )}
