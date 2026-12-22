@@ -7,18 +7,20 @@ import {
   leerHistorialMeteostat,
   leerPronosticoMet,
   vencimientoMet,
+  type FilaHistorial,
 } from "@/lib/clima/proveedores";
 
-// Actualización automática del clima de todas las sucursales.
-// La llama el programador de la base cada 30 minutos (cron "clima-actualizar").
-// No hace falta clave: la base decide qué está vencido (pronóstico cada 3 horas
-// como mínimo, historial una vez por día), así que llamarla de más no genera
-// consultas a los proveedores. Si un proveedor falla, se anota el error y se
-// reintenta más tarde; Clippr sigue funcionando con lo último guardado.
+// Clima de todas las sucursales: trae y ordena, NO escribe en la base.
+// La base llama acá cada 30 minutos (clima_pedir_v1) con un código de un solo
+// uso. Con ese código se obtiene lo vencido (clima_reservar_v1) y se devuelve el
+// clima en la respuesta; la base lo guarda sola (clima_procesar_v1). Sin un
+// código válido no se consulta a ningún proveedor. Si un proveedor falla, va el
+// error en la respuesta y la base reintenta más tarde.
 
 const TIEMPO_MAX_MS = 8000;
 const DIAS_HISTORIAL = 400; // ~12 meses + margen
-const REPASO_DIAS = 3; // las últimas horas se vuelven a leer: una estimación puede pasar a observación
+const REPASO_DIAS = 3; // las últimas horas se releen: una estimación puede pasar a observación
+const MAX_FILAS_HISTORIAL = 9000; // tope por respuesta (la carga inicial sigue en la próxima corrida)
 
 async function traer(url: string, headers: Record<string, string> = {}) {
   const ctrl = new AbortController();
@@ -30,18 +32,23 @@ async function traer(url: string, headers: Record<string, string> = {}) {
   }
 }
 
-async function actualizar() {
+async function traerClima(token: string) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) return { error: "faltan credenciales del servidor" };
-  const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } }) as any;
+  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !anonKey) return { error: "sin configuración" };
+  const db = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } }) as any;
+  const { data: pend, error } = await db.rpc("clima_reservar_v1", { p_token: token });
+  if (error) return { error: error.message };
+  if (!pend) return { error: "código inválido" };
+
   const inicio = Date.now();
   const queda = () => Date.now() - inicio < TIEMPO_MAX_MS;
-  const res = { pronosticos: 0, estaciones: 0, historial: 0, errores: [] as string[] };
-
-  const { data: pend, error } = await db.rpc("clima_pendientes_v1");
-  if (error) return { error: error.message };
-  const ubicaciones = (pend?.ubicaciones ?? []) as Array<{
+  const out = {
+    estaciones: [] as Array<{ ubicacion: string; lista: unknown }>,
+    pronosticos: [] as Array<Record<string, unknown>>,
+    historial: [] as Array<{ estacion: string; filas?: FilaHistorial[]; completo?: boolean; error?: string }>,
+  };
+  const ubicaciones = (pend.ubicaciones ?? []) as Array<{
     id: string; lat: number; lon: number; last_modified: string | null; estaciones: unknown; pronostico_vencido: boolean;
   }>;
 
@@ -53,15 +60,11 @@ async function actualizar() {
       if (lista == null) {
         const r = await traer("https://bulk.meteostat.net/v2/stations/lite.json.gz");
         if (!r.ok) throw new Error(`Meteostat estaciones ${r.status}`);
-        const buf = Buffer.from(await r.arrayBuffer());
-        lista = JSON.parse(gunzipSync(buf).toString("utf8"));
+        lista = JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"));
       }
-      const est = estacionesCercanas(lista, Number(u.lat), Number(u.lon));
-      await db.rpc("clima_guardar_estaciones_v1", { p_ubicacion: u.id, p_estaciones: est });
-      res.estaciones += est.length;
-    } catch (e) {
-      res.errores.push(`estaciones: ${(e as Error).message}`);
-      break;
+      out.estaciones.push({ ubicacion: u.id, lista: estacionesCercanas(lista, Number(u.lat), Number(u.lon)) });
+    } catch {
+      break; // se reintenta en la próxima corrida
     }
   }
 
@@ -73,59 +76,58 @@ async function actualizar() {
       const r = await traer(url, u.last_modified ? { "If-Modified-Since": u.last_modified } : {});
       const expira = vencimientoMet(r.headers.get("expires"));
       if (r.status === 304) {
-        await db.rpc("clima_guardar_pronostico_v1", { p_ubicacion: u.id, p_expira: expira, p_last_modified: null, p_filas: null });
+        out.pronosticos.push({ ubicacion: u.id, expira, last_modified: null, filas: null });
         continue;
       }
       if (!r.ok) throw new Error(`MET Norway ${r.status}`);
-      const filas = leerPronosticoMet(await r.json());
-      const { data: n } = await db.rpc("clima_guardar_pronostico_v1", {
-        p_ubicacion: u.id, p_expira: expira, p_last_modified: r.headers.get("last-modified"), p_filas: filas,
-      });
-      res.pronosticos += Number(n ?? 0);
+      out.pronosticos.push({ ubicacion: u.id, expira, last_modified: r.headers.get("last-modified"), filas: leerPronosticoMet(await r.json()) });
     } catch (e) {
-      res.errores.push(`pronóstico: ${(e as Error).message}`);
-      await db.rpc("clima_guardar_pronostico_v1", {
-        p_ubicacion: u.id, p_expira: null, p_last_modified: null, p_filas: null, p_error: (e as Error).message,
-      });
+      out.pronosticos.push({ ubicacion: u.id, expira: null, last_modified: null, filas: null, error: (e as Error).message });
     }
   }
 
-  // 3) Historial de las estaciones (una vez por día; la primera vez, 12 meses).
-  const { data: pend2 } = await db.rpc("clima_pendientes_v1");
-  for (const e of (pend2?.estaciones ?? []) as Array<{ id: string; desde: string | null }>) {
-    if (!queda()) break;
+  // 3) Historial (una vez por día; la primera vez, 12 meses, en tandas).
+  let filasTotal = 0;
+  for (const e of (pend.estaciones ?? []) as Array<{ id: string; desde: string | null }>) {
+    if (!queda() || filasTotal >= MAX_FILAS_HISTORIAL) break;
     try {
       const limite = new Date(Date.now() - DIAS_HISTORIAL * 86400_000);
       const ultima = e.desde ? new Date(Date.parse(e.desde) - REPASO_DIAS * 86400_000) : limite;
       const desde = ultima < limite ? limite : ultima;
-      const anios: number[] = [];
-      for (let y = desde.getUTCFullYear(); y <= new Date().getUTCFullYear(); y++) anios.push(y);
-      for (const y of anios) {
+      let filas: FilaHistorial[] = [];
+      for (let y = desde.getUTCFullYear(); y <= new Date().getUTCFullYear(); y++) {
         const r = await traer(`https://data.meteostat.net/hourly/${y}/${encodeURIComponent(e.id)}.csv.gz`);
         if (r.status === 404) continue; // esa estación no tiene datos de ese año
         if (!r.ok) throw new Error(`Meteostat ${r.status}`);
         const csv = gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8");
-        const filas = leerHistorialMeteostat(csv, desde).filter((f) => Date.parse(f.hora) <= Date.now());
-        for (let i = 0; i < filas.length; i += 1000) {
-          const { data: n, error: err } = await db.rpc("clima_guardar_historial_v1", { p_estacion: e.id, p_filas: filas.slice(i, i + 1000) });
-          if (err) throw new Error(err.message);
-          res.historial += Number(n ?? 0);
-        }
+        filas = filas.concat(leerHistorialMeteostat(csv, desde).filter((f) => Date.parse(f.hora) <= Date.now()));
       }
-      await db.rpc("clima_historial_listo_v1", { p_estacion: e.id });
+      filas.sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora));
+      const cupo = MAX_FILAS_HISTORIAL - filasTotal;
+      const completo = filas.length <= cupo;
+      const tanda = completo ? filas : filas.slice(0, cupo);
+      filasTotal += tanda.length;
+      out.historial.push({ estacion: e.id, filas: tanda, completo });
     } catch (err) {
-      res.errores.push(`historial ${e.id}: ${(err as Error).message}`);
-      await db.rpc("clima_guardar_historial_v1", { p_estacion: e.id, p_filas: null, p_error: (err as Error).message });
+      out.historial.push({ estacion: e.id, error: (err as Error).message });
     }
   }
-  return res;
+  return out;
 }
 
 export const Route = createFileRoute("/api/clima-actualizar")({
   server: {
     handlers: {
-      GET: async () => Response.json(await actualizar()),
-      POST: async () => Response.json(await actualizar()),
+      POST: async ({ request }) => {
+        let token = "";
+        try {
+          token = String(((await request.json()) as { token?: string }).token ?? "");
+        } catch {
+          /* sin cuerpo */
+        }
+        if (!/^[0-9a-f]{32,128}$/i.test(token)) return Response.json({ error: "código inválido" }, { status: 400 });
+        return Response.json(await traerClima(token));
+      },
     },
   },
 });
