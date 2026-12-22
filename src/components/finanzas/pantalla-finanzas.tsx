@@ -11,7 +11,7 @@ import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { SuperficieClippr } from "@/components/settings/shared";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { filtrarMovimientos, resumirPeriodo, retirosPorSocio, type FinanzasCalculo, type GastoFijoDef } from "@/lib/finanzas";
-import type { FinanzasDatos } from "@/hooks/use-finanzas";
+import type { FinanzasDatos, PagoGastoFijo } from "@/hooks/use-finanzas";
 import { cn } from "@/lib/utils";
 import { BotonPrimario, FilaDato, campoCls, diaBA, fechaHoraCorta, plata } from "./finanzas-ui";
 import {
@@ -44,6 +44,7 @@ type Dialogo =
   | { t: "pagar"; gasto: GastoFijoDef }
   | { t: "recurrentes" }
   | { t: "historial" }
+  | { t: "anular"; pago: PagoGastoFijo }
   | { t: "socios" }
   | { t: "pin" }
   | null;
@@ -152,6 +153,28 @@ export function PantallaFinanzas({
     }
     if (pestaña) pestaña.location.href = data.signedUrl;
     else window.location.href = data.signedUrl;
+  };
+  // Solo se puede anular el último pago vigente de cada gasto (lo mismo controla la base).
+  const anulables = React.useMemo(() => {
+    const ultimo = new Map<string, PagoGastoFijo>();
+    for (const p of datos.pagos) {
+      if (p.voided_at || !p.def_id) continue;
+      const u = ultimo.get(p.def_id);
+      if (!u || p.paid_at > u.paid_at) ultimo.set(p.def_id, p);
+    }
+    return new Set([...ultimo.values()].map((p) => p.id));
+  }, [datos.pagos]);
+  const [anulandoPago, setAnulandoPago] = React.useState(false);
+  const anularPago = async (p: PagoGastoFijo) => {
+    if (anulandoPago) return;
+    setAnulandoPago(true);
+    const { error } = await (supabase as any).rpc("finanzas_anular_pago_gasto_fijo_v1", { p_pago: p.id, p_user_name: userName });
+    setAnulandoPago(false);
+    if (error) return toast.error(error.message);
+    toast.success("Pago anulado. El gasto volvió a pendientes.");
+    await datos.refresh();
+    onCajaCambio();
+    setDialogo({ t: "historial" });
   };
   const fijosActivos = React.useMemo(() => [...datos.defs].filter((d) => d.active).sort((x, y) => x.next_due.localeCompare(y.next_due)), [datos.defs]);
   const ultimos = React.useMemo(() => {
@@ -371,7 +394,7 @@ export function PantallaFinanzas({
             <div className="space-y-2">
               {fijosActivos.map((d) => {
                 const pendiente = datos.fijosPendientes.some((p) => p.id === d.id);
-                const pagadoEsteMes = !pendiente && datos.pagos.some((p) => (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7));
+                const pagadoEsteMes = !pendiente && datos.pagos.some((p) => !p.voided_at && (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7));
                 const e = estadoVencimiento(d.next_due);
                 return (
                   <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
@@ -402,26 +425,61 @@ export function PantallaFinanzas({
             <div className="text-sm text-white/55">Todavía no hay pagos registrados.</div>
           ) : (
             <div>
-              {datos.pagos.map((p) => (
-                <FilaDato
-                  key={p.id}
-                  etiqueta={
-                    <span>
-                      {p.name}
-                      <span className="block text-xs text-white/45">{fechaHoraCorta(p.paid_at)} · {p.payment_method} · {p.origin === "caja" ? "Caja del día" : "Fondos acumulados"}</span>
-                      {p.receipt_path && (
-                        <button type="button" onClick={() => void verComprobante(p.receipt_path as string)} className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-violet-300">
-                          <ImageIcon className="size-3.5" /> Ver comprobante
-                        </button>
-                      )}
-                    </span>
-                  }
-                  valor={`−${plata(p.amount)}`}
-                  tono="neg"
-                />
-              ))}
+              {datos.pagos.map((p) => {
+                const anulado = !!p.voided_at;
+                return (
+                  <FilaDato
+                    key={p.id}
+                    etiqueta={
+                      <span className={cn(anulado && "opacity-60")}>
+                        {p.name}
+                        {anulado && <span className="ml-2 inline-block rounded-full bg-rose-400/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">Anulado</span>}
+                        <span className="block text-xs text-white/45">{fechaHoraCorta(p.paid_at)} · {p.payment_method} · {p.origin === "caja" ? "Caja del día" : "Fondos acumulados"}</span>
+                        {anulado && (
+                          <span className="block text-xs text-white/45">Anulado el {fechaHoraCorta(p.voided_at as string)}{p.voided_by ? ` por ${p.voided_by}` : ""}</span>
+                        )}
+                        <span className="mt-0.5 flex flex-wrap gap-x-4">
+                          {p.receipt_path && (
+                            <button type="button" onClick={() => void verComprobante(p.receipt_path as string)} className="flex items-center gap-1 text-xs font-semibold text-violet-300">
+                              <ImageIcon className="size-3.5" /> Ver comprobante
+                            </button>
+                          )}
+                          {anulables.has(p.id) && (
+                            <button type="button" onClick={() => setDialogo({ t: "anular", pago: p })} className="text-xs font-semibold text-rose-400">
+                              Anular pago
+                            </button>
+                          )}
+                        </span>
+                      </span>
+                    }
+                    valor={anulado ? <span className="line-through">{plata(p.amount)}</span> : `−${plata(p.amount)}`}
+                    tono={anulado ? undefined : "neg"}
+                  />
+                );
+              })}
             </div>
           )}
+        </VentanaClippr>
+      )}
+      {dialogo?.t === "anular" && (
+        <VentanaClippr
+          titulo="Anular pago"
+          subtitulo={dialogo.pago.name}
+          onClose={() => setDialogo({ t: "historial" })}
+          footer={
+            <BotonPrimario onClick={() => void anularPago(dialogo.pago)} disabled={anulandoPago} className="bg-none bg-rose-600">
+              {anulandoPago ? <Loader2 className="size-4 animate-spin" /> : null} Anular pago
+            </BotonPrimario>
+          }
+        >
+          <div className="text-sm text-white/80">
+            Se anula el pago de <b>{plata(dialogo.pago.amount)}</b> del {fechaHoraCorta(dialogo.pago.paid_at)}.
+          </div>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-white/65">
+            <li>El gasto vuelve a Obligaciones pendientes con su vencimiento.</li>
+            <li>El dinero vuelve a {dialogo.pago.origin === "caja" ? "la caja del día" : "los fondos acumulados"}.</li>
+            <li>El pago queda en el historial como «Anulado».</li>
+          </ul>
         </VentanaClippr>
       )}
       {dialogo?.t === "socios" && <SociosDialog businessId={businessId} socios={datos.socios} onClose={() => setDialogo(null)} onListo={listo} />}

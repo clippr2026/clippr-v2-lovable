@@ -72,6 +72,9 @@ export type PagoGastoFijo = {
   paid_at: string;
   /** Foto chica del comprobante en «comprobantes-finanzas» (negocio/pago.jpg), si se cargó. */
   receipt_path?: string | null;
+  /** Pago anulado: queda en el historial; el vencimiento volvió a pendiente. */
+  voided_at?: string | null;
+  voided_by?: string | null;
 };
 
 export type GastoPendiente = { id: string; name: string; amount: number; due_date: string };
