@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ChevronRight, FileText, History, Image as ImageIcon, Info, KeyRound, Loader2, Plus, Sparkles, Users, Wallet } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, FileText, History, Image as ImageIcon, Info, KeyRound, Loader2, MoreVertical, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { BUCKET_COMPROBANTES_FINANZAS } from "@/lib/comprobante";
@@ -165,6 +165,7 @@ export function PantallaFinanzas({
     return new Set([...ultimo.values()].map((p) => p.id));
   }, [datos.pagos]);
   const [anulandoPago, setAnulandoPago] = React.useState(false);
+  const [menuPago, setMenuPago] = React.useState<string | null>(null);
   const anularPago = async (p: PagoGastoFijo) => {
     if (anulandoPago) return;
     setAnulandoPago(true);
@@ -444,15 +445,40 @@ export function PantallaFinanzas({
                               <ImageIcon className="size-3.5" /> Ver comprobante
                             </button>
                           )}
-                          {anulables.has(p.id) && (
-                            <button type="button" onClick={() => setDialogo({ t: "anular", pago: p })} className="text-xs font-semibold text-rose-400">
-                              Anular pago
-                            </button>
-                          )}
                         </span>
                       </span>
                     }
-                    valor={anulado ? <span className="line-through">{plata(p.amount)}</span> : `−${plata(p.amount)}`}
+                    valor={
+                      <span className="flex items-center gap-1 whitespace-nowrap">
+                        {anulado ? <span className="line-through">{plata(p.amount)}</span> : `−${plata(p.amount)}`}
+                        {anulables.has(p.id) && (
+                          <span className="relative">
+                            <button
+                              type="button"
+                              aria-label="Más opciones"
+                              onClick={() => setMenuPago((m) => (m === p.id ? null : p.id))}
+                              className="grid size-8 place-items-center rounded-full text-white/60 hover:bg-white/10"
+                            >
+                              <MoreVertical className="size-4" />
+                            </button>
+                            {menuPago === p.id && (
+                              <span className="absolute right-0 top-9 z-20 block min-w-[150px] overflow-hidden rounded-xl border border-white/10 bg-background shadow-xl">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMenuPago(null);
+                                    setDialogo({ t: "anular", pago: p });
+                                  }}
+                                  className="block w-full px-4 py-3 text-left text-sm font-semibold text-rose-400 hover:bg-white/5"
+                                >
+                                  Anular pago
+                                </button>
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </span>
+                    }
                     tono={anulado ? undefined : "neg"}
                   />
                 );
