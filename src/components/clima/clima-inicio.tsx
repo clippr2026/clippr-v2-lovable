@@ -96,9 +96,12 @@ export function combinarGoogle(filas: HoraClima[] | null, g: ClimaGoogle | null 
   });
 }
 
-/** «Ahora»: Google si está vigente; si no, la estación del SMN. */
+/** «Ahora»: Google si está vigente; si no, la estación del SMN (con el cielo del
+ * parte del aeropuerto si es más reciente); sin SMN, el último parte del aeropuerto. */
 export type Ahora = {
-  fuente: "Google" | "SMN";
+  fuente: "Google" | "SMN" | "METAR";
+  /** Hora del parte del aeropuerto usado para el cielo, si corresponde. */
+  cielo_metar?: string | null;
   estacion: string | null;
   hora: string;
   condicion: string | null;
@@ -112,7 +115,27 @@ export function ahoraDe(g: ClimaGoogle | null | undefined, smn: ClimaSmn | null 
     return { fuente: "Google", estacion: null, hora: a.hora, condicion: a.condicion, texto: a.texto, temp: a.temp, sensacion: a.sensacion };
   }
   const o = smn?.ahora;
-  return o ? { fuente: "SMN", estacion: o.estacion, hora: o.hora, condicion: o.condicion, texto: o.texto, temp: o.temp, sensacion: o.sensacion } : null;
+  // Último parte del aeropuerto ya completo (cada fila resume HH:00 a HH:59).
+  const t = Date.now();
+  const m = (smn?.metar ?? []).filter((x) => x.condicion && Date.parse(x.hora) + 3600_000 <= t).pop();
+  const finM = m ? Date.parse(m.hora) + 3600_000 : 0;
+  if (o) {
+    const masNuevo = m && finM > Date.parse(o.hora) + 30 * 60_000;
+    return {
+      fuente: "SMN",
+      estacion: o.estacion,
+      hora: o.hora,
+      condicion: masNuevo ? m.condicion : o.condicion,
+      texto: masNuevo ? null : o.texto,
+      temp: o.temp,
+      sensacion: o.sensacion,
+      cielo_metar: masNuevo ? m.hora : null,
+    };
+  }
+  if (m && t - finM < 2 * 3600_000) {
+    return { fuente: "METAR", estacion: null, hora: m.hora, condicion: m.condicion, texto: null, temp: null, sensacion: null, cielo_metar: m.hora };
+  }
+  return null;
 }
 
 /** Proveedores usados en un conjunto de horas (para mostrar la fuente). */
@@ -151,6 +174,8 @@ export type ClimaSmn = {
     humedad: number | null;
     viento_kmh: number | null;
   }>;
+  /** Partes del aeropuerto (METAR) de las últimas 48 h: cielo y si hubo precipitación. */
+  metar?: Array<{ hora: string; condicion: string | null; lluvia: boolean | null }>;
 };
 const cacheSmn = new Map<string, { t: number; v: ClimaSmn | null }>();
 
@@ -196,8 +221,9 @@ export function combinarSmn(
   filas: HoraClima[] | null,
   bloques: ClimaSmn["bloques"] | null | undefined,
   horas?: ClimaSmn["horas"] | null,
+  metar?: ClimaSmn["metar"] | null,
 ): HoraClima[] | null {
-  return horasPasadas(lluviaSmn(filas, bloques), horas);
+  return horasPasadas(lluviaSmn(filas, bloques), horas, metar);
 }
 
 /**
@@ -205,14 +231,38 @@ export function combinarSmn(
  * se usa lo observado en la estación del SMN a esa hora. Sin observación, una
  * hora terminada no muestra lluvia pronosticada como si hubiera ocurrido.
  */
-function horasPasadas(filas: HoraClima[] | null, horas: ClimaSmn["horas"] | null | undefined): HoraClima[] | null {
+function horasPasadas(
+  filas: HoraClima[] | null,
+  horas: ClimaSmn["horas"] | null | undefined,
+  metar?: ClimaSmn["metar"] | null,
+): HoraClima[] | null {
   if (!filas) return filas;
   const ahora = Date.now();
   const obs = new Map((horas ?? []).map((h) => [Date.parse(h.hora), h]));
+  const partes = new Map((metar ?? []).map((m) => [Date.parse(m.hora), m]));
   return filas.map((f) => {
     const ini = Date.parse(f.hora);
     if (f.tipo !== "pronostico" || f.horas !== 1 || ini > ahora) return f;
     const o = obs.get(ini);
+    // Parte del aeropuerto de una hora ya terminada: cielo observado y si hubo
+    // precipitación (sin milímetros). Tiene prioridad para cielo y lluvia.
+    const m = ini + 3600_000 <= ahora ? partes.get(ini) : undefined;
+    if (m && (m.condicion || m.lluvia != null)) {
+      const base = o?.condicion ?? (f.condicion && LLUVIOSAS.has(f.condicion) ? null : f.condicion);
+      return {
+        ...f,
+        tipo: "observado",
+        condicion: m.condicion ?? (m.lluvia ? null : base),
+        temp: o?.temp ?? f.temp,
+        sensacion: o?.sensacion ?? f.sensacion,
+        humedad: o?.humedad ?? f.humedad,
+        viento_kmh: o?.viento_kmh ?? f.viento_kmh,
+        precip_mm: m.lluvia === false ? 0 : null,
+        precip_prob: null,
+        fuente: o ? "SMN y METAR" : "METAR",
+        lluvia_fuente: "METAR",
+      };
+    }
     if (o) {
       const llueve = !!o.condicion && LLUVIOSAS.has(o.condicion);
       return {
@@ -431,7 +481,7 @@ export function ClimaInicioCard({
   const filasMet = useClimaSucursal(branchId);
   const smn = useClimaSmn(branchId);
   const google = useClimaGoogle(branchId);
-  const filas = React.useMemo(() => combinarGoogle(combinarSmn(filasMet, smn?.bloques, smn?.horas), google), [filasMet, smn, google]);
+  const filas = React.useMemo(() => combinarGoogle(combinarSmn(filasMet, smn?.bloques, smn?.horas, smn?.metar), google), [filasMet, smn, google]);
   const horario = useHorarioSucursal(businessId, branchId, branches);
   const [abierto, setAbierto] = React.useState(false);
   if (!filas || filas.length === 0) return null;
@@ -502,7 +552,7 @@ export function ClimaInicioCard({
         <div className="mt-2.5 text-[11px] text-muted-foreground/80">
           {obs ? (
             <>
-              Ahora: {obs.fuente === "SMN" ? `SMN, ${obs.estacion} ${hhmm(obs.hora)}` : `Google ${hhmm(obs.hora)}`} · Datos: {lista}
+              Ahora: {obs.fuente === "SMN" ? `SMN, ${obs.estacion} ${hhmm(obs.hora)}${obs.cielo_metar ? ` (cielo: parte del aeropuerto ${hhmm(obs.cielo_metar)})` : ""}` : obs.fuente === "METAR" ? `parte del aeropuerto ${hhmm(obs.hora)}` : `Google ${hhmm(obs.hora)}`} · Datos: {lista}
             </>
           ) : (
             <>

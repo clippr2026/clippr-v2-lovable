@@ -332,6 +332,8 @@ function DetalleDia({
           </div>
           {fuentes && (
             <p className="mt-2">
+              {filas.some((f) => (f.fuente === "METAR" || f.fuente === "SMN y METAR") && f.tipo === "observado") &&
+                "Horas de hoy ya pasadas: cielo y lluvia según los partes del aeropuerto más cercano (METAR, Iowa Environmental Mesonet), sin milímetros; temperatura de la estación del SMN cuando la hay. "}
               {filas.some((f) => f.fuente === "SMN" && f.tipo === "observado") &&
                 "Horas de hoy ya pasadas: lo observado en la estación del SMN (sin milímetros). "}
               {filas.some((f) => f.tipo !== "pronostico" && f.fuente === "Meteostat y METAR") &&
