@@ -155,6 +155,20 @@ as $$
       select jsonb_agg(jsonb_build_object('id', v.id, 'lat', v.lat, 'lon', v.lon, 'hora', v.hora, 'dia', v.dia))
       from vencidas v, uso
       where uso.n + v.acumulado <= public._clima_google_tope()
+    ), '[]'::jsonb),
+    -- Partes METAR: ubicaciones sin aeropuerto buscado, y aeropuertos para actualizar
+    -- (cada hora; mientras se completa el historial, en cada corrida).
+    'metar_buscar', coalesce((
+      select jsonb_agg(jsonb_build_object('id', u.id, 'lat', u.lat, 'lon', u.lon))
+      from activas u
+      where u.metar_buscado is null or (u.metar_icao is null and u.metar_buscado <= now() - interval '30 days')
+    ), '[]'::jsonb),
+    'metar', coalesce((
+      select jsonb_agg(jsonb_build_object('icao', m.icao, 'desde', coalesce(m.hasta, now() - interval '150 days')))
+      from public.clima_metar_estaciones m
+      where exists (select 1 from activas u where u.metar_icao = m.icao)
+        and (m.reservado_hasta is null or m.reservado_hasta <= now())
+        and (m.actualizado is null or m.actualizado <= now() - interval '50 minutes' or m.hasta < now() - interval '1 day')
     ), '[]'::jsonb)
   );
 $$;
@@ -185,6 +199,10 @@ begin
   where id in (select (x->>'id')::uuid from jsonb_array_elements(v->'smn') x);
   update public.clima_zonas set google_reservado_hasta = now() + interval '25 minutes'
   where id in (select (x->>'id')::uuid from jsonb_array_elements(v->'google') x);
+  update public.clima_metar_estaciones set reservado_hasta = now() + interval '25 minutes'
+  where icao in (select x->>'icao' from jsonb_array_elements(v->'metar') x);
+  update public.clima_ubicaciones set metar_buscado = now()
+  where id in (select (x->>'id')::uuid from jsonb_array_elements(v->'metar_buscar') x);
   return v;
 end;
 $$;
@@ -272,6 +290,7 @@ declare
   n_h integer := 0;
   n_s integer := 0;
   n_g integer := 0;
+  n_m integer := 0;
 begin
   for x in select * from jsonb_array_elements(coalesce(p->'estaciones', '[]'::jsonb)) loop
     perform public.clima_guardar_estaciones_v1((x->>'ubicacion')::uuid, x->'lista');
@@ -299,7 +318,10 @@ begin
   if jsonb_typeof(p->'google') = 'object' then
     n_g := public.clima_guardar_google_v1(p->'google');
   end if;
-  return format('pronóstico %s, historial %s, smn %s, google %s', n_p, n_h, n_s, n_g);
+  if jsonb_typeof(p->'metar') = 'object' then
+    n_m := public.clima_guardar_metar_v1(p->'metar');
+  end if;
+  return format('pronóstico %s, historial %s, smn %s, google %s, metar %s', n_p, n_h, n_s, n_g, n_m);
 end;
 $$;
 revoke all on function public.clima_guardar_respuesta_v1(jsonb) from public, anon, authenticated;
@@ -352,7 +374,7 @@ declare
 begin
   perform public.clima_procesar_v1();
   perform public.clima_google_limpiar_v1();
-  if (select jsonb_array_length(v->'ubicaciones') + jsonb_array_length(v->'estaciones') + jsonb_array_length(v->'smn') + jsonb_array_length(v->'google') from (select public.clima_pendientes_v1() v) s) = 0 then
+  if (select jsonb_array_length(v->'ubicaciones') + jsonb_array_length(v->'estaciones') + jsonb_array_length(v->'smn') + jsonb_array_length(v->'google') + jsonb_array_length(v->'metar') + jsonb_array_length(v->'metar_buscar') from (select public.clima_pendientes_v1() v) s) = 0 then
     return null; -- nada vencido: ni siquiera se llama al servidor
   end if;
   insert into public.clima_pedidos default values returning id, token into v_id, v_token;

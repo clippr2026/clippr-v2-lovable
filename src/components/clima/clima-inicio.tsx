@@ -442,7 +442,7 @@ export function ClimaInicioCard({
             </>
           ) : (
             <>
-              Datos: {actual.fuente === "Meteostat" ? "Meteostat, " : ""}
+              Datos: {actual.fuente?.startsWith("Meteostat") ? (actual.fuente.includes("METAR") ? "Meteostat, METAR, " : "Meteostat, ") : ""}
               {lista}
               {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
             </>

@@ -9,6 +9,7 @@ import {
   vencimientoMet,
   type FilaHistorial,
 } from "@/lib/clima/proveedores";
+import { METAR_TANDA_DIAS, leerMetar, metarCercano, urlMetar } from "@/lib/clima/metar";
 import { leerActualGoogle, leerDiasGoogle, leerHorasGoogle, urlGoogle } from "@/lib/clima/google";
 import {
   SMN_BASE,
@@ -61,6 +62,16 @@ async function traerClima(token: string) {
     historial: [] as Array<{ estacion: string; filas?: FilaHistorial[]; completo?: boolean; error?: string }>,
     smn: undefined as undefined | Record<string, unknown>,
     google: undefined as undefined | { llamadas: number; zonas: Array<Record<string, unknown>> },
+    metar: undefined as undefined | { buscados: Array<Record<string, unknown>>; estaciones: Array<Record<string, unknown>> },
+  };
+  let lista: unknown = null; // estaciones de Meteostat (se baja una vez por corrida, si hace falta)
+  const listaMeteostat = async () => {
+    if (lista == null) {
+      const r = await traer("https://bulk.meteostat.net/v2/stations/lite.json.gz");
+      if (!r.ok) throw new Error(`Meteostat estaciones ${r.status}`);
+      lista = JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"));
+    }
+    return lista;
   };
 
   // Google Weather por zona (clima actual + 24 h cada hora; 10 días una vez por día).
@@ -149,19 +160,54 @@ async function traerClima(token: string) {
   }>;
 
   // 1) Estaciones cercanas de las ubicaciones nuevas (una sola vez por ubicación).
-  let lista: unknown = null;
   for (const u of ubicaciones) {
     if (u.estaciones != null || !queda()) continue;
     try {
-      if (lista == null) {
-        const r = await traer("https://bulk.meteostat.net/v2/stations/lite.json.gz");
-        if (!r.ok) throw new Error(`Meteostat estaciones ${r.status}`);
-        lista = JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"));
-      }
-      out.estaciones.push({ ubicacion: u.id, lista: estacionesCercanas(lista, Number(u.lat), Number(u.lon)) });
+      out.estaciones.push({ ubicacion: u.id, lista: estacionesCercanas(await listaMeteostat(), Number(u.lat), Number(u.lon)) });
     } catch {
       break; // se reintenta en la próxima corrida
     }
+  }
+
+  // 1b) Partes METAR: aeropuerto más cercano de cada ubicación (una vez) y una
+  // tanda de hasta 31 días por aeropuerto (el archivo pide no más de 1 consulta
+  // por segundo; acá va como mucho una por aeropuerto y por corrida).
+  const metarBuscar = (pend.metar_buscar ?? []) as Array<{ id: string; lat: number; lon: number }>;
+  const metarPend = (pend.metar ?? []) as Array<{ icao: string; desde: string }>;
+  if (metarBuscar.length || metarPend.length) {
+    const m = { buscados: [] as Array<Record<string, unknown>>, estaciones: [] as Array<Record<string, unknown>> };
+    for (const u of metarBuscar) {
+      if (!queda()) break;
+      try {
+        const e = metarCercano(await listaMeteostat(), Number(u.lat), Number(u.lon));
+        m.buscados.push(e ? { ubicacion: u.id, ...e } : { ubicacion: u.id });
+      } catch {
+        break;
+      }
+    }
+    const estaciones = [
+      ...metarPend,
+      ...m.buscados
+        .filter((b) => b.icao && !metarPend.some((p) => p.icao === b.icao))
+        .map((b) => ({ icao: String(b.icao), desde: new Date(Date.now() - 150 * 86400_000).toISOString() })),
+    ].filter((e, i, a) => a.findIndex((x) => x.icao === e.icao) === i);
+    for (const e of estaciones) {
+      if (!queda()) break;
+      // Se repasan las últimas 2 horas (pueden llegar partes tarde).
+      const desde = new Date(Math.max(Date.parse(e.desde) - 2 * 3600_000, Date.now() - 400 * 86400_000));
+      const hasta = new Date(Math.min(Date.now(), desde.getTime() + METAR_TANDA_DIAS * 86400_000));
+      try {
+        const r = await traer(urlMetar(e.icao, desde, hasta));
+        if (!r.ok) throw new Error(`METAR ${r.status}`);
+        const horas = leerMetar(await r.text());
+        // «hasta»: última hora completa cargada (o el fin de la tanda si es del pasado).
+        const ultima = hasta.getTime() >= Date.now() - 3600_000 ? Math.floor(Date.now() / 3600_000) * 3600_000 - 3600_000 : hasta.getTime();
+        m.estaciones.push({ icao: e.icao, horas, hasta: new Date(ultima).toISOString() });
+      } catch (err) {
+        m.estaciones.push({ icao: e.icao, error: (err as Error).message });
+      }
+    }
+    out.metar = m;
   }
 
   // 2) Pronóstico vencido.

@@ -213,7 +213,11 @@ function DetalleDia({
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
           {filas.some((f) => f.fuente === "SMN" && f.tipo === "observado") && "Horas de hoy ya pasadas: lo observado en la estación del SMN (sin milímetros). "}
-          {filas.some((f) => f.tipo !== "pronostico" && f.fuente === "Meteostat") && "Horas pasadas: estaciones cercanas (Meteostat); el estado del cielo y parte de la lluvia son estimados. "}
+          {filas.some((f) => f.tipo !== "pronostico" && f.fuente === "Meteostat y METAR") &&
+            "Horas pasadas: temperatura de estaciones cercanas (Meteostat); cielo y lluvia según los partes del aeropuerto más cercano (METAR, Iowa Environmental Mesonet); los milímetros son estimados. "}
+          {filas.some((f) => f.tipo !== "pronostico" && f.fuente === "Meteostat") &&
+            !filas.some((f) => f.fuente === "Meteostat y METAR") &&
+            "Horas pasadas: estaciones cercanas (Meteostat); el estado del cielo y parte de la lluvia son estimados. "}
           {hayPronostico && fuentesDe(filas).google && `${ATRIBUCION_GOOGLE}. `}
           {hayPronostico && `Pronóstico: ${filas.some((f) => f.lluvia_fuente === "SMN") ? "lluvia del SMN (bloques de 3 h repartidos por hora); " : ""}${fuentesDe(filas).met ? "resto de MET Norway" : ""}${actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}.`}
         </p>
