@@ -115,7 +115,7 @@ export function useNombresPorCorreo(businessId: string | null): Record<string, s
     if (!nombresCache.has(businessId)) setMapa(null);
     let cancelado = false;
     void Promise.all([
-      supabase.from("team_members").select("email,professional_id").eq("business_id", businessId),
+      supabase.from("team_members").select("email,professional_id,full_name").eq("business_id", businessId),
       supabase.from("employees").select("id,full_name").eq("business_id", businessId),
       // La cuenta que está mirando: su correo puede no estar en el equipo y sí tener perfil.
       supabase.auth.getUser().then(async ({ data }) => {
@@ -129,8 +129,10 @@ export function useNombresPorCorreo(businessId: string | null): Record<string, s
       const m: Record<string, string> = {};
       const propio = (yo?.perfil?.employee_id ? nombres.get(yo.perfil.employee_id) : null) ?? yo?.perfil?.full_name;
       if (yo && propio && !propio.includes("@")) m[yo.email.toLowerCase()] = propio;
-      for (const t of (miembros.data ?? []) as Array<{ email: string | null; professional_id: string | null }>) {
-        const nombre = t.professional_id ? nombres.get(t.professional_id) : null;
+      // Profesionales: su nombre de profesional. Recepción, encargados y socios sin profesional: su nombre en el equipo.
+      for (const t of (miembros.data ?? []) as Array<{ email: string | null; professional_id: string | null; full_name: string | null }>) {
+        const delEquipo = t.full_name?.trim() && !t.full_name.includes("@") ? t.full_name.trim() : null;
+        const nombre = (t.professional_id ? nombres.get(t.professional_id) : null) ?? delEquipo;
         if (t.email && nombre) m[t.email.toLowerCase()] = nombre;
       }
       nombresCache.set(businessId, m);
