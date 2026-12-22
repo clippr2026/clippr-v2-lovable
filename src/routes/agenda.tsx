@@ -3666,12 +3666,10 @@ const DayView = React.memo(function DayView({
             className="relative sticky left-0 z-30 bg-[#111323] border-r border-white/15 shadow-[2px_0_8px_rgba(0,0,0,0.35)]"
           >
             {timeSlots.map((min, i) => {
-              // Clima de esa hora. Con intervalos de 30 minutos o más va en cada horario
-              // (con 40 minutos, 11:40 no comparte hora con el anterior); con intervalos
-              // más cortos, solo en el primero de cada hora para no repetirlo.
+              // Clima de la hora en que cae cada horario, en todos los horarios.
               const h = Math.floor(min / 60);
               const paso = i > 0 ? min - timeSlots[i - 1] : (timeSlots[1] ?? min + 60) - min;
-              const clima = climaHoras && (paso >= 30 || i === 0 || Math.floor(timeSlots[i - 1] / 60) !== h) ? climaHoras.get(h) : undefined;
+              const clima = climaHoras ? climaHoras.get(h) : undefined;
               return (
                 <div
                   key={min}
