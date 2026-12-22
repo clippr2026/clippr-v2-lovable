@@ -4,6 +4,7 @@ import { ChevronRight, MapPin, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { etiquetaCondicion } from "@/lib/clima/condiciones";
 import type { Atencion } from "./horario-atencion";
+import type { ClimaSmn } from "./clima-inicio";
 import { ListaHoras, deNoche, diaKey, grados, hhmm, horaBA, mm, resumenDia, type HoraClima } from "./clima-inicio";
 
 // Clima en la Agenda. Solo lee lo que el servidor ya guardó en la base
@@ -97,22 +98,40 @@ export function ClimaDiaAgenda({
   sucursal,
   className = "",
   atencion = null,
+  ahora = null,
 }: {
   filas: HoraClima[];
   fecha: Date;
   sucursal?: string | null;
   className?: string;
   atencion?: Atencion;
+  /** Observación actual del SMN (solo se usa si la fecha es hoy). */
+  ahora?: ClimaSmn["ahora"];
 }) {
   const [abierto, setAbierto] = React.useState(false);
   if (filas.length === 0) return null;
   const r = resumenDia(filas);
   if (!r.cond && r.max == null) return null;
-  const e = etiquetaCondicion(r.cond);
+  // Hoy: clima actual. Futuro: pronóstico del día. Pasado: registro histórico.
+  const hoy = claveDia(new Date());
+  const dia = claveDia(fecha);
+  const momento = dia === hoy ? "hoy" : dia > hoy ? "futuro" : "pasado";
+  const t = Date.now();
+  const horaActual = filas.filter((f) => Date.parse(f.hora) <= t && Date.parse(f.hora) + f.horas * 3600_000 > t && (f.temp != null || f.condicion)).pop() ?? null;
+  const obs = momento === "hoy" ? ahora : null;
+  const tempAhora = obs?.temp ?? horaActual?.temp ?? null;
+  const condAhora = obs ? obs.condicion : (horaActual?.condicion ?? null);
+  const max = r.max != null && tempAhora != null && momento === "hoy" ? Math.max(r.max, tempAhora) : r.max;
+  const min = r.min != null && tempAhora != null && momento === "hoy" ? Math.min(r.min, tempAhora) : r.min;
+  const mostrarAhora = momento === "hoy" && tempAhora != null;
+  const e = mostrarAhora ? etiquetaCondicion(condAhora, deNoche(new Date().toISOString())) : etiquetaCondicion(r.cond);
+  const etiquetaAhora = obs && !obs.condicion && obs.texto ? obs.texto : e.label;
+  const titulo = mostrarAhora ? `${grados(tempAhora)} · ${condAhora || obs?.texto ? etiquetaAhora : "Ahora"}` : r.cond ? e.label : "Clima";
   const partes = [
-    r.max != null ? `${grados(r.max)} máx.` : null,
-    r.min != null ? `${grados(r.min)} mín.` : null,
-    r.lluvia != null && r.lluvia > 0 ? mm(r.lluvia) : null,
+    mostrarAhora ? "Ahora" : null,
+    max != null ? `${grados(max)} máx.` : null,
+    min != null ? `${grados(min)} mín.` : null,
+    !mostrarAhora && r.lluvia != null && r.lluvia > 0 ? mm(r.lluvia) : null,
   ].filter(Boolean);
   return (
     <>
@@ -123,8 +142,9 @@ export function ClimaDiaAgenda({
       >
         <span className="text-2xl leading-none" aria-hidden>{e.icono}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground">{r.cond ? e.label : "Clima"}</span>
+          <span className="block truncate text-sm font-semibold text-foreground">{titulo}</span>
           <span className="block truncate text-xs tabular-nums text-muted-foreground">{partes.join(" · ")}</span>
+          {momento === "pasado" && <span className="block truncate text-[11px] text-muted-foreground/80">Registro histórico</span>}
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </button>
