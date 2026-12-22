@@ -139,6 +139,17 @@ export type ClimaSmn = {
     viento_kmh: number | null;
   } | null;
   bloques: Array<{ hora: string; punto: string; temp: number | null; precip_mm: number | null; actualizado: string }>;
+  /** Observaciones de cada hora (últimas 48 h) en la estación del SMN más cercana. */
+  horas?: Array<{
+    hora: string;
+    estacion: string;
+    condicion: string | null;
+    texto: string | null;
+    temp: number | null;
+    sensacion: number | null;
+    humedad: number | null;
+    viento_kmh: number | null;
+  }>;
 };
 const cacheSmn = new Map<string, { t: number; v: ClimaSmn | null }>();
 
@@ -179,7 +190,54 @@ const LLUVIOSAS = new Set(["llovizna", "lluvia_leve", "lluvia_moderada", "lluvia
  * hora. El cielo sigue siendo el de MET, salvo que contradiga al SMN: si el SMN
  * no prevé lluvia no se muestra lluvia, y si la prevé se muestra su intensidad.
  */
-export function combinarSmn(filas: HoraClima[] | null, bloques: ClimaSmn["bloques"] | null | undefined): HoraClima[] | null {
+export function combinarSmn(
+  filas: HoraClima[] | null,
+  bloques: ClimaSmn["bloques"] | null | undefined,
+  horas?: ClimaSmn["horas"] | null,
+): HoraClima[] | null {
+  return horasPasadas(lluviaSmn(filas, bloques), horas);
+}
+
+/**
+ * Horas ya pasadas que todavía no tienen historial (siguen como pronóstico):
+ * se usa lo observado en la estación del SMN a esa hora. Sin observación, una
+ * hora terminada no muestra lluvia pronosticada como si hubiera ocurrido.
+ */
+function horasPasadas(filas: HoraClima[] | null, horas: ClimaSmn["horas"] | null | undefined): HoraClima[] | null {
+  if (!filas) return filas;
+  const ahora = Date.now();
+  const obs = new Map((horas ?? []).map((h) => [Date.parse(h.hora), h]));
+  return filas.map((f) => {
+    const ini = Date.parse(f.hora);
+    if (f.tipo !== "pronostico" || f.horas !== 1 || ini > ahora) return f;
+    const o = obs.get(ini);
+    if (o) {
+      const llueve = !!o.condicion && LLUVIOSAS.has(o.condicion);
+      return {
+        ...f,
+        tipo: "observado",
+        condicion: o.condicion ?? (f.condicion && LLUVIOSAS.has(f.condicion) ? null : f.condicion),
+        temp: o.temp ?? f.temp,
+        sensacion: o.sensacion ?? f.sensacion,
+        humedad: o.humedad ?? f.humedad,
+        viento_kmh: o.viento_kmh ?? f.viento_kmh,
+        precip_mm: llueve ? null : 0,
+        precip_prob: null,
+        fuente: "SMN",
+        lluvia_fuente: "SMN",
+      };
+    }
+    if (ini + 3600_000 > ahora) return f; // la hora en curso conserva el pronóstico
+    return {
+      ...f,
+      condicion: f.condicion && LLUVIOSAS.has(f.condicion) ? null : f.condicion,
+      precip_mm: null,
+      precip_prob: null,
+    };
+  });
+}
+
+function lluviaSmn(filas: HoraClima[] | null, bloques: ClimaSmn["bloques"] | null | undefined): HoraClima[] | null {
   if (!filas || !bloques?.length) return filas;
   const b = bloques
     .filter((x) => x.precip_mm != null)
@@ -309,7 +367,7 @@ export function ClimaInicioCard({
   const filasMet = useClimaSucursal(branchId);
   const smn = useClimaSmn(branchId);
   const google = useClimaGoogle(branchId);
-  const filas = React.useMemo(() => combinarGoogle(combinarSmn(filasMet, smn?.bloques), google), [filasMet, smn, google]);
+  const filas = React.useMemo(() => combinarGoogle(combinarSmn(filasMet, smn?.bloques, smn?.horas), google), [filasMet, smn, google]);
   const horario = useHorarioSucursal(businessId, branchId, branches);
   const [abierto, setAbierto] = React.useState(false);
   if (!filas || filas.length === 0) return null;

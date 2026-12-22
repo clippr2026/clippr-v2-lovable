@@ -642,7 +642,7 @@ function AgendaPage() {
   const climaMesMet = useClimaRango(climaBranchId, climaDesde, climaHasta);
   const climaGoogle = useClimaGoogle(climaBranchId);
   const climaMes = React.useMemo(
-    () => combinarGoogle(combinarSmn(climaMesMet, climaSmn?.bloques), climaGoogle),
+    () => combinarGoogle(combinarSmn(climaMesMet, climaSmn?.bloques, climaSmn?.horas), climaGoogle),
     [climaMesMet, climaSmn, climaGoogle],
   );
   const climaAhora = React.useMemo(() => ahoraDe(climaGoogle, climaSmn), [climaGoogle, climaSmn]);
@@ -656,7 +656,7 @@ function AgendaPage() {
   const calRango = React.useMemo(() => (calMes ? rangoMes(calMes) : [null, null]), [calMes]);
   const climaCal = useClimaRango(calOpen ? climaBranchId : null, calRango[0], calRango[1]);
   const iconosCal = React.useMemo(
-    () => iconosPorDia(combinarGoogle(combinarSmn(climaCal, climaSmn?.bloques), climaGoogle)),
+    () => iconosPorDia(combinarGoogle(combinarSmn(climaCal, climaSmn?.bloques, climaSmn?.horas), climaGoogle)),
     [climaCal, climaSmn, climaGoogle],
   );
   const dateBtnRef = React.useRef<HTMLButtonElement>(null);
