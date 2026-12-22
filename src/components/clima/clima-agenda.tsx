@@ -132,7 +132,7 @@ export function ClimaDiaAgenda({
     mostrarAhora ? "Ahora" : null,
     max != null ? `${grados(max)} máx.` : null,
     min != null ? `${grados(min)} mín.` : null,
-    !mostrarAhora && r.lluvia != null && r.lluvia > 0 ? mm(r.lluvia) : null,
+    !mostrarAhora && r.prob != null ? `lluvia ${Math.round(r.prob)} %` : !mostrarAhora && r.lluvia != null && r.lluvia > 0 ? mm(r.lluvia) : null,
   ].filter(Boolean);
   return (
     <>
@@ -205,7 +205,7 @@ function DetalleDia({
               <span className="font-semibold text-white">{grados(r.max)}</span>
               <span className="text-white/50"> / {grados(r.min)}</span>
               <span className="block text-[11px] text-sky-300">
-                {r.lluvia == null ? "Lluvia: sin datos" : r.lluvia > 0 ? `${mm(r.lluvia)}${r.lluviaCompleta ? "" : " (parcial)"}` : r.lluviaCompleta ? "Sin lluvia" : "Lluvia: datos parciales"}
+                {r.prob != null ? `Lluvia ${Math.round(r.prob)} %` : r.lluvia == null ? "Lluvia: sin datos" : r.lluvia > 0 ? `${mm(r.lluvia)}${r.lluviaCompleta ? "" : " (parcial)"}` : r.lluviaCompleta ? "Sin lluvia" : "Lluvia: datos parciales"}
               </span>
             </span>
           </div>

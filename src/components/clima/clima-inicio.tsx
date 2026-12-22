@@ -269,7 +269,10 @@ export function resumenDia(filas: HoraClima[]) {
   const frecuente = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const peor = conds.sort((a, b) => (PESO[b] ?? 0) - (PESO[a] ?? 0))[0] ?? null;
   const cond = peor && (PESO[peor] ?? 0) >= 4 ? peor : frecuente;
+  const probs = filas.map((f) => f.precip_prob).filter((p): p is number => p != null);
   const g = filas.find((f) => f.dia_google)?.dia_google;
+  // Probabilidad de lluvia: solo si el proveedor la da (hoy, Google). Nunca se estima.
+  const prob = g?.precip_prob ?? (probs.length ? Math.max(...probs) : null);
   if (g) {
     return {
       max: g.max ?? (temps.length ? Math.max(...temps) : null),
@@ -277,6 +280,7 @@ export function resumenDia(filas: HoraClima[]) {
       lluvia: g.precip_mm ?? (conLluviaDato.length ? total : null),
       lluviaCompleta: g.precip_mm != null || conLluviaDato.length === filas.length,
       cond: g.condicion ?? cond,
+      prob,
     };
   }
   return {
@@ -285,6 +289,7 @@ export function resumenDia(filas: HoraClima[]) {
     lluvia: conLluviaDato.length ? total : null,
     lluviaCompleta: conLluviaDato.length === filas.length,
     cond,
+    prob,
   };
 }
 
@@ -465,7 +470,7 @@ function PronosticoExtendido({
                     <span className="font-semibold text-white">{grados(r.max)}</span>
                     <span className="text-white/50"> / {grados(r.min)}</span>
                     <span className="block text-[11px] text-sky-300">
-                      {r.lluvia == null ? "Lluvia: sin datos" : r.lluvia > 0 ? `${mm(r.lluvia)}${r.lluviaCompleta ? "" : " (parcial)"}` : r.lluviaCompleta ? "Sin lluvia" : "Lluvia: datos parciales"}
+                      {r.prob != null ? `Lluvia ${Math.round(r.prob)} %` : r.lluvia == null ? "Lluvia: sin datos" : r.lluvia > 0 ? `${mm(r.lluvia)}${r.lluviaCompleta ? "" : " (parcial)"}` : r.lluviaCompleta ? "Sin lluvia" : "Lluvia: datos parciales"}
                     </span>
                   </span>
                   <ChevronDown className={`size-4 shrink-0 text-white/45 transition-transform ${abierto ? "rotate-180" : ""}`} />
@@ -494,13 +499,14 @@ function FilaHora({ f, fuerte = false, cierre = false }: { f: HoraClima; fuerte?
   const ef = etiquetaCondicion(f.condicion, deNoche(f.hora));
   const fin = new Date(Date.parse(f.hora) + f.horas * 3600_000).toISOString();
   const lluvia = f.precip_mm == null ? null : Number(f.precip_mm);
+  const prob = f.precip_prob == null ? null : Math.round(Number(f.precip_prob));
   return (
     <div className="flex items-center gap-3 py-1.5" title={ef.label}>
       <span className={`min-w-0 flex-1 text-sm tabular-nums ${fuerte ? "font-semibold text-white" : "text-white/70"}`}>
         {f.horas > 1 ? `${hhmm(f.hora)} a ${hhmm(fin)}` : hhmm(f.hora)}
         {cierre && <span className="font-normal text-white/55"> · Cierre</span>}
       </span>
-      <span className="shrink-0 text-[11px] tabular-nums text-sky-300">{lluvia == null ? "sin dato" : lluvia > 0 ? mm(lluvia) : ""}</span>
+      <span className="shrink-0 text-[11px] tabular-nums text-sky-300">{prob != null ? (prob >= 10 ? `${prob} %` : "") : lluvia == null ? "sin dato" : lluvia > 0 ? mm(lluvia) : ""}</span>
       <span className="w-7 shrink-0 text-center text-lg leading-none">{ef.icono}</span>
       <span className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-white">{grados(f.temp)}</span>
     </div>
