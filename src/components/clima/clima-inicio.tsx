@@ -41,13 +41,14 @@ const cacheGoogle = new Map<string, { t: number; v: ClimaGoogle | null }>();
 /** Clima de Google de la zona de la sucursal (null si no hay vigente: sin cupo o sin clave). */
 export function useClimaGoogle(branchId: string | null) {
   const [v, setV] = React.useState<ClimaGoogle | null>(() => (branchId ? (cacheGoogle.get(branchId)?.v ?? null) : null));
+  const tic = useRelojClima();
   React.useEffect(() => {
     if (!branchId) {
       setV(null);
       return;
     }
     const c = cacheGoogle.get(branchId);
-    if (c && Date.now() - c.t < 10 * 60_000) {
+    if (c && Date.now() - c.t < 9 * 60_000) {
       setV(c.v);
       return;
     }
@@ -63,7 +64,7 @@ export function useClimaGoogle(branchId: string | null) {
     return () => {
       vigente = false;
     };
-  }, [branchId]);
+  }, [branchId, tic]);
   return v;
 }
 
@@ -156,13 +157,14 @@ const cacheSmn = new Map<string, { t: number; v: ClimaSmn | null }>();
 /** Observación actual y pronóstico del SMN de la sucursal (null si no hay: fuera de Argentina o sin dato). */
 export function useClimaSmn(branchId: string | null) {
   const [v, setV] = React.useState<ClimaSmn | null>(() => (branchId ? (cacheSmn.get(branchId)?.v ?? null) : null));
+  const tic = useRelojClima();
   React.useEffect(() => {
     if (!branchId) {
       setV(null);
       return;
     }
     const c = cacheSmn.get(branchId);
-    if (c && Date.now() - c.t < 10 * 60_000) {
+    if (c && Date.now() - c.t < 9 * 60_000) {
       setV(c.v);
       return;
     }
@@ -178,7 +180,7 @@ export function useClimaSmn(branchId: string | null) {
     return () => {
       vigente = false;
     };
-  }, [branchId]);
+  }, [branchId, tic]);
   return v;
 }
 
@@ -269,6 +271,16 @@ function lluviaSmn(filas: HoraClima[] | null, bloques: ClimaSmn["bloques"] | nul
 
 
 const TZ = "America/Argentina/Buenos_Aires";
+
+/** Cambia cada 10 minutos: las pantallas que quedan abiertas todo el día (Agenda en la PC del local) vuelven a leer el clima. */
+export function useRelojClima() {
+  const [n, setN] = React.useState(0);
+  React.useEffect(() => {
+    const id = window.setInterval(() => setN((x) => x + 1), 10 * 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return n;
+}
 const cache = new Map<string, { t: number; filas: HoraClima[] }>();
 
 export const diaKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
@@ -282,13 +294,14 @@ export const mm = (n: number) => `${n.toLocaleString("es-AR", { maximumFractionD
 
 export function useClimaSucursal(branchId: string | null, dias = 10) {
   const [filas, setFilas] = React.useState<HoraClima[] | null>(() => (branchId ? (cache.get(branchId)?.filas ?? null) : null));
+  const tic = useRelojClima();
   React.useEffect(() => {
     if (!branchId) {
       setFilas(null);
       return;
     }
     const c = cache.get(branchId);
-    if (c && Date.now() - c.t < 15 * 60_000) {
+    if (c && Date.now() - c.t < 9 * 60_000) {
       setFilas(c.filas);
       return;
     }
@@ -306,7 +319,7 @@ export function useClimaSucursal(branchId: string | null, dias = 10) {
     return () => {
       vigente = false;
     };
-  }, [branchId, dias]);
+  }, [branchId, dias, tic]);
   return filas;
 }
 

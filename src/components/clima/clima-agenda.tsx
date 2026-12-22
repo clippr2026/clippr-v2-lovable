@@ -4,7 +4,7 @@ import { ChevronRight, Info, MapPin, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { etiquetaCondicion } from "@/lib/clima/condiciones";
 import type { Atencion } from "./horario-atencion";
-import { fuentesDe, type Ahora } from "./clima-inicio";
+import { fuentesDe, useRelojClima, type Ahora } from "./clima-inicio";
 import { ATRIBUCION_GOOGLE } from "@/lib/clima/google";
 import {
   ListaHoras,
@@ -32,13 +32,14 @@ export function useClimaRango(branchId: string | null, desde: Date | null, hasta
   const [filas, setFilas] = React.useState<HoraClima[] | null>(() =>
     clave ? (cache.get(clave)?.filas ?? null) : null,
   );
+  const tic = useRelojClima();
   React.useEffect(() => {
     if (!clave || !branchId || !desde || !hasta) {
       setFilas(null);
       return;
     }
     const c = cache.get(clave);
-    if (c && Date.now() - c.t < 15 * 60_000) {
+    if (c && Date.now() - c.t < 9 * 60_000) {
       setFilas(c.filas);
       return;
     }
@@ -59,7 +60,7 @@ export function useClimaRango(branchId: string | null, desde: Date | null, hasta
       vigente = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave]);
+  }, [clave, tic]);
   return filas;
 }
 
@@ -166,8 +167,9 @@ export function ClimaDiaAgenda({
     : r.cond
       ? (tituloDia(filas) ?? e.label)
       : "Clima";
+  // Sin observación reciente de una estación, lo de esta hora es pronóstico: se dice así.
   const partes = [
-    mostrarAhora ? "Ahora" : null,
+    mostrarAhora ? (obs ? "Ahora" : "Pronóstico") : null,
     max != null ? `${grados(max)} máx.` : null,
     min != null ? `${grados(min)} mín.` : null,
     !mostrarAhora && r.prob != null
