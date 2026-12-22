@@ -19,6 +19,7 @@ import { NegocioHero } from "@/components/dashboard/negocio-hero";
 import { ModulosCarousel } from "@/components/dashboard/modulos-carousel";
 import { cajaDateKeyBA, dayBoundsBA } from "@/lib/caja-cierre";
 import { FinanzasInicio } from "@/components/finanzas/finanzas-inicio";
+import { ClimaInicioCard } from "@/components/clima/clima-inicio";
 import { SaldoComposicionModal } from "@/components/caja/saldo-composicion";
 import {
   TrendingUp,
@@ -181,6 +182,11 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
         branchesLoading={branchesLoading}
       />
       <JornadaRecepcionCard businessId={businessId} branchId={fichajeBranchId} />
+
+      {/* Clima de la sucursal (si no hay datos, no aparece) */}
+      <ClimaInicioCard
+        branchId={activeBranchId ?? activeBranches.find((b) => (b as { is_principal?: boolean }).is_principal)?.id ?? activeBranches[0]?.id ?? null}
+      />
 
       {/* Próximos turnos */}
       <ProximosTurnosCard widgets={inicioWidgets} />
