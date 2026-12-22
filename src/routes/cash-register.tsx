@@ -11169,6 +11169,15 @@ function DetailModal({
   const correctDiscountNum = Math.min(Number(correctDiscount.replace(/\D/g, "")) || 0, correctMonto);
   const correctFinalTotal = Math.max(0, correctMonto - correctDiscountNum);
   const correctTipNum = Number(correctTip.replace(/\D/g, "")) || 0;
+  // Total del servicio editable: al escribirlo, el descuento se ajusta solo
+  // (Monto − Total). Nunca supera el monto del medio elegido.
+  const [correctTotalTxt, setCorrectTotalTxt] = React.useState<string | null>(null);
+  const escribirTotalCorregido = (txt: string) => {
+    const limpio = txt.replace(/\D/g, "").slice(0, 9);
+    setCorrectTotalTxt(limpio);
+    const n = Math.min(Number(limpio) || 0, correctMonto);
+    setCorrectDiscount(String(Math.max(0, Math.round(correctMonto - n))));
+  };
 
   async function openCorrectForm() {
     setCorrectDiscount(String(Math.round(discountAmount)));
@@ -11763,22 +11772,34 @@ function DetailModal({
                     {correctTipNum > 0 && (
                       <div className="mb-1.5 space-y-1 border-b border-white/10 pb-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground">Servicio</span>
-                          <span className="tabular-nums text-white/80">${Math.round(correctFinalTotal).toLocaleString("es-AR")}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">Propina</span>
                           <span className="tabular-nums text-white/80">+${correctTipNum.toLocaleString("es-AR")}</span>
                         </div>
                       </div>
                     )}
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Total a cobrar</span>
-                      <span className="text-sm font-bold tabular-nums text-emerald-300">${Math.round(correctFinalTotal + correctTipNum).toLocaleString("es-AR")}</span>
-                    </div>
+                    <label className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">{correctTipNum > 0 ? "Total del servicio" : "Total a cobrar"}</span>
+                      <span className="flex items-center gap-0.5 rounded-lg bg-white/[0.06] px-2 ring-1 ring-white/10 focus-within:ring-2 focus-within:ring-emerald-400/40">
+                        <span className="text-sm font-bold text-emerald-300">$</span>
+                        <input
+                          inputMode="numeric"
+                          aria-label="Total a cobrar"
+                          value={correctTotalTxt ?? String(Math.round(correctFinalTotal))}
+                          onChange={(e) => escribirTotalCorregido(e.target.value)}
+                          onBlur={() => setCorrectTotalTxt(null)}
+                          className="h-8 w-24 bg-transparent text-right text-sm font-bold tabular-nums text-emerald-300 outline-none"
+                        />
+                      </span>
+                    </label>
+                    {correctTipNum > 0 && (
+                      <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1.5">
+                        <span className="text-muted-foreground">Total a cobrar</span>
+                        <span className="text-sm font-bold tabular-nums text-emerald-300">${Math.round(correctFinalTotal + correctTipNum).toLocaleString("es-AR")}</span>
+                      </div>
+                    )}
                   </div>
                   <p className="text-[10px] text-muted-foreground/60">
-                    El monto no se edita: cambia según el medio de pago. Para cobrar menos, usá el descuento.
+                    Podés escribir el total: el descuento se ajusta solo. No puede superar el monto del medio de pago.
                   </p>
                   <div className="flex gap-2">
                     <button
