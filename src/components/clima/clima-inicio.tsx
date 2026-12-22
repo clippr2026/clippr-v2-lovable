@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, MapPin, X } from "lucide-react";
+import { ChevronDown, ChevronRight, MapPin, Store, X } from "lucide-react";
+import { atencionDelDia, useHorarioSucursal, type Atencion } from "./horario-atencion";
 import { supabase } from "@/integrations/supabase/client";
 import { etiquetaCondicion } from "@/lib/clima/condiciones";
 
@@ -27,14 +28,14 @@ export type HoraClima = {
 const TZ = "America/Argentina/Buenos_Aires";
 const cache = new Map<string, { t: number; filas: HoraClima[] }>();
 
-const diaKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
-const horaBA = (iso: string) => Number(new Date(iso).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false })) % 24;
-const deNoche = (iso: string) => {
+export const diaKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
+export const horaBA = (iso: string) => Number(new Date(iso).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false })) % 24;
+export const deNoche = (iso: string) => {
   const h = horaBA(iso);
   return h < 7 || h >= 20;
 };
-const grados = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n)}°`);
-const mm = (n: number) => `${n.toLocaleString("es-AR", { maximumFractionDigits: 1 })} mm`;
+export const grados = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n)}°`);
+export const mm = (n: number) => `${n.toLocaleString("es-AR", { maximumFractionDigits: 1 })} mm`;
 
 export function useClimaSucursal(branchId: string | null, dias = 10) {
   const [filas, setFilas] = React.useState<HoraClima[] | null>(() => (branchId ? (cache.get(branchId)?.filas ?? null) : null));
@@ -71,7 +72,7 @@ export function useClimaSucursal(branchId: string | null, dias = 10) {
 const PESO: Record<string, number> = {
   tormenta: 9, nieve: 8, lluvia_intensa: 7, lluvia_moderada: 6, lluvia_leve: 5, llovizna: 4, niebla: 3, nublado: 2, parcial: 1, despejado: 0,
 };
-function resumenDia(filas: HoraClima[]) {
+export function resumenDia(filas: HoraClima[]) {
   const temps = filas.map((f) => f.temp).filter((t): t is number => t != null);
   const conLluviaDato = filas.filter((f) => f.precip_mm != null);
   const total = conLluviaDato.reduce((s, f) => s + Number(f.precip_mm), 0);
@@ -92,10 +93,21 @@ function resumenDia(filas: HoraClima[]) {
   };
 }
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
 
-export function ClimaInicioCard({ branchId, sucursal }: { branchId: string | null; sucursal?: string | null }) {
+export function ClimaInicioCard({
+  branchId,
+  sucursal,
+  businessId = null,
+  branches = [],
+}: {
+  branchId: string | null;
+  sucursal?: string | null;
+  businessId?: string | null;
+  branches?: Array<{ id: string; is_principal: boolean }>;
+}) {
   const filas = useClimaSucursal(branchId);
+  const horario = useHorarioSucursal(businessId, branchId, branches);
   const [abierto, setAbierto] = React.useState(false);
   if (!filas || filas.length === 0) return null;
 
@@ -159,12 +171,22 @@ export function ClimaInicioCard({ branchId, sucursal }: { branchId: string | nul
           {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
         </div>
       </div>
-      {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} onClose={() => setAbierto(false)} />, document.body)}
+      {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} horario={horario} onClose={() => setAbierto(false)} />, document.body)}
     </>
   );
 }
 
-function PronosticoExtendido({ filas, sucursal, onClose }: { filas: HoraClima[]; sucursal?: string | null; onClose: () => void }) {
+function PronosticoExtendido({
+  filas,
+  sucursal,
+  horario,
+  onClose,
+}: {
+  filas: HoraClima[];
+  sucursal?: string | null;
+  horario?: ReturnType<typeof useHorarioSucursal>;
+  onClose: () => void;
+}) {
   const hoy = diaKey(new Date().toISOString());
   const ahora = Date.now();
   // Solo pronóstico; de hoy, las horas que todavía no terminaron.
@@ -233,26 +255,7 @@ function PronosticoExtendido({ filas, sucursal, onClose }: { filas: HoraClima[];
                   <ChevronDown className={`size-4 shrink-0 text-white/45 transition-transform ${abierto ? "rotate-180" : ""}`} />
                 </button>
                 {abierto && (
-                  <div className="mx-1 mb-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-                    <p className="mb-1 text-sm font-semibold text-white">Pronóstico por horario</p>
-                    {fs.map((f) => {
-                      const ef = etiquetaCondicion(f.condicion, deNoche(f.hora));
-                      const fin = new Date(Date.parse(f.hora) + f.horas * 3600_000).toISOString();
-                      const lluvia = f.precip_mm == null ? null : Number(f.precip_mm);
-                      return (
-                        <div key={f.hora} className="flex items-center gap-3 py-1.5" title={ef.label}>
-                          <span className="min-w-0 flex-1 text-sm tabular-nums text-white/70">
-                            {f.horas > 1 ? `${hhmm(f.hora)} a ${hhmm(fin)}` : hhmm(f.hora)}
-                          </span>
-                          <span className="shrink-0 text-[11px] tabular-nums text-sky-300">
-                            {lluvia == null ? "sin dato" : lluvia > 0 ? mm(lluvia) : ""}
-                          </span>
-                          <span className="w-7 shrink-0 text-center text-lg leading-none">{ef.icono}</span>
-                          <span className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-white">{grados(f.temp)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ListaHoras filas={fs} className="mx-1 mb-3" atencion={horario ? atencionDelDia(horario.schedule, horario.cierres, new Date(`${k}T12:00:00`)) : null} />
                 )}
               </div>
             );
@@ -262,6 +265,85 @@ function PronosticoExtendido({ filas, sucursal, onClose }: { filas: HoraClima[];
           Pronóstico de MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas. La probabilidad de lluvia solo se muestra cuando el proveedor la informa.
         </p>
       </div>
+    </div>
+  );
+}
+
+// Lista por horario (pronóstico o historial): hora, lluvia, ícono y temperatura.
+// Con el horario de atención del día, esas horas van resaltadas (violeta suave
+// y línea a la izquierda) y arriba un resumen si se espera lluvia mientras se atiende.
+function FilaHora({ f, fuerte = false, cierre = false }: { f: HoraClima; fuerte?: boolean; cierre?: boolean }) {
+  const ef = etiquetaCondicion(f.condicion, deNoche(f.hora));
+  const fin = new Date(Date.parse(f.hora) + f.horas * 3600_000).toISOString();
+  const lluvia = f.precip_mm == null ? null : Number(f.precip_mm);
+  return (
+    <div className="flex items-center gap-3 py-1.5" title={ef.label}>
+      <span className={`min-w-0 flex-1 text-sm tabular-nums ${fuerte ? "font-semibold text-white" : "text-white/70"}`}>
+        {f.horas > 1 ? `${hhmm(f.hora)} a ${hhmm(fin)}` : hhmm(f.hora)}
+        {cierre && <span className="font-normal text-white/55"> · Cierre</span>}
+      </span>
+      <span className="shrink-0 text-[11px] tabular-nums text-sky-300">{lluvia == null ? "sin dato" : lluvia > 0 ? mm(lluvia) : ""}</span>
+      <span className="w-7 shrink-0 text-center text-lg leading-none">{ef.icono}</span>
+      <span className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-white">{grados(f.temp)}</span>
+    </div>
+  );
+}
+
+const horaTexto = (h: number) => (Number.isInteger(h) ? String(h) : `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`);
+
+export function ListaHoras({
+  filas,
+  titulo = "Pronóstico por horario",
+  className = "",
+  atencion = null,
+}: {
+  filas: HoraClima[];
+  titulo?: string;
+  className?: string;
+  atencion?: Atencion;
+}) {
+  const rango = atencion && atencion !== "cerrado" ? atencion : null;
+  // Una fila está "en atención" si se superpone con el horario (en horas de Buenos Aires).
+  const solape = (f: HoraClima) => {
+    if (!rango) return 0;
+    const ini = horaBA(f.hora) + new Date(f.hora).getUTCMinutes() / 60;
+    return Math.max(0, Math.min(ini + f.horas, rango.fin) - Math.max(ini, rango.inicio));
+  };
+  const antes = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) < rango.inicio) : filas;
+  const durante = rango ? filas.filter((f) => solape(f) > 0) : [];
+  const despues = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) >= rango.inicio) : [];
+  const horasLluvia = durante.reduce((t, f) => t + (f.precip_mm != null && Number(f.precip_mm) > 0 ? solape(f) : 0), 0);
+  const horasLluviaTxt = Math.round(horasLluvia);
+  return (
+    <div className={`rounded-2xl bg-white/[0.04] px-3 py-2.5 ${className}`}>
+      <p className="mb-1 text-sm font-semibold text-white">{titulo}</p>
+      {atencion === "cerrado" && <p className="mb-1 text-xs font-medium text-white/55">Negocio cerrado</p>}
+      {antes.map((f) => (
+        <FilaHora key={f.hora} f={f} />
+      ))}
+      {durante.length > 0 && rango && (
+        <div className="clima-atencion my-1.5 rounded-xl border-l-2 border-violet-400/80 bg-violet-500/[0.08] py-1.5 pl-2.5 pr-2">
+          <div className="flex items-center justify-between gap-2 pb-1 text-xs font-semibold text-violet-400">
+            <span className="flex items-center gap-1.5">
+              <Store className="size-3.5" /> Horario de atención
+            </span>
+            <span className="tabular-nums">
+              {horaTexto(rango.inicio)} a {horaTexto(rango.fin)} h
+            </span>
+          </div>
+          {horasLluvia > 0 && (
+            <p className="mb-1 text-xs text-white/75">
+              🌧️ Se esperan lluvias durante {horasLluviaTxt < 1 ? "menos de 1 hora" : `${horasLluviaTxt} ${horasLluviaTxt === 1 ? "hora" : "horas"}`} de atención.
+            </p>
+          )}
+          {durante.map((f) => (
+            <FilaHora key={f.hora} f={f} fuerte />
+          ))}
+        </div>
+      )}
+      {despues.map((f, i) => (
+        <FilaHora key={f.hora} f={f} cierre={i === 0 && !!rango && f.horas === 1 && horaBA(f.hora) === Math.ceil(rango.fin)} />
+      ))}
     </div>
   );
 }

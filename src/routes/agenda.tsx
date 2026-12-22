@@ -60,6 +60,8 @@ import { AppointmentDialog } from "@/components/agenda/appointment-dialog";
 import { SlotScaleSelect } from "@/components/agenda/slot-scale-select";
 import { SpecialDayEditor, findScheduleConflict } from "@/components/settings/special-hours-editor";
 import { AgendaCenteredModal, AgendaDrawer } from "@/components/agenda/agenda-drawer";
+import { atencionDelDia } from "@/components/clima/horario-atencion";
+import { ClimaDiaAgenda, claveDia, climaPorHora, horasDelDia, iconosPorDia, rangoMes, useClimaRango } from "@/components/clima/clima-agenda";
 import { DarkCalendar } from "@/components/agenda/dark-calendar";
 import { ClosuresModal } from "@/components/agenda/closures-button";
 import { useClosures, type Closure } from "@/hooks/use-closures";
@@ -628,6 +630,24 @@ function AgendaPage() {
     { top: number; right: number; centered?: false } | { top: number; centered: true }
   >({ top: 0, right: 0 });
   const [calOpen, setCalOpen] = React.useState(false);
+  // Clima (solo lectura de lo guardado en la base): sucursal elegida o, con «todas», la principal.
+  const { branches: climaSucursales } = useAuth();
+  const climaBranchId =
+    data.activeBranchId ?? climaSucursales.find((b) => b.is_principal)?.id ?? climaSucursales.find((b) => b.is_active)?.id ?? null;
+  const climaSucursal = climaSucursales.find((b) => b.id === climaBranchId)?.name ?? null;
+  const climaMesKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
+  const [climaDesde, climaHasta] = React.useMemo(() => rangoMes(cursor), [climaMesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const climaMes = useClimaRango(climaBranchId, climaDesde, climaHasta);
+  const climaDiaFilas = React.useMemo(() => horasDelDia(climaMes, claveDia(cursor)), [climaMes, cursor]);
+  const climaHoras = React.useMemo(() => (climaDiaFilas.length ? climaPorHora(climaDiaFilas) : null), [climaDiaFilas]);
+  const climaAtencion = React.useMemo(
+    () => atencionDelDia(data.schedule, closuresQuery.data, cursor),
+    [data.schedule, closuresQuery.data, cursor],
+  );
+  const [calMes, setCalMes] = React.useState<Date | null>(null);
+  const calRango = React.useMemo(() => (calMes ? rangoMes(calMes) : [null, null]), [calMes]);
+  const climaCal = useClimaRango(calOpen ? climaBranchId : null, calRango[0], calRango[1]);
+  const iconosCal = React.useMemo(() => iconosPorDia(climaCal), [climaCal]);
   const dateBtnRef = React.useRef<HTMLButtonElement>(null);
   const [calPos, setCalPos] = React.useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const openCalendar = (desde?: HTMLElement | null) => {
@@ -1674,6 +1694,7 @@ function AgendaPage() {
             </div>
           </div>
         </div>
+        {view === "day" && <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} className="mb-2.5 sm:hidden" />}
 
         <div
           // relative + z-index alto: ".glass" usa backdrop-filter, que crea su
@@ -1734,6 +1755,12 @@ function AgendaPage() {
             </button>
           </div>
 
+          {view === "day" && climaDiaFilas.length > 0 && (
+            <div className="hidden w-60 shrink-0 sm:block">
+              <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} className="!py-1" />
+            </div>
+          )}
+
           {/* Calendario oscuro — popover para saltar a cualquier fecha */}
           {calOpen && (
             <MobileSafePortal>
@@ -1745,6 +1772,8 @@ function AgendaPage() {
                 <DarkCalendar
                   grande
                   value={cursor}
+                  onMesVisible={setCalMes}
+                  iconoDia={(d) => iconosCal.get(claveDia(d)) ?? null}
                   onSelect={(d) => {
                     setCursor(startOfDay(d));
                     setCalOpen(false);
@@ -2155,6 +2184,7 @@ function AgendaPage() {
           <DayView
             date={cursor}
             data={memoData}
+            climaHoras={climaHoras}
             schedule={daySchedule}
             closure={closedToday}
             profFilterId={profFilterId}
@@ -2646,9 +2676,12 @@ const DayView = React.memo(function DayView({
   onCobrar,
   onBreakClick,
   onLocalOccupancy,
+  climaHoras = null,
 }: {
   date: Date;
   data: ReturnType<typeof useAgendaData>;
+  /** Clima por hora (0–23) del día; null = sin datos (no se muestra nada). */
+  climaHoras?: Map<number, { icono: string; label: string; temp: number | null }> | null;
   schedule: ReturnType<typeof getScheduleForDate>;
   closure: Closure | null;
   // Solo tiene efecto en mobile (ver isMobileForProfFilter más abajo) — en
@@ -3621,15 +3654,26 @@ const DayView = React.memo(function DayView({
             ref={gridBodyRef}
             className="relative sticky left-0 z-30 bg-[#111323] border-r border-white/15 shadow-[2px_0_8px_rgba(0,0,0,0.35)]"
           >
-            {timeSlots.map((min) => (
-              <div
-                key={min}
-                className="text-[11px] font-medium text-foreground/70 pr-2.5 pt-1 text-right select-none border-t border-white/[0.04]"
-                style={{ height: slotHeightPx }}
-              >
-                <span>{minToHHMM(min)}</span>
-              </div>
-            ))}
+            {timeSlots.map((min, i) => {
+              // Clima de esa hora, solo en el primer horario de cada hora (no se repite).
+              const h = Math.floor(min / 60);
+              const clima = climaHoras && (i === 0 || Math.floor(timeSlots[i - 1] / 60) !== h) ? climaHoras.get(h) : undefined;
+              return (
+                <div
+                  key={min}
+                  className="text-[11px] font-medium text-foreground/70 pr-2.5 pt-1 text-right select-none border-t border-white/[0.04]"
+                  style={{ height: slotHeightPx }}
+                >
+                  <span>{minToHHMM(min)}</span>
+                  {clima && (
+                    <span className={cn("clima-hora flex items-center justify-end gap-0.5 leading-none", slotHeightPx >= 44 ? "mt-1 flex-col items-end" : "mt-0.5")} title={clima.label}>
+                      {clima.icono && <span className="text-sm leading-none">{clima.icono}</span>}
+                      {clima.temp != null && <span className="text-[10px] tabular-nums text-foreground/60">{Math.round(clima.temp)}°</span>}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             {hoverTime && (
               <div
                 className="pointer-events-none absolute right-1 z-50 rounded-full border border-violet-300/25 bg-[#111323]/95 px-2 py-0.5 text-[11px] font-bold tabular-nums text-violet-100 shadow-[0_0_24px_rgba(139,92,246,0.24)]"

@@ -190,6 +190,8 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
       <ClimaInicioCard
         branchId={climaBranchId}
         sucursal={branches.find((b) => b.id === climaBranchId)?.name ?? null}
+        businessId={businessId}
+        branches={branches}
       />
 
       {/* Próximos turnos */}

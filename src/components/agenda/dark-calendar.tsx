@@ -24,6 +24,8 @@ export function DarkCalendar({
   onSelect,
   maxDate,
   grande = false,
+  iconoDia,
+  onMesVisible,
 }: {
   value: Date;
   onSelect: (date: Date) => void;
@@ -31,12 +33,20 @@ export function DarkCalendar({
   maxDate?: Date | null;
   /** Más grande y con fondo sólido (selector de fecha de la Agenda). */
   grande?: boolean;
+  /** Ícono pequeño debajo del número (p. ej. el clima del día); null = nada. */
+  iconoDia?: (date: Date) => { icono: string; label: string } | null;
+  /** Avisa el mes que se está mirando (para cargar los íconos de ese mes). */
+  onMesVisible?: (mes: Date) => void;
 }) {
   const [viewMonth, setViewMonth] = React.useState(
     () => new Date(value.getFullYear(), value.getMonth(), 1),
   );
 
   const today = React.useMemo(() => startOfDay(new Date()), []);
+  React.useEffect(() => {
+    onMesVisible?.(viewMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMonth]);
 
   // 42 celdas (6 semanas), lunes primero. Cálculo único memoizado por mes.
   const cells = React.useMemo(() => {
@@ -112,12 +122,13 @@ export function DarkCalendar({
           const selected = sameDay(d, value);
           const isToday = sameDay(d, today);
           const blocked = Boolean(maxDate && startOfDay(d).getTime() > startOfDay(maxDate).getTime());
+          const icono = inMonth && iconoDia ? iconoDia(d) : null;
           return (
             <button
               type="button"
               key={i}
               disabled={blocked}
-              title={blocked ? "Fuera del límite de reservas (Configuración → Horarios)" : undefined}
+              title={blocked ? "Fuera del límite de reservas (Configuración → Horarios)" : icono?.label}
               onClick={() => onSelect(startOfDay(d))}
               className={[
                 grande ? "h-11 rounded-xl text-base flex items-center justify-center transition-colors" : "h-9 rounded-lg text-sm flex items-center justify-center transition-colors",
@@ -140,7 +151,14 @@ export function DarkCalendar({
                     : undefined
               }
             >
-              {d.getDate()}
+              {icono ? (
+                <span className="flex flex-col items-center leading-none">
+                  <span>{d.getDate()}</span>
+                  <span className="mt-0.5 text-[13px] leading-none" aria-hidden>{icono.icono}</span>
+                </span>
+              ) : (
+                d.getDate()
+              )}
             </button>
           );
         })}
