@@ -13589,7 +13589,7 @@ function MovimientosUnificados({
 
       {allOpen && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-2 backdrop-blur-sm sm:p-4"
           onClick={closeAllModal}
         >
           <div
@@ -13603,7 +13603,7 @@ function MovimientosUnificados({
             // los tres casos (Todos, muchos movimientos, un solo
             // movimiento) y el espacio sobrante (si hay pocos) queda vacío
             // debajo en vez de encoger el modal.
-            className="flex h-[min(820px,82vh)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/[0.085] bg-[linear-gradient(135deg,rgba(10,8,14,0.98),rgba(8,10,20,0.97),rgba(3,5,12,0.99))] shadow-[0_40px_120px_-55px_rgba(0,0,0,1)]"
+            className="flex h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl sm:h-[min(820px,82vh)] border border-white/[0.085] bg-[linear-gradient(135deg,rgba(10,8,14,0.98),rgba(8,10,20,0.97),rgba(3,5,12,0.99))] shadow-[0_40px_120px_-55px_rgba(0,0,0,1)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Caja del día muestra solo la jornada de hoy (sin elegir
@@ -13630,22 +13630,26 @@ function MovimientosUnificados({
               </button>
             </div>
 
+            {/* Solo el encabezado queda fijo: resumen, filtros y lista se
+                desplazan juntos, para dejar el máximo espacio a los
+                movimientos (sobre todo en el celular). */}
+            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
             {closeoutByMethod.length > 0 && (
-              <div className="shrink-0 border-b border-white/10 px-5 py-3">
-                <div className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10">
+              <div className="px-3 pt-3 sm:px-5">
+                <div className="rounded-2xl bg-white/[0.04] px-3.5 py-2 ring-1 ring-white/10">
                   {closeoutByMethod.map((g) => (
-                    <div key={g.method} className="flex items-baseline justify-between gap-3 py-1">
-                      <span className="text-sm text-white/65">
+                    <div key={g.method} className="flex items-baseline justify-between gap-3 py-0.5">
+                      <span className="text-[13px] text-white/65">
                         {paymentMethodLabel(g.method)} · {g.count}
                       </span>
-                      <span className="whitespace-nowrap text-sm font-bold tabular-nums text-emerald-300">
+                      <span className="whitespace-nowrap text-[13px] font-bold tabular-nums text-emerald-300">
                         ${Math.round(g.total).toLocaleString("es-AR")}
                       </span>
                     </div>
                   ))}
-                  <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/10 pt-2">
+                  <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-white/10 pt-1.5">
                     <span className="text-sm font-bold text-white">Total de ingresos</span>
-                    <span className="whitespace-nowrap text-lg font-extrabold tabular-nums text-emerald-300">
+                    <span className="whitespace-nowrap text-base font-extrabold tabular-nums text-emerald-300">
                       ${Math.round(closeoutByMethod.reduce((t, g) => t + g.total, 0)).toLocaleString("es-AR")}
                     </span>
                   </div>
@@ -13669,14 +13673,14 @@ function MovimientosUnificados({
                 tanto si las métricas están como si no. En mobile se
                 permite apilar (flex-col) porque no entra todo en una fila
                 angosta. */}
-            <div className="flex shrink-0 flex-col gap-3 border-b border-white/10 bg-white/[0.02] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 border-b border-white/10 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 <select
                   value={selectedProfessionalId ?? ""}
                   onChange={(e) => setSelectedProfessionalId(e.target.value || null)}
-                  className="h-10 w-full shrink-0 rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-3 text-sm text-white outline-none focus:ring-2 focus:ring-primary/50 sm:w-auto"
+                  className="h-9 w-full min-w-0 shrink-0 truncate rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-2.5 text-[13px] text-white sm:h-10 sm:px-3 sm:text-sm outline-none focus:ring-2 focus:ring-primary/50 sm:w-auto"
                 >
-                  <option value="">Todos los profesionales</option>
+                  <option value="">Todo el equipo</option>
                   {professionalOptions.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -13687,9 +13691,9 @@ function MovimientosUnificados({
                   value={gastoOriginFilter}
                   onChange={(e) => setGastoOriginFilter(e.target.value as "" | ExpenseFundsSource)}
                   aria-label="Origen del dinero de los gastos"
-                  className="h-10 w-full shrink-0 rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-3 text-sm text-white outline-none focus:ring-2 focus:ring-primary/50 sm:w-auto"
+                  className="h-9 w-full min-w-0 shrink-0 truncate rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-2.5 text-[13px] text-white sm:h-10 sm:px-3 sm:text-sm outline-none focus:ring-2 focus:ring-primary/50 sm:w-auto"
                 >
-                  <option value="">Todos los movimientos</option>
+                  <option value="">Ingresos y gastos</option>
                   <option value="caja">Gastos: descontados de caja</option>
                   <option value="otros">Gastos: no descontados de caja</option>
                 </select>
@@ -13726,12 +13730,6 @@ function MovimientosUnificados({
             </div>
 
 
-            {/* flex-1 + min-h-0 (no max-h-[70vh] fijo): esta es la ÚNICA
-                zona que scrollea adentro del card de alto fijo de arriba.
-                min-h-0 es necesario para que un hijo flex con overflow-y-auto
-                pueda achicarse por debajo de su contenido — sin esto, un
-                listado largo empuja el alto del padre en vez de scrollear. */}
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
               <div className="hidden min-w-[1020px] sm:block">
                 <div
                   className={cn(
