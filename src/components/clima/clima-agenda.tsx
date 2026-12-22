@@ -288,17 +288,10 @@ function DetalleDia({
                   r.prob != null
                     ? `lluvia ${Math.round(r.prob)} %`
                     : r.lluvia != null && r.lluvia > 0
-                      ? mm(r.lluvia)
+                      ? `${mm(r.lluvia)} estimados`
                       : r.lluvia === 0 && r.lluviaCompleta
                         ? "sin lluvia"
                         : null,
-                  hayPronostico
-                    ? hayHistorial
-                      ? "Registro y pronóstico"
-                      : "Pronóstico"
-                    : r.lluviaCompleta && filas.every((f) => f.condicion)
-                      ? "Registro histórico"
-                      : "Registro parcial",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -314,12 +307,18 @@ function DetalleDia({
           />
         </div>
         <div className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
-          <div className="flex items-start gap-2">
-            <p className="min-w-0 flex-1">
-              {hayHistorial &&
-                "Datos históricos de estaciones meteorológicas cercanas. Las precipitaciones son estimadas. "}
-              {hayPronostico && "Pronóstico de servicios meteorológicos. "}
-              {hayPronostico && fuentesDe(filas).google && `${ATRIBUCION_GOOGLE}.`}
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-xs text-white/55">
+              {hayHistorial && hayPronostico
+                ? "Datos históricos y pronóstico"
+                : hayPronostico
+                  ? "Pronóstico"
+                  : r.lluviaCompleta && filas.every((f) => f.condicion)
+                    ? "Registro histórico"
+                    : "Registro parcial"}
+              {hayPronostico && fuentesDe(filas).google && (
+                <span className="block text-[10px] text-white/45">{ATRIBUCION_GOOGLE}.</span>
+              )}
             </p>
             <button
               type="button"
@@ -332,6 +331,9 @@ function DetalleDia({
           </div>
           {fuentes && (
             <p className="mt-2">
+              {hayHistorial &&
+                "Datos históricos de estaciones meteorológicas cercanas; las precipitaciones son estimadas. "}
+              {hayPronostico && "Pronóstico de servicios meteorológicos. "}
               {filas.some((f) => (f.fuente === "METAR" || f.fuente === "SMN y METAR") && f.tipo === "observado") &&
                 "Horas de hoy ya pasadas: cielo y lluvia según los partes del aeropuerto más cercano (METAR, Iowa Environmental Mesonet), sin milímetros; temperatura de la estación del SMN cuando la hay. "}
               {filas.some((f) => f.fuente === "SMN" && f.tipo === "observado") &&

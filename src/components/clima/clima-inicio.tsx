@@ -667,16 +667,15 @@ function PronosticoExtendido({
 // Lista por horario (pronóstico o historial): hora, lluvia, ícono y temperatura.
 // Con el horario de atención del día, esas horas van resaltadas (violeta suave
 // y línea a la izquierda) y arriba un resumen si se espera lluvia mientras se atiende.
-function FilaHora({ f, fuerte = false, cierre = false }: { f: HoraClima; fuerte?: boolean; cierre?: boolean }) {
+function FilaHora({ f, fuerte = false }: { f: HoraClima; fuerte?: boolean }) {
   const ef = etiquetaCondicion(f.condicion, deNoche(f.hora));
   const fin = new Date(Date.parse(f.hora) + f.horas * 3600_000).toISOString();
   const lluvia = f.precip_mm == null ? null : Number(f.precip_mm);
   const prob = f.precip_prob == null ? null : Math.round(Number(f.precip_prob));
   return (
-    <div className="flex items-center gap-3 py-1.5" title={ef.label}>
+    <div className="flex items-center gap-3 py-1" title={ef.label}>
       <span className={`min-w-0 flex-1 text-sm tabular-nums ${fuerte ? "font-semibold text-white" : "text-white/70"}`}>
         {f.horas > 1 ? `${hhmm(f.hora)} a ${hhmm(fin)}` : hhmm(f.hora)}
-        {cierre && <span className="font-normal text-white/55"> · Cierre</span>}
       </span>
       <span className="shrink-0 text-[11px] tabular-nums text-sky-300">{prob != null ? (prob >= 10 ? `${prob} %` : "") : lluvia == null ? (f.condicion && MALAS.has(f.condicion) ? "sin dato de mm" : "sin dato") : lluvia > 0 ? mm(lluvia) : ""}</span>
       <span className="w-7 shrink-0 text-center text-lg leading-none">{ef.icono}</span>
@@ -706,7 +705,8 @@ export function ListaHoras({
     const el = bloque.current;
     if (!enfocar || !el) return;
     const cont = el.closest(".overflow-y-auto");
-    if (cont) cont.scrollTop += el.getBoundingClientRect().top - cont.getBoundingClientRect().top - 8;
+    // Deja a la vista un par de horas antes de la apertura.
+    if (cont) cont.scrollTop += el.getBoundingClientRect().top - cont.getBoundingClientRect().top - 72;
   }, [enfocar]);
   const rango = atencion && atencion !== "cerrado" ? atencion : null;
   // Una fila está "en atención" si se superpone con el horario (en horas de Buenos Aires).
@@ -715,7 +715,6 @@ export function ListaHoras({
     const ini = horaBA(f.hora) + new Date(f.hora).getUTCMinutes() / 60;
     return Math.max(0, Math.min(ini + f.horas, rango.fin) - Math.max(ini, rango.inicio));
   };
-  const antes = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) < rango.inicio) : filas;
   const durante = rango ? filas.filter((f) => solape(f) > 0) : [];
   const despues = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) >= rango.inicio) : [];
   // Horas de atención con lluvia (milímetros o condición): las ya pasadas se
@@ -745,41 +744,50 @@ export function ListaHoras({
   };
   const lluviaPasada = durante.filter((f) => llueve(f) && finDe(f) <= ahoraMs);
   const lluviaFutura = durante.filter((f) => llueve(f) && finDe(f) > ahoraMs);
+  // Una sola lista; la apertura, el cierre y el paso a pronóstico se marcan con separadores.
+  const primeraAtencion = durante[0]?.hora;
+  const primeraDespues = durante.length ? despues[0]?.hora : undefined;
+  const iPron = filas.findIndex((f) => f.tipo === "pronostico");
+  const primeraPron = iPron > 0 && filas.slice(0, iPron).some((f) => f.tipo !== "pronostico") ? filas[iPron].hora : undefined;
+  const separador = (texto: string, violeta: boolean, derecha?: string, ref?: React.Ref<HTMLDivElement>) => (
+    <div
+      ref={ref}
+      className={`mt-1 flex items-center justify-between gap-2 border-t border-white/10 pb-0.5 pt-2 text-xs ${violeta ? "font-semibold text-violet-400" : "font-medium text-white/55"}`}
+    >
+      <span className="flex items-center gap-1.5">
+        {violeta && <Store className="size-3.5" />}
+        {texto}
+      </span>
+      {derecha && <span className="tabular-nums">{derecha}</span>}
+    </div>
+  );
   return (
     <div className={`rounded-2xl bg-white/[0.04] px-3 py-2.5 ${className}`}>
-      <p className="mb-1 text-sm font-semibold text-white">{titulo}</p>
-      {atencion === "cerrado" && <p className="mb-1 text-xs font-medium text-white/55">Negocio cerrado</p>}
-      {antes.map((f) => (
-        <FilaHora key={f.hora} f={f} />
-      ))}
-      {durante.length > 0 && rango && (
-        <div ref={bloque} className="clima-atencion my-1.5 rounded-xl border-l-2 border-violet-400/80 bg-violet-500/[0.08] py-1.5 pl-2.5 pr-2">
-          <div className="flex items-center justify-between gap-2 pb-1 text-xs font-semibold text-violet-400">
-            <span className="flex items-center gap-1.5">
-              <Store className="size-3.5" /> Horario de atención
-            </span>
-            <span className="tabular-nums">
-              {horaTexto(rango.inicio)} a {horaTexto(rango.fin)} h
-            </span>
-          </div>
-          {lluviaPasada.length > 0 && (
-            <p className="mb-1 text-xs text-white/75">
-              {tipoDe(lluviaPasada).icono} {tipoDe(lluviaPasada).texto} {tramosDe(lluviaPasada)} (según datos disponibles).
-            </p>
-          )}
-          {lluviaFutura.length > 0 && (
-            <p className="mb-1 text-xs text-white/75">
-              {tipoDe(lluviaFutura).icono} {tipoDe(lluviaFutura).texto} {tipoDe(lluviaFutura).texto.endsWith("s") ? "previstas" : "prevista"} {tramosDe(lluviaFutura)}.
-            </p>
-          )}
-          {durante.map((f) => (
-            <FilaHora key={f.hora} f={f} fuerte />
-          ))}
-        </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold text-white">{titulo}</p>
+        {filas.length > 0 && filas.every((f) => f.horas === 1) && <span className="text-xs text-white/50">{filas.length} horas</span>}
+      </div>
+      {atencion === "cerrado" && <p className="mt-0.5 text-xs font-medium text-white/55">Negocio cerrado</p>}
+      {lluviaPasada.length > 0 && (
+        <p className="mt-0.5 text-xs text-white/75">
+          {tipoDe(lluviaPasada).icono} {tipoDe(lluviaPasada).texto} {tramosDe(lluviaPasada)} (según datos disponibles).
+        </p>
       )}
-      {despues.map((f, i) => (
-        <FilaHora key={f.hora} f={f} cierre={i === 0 && !!rango && f.horas === 1 && horaBA(f.hora) === Math.ceil(rango.fin)} />
-      ))}
+      {lluviaFutura.length > 0 && (
+        <p className="mt-0.5 text-xs text-white/75">
+          {tipoDe(lluviaFutura).icono} {tipoDe(lluviaFutura).texto} {tipoDe(lluviaFutura).texto.endsWith("s") ? "previstas" : "prevista"} {tramosDe(lluviaFutura)}.
+        </p>
+      )}
+      <div className="mt-1">
+        {filas.map((f) => (
+          <React.Fragment key={f.hora}>
+            {rango && f.hora === primeraAtencion && separador("Apertura del negocio", true, `${horaTexto(rango.inicio)} h`, bloque)}
+            {rango && f.hora === primeraDespues && separador("Cierre del negocio", true, `${horaTexto(rango.fin)} h`)}
+            {f.hora === primeraPron && separador("Pronóstico · próximas horas", false)}
+            <FilaHora f={f} fuerte={!!rango && solape(f) > 0} />
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
