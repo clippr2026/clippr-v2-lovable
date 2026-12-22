@@ -351,6 +351,37 @@ export function resumenDia(filas: HoraClima[]) {
   };
 }
 
+const MALAS = new Set(["llovizna", "lluvia_leve", "lluvia_moderada", "lluvia_intensa", "tormenta", "nieve"]);
+const MOMENTOS: Array<[number, number, string]> = [
+  [0, 6, "la madrugada"],
+  [6, 12, "la mañana"],
+  [12, 19, "la tarde"],
+  [19, 24, "la noche"],
+];
+
+/**
+ * Resumen en palabras del día: si lluvia o tormenta ocupan solo parte del día,
+ * «Soleado con tormentas por la tarde»; si dominan el día, la condición sola.
+ */
+export function textoDia(filas: HoraClima[]): string | null {
+  const r = resumenDia(filas);
+  if (!r.cond) return null;
+  const conCond = filas.filter((f) => f.condicion);
+  const malas = conCond.filter((f) => MALAS.has(f.condicion as string));
+  if (!malas.length || !MALAS.has(r.cond)) return etiquetaCondicion(r.cond).label;
+  const horasMalas = malas.reduce((t, f) => t + f.horas, 0);
+  const horasTodas = conCond.reduce((t, f) => t + f.horas, 0);
+  const diurnas = conCond.filter((f) => !deNoche(f.hora) && !MALAS.has(f.condicion as string));
+  const cuenta = new Map<string, number>();
+  for (const f of diurnas) cuenta.set(f.condicion as string, (cuenta.get(f.condicion as string) ?? 0) + f.horas);
+  const base = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!base || horasMalas * 2 > horasTodas) return etiquetaCondicion(r.cond).label;
+  const tipo = r.cond === "tormenta" ? "tormentas" : r.cond === "llovizna" ? "lloviznas" : r.cond === "nieve" ? "nevadas" : "lluvias";
+  const momentos = MOMENTOS.filter(([a, b]) => malas.some((f) => horaBA(f.hora) >= a && horaBA(f.hora) < b)).map((m) => m[2]);
+  const cuando = momentos.length > 1 ? `${momentos.slice(0, -1).join(", ")} y ${momentos[momentos.length - 1]}` : momentos[0];
+  return `${etiquetaCondicion(base).label} con ${tipo}${cuando ? ` por ${cuando}` : ""}`;
+}
+
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function ClimaInicioCard({
@@ -521,7 +552,7 @@ function PronosticoExtendido({
                 <button type="button" onClick={() => alternar(k)} aria-expanded={abierto} className="flex w-full items-center gap-3 px-2 py-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-white">{nombreDia(k)}</span>
-                    <span className="block truncate text-xs text-white/60">{e.label}</span>
+                    <span className="block truncate text-xs text-white/60">{textoDia(fs) ?? e.label}</span>
                   </span>
                   <span className="text-2xl" title={e.label}>{e.icono}</span>
                   <span className="shrink-0 text-right text-xs tabular-nums">
@@ -594,8 +625,14 @@ export function ListaHoras({
   const antes = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) < rango.inicio) : filas;
   const durante = rango ? filas.filter((f) => solape(f) > 0) : [];
   const despues = rango ? filas.filter((f) => solape(f) === 0 && horaBA(f.hora) >= rango.inicio) : [];
-  const horasLluvia = durante.reduce((t, f) => t + (f.precip_mm != null && Number(f.precip_mm) > 0 ? solape(f) : 0), 0);
-  const horasLluviaTxt = Math.round(horasLluvia);
+  // Horas de atención con lluvia (milímetros o condición): las ya pasadas se
+  // informan como registradas y las que vienen como esperadas.
+  const ahoraMs = Date.now();
+  const llueve = (f: HoraClima) => (f.precip_mm != null && Number(f.precip_mm) > 0) || (!!f.condicion && MALAS.has(f.condicion));
+  const finDe = (f: HoraClima) => Date.parse(f.hora) + f.horas * 3600_000;
+  const horasPasadas = durante.reduce((t, f) => t + (llueve(f) && finDe(f) <= ahoraMs ? solape(f) : 0), 0);
+  const horasFuturas = durante.reduce((t, f) => t + (llueve(f) && finDe(f) > ahoraMs ? solape(f) : 0), 0);
+  const cuantas = (h: number) => (Math.round(h) < 1 ? "menos de 1 hora" : `${Math.round(h)} ${Math.round(h) === 1 ? "hora" : "horas"}`);
   return (
     <div className={`rounded-2xl bg-white/[0.04] px-3 py-2.5 ${className}`}>
       <p className="mb-1 text-sm font-semibold text-white">{titulo}</p>
@@ -613,11 +650,8 @@ export function ListaHoras({
               {horaTexto(rango.inicio)} a {horaTexto(rango.fin)} h
             </span>
           </div>
-          {horasLluvia > 0 && (
-            <p className="mb-1 text-xs text-white/75">
-              🌧️ Se esperan lluvias durante {horasLluviaTxt < 1 ? "menos de 1 hora" : `${horasLluviaTxt} ${horasLluviaTxt === 1 ? "hora" : "horas"}`} de atención.
-            </p>
-          )}
+          {horasPasadas > 0 && <p className="mb-1 text-xs text-white/75">🌧️ Se registraron lluvias durante {cuantas(horasPasadas)} de atención.</p>}
+          {horasFuturas > 0 && <p className="mb-1 text-xs text-white/75">🌧️ Se esperan lluvias durante {cuantas(horasFuturas)} de atención.</p>}
           {durante.map((f) => (
             <FilaHora key={f.hora} f={f} fuerte />
           ))}
