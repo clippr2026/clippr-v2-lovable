@@ -61,6 +61,7 @@ import { SlotScaleSelect } from "@/components/agenda/slot-scale-select";
 import { SpecialDayEditor, findScheduleConflict } from "@/components/settings/special-hours-editor";
 import { AgendaCenteredModal, AgendaDrawer } from "@/components/agenda/agenda-drawer";
 import { atencionDelDia } from "@/components/clima/horario-atencion";
+import { combinarSmn, useClimaSmn } from "@/components/clima/clima-inicio";
 import { ClimaDiaAgenda, claveDia, climaPorHora, horasDelDia, iconosPorDia, rangoMes, useClimaRango } from "@/components/clima/clima-agenda";
 import { DarkCalendar } from "@/components/agenda/dark-calendar";
 import { ClosuresModal } from "@/components/agenda/closures-button";
@@ -637,7 +638,9 @@ function AgendaPage() {
   const climaSucursal = climaSucursales.find((b) => b.id === climaBranchId)?.name ?? null;
   const climaMesKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
   const [climaDesde, climaHasta] = React.useMemo(() => rangoMes(cursor), [climaMesKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const climaMes = useClimaRango(climaBranchId, climaDesde, climaHasta);
+  const climaSmn = useClimaSmn(climaBranchId);
+  const climaMesMet = useClimaRango(climaBranchId, climaDesde, climaHasta);
+  const climaMes = React.useMemo(() => combinarSmn(climaMesMet, climaSmn?.bloques), [climaMesMet, climaSmn]);
   const climaDiaFilas = React.useMemo(() => horasDelDia(climaMes, claveDia(cursor)), [climaMes, cursor]);
   const climaHoras = React.useMemo(() => (climaDiaFilas.length ? climaPorHora(climaDiaFilas) : null), [climaDiaFilas]);
   const climaAtencion = React.useMemo(
@@ -647,7 +650,7 @@ function AgendaPage() {
   const [calMes, setCalMes] = React.useState<Date | null>(null);
   const calRango = React.useMemo(() => (calMes ? rangoMes(calMes) : [null, null]), [calMes]);
   const climaCal = useClimaRango(calOpen ? climaBranchId : null, calRango[0], calRango[1]);
-  const iconosCal = React.useMemo(() => iconosPorDia(climaCal), [climaCal]);
+  const iconosCal = React.useMemo(() => iconosPorDia(combinarSmn(climaCal, climaSmn?.bloques)), [climaCal, climaSmn]);
   const dateBtnRef = React.useRef<HTMLButtonElement>(null);
   const [calPos, setCalPos] = React.useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const openCalendar = (desde?: HTMLElement | null) => {

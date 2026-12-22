@@ -9,6 +9,17 @@ import {
   vencimientoMet,
   type FilaHistorial,
 } from "@/lib/clima/proveedores";
+import {
+  SMN_BASE,
+  SMN_OBS_KM,
+  SMN_PRON_KM,
+  identificarEstaciones,
+  leerEstacionesSmn,
+  leerObservacionesSmn,
+  leerPronosticoSmn,
+  masCercano,
+  primerArchivoZip,
+} from "@/lib/clima/smn";
 
 // Clima de todas las sucursales: trae y ordena, NO escribe en la base.
 // La base llama acá cada 30 minutos (clima_pedir_v1) con un código de un solo
@@ -47,7 +58,52 @@ async function traerClima(token: string) {
     estaciones: [] as Array<{ ubicacion: string; lista: unknown }>,
     pronosticos: [] as Array<Record<string, unknown>>,
     historial: [] as Array<{ estacion: string; filas?: FilaHistorial[]; completo?: boolean; error?: string }>,
+    smn: undefined as undefined | Record<string, unknown>,
   };
+
+  // 0) SMN (datos abiertos): observación actual y pronóstico de las ubicaciones cercanas a sus estaciones.
+  const smnPend = (pend.smn ?? []) as Array<{ id: string; lat: number; lon: number; obs: boolean; pron: boolean }>;
+  if (smnPend.length) {
+    const smn = { ubicaciones: smnPend.map((u) => u.id), obs_ok: false, pron_ok: false, obs: [] as unknown[], pron: [] as unknown[], error: null as string | null };
+    try {
+      const zip = async (dato: string) => {
+        const r = await traer(SMN_BASE + dato);
+        if (!r.ok) throw new Error(`SMN ${dato} ${r.status}`);
+        return primerArchivoZip(Buffer.from(await r.arrayBuffer()));
+      };
+      const estaciones = leerEstacionesSmn(await zip("estaciones"));
+      if (estaciones.length < 20) throw new Error("SMN: listado de estaciones incompleto");
+      if (smnPend.some((u) => u.obs)) {
+        const obs = leerObservacionesSmn(await zip("tiepre"));
+        const ids = identificarEstaciones(obs.map((o) => o.nombre), estaciones);
+        const conCoord = obs.flatMap((o) => {
+          const e = ids.get(o.nombre);
+          return e ? [{ ...o, lat: e.lat, lon: e.lon }] : [];
+        });
+        for (const u of smnPend) {
+          const o = masCercano(conCoord, Number(u.lat), Number(u.lon), SMN_OBS_KM);
+          if (o) smn.obs.push({ ubicacion: u.id, estacion: o.nombre, distancia_km: o.distancia_km, hora: o.hora, condicion: o.condicion, texto: o.texto, temp: o.temp, sensacion: o.sensacion, humedad: o.humedad, viento_kmh: o.viento_kmh });
+        }
+        smn.obs_ok = obs.length > 0;
+      }
+      if (smnPend.some((u) => u.pron) && queda()) {
+        const puntos = leerPronosticoSmn(await zip("pron5d"));
+        const ids = identificarEstaciones(puntos.map((p) => p.nombre), estaciones);
+        const conCoord = puntos.flatMap((p) => {
+          const e = ids.get(p.nombre);
+          return e ? [{ ...p, lat: e.lat, lon: e.lon }] : [];
+        });
+        for (const u of smnPend) {
+          const p = masCercano(conCoord, Number(u.lat), Number(u.lon), SMN_PRON_KM);
+          if (p) smn.pron.push({ ubicacion: u.id, punto: p.nombre, filas: p.filas });
+        }
+        smn.pron_ok = puntos.length > 0;
+      }
+    } catch (e) {
+      smn.error = (e as Error).message; // se reintenta en la próxima corrida
+    }
+    out.smn = smn;
+  }
   const ubicaciones = (pend.ubicaciones ?? []) as Array<{
     id: string; lat: number; lon: number; last_modified: string | null; estaciones: unknown; pronostico_vencido: boolean;
   }>;

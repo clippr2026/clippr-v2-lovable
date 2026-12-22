@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, MapPin, Store, X } from "lucide-react";
 import { atencionDelDia, useHorarioSucursal, type Atencion } from "./horario-atencion";
 import { supabase } from "@/integrations/supabase/client";
-import { etiquetaCondicion } from "@/lib/clima/condiciones";
+import { etiquetaCondicion, intensidadLluvia } from "@/lib/clima/condiciones";
 
 // Tarjeta del clima en Inicio (datos de la sucursal, nunca la ubicación del
 // teléfono). Lee lo que el servidor ya guardó: abrir la app no consulta a los
@@ -23,7 +23,94 @@ export type HoraClima = {
   precip_prob: number | null;
   fuente: string;
   actualizado: string | null;
+  /** «SMN» cuando la lluvia de esa hora viene del pronóstico del SMN. */
+  lluvia_fuente?: string;
 };
+
+// ---- SMN (Servicio Meteorológico Nacional) ----
+export type ClimaSmn = {
+  ahora: {
+    estacion: string;
+    distancia_km: number | null;
+    hora: string;
+    condicion: string | null;
+    texto: string | null;
+    temp: number | null;
+    sensacion: number | null;
+    humedad: number | null;
+    viento_kmh: number | null;
+  } | null;
+  bloques: Array<{ hora: string; punto: string; temp: number | null; precip_mm: number | null; actualizado: string }>;
+};
+const cacheSmn = new Map<string, { t: number; v: ClimaSmn | null }>();
+
+/** Observación actual y pronóstico del SMN de la sucursal (null si no hay: fuera de Argentina o sin dato). */
+export function useClimaSmn(branchId: string | null) {
+  const [v, setV] = React.useState<ClimaSmn | null>(() => (branchId ? (cacheSmn.get(branchId)?.v ?? null) : null));
+  React.useEffect(() => {
+    if (!branchId) {
+      setV(null);
+      return;
+    }
+    const c = cacheSmn.get(branchId);
+    if (c && Date.now() - c.t < 10 * 60_000) {
+      setV(c.v);
+      return;
+    }
+    let vigente = true;
+    void (supabase.rpc as any)("clima_smn_v1", { p_branch: branchId })
+      .then(({ data, error }: { data: ClimaSmn | null; error: unknown }) => {
+        if (!vigente) return;
+        const r = error ? null : (data ?? null);
+        cacheSmn.set(branchId, { t: Date.now(), v: r });
+        setV(r);
+      })
+      .catch(() => vigente && setV(null));
+    return () => {
+      vigente = false;
+    };
+  }, [branchId]);
+  return v;
+}
+
+const LLUVIOSAS = new Set(["llovizna", "lluvia_leve", "lluvia_moderada", "lluvia_intensa", "tormenta"]);
+
+/**
+ * Usa la lluvia del SMN (bloques de 3 h, acumulada en las 3 h previas a cada
+ * hora) en las horas de pronóstico que cubre, repartida en partes iguales por
+ * hora. El cielo sigue siendo el de MET, salvo que contradiga al SMN: si el SMN
+ * no prevé lluvia no se muestra lluvia, y si la prevé se muestra su intensidad.
+ */
+export function combinarSmn(filas: HoraClima[] | null, bloques: ClimaSmn["bloques"] | null | undefined): HoraClima[] | null {
+  if (!filas || !bloques?.length) return filas;
+  const b = bloques
+    .filter((x) => x.precip_mm != null)
+    .map((x) => ({ fin: Date.parse(x.hora), mm: Number(x.precip_mm) }))
+    .sort((x, y) => x.fin - y.fin);
+  if (!b.length) return filas;
+  return filas.map((f) => {
+    if (f.tipo !== "pronostico") return f;
+    const ini = Date.parse(f.hora);
+    const fin = ini + f.horas * 3600_000;
+    let cubierto = 0;
+    let mmTotal = 0;
+    for (const x of b) {
+      const s = Math.max(ini, x.fin - 3 * 3600_000);
+      const e = Math.min(fin, x.fin);
+      if (e > s) {
+        cubierto += (e - s) / 3600_000;
+        mmTotal += (x.mm * (e - s)) / (3 * 3600_000);
+      }
+    }
+    if (cubierto < f.horas - 0.01) return f;
+    const mm = Math.round(mmTotal * 10) / 10;
+    let condicion = f.condicion;
+    if (mm === 0 && condicion && LLUVIOSAS.has(condicion)) condicion = "nublado";
+    else if (mm > 0 && condicion !== "tormenta") condicion = intensidadLluvia(mm / f.horas);
+    return { ...f, precip_mm: mm, condicion, lluvia_fuente: "SMN" };
+  });
+}
+
 
 const TZ = "America/Argentina/Buenos_Aires";
 const cache = new Map<string, { t: number; filas: HoraClima[] }>();
@@ -106,7 +193,9 @@ export function ClimaInicioCard({
   businessId?: string | null;
   branches?: Array<{ id: string; is_principal: boolean }>;
 }) {
-  const filas = useClimaSucursal(branchId);
+  const filasMet = useClimaSucursal(branchId);
+  const smn = useClimaSmn(branchId);
+  const filas = React.useMemo(() => combinarSmn(filasMet, smn?.bloques), [filasMet, smn]);
   const horario = useHorarioSucursal(businessId, branchId, branches);
   const [abierto, setAbierto] = React.useState(false);
   if (!filas || filas.length === 0) return null;
@@ -121,7 +210,13 @@ export function ClimaInicioCard({
   const siguientes = filas.filter((f) => Date.parse(f.hora) > ahora && f.horas === 1);
   const deHoyRestantes = siguientes.filter((f) => diaKey(f.hora) === hoy).length;
   const proximas = siguientes.slice(0, Math.max(6, deHoyRestantes));
-  const et = etiquetaCondicion(actual.condicion, deNoche(actual.hora));
+  // «Ahora»: lo observado en la estación del SMN más cercana (si hay y es reciente).
+  const obs = smn?.ahora ?? null;
+  const tempAhora = obs?.temp ?? actual.temp;
+  const sensAhora = obs ? obs.sensacion : actual.sensacion;
+  const etBase = etiquetaCondicion(obs?.condicion ?? (obs ? null : actual.condicion), deNoche(obs?.hora ?? actual.hora));
+  const et = obs && !obs.condicion && obs.texto ? { ...etiquetaCondicion(actual.condicion, deNoche(actual.hora)), label: obs.texto } : etBase;
+  const usaSmnLluvia = filas.some((f) => f.lluvia_fuente === "SMN");
   const pron = filas.filter((f) => f.tipo === "pronostico" && f.actualizado);
   const actualizado = pron.length ? pron[pron.length - 1].actualizado : actual.actualizado;
 
@@ -139,12 +234,13 @@ export function ClimaInicioCard({
             <span className="text-4xl leading-none" aria-hidden>{et.icono}</span>
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-semibold tabular-nums text-foreground">{grados(actual.temp)}</span>
+                <span className="text-3xl font-semibold tabular-nums text-foreground">{grados(tempAhora)}</span>
                 <span className="text-sm text-muted-foreground">{et.label}</span>
               </div>
               <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                Máx. {grados(r.max)} · Mín. {grados(r.min)}
-                {actual.sensacion != null && <> · Sensación {grados(actual.sensacion)}</>}
+                Máx. {grados(tempAhora != null && r.max != null ? Math.max(r.max, tempAhora) : r.max)} · Mín.{" "}
+                {grados(tempAhora != null && r.min != null ? Math.min(r.min, tempAhora) : r.min)}
+                {sensAhora != null && <> · Sensación {grados(sensAhora)}</>}
               </div>
             </div>
           </div>
@@ -167,8 +263,16 @@ export function ClimaInicioCard({
         )}
 
         <div className="mt-2.5 text-[11px] text-muted-foreground/80">
-          Datos: {actual.fuente === "Meteostat" ? "Meteostat y MET Norway" : "MET Norway"}
-          {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
+          {obs ? (
+            <>
+              Ahora: SMN, {obs.estacion} {hhmm(obs.hora)} · Pronóstico: {usaSmnLluvia ? "SMN y MET Norway" : "MET Norway"}
+            </>
+          ) : (
+            <>
+              Datos: {actual.fuente === "Meteostat" ? "Meteostat y MET Norway" : usaSmnLluvia ? "SMN y MET Norway" : "MET Norway"}
+              {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
+            </>
+          )}
         </div>
       </div>
       {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} horario={horario} onClose={() => setAbierto(false)} />, document.body)}
@@ -262,7 +366,8 @@ function PronosticoExtendido({
           })}
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
-          Pronóstico de MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas. La probabilidad de lluvia solo se muestra cuando el proveedor la informa.
+          {futuras.some((f) => f.lluvia_fuente === "SMN") && "Lluvia: Servicio Meteorológico Nacional (SMN), en bloques de 3 horas repartidos por hora. "}
+          Cielo, temperatura y días lejanos: MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas.
         </p>
       </div>
     </div>

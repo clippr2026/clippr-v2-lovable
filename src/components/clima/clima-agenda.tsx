@@ -192,7 +192,7 @@ function DetalleDia({
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
           {hayHistorial && "Horas pasadas: estaciones cercanas (Meteostat); el estado del cielo y parte de la lluvia son estimados. "}
-          {hayPronostico && `Pronóstico: MET Norway${actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}.`}
+          {hayPronostico && `Pronóstico: ${filas.some((f) => f.lluvia_fuente === "SMN") ? "lluvia del SMN (bloques de 3 h repartidos por hora); cielo y temperatura de " : ""}MET Norway${actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}.`}
         </p>
       </div>
     </div>
