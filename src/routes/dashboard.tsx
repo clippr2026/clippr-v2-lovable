@@ -128,6 +128,9 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
   const fichajeBranchId =
     activeBranches.length === 1 ? activeBranches[0].id : activeBranchId;
   const cajaHoy = useCajaHoy(businessId, activeBranchId);
+  // Clima: la sucursal elegida; con "todas", la principal.
+  const climaBranchId =
+    activeBranchId ?? activeBranches.find((b) => (b as { is_principal?: boolean }).is_principal)?.id ?? activeBranches[0]?.id ?? null;
   // "Caja de hoy" es SIEMPRE el día de hoy en huso Buenos Aires — nunca se
   // extiende hacia atrás aunque haya una caja anterior pendiente de
   // revisión (18/09, 19/09, 16/10, etc.). Esas jornadas se muestran por
@@ -185,7 +188,8 @@ function DashboardContent({ businessId }: { businessId: string | null }) {
 
       {/* Clima de la sucursal (si no hay datos, no aparece) */}
       <ClimaInicioCard
-        branchId={activeBranchId ?? activeBranches.find((b) => (b as { is_principal?: boolean }).is_principal)?.id ?? activeBranches[0]?.id ?? null}
+        branchId={climaBranchId}
+        sucursal={branches.find((b) => b.id === climaBranchId)?.name ?? null}
       />
 
       {/* Próximos turnos */}
