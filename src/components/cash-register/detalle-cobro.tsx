@@ -310,12 +310,17 @@ export function DetalleCobro({
     cobros,
   });
 
+  // Cobro simple (un solo pago, sin seña, sin saldo): se muestra solo el
+  // medio y su comprobante; el importe ya está arriba en el detalle.
+  const simple =
+    !conSaldo &&
+    desglose.saldo <= 0 &&
+    desglose.filas.length === 1 &&
+    desglose.filas[0].tipo === "pago";
+
   return (
     <>
-      <div className="border-t border-white/10 pt-3">
-        <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-          Detalle del cobro
-        </p>
+      <div className="border-t border-white/10 pt-1">
         {cargando ? (
           <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> Cargando pagos…
@@ -339,7 +344,7 @@ export function DetalleCobro({
               const titulo = f.titulo === "Pago" && metodo ? metodo : f.titulo;
               const detalle = [
                 titulo === metodo ? null : metodo,
-                fecha ? (f.tipo === "sena" ? `acreditada ${fecha}` : fecha) : null,
+                fecha && !simple ? (f.tipo === "sena" ? `acreditada ${fecha}` : fecha) : null,
               ]
                 .filter(Boolean)
                 .join(" · ");
@@ -347,7 +352,7 @@ export function DetalleCobro({
               return (
                 <div
                   key={f.key}
-                  className="flex items-start gap-3 border-b border-white/[0.06] py-2.5"
+                  className={cn("flex items-start gap-3 py-2.5", !simple && "border-b border-white/[0.06]")}
                 >
                   <span
                     className={cn(
@@ -372,6 +377,7 @@ export function DetalleCobro({
                       renderComprobante(f)
                     ) : null}
                   </div>
+                  {simple ? null : (
                   <span
                     className={cn(
                       "shrink-0 pt-0.5 text-sm font-bold tabular-nums",
@@ -385,26 +391,28 @@ export function DetalleCobro({
                     {f.monto < 0 ? "−" : ""}
                     {pesos(Math.abs(f.monto))}
                   </span>
+                  )}
                 </div>
               );
             })}
-            <div className="flex items-center justify-between gap-3 pt-2.5">
-              <span className="text-sm font-semibold text-foreground/90">Total abonado</span>
-              <span className="text-base font-bold tabular-nums text-emerald-300">
-                {pesos(desglose.totalAbonado)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 pb-2.5 pt-1">
-              <span className="text-sm text-muted-foreground">Saldo pendiente</span>
-              <span
-                className={cn(
-                  "text-sm font-semibold tabular-nums",
-                  desglose.saldo > 0 ? "text-amber-300" : "text-foreground/80",
+            {simple ? null : (
+              <>
+                <div className="flex items-center justify-between gap-3 pt-2.5">
+                  <span className="text-sm font-semibold text-foreground/90">Total abonado</span>
+                  <span className="text-base font-bold tabular-nums text-emerald-300">
+                    {pesos(desglose.totalAbonado)}
+                  </span>
+                </div>
+                {desglose.saldo > 0 && (
+                  <div className="flex items-center justify-between gap-3 pb-2.5 pt-1">
+                    <span className="text-sm text-muted-foreground">Saldo pendiente</span>
+                    <span className="text-sm font-semibold tabular-nums text-amber-300">
+                      {pesos(desglose.saldo)}
+                    </span>
+                  </div>
                 )}
-              >
-                {pesos(desglose.saldo)}
-              </span>
-            </div>
+              </>
+            )}
           </div>
         )}
       </div>

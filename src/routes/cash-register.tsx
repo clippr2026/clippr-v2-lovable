@@ -11095,6 +11095,20 @@ function DetailModal({
     </div>
   );
 
+  const FilaVenta = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-right text-sm tabular-nums text-foreground">{value ?? "—"}</span>
+    </div>
+  );
+  const fechaVentaLarga = (iso: string | null) => {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    const dia = d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" });
+    const hora = d.toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
+    return `${dia} · ${hora} h`;
+  };
+
   const ventaNum = paymentNumber
     ? `#${String(paymentNumber).padStart(6, "0")}`
     : `#${payment.id.slice(-6).toUpperCase()}`;
@@ -11503,9 +11517,11 @@ function DetailModal({
         <div className="flex items-start justify-between gap-3 px-5 pt-4">
           <div className="min-w-0">
             <h3 className="text-base font-semibold">{soloAcciones ? "Venta" : "Detalle de venta"}</h3>
-            <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-              {ventaNum} · {fmtDT(payment.created_at)}
-            </p>
+            {soloAcciones && (
+              <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                {ventaNum} · {fmtDT(payment.created_at)}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -11518,11 +11534,14 @@ function DetailModal({
         </div>
 
         {!soloAcciones && (
-          <div className="mx-5 flex items-center justify-between gap-3 border-b border-white/10 pb-3 pt-1">
-            <span className="font-display text-3xl font-semibold tabular-nums">
-              ${totalCobrado.toLocaleString("es-AR")}
-            </span>
-            <StatusPill status={status} />
+          <div className="mx-5 border-b border-white/10 pb-3 pt-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-display text-3xl font-semibold tabular-nums">
+                ${totalCobrado.toLocaleString("es-AR")}
+              </span>
+              <StatusPill status={status} />
+            </div>
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">{fechaVentaLarga(payment.created_at)}</p>
           </div>
         )}
 
@@ -11547,70 +11566,45 @@ function DetailModal({
               ahora — este desglose aclara cuánto se cobró de verdad y
               cuánto falta. */}
 
-          {/* Información de la venta */}
+          {/* Servicio: cliente y servicio, quién lo hizo y quién cobró
+              (pueden ser personas distintas). */}
           <div className="pt-3">
-            <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-              Información de la venta
-            </p>
-            <Row label="Cliente" value={payment.client_name ?? "—"} />
-            <Row label="Profesional" value={empName ?? "—"} />
-            <Row label="Cobrado por" value={chargedBy ?? "—"} />
-            {sucursal && <Row label="Sucursal" value={sucursal} />}
-            <Row
-              label="Servicio"
-              value={payment.service_name ?? "—"}
-            />
-            {/* Desglose Servicio/Descuento/Propina/Total cobrado — las
-                filas de Descuento y Propina solo aparecen si hubo alguno de
-                los dos, para no ensuciar el detalle de un cobro simple. */}
-            {(discountAmount > 0 || tipAmount > 0) && (
-              <Row
-                label="Precio del servicio"
-                value={`$${servicioAmount.toLocaleString("es-AR")}`}
-              />
-            )}
-            {discountAmount > 0 && (
-              <Row
-                label="Descuento"
-                value={
-                  <span className="text-blue-300">
-                    −${discountAmount.toLocaleString("es-AR")}
-                  </span>
-                }
-              />
-            )}
-            {tipAmount > 0 && (
-              <Row
-                label="Propina"
-                value={
-                  <span className="text-emerald-300">
-                    +${tipAmount.toLocaleString("es-AR")}
-                  </span>
-                }
-              />
-            )}
-            {(discountAmount > 0 || tipAmount > 0) && (
-              <Row
-                label="Total cobrado"
-                value={
-                  <span className="font-bold text-foreground">
-                    ${totalCobrado.toLocaleString("es-AR")}
-                  </span>
-                }
-              />
-            )}
-            {commissionRecord && !ocultarComision && (
-              <Row
-                label={isPendingOrParcial ? "Comisión potencial (venta completa)" : "Comisión profesional"}
-                value={`$${Math.round(commissionRecord.amount).toLocaleString("es-AR")}`}
-              />
-            )}
-            {isPendingOrParcial && commissionRecord && !ocultarComision && (
-              <p className="pt-1.5 text-[10px] text-muted-foreground/70">
-                Comisión habilitada únicamente por lo ya cobrado — se ve en Liquidaciones, no acá.
-              </p>
-            )}
+            <p className="break-words text-base font-semibold text-foreground">{payment.client_name ?? "Cliente"}</p>
+            <p className="break-words text-sm text-muted-foreground">{payment.service_name ?? "—"}</p>
+            <div className="mt-2.5 rounded-xl bg-white/[0.04] px-3.5 py-1.5 ring-1 ring-white/[0.06]">
+              <FilaVenta label="Profesional" value={<span className="font-semibold">{empName ?? "—"}</span>} />
+              <FilaVenta label="Cobrado por" value={<span className="font-semibold">{chargedBy ?? "—"}</span>} />
+              {sucursal && <FilaVenta label="Sucursal" value={sucursal} />}
+            </div>
           </div>
+
+          {/* Importes: el total ya está arriba; acá solo lo que lo explica.
+              Precio/Descuento/Propina aparecen solo si hubo descuento o
+              propina, para que un cobro simple quede simple. */}
+          {((discountAmount > 0 || tipAmount > 0) || (commissionRecord && !ocultarComision)) && (
+            <div className="pt-2.5 pb-1">
+              {(discountAmount > 0 || tipAmount > 0) && (
+                <FilaVenta label="Precio del servicio" value={`$${servicioAmount.toLocaleString("es-AR")}`} />
+              )}
+              {discountAmount > 0 && (
+                <FilaVenta label="Descuento" value={<span className="text-rose-300">−${discountAmount.toLocaleString("es-AR")}</span>} />
+              )}
+              {tipAmount > 0 && (
+                <FilaVenta label="Propina" value={<span className="text-emerald-300">+${tipAmount.toLocaleString("es-AR")}</span>} />
+              )}
+              {commissionRecord && !ocultarComision && (
+                <FilaVenta
+                  label={isPendingOrParcial ? "Comisión potencial (venta completa)" : "Comisión profesional"}
+                  value={`$${Math.round(commissionRecord.amount).toLocaleString("es-AR")}`}
+                />
+              )}
+              {isPendingOrParcial && commissionRecord && !ocultarComision && (
+                <p className="pt-1 text-[10px] text-muted-foreground/70">
+                  Comisión habilitada únicamente por lo ya cobrado — se ve en Liquidaciones, no acá.
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Detalle del cobro: seña, pagos (uno o varios medios), cobros parciales, total abonado y saldo.
               Cada pago con su medio, fecha y comprobante. */}
