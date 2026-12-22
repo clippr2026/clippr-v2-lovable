@@ -13609,16 +13609,9 @@ function MovimientosUnificados({
             {/* Caja del día muestra solo la jornada de hoy (sin elegir
                 fecha): las jornadas anteriores se ven en Historial de
                 cierres. */}
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-5 py-3">
               <div className="min-w-0">
                 <h3 className="text-lg font-bold text-white">Movimientos del día</h3>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-white/60">
-                  <CalendarDays className="size-4 shrink-0" />
-                  {(() => {
-                    const t = new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-                    return t.charAt(0).toUpperCase() + t.slice(1).replace(",", "");
-                  })()}
-                </p>
               </div>
               <button
                 type="button"
