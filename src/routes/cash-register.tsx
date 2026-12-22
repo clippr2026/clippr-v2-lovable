@@ -13606,16 +13606,52 @@ function MovimientosUnificados({
             className="flex h-[min(820px,82vh)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/[0.085] bg-[linear-gradient(135deg,rgba(10,8,14,0.98),rgba(8,10,20,0.97),rgba(3,5,12,0.99))] shadow-[0_40px_120px_-55px_rgba(0,0,0,1)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-              <h3 className="text-lg font-bold text-white">Todos los movimientos</h3>
+            {/* Caja del día muestra solo la jornada de hoy (sin elegir
+                fecha): las jornadas anteriores se ven en Historial de
+                cierres. */}
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-white">Movimientos del día</h3>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-white/60">
+                  <CalendarDays className="size-4 shrink-0" />
+                  {(() => {
+                    const t = new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+                    return t.charAt(0).toUpperCase() + t.slice(1).replace(",", "");
+                  })()}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={closeAllModal}
-                className="h-10 rounded-2xl bg-white/[0.06] px-4 text-xs font-semibold text-white/70 hover:bg-white/[0.09] hover:text-white"
+                aria-label="Cerrar"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/70 hover:bg-white/[0.09] hover:text-white"
               >
-                Cerrar
+                <X className="size-4" />
               </button>
             </div>
+
+            {closeoutByMethod.length > 0 && (
+              <div className="shrink-0 border-b border-white/10 px-5 py-3">
+                <div className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10">
+                  {closeoutByMethod.map((g) => (
+                    <div key={g.method} className="flex items-baseline justify-between gap-3 py-1">
+                      <span className="text-sm text-white/65">
+                        {paymentMethodLabel(g.method)} · {g.count}
+                      </span>
+                      <span className="whitespace-nowrap text-sm font-bold tabular-nums text-emerald-300">
+                        ${Math.round(g.total).toLocaleString("es-AR")}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/10 pt-2">
+                    <span className="text-sm font-bold text-white">Total de ingresos</span>
+                    <span className="whitespace-nowrap text-lg font-extrabold tabular-nums text-emerald-300">
+                      ${Math.round(closeoutByMethod.reduce((t, g) => t + g.total, 0)).toLocaleString("es-AR")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Filtro por profesional — Servicios/Facturación/Comisión usan
                 exactamente data.paymentsToday (cobros ya completados) y
@@ -13635,16 +13671,6 @@ function MovimientosUnificados({
                 angosta. */}
             <div className="flex shrink-0 flex-col gap-3 border-b border-white/10 bg-white/[0.02] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {/* Fecha a consultar — por defecto hoy (huso Buenos Aires).
-                    max=hoy: este modal es para revisar días ya cobrados,
-                    nunca una fecha futura. */}
-                <input
-                  type="date"
-                  value={selectedDateKey}
-                  max={cajaDateKeyBA()}
-                  onChange={(e) => setSelectedDateKey(e.target.value || cajaDateKeyBA())}
-                  className="h-10 shrink-0 rounded-xl bg-white/[0.05] ring-1 ring-white/10 px-3 text-sm text-white outline-none focus:ring-2 focus:ring-primary/50"
-                />
                 <select
                   value={selectedProfessionalId ?? ""}
                   onChange={(e) => setSelectedProfessionalId(e.target.value || null)}
@@ -13699,18 +13725,6 @@ function MovimientosUnificados({
               )}
             </div>
 
-            {closeoutByMethod.length > 0 && (
-              <div className="flex shrink-0 flex-wrap gap-2 border-b border-white/10 bg-white/[0.02] px-5 py-3">
-                {closeoutByMethod.map((g) => (
-                  <span
-                    key={g.method}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-400/20"
-                  >
-                    {paymentMethodLabel(g.method)}: ${Math.round(g.total).toLocaleString("es-AR")} ({g.count})
-                  </span>
-                ))}
-              </div>
-            )}
 
             {/* flex-1 + min-h-0 (no max-h-[70vh] fijo): esta es la ÚNICA
                 zona que scrollea adentro del card de alto fijo de arriba.
