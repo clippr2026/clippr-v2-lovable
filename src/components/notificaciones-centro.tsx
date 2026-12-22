@@ -24,6 +24,7 @@ import {
   type LucideIcon,
   ShieldCheck,
   Headphones,
+  CloudRain,
 } from "lucide-react";
 import { useAuth, type PermKey } from "@/hooks/use-auth";
 import {
@@ -60,6 +61,7 @@ const ICONO: Record<TipoAviso, LucideIcon> = {
   resena: Star,
   deuda: Clock,
   soporte: Headphones,
+  clima: CloudRain,
 };
 
 const REVISAR_MS = 120_000;

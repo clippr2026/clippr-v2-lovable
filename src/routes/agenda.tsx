@@ -1705,7 +1705,7 @@ function AgendaPage() {
             </div>
           </div>
         </div>
-        {view === "day" && <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} className="mb-2.5 sm:hidden" />}
+        {view === "day" && <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} branchId={climaBranchId} className="mb-2.5 sm:hidden" />}
 
         <div
           // relative + z-index alto: ".glass" usa backdrop-filter, que crea su
@@ -1768,7 +1768,7 @@ function AgendaPage() {
 
           {view === "day" && climaDiaFilas.length > 0 && (
             <div className="hidden min-w-60 max-w-[26rem] sm:block">
-              <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} className="!py-1" />
+              <ClimaDiaAgenda filas={climaDiaFilas} fecha={cursor} sucursal={climaSucursal} atencion={climaAtencion} ahora={climaAhora} branchId={climaBranchId} className="!py-1" />
             </div>
           )}
 

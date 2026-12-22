@@ -6,6 +6,7 @@ import { etiquetaCondicion } from "@/lib/clima/condiciones";
 import type { Atencion } from "./horario-atencion";
 import { fuentesDe, useRelojClima, type Ahora } from "./clima-inicio";
 import { ATRIBUCION_GOOGLE } from "@/lib/clima/google";
+import { DemandaDia } from "./demanda-dia";
 import {
   ListaHoras,
   deNoche,
@@ -123,7 +124,10 @@ export function ClimaDiaAgenda({
   className = "",
   atencion = null,
   ahora = null,
+  branchId = null,
 }: {
+  /** Sucursal del clima: para la demanda estimada de hoy y los días futuros. */
+  branchId?: string | null;
   filas: HoraClima[];
   fecha: Date;
   sucursal?: string | null;
@@ -211,6 +215,7 @@ export function ClimaDiaAgenda({
             fecha={fecha}
             sucursal={sucursal}
             atencion={atencion}
+            branchId={momento === "pasado" ? null : branchId}
             onClose={() => setAbierto(false)}
           />,
           document.body,
@@ -224,12 +229,14 @@ function DetalleDia({
   fecha,
   sucursal,
   atencion,
+  branchId,
   onClose,
 }: {
   filas: HoraClima[];
   fecha: Date;
   sucursal?: string | null;
   atencion: Atencion;
+  branchId: string | null;
   onClose: () => void;
 }) {
   const r = resumenDia(filas);
@@ -305,6 +312,7 @@ function DetalleDia({
             atencion={atencion}
             enfocar
           />
+          {branchId && <DemandaDia branchId={branchId} dia={claveDia(fecha)} />}
         </div>
         <div className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
           <div className="flex items-center gap-2">

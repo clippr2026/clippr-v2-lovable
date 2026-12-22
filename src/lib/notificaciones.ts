@@ -37,7 +37,8 @@ export type TipoAviso =
   | "rol"
   | "resena"
   | "deuda"
-  | "soporte";
+  | "soporte"
+  | "clima";
 
 export type Aviso = {
   id: string;
@@ -221,6 +222,26 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
       return avisos.map((a) => ({ ...a, titulo: "Nueva reseña", detalle: a.titulo.endsWith(".") ? a.titulo : `${a.titulo}.` }));
     })(),
   );
+
+  // Lluvia o tormenta en horario de atención con turnos agendados (la genera la base;
+  // se apaga por sucursal en Configuración → Clima).
+  if (soloDe == null && (esDueno || puede("agenda"))) {
+    tareas.push(
+      seguro(async () => {
+        const { data, error } = await (supabase.rpc as any)("clima_alertas_v1", { p_business: businessId, p_branch: branchId });
+        if (error) throw error;
+        return ((data ?? []) as any[]).map((a) => ({
+          id: `clima-${a.id}-${a.ini}-${a.fin}`,
+          tipo: "clima" as const,
+          titulo: a.tipo === "tormenta" ? "Alerta de tormenta" : "Alerta de lluvia",
+          detalle: a.texto,
+          fecha: a.creado,
+          to: "/agenda",
+          search: { date: a.fecha },
+        }));
+      }),
+    );
+  }
 
   if (puede("senas") || puede("caja")) {
     tareas.push(

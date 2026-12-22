@@ -1,7 +1,7 @@
 import * as React from "react";
 import {
   AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Crown, Footprints,
-  HandCoins, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
+  CloudSun, HandCoins, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
   UserPlus, Users, Wallet, X, XCircle,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import {
   type MonthlyDetail,
 } from "@/lib/monthly-detail";
 import { methodLabel } from "@/lib/monthly-performance-pdf";
+import { PorClima } from "@/components/advisor/por-clima";
 
 export type DetalleKind = "facturacion" | "gastos" | "profesionales" | "ventas" | "ticket" | "clientes";
 
@@ -182,7 +183,7 @@ const SIN_PROFESIONAL = "Sin profesional";
 
 // ───────────────────────────── vistas ─────────────────────────────
 
-function FacturacionView({ d, perf, prev, prevDet }: ViewProps) {
+function FacturacionView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
   const f = d.facturacion;
   const productos = f.ventasProductos + f.consumos;
   const A_CUENTA = "Productos retirados a cuenta";
@@ -285,6 +286,9 @@ function FacturacionView({ d, perf, prev, prevDet }: ViewProps) {
           <Bars rows={f.porFranja} total={f.total} sub={(r) => `${r.count} ${r.count === 1 ? "cobro" : "cobros"}`} />
           {sinHora}
         </div>
+      </Seccion>
+      <Seccion titulo="Por clima" Icon={CloudSun}>
+        <PorClima foco="facturacion" monthKey={monthKey} />
       </Seccion>
       <Seccion titulo="Por medio de pago" Icon={CreditCard}>
         <Bars rows={conCuenta(perf.metodos.filter((m) => m.key !== "sena" && m.key !== "sin_cobrar").map((m) => ({ label: methodLabel(m.key), value: m.monto })))} total={f.total} />
@@ -432,7 +436,7 @@ function ProfesionalesView({ d, perf, prev, prevDet }: ViewProps) {
 
 const decimal = (n: number) => n.toFixed(1).replace(".", ",");
 
-function VentasView({ d, perf, prev }: ViewProps) {
+function VentasView({ d, perf, prev, monthKey }: ViewProps) {
   const v = d.ventas;
   const porDia = v.porDiaSemana.filter((r) => r.dias > 0).map((r) => ({ label: r.label, value: r.ventas / r.dias, count: r.dias }));
   const registradas = v.total + v.anuladas.count;
@@ -478,6 +482,9 @@ function VentasView({ d, perf, prev }: ViewProps) {
           <Nota>Según la hora de atención.</Nota>
           <Bars rows={v.porFranja} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
         </div>
+      </Seccion>
+      <Seccion titulo="Por clima" Icon={CloudSun}>
+        <PorClima foco="ventas" monthKey={monthKey} />
       </Seccion>
     </div>
   );
@@ -525,7 +532,7 @@ function TicketView({ d, perf, prev }: ViewProps) {
   );
 }
 
-function ClientesView({ d, perf, prev, prevDet }: ViewProps) {
+function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
   const c = d.clientes;
   const tn = c.turnos;
   const conFicha = c.porEstado.reduce((s, r) => s + r.value, 0);
@@ -596,11 +603,14 @@ function ClientesView({ d, perf, prev, prevDet }: ViewProps) {
           />
         </div>
       </Seccion>
+      <Seccion titulo="Turnos por clima" Icon={CloudSun}>
+        <PorClima foco="clientes" monthKey={monthKey} />
+      </Seccion>
     </div>
   );
 }
 
-type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null };
+type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null; monthKey: string };
 
 export function DetalleSheet({
   kind,
@@ -664,7 +674,7 @@ export function DetalleSheet({
     return computeMonthlyDetail(monthKey, raw.data, perf, clients);
   }, [raw.data, clientsQuery.data, monthKey, perf]);
 
-  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet } : null;
+  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet, monthKey } : null;
 
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
