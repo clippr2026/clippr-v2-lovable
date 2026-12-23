@@ -72,7 +72,8 @@ function claveMes(monthKey: string, meses: number): [string, string] {
  * principal es la variación contra lo habitual; debajo, la diferencia estimada y el promedio por hora. */
 function medida(foco: FocoClima, g: Grupo) {
   const horasRef = g.horas_ref ?? 0;
-  const enHoras = `en ${horasRef} ${horasRef === 1 ? "hora" : "horas"}`;
+  // Las horas ya se ven abajo: si la comparación usa todas, alcanza con «en total».
+  const enHoras = horasRef === g.horas ? "en total" : `en ${horasRef} ${horasRef === 1 ? "hora" : "horas"}`;
   if (foco === "facturacion") {
     const d = g.dif_facturacion;
     return {
