@@ -92,7 +92,14 @@ export function CierrePrerequisitosStep({
     <div className="space-y-4">
       {/* Los paneles se montan siempre (cargan y reportan lo pendiente), pero
           se ocultan hasta saber si hay algo para mostrar. */}
-      <div className={decided === "mostrar" ? "space-y-4 pb-2" : "hidden"}>
+      {/* Al confirmar: primero se guardan las asistencias (los paneles se recargan) y después se cierra la caja.
+          Mientras tanto se muestra solo «Cerrando la caja…», así no parece que volvió a «Validar asistencia». */}
+      {continuando && (
+        <div className="flex items-center justify-center gap-2 py-12 text-sm font-semibold text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Cerrando la caja…
+        </div>
+      )}
+      <div className={decided === "mostrar" && !continuando ? "space-y-4 pb-2" : "hidden"}>
         {/* Validar personal: título corto y el número de pendientes, sin más texto. */}
         <div className="flex items-baseline justify-between gap-2">
           <p className="cj-texto text-lg font-semibold">Validar asistencia</p>
@@ -146,7 +153,7 @@ export function CierrePrerequisitosStep({
           </button>
         </div>
       </div>
-      {decided !== "mostrar" && (
+      {decided !== "mostrar" && !continuando && (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> Verificando…
         </div>
