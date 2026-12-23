@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { ChevronDown, Info, Sparkles } from "lucide-react";
 
 // «Por clima» de los detalles del Asesor: cómo se comportó el negocio según el
 // clima que hubo en cada hora de atención. Lo calcula la base cada noche
@@ -41,7 +42,7 @@ const CLIMA: Array<[string, string, string]> = [
   ["soleado", "☀️", "Soleado"],
   ["parcial", "⛅", "Parcialmente nublado"],
   ["nublado", "☁️", "Nublado"],
-  ["lluvia_leve", "🌦️", "Lluvia leve o llovizna"],
+  ["lluvia_leve", "🌦️", "Lluvia leve"],
   ["lluvia_moderada", "🌧️", "Lluvia moderada"],
   ["lluvia_fuerte", "🌧️", "Lluvia fuerte"],
   ["tormenta", "⛈️", "Tormenta"],
@@ -64,32 +65,31 @@ function claveMes(monthKey: string, meses: number): [string, string] {
   return [desde, hasta];
 }
 
-/** Qué se mira en cada detalle: valor principal, su variación contra lo habitual y el texto secundario. */
+/** Qué se mira en cada detalle: un solo indicador por detalle (sin mezclar), su variación contra lo habitual y un dato aparte solo en Clientes. */
 function medida(foco: FocoClima, g: Grupo) {
   if (foco === "facturacion")
-    return {
-      valor: g.facturacion_hora,
-      texto: g.facturacion_hora != null ? `${money(g.facturacion_hora)} por hora` : "—",
-      var: g.var_facturacion,
-      sub: `Ocupación ${g.ocup_real != null ? pct(g.ocup_real) : "—"}`,
-      nombre: "la facturación por hora fue",
-    };
+    return { valor: g.facturacion_hora, texto: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", var: g.var_facturacion, sub: null as string | null };
   if (foco === "ventas")
-    return {
-      valor: g.servicios_hora,
-      texto: g.servicios_hora != null ? `${dec(g.servicios_hora)} servicios por hora` : "—",
-      var: g.var_servicios,
-      sub: `Ocupación agendada ${g.ocup_agendada != null ? pct(g.ocup_agendada) : "—"} · real ${g.ocup_real != null ? pct(g.ocup_real) : "—"}`,
-      nombre: "los servicios por hora fueron",
-    };
+    return { valor: g.servicios_hora, texto: g.servicios_hora != null ? dec(g.servicios_hora) : "—", var: g.var_servicios, sub: null as string | null };
   return {
     valor: g.tasa_cancelacion,
-    texto: g.tasa_cancelacion != null ? `${pct(g.tasa_cancelacion)} cancelados` : "—",
+    texto: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
     var: null,
     sub: `No asistieron ${g.tasa_inasistencia != null ? pct(g.tasa_inasistencia) : "—"} · reservas del mismo día ${g.tasa_mismo_dia != null ? pct(g.tasa_mismo_dia) : "—"}`,
-    nombre: "las cancelaciones fueron",
   };
 }
+
+const SUBTITULO: Record<FocoClima, string> = {
+  facturacion: "Facturación promedio por hora",
+  ventas: "Servicios promedio por hora",
+  clientes: "Turnos cancelados",
+};
+
+// Con resultado, pero con pocas horas o pocos días: se muestra y se avisa.
+const muestraLimitada = (g: Grupo) => g.horas < 30 || g.dias < 7;
+
+const fechaCorta = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "").replace(/ de /g, " ");
 
 function Variacion({ v }: { v: number | null }) {
   if (v == null || !Number.isFinite(v)) return null;
@@ -152,21 +152,29 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const max = Math.max(1e-9, ...validas.map((f) => medida(foco, f.g!).valor ?? 0));
 
   // Conclusión: el clima con la diferencia más marcada (solo con datos suficientes).
-  const conclusion = React.useMemo(() => {
+  const conclusion = React.useMemo((): { titulo: string; texto: string } | null => {
     if (foco === "clientes") {
       // Tasa general del período: cancelados sobre turnos de todas las horas (cada hora está una sola vez por eje).
       const reservas = grupos.reduce((s, g) => s + (g.tasa_cancelacion ? g.cancelaciones / g.tasa_cancelacion : 0), 0);
       const base = reservas > 0 ? grupos.reduce((s, g) => s + g.cancelaciones, 0) / reservas : 0;
       const peor = validas.filter((f) => (f.g!.tasa_cancelacion ?? 0) > base * 1.25).sort((a, b) => (b.g!.tasa_cancelacion ?? 0) - (a.g!.tasa_cancelacion ?? 0))[0];
-      return peor ? `Con ${peor.label.toLowerCase()} se cancelaron más turnos que en el resto (${pct(peor.g!.tasa_cancelacion ?? 0)} contra ${pct(base)}).` : null;
+      return peor
+        ? { titulo: `Más cancelaciones con ${peor.label.toLowerCase()}`, texto: `Se cancelaron el ${pct(peor.g!.tasa_cancelacion ?? 0)} de los turnos, contra el ${pct(base)} en general.` }
+        : null;
     }
     const top = validas
       .map((f) => ({ f, v: medida(foco, f.g!).var }))
       .filter((x) => x.v != null && Math.abs(x.v) >= 0.1)
       .sort((a, b) => Math.abs(b.v!) - Math.abs(a.v!))[0];
     if (!top) return null;
-    return `Con ${top.f.label.toLowerCase()}, ${medida(foco, top.f.g!).nombre} ${pct(Math.abs(top.v!))} ${top.v! > 0 ? "mayor" : "menor"}${foco === "ventas" ? "es" : ""} que lo habitual para esos días y horarios.`;
+    const mas = top.v! > 0;
+    const clima = top.f.label.toLowerCase();
+    const n = pct(Math.abs(top.v!));
+    return foco === "facturacion"
+      ? { titulo: `${mas ? "Mayor" : "Menor"} facturación con ${clima}`, texto: `Facturaste un ${n} ${mas ? "más" : "menos"} de lo habitual durante esas franjas horarias.` }
+      : { titulo: `${mas ? "Más" : "Menos"} servicios con ${clima}`, texto: `Hiciste un ${n} ${mas ? "más" : "menos"} de servicios que lo habitual durante esas franjas horarias.` };
   }, [foco, validas, grupos]);
+  const [comoSeCalcula, setComoSeCalcula] = React.useState(false);
 
   const cal = q.data?.calidad;
   return (
@@ -183,7 +191,21 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
         <p className="cj-suave text-sm">Todavía no hay horas de atención con clima registrado en este período.</p>
       ) : (
         <>
-          {conclusion && <p className="cj-texto text-[13.5px] font-semibold leading-snug">{conclusion}</p>}
+          {cal?.desde && cal.hasta && (
+            <p className="cj-suave text-[12.5px]">
+              Período analizado: del {fechaCorta(cal.desde)} al {fechaCorta(cal.hasta)}
+            </p>
+          )}
+          {conclusion && (
+            <div className="flex gap-2.5 rounded-2xl bg-violet-500/[0.07] p-3 ring-1 ring-violet-500/10">
+              <Sparkles className="cj-violeta mt-0.5 size-4 shrink-0" />
+              <div className="min-w-0">
+                <p className="cj-texto text-[14px] font-bold leading-snug">{conclusion.titulo}</p>
+                <p className="cj-texto mt-0.5 text-[13px] leading-snug">{conclusion.texto}</p>
+              </div>
+            </div>
+          )}
+          <p className="cj-suave text-[12.5px] font-semibold">{SUBTITULO[foco]}</p>
           <div className="space-y-3.5">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
@@ -194,7 +216,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       <span className="mr-1">{icono}</span>
                       {label}
                     </span>
-                    <span className={cn("shrink-0 text-sm font-semibold tabular-nums", g!.suficiente ? "cj-texto" : "cj-suave")}>
+                    <span className={cn("shrink-0 whitespace-nowrap tabular-nums", g!.suficiente ? "cj-texto text-[15px] font-bold" : "cj-suave text-[13px]")}>
                       {g!.suficiente ? m.texto : "Datos insuficientes"}
                     </span>
                   </div>
@@ -203,22 +225,46 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.max(0, Math.min(100, ((m.valor ?? 0) / max) * 100))}%` }} />
                     </div>
                   )}
-                  <div className="cj-suave mt-1 flex flex-wrap gap-x-2 text-[12.5px] leading-snug">
-                    {g!.suficiente && <span>{m.sub}</span>}
-                    {g!.suficiente && <Variacion v={m.var} />}
+                  {g!.suficiente && m.var != null && (
+                    <div className="mt-1 text-[12.5px] leading-snug">
+                      <Variacion v={m.var} />
+                    </div>
+                  )}
+                  {g!.suficiente && m.sub && <div className="cj-suave mt-1 text-[12.5px] leading-snug">{m.sub}</div>}
+                  <div className="cj-suave mt-0.5 flex items-center justify-between gap-2 text-[12.5px] leading-snug">
                     <span>
                       {g!.horas} {g!.horas === 1 ? "hora" : "horas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                     </span>
+                    {g!.suficiente && muestraLimitada(g!) && (
+                      <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">
+                        Muestra limitada
+                      </span>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
-          <p className="cj-suave text-[12px] leading-snug">
-            Solo horas dentro del horario de atención, sin feriados ni días excepcionales. «Lo habitual» es el mismo día de la semana y horario en las
-            semanas cercanas. Clima observado en la estación más cercana{cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}
-            ; se necesitan al menos 12 horas en 3 días distintos para mostrar un resultado.
-          </p>
+          <div className="cj-linea border-t pt-1">
+            <button type="button" aria-expanded={comoSeCalcula} onClick={() => setComoSeCalcula((v) => !v)} className="cj-texto flex min-h-11 w-full items-center gap-2 text-left text-[13.5px] font-semibold">
+              <Info className="cj-suave size-4 shrink-0" />
+              <span className="flex-1">¿Cómo se calcula?</span>
+              <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", comoSeCalcula && "rotate-180")} />
+            </button>
+            {comoSeCalcula && (
+              <p className="cj-suave pb-1 text-[12px] leading-snug">
+                {foco === "facturacion"
+                  ? "Lo cobrado en cada hora de atención (los cobros de un turno se reparten en su duración) dividido por las horas analizadas. "
+                  : foco === "ventas"
+                    ? "Servicios cobrados que empezaron en cada hora de atención, divididos por las horas analizadas. "
+                    : "Turnos cancelados sobre el total de turnos de esas horas; también, los que no asistieron y los reservados el mismo día. "}
+                Solo horas dentro del horario de atención, sin feriados ni días excepcionales. «Lo habitual» es el mismo día de la semana y horario en las
+                semanas cercanas. Clima observado en el aeropuerto o la estación más cercana
+                {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Se necesitan al menos 12 horas en 3 días
+                distintos para mostrar un resultado; con menos de 30 horas o 7 días se marca «Muestra limitada». Se recalcula cada noche.
+              </p>
+            )}
+          </div>
         </>
       )}
     </div>
