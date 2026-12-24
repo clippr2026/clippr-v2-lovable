@@ -58,6 +58,7 @@ import {
 } from "@/components/agenda/use-agenda-data";
 import { AppointmentDialog } from "@/components/agenda/appointment-dialog";
 import { SlotScaleSelect } from "@/components/agenda/slot-scale-select";
+import { AbrirDiaVentana } from "@/components/agenda/abrir-dia";
 import { SpecialDayEditor, findScheduleConflict } from "@/components/settings/special-hours-editor";
 import { AgendaCenteredModal, AgendaDrawer } from "@/components/agenda/agenda-drawer";
 import { atencionDelDia } from "@/components/clima/horario-atencion";
@@ -370,7 +371,9 @@ function AgendaPageGuarded() {
 function AgendaPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { session, profile, loading: authLoading } = useAuth();
+  const { session, profile, loading: authLoading, permissions: permisosAgenda } = useAuth();
+  // Mismo criterio que cambiar el horario en Configuración: dueño, administrador general o permiso de Configuración.
+  const puedeAbrirDia = !profile?.role || profile.role === "owner" || profile.role === "admin_general" || permisosAgenda?.configuracion === true;
   const [view, setView] = React.useState<"day" | "week" | "month">("day");
   const [cursor, setCursor] = React.useState<Date>(
     () => parseDateKey(search.date) ?? startOfDay(new Date()),
@@ -582,6 +585,8 @@ function AgendaPage() {
   } | null>(null);
   const [newMenu, setNewMenu] = React.useState(false);
   const [closuresOpen, setClosuresOpen] = React.useState(false);
+  // «Abrir este día»: un día que el horario semanal tiene cerrado, abierto solo en esa fecha.
+  const [abrirDia, setAbrirDia] = React.useState<Date | null>(null);
   // Descansos habilitados temporalmente (solo en esta sesión, sin tocar la
   // config permanente). Clave: `${employeeId}|${YYYY-MM-DD}`.
   const [enabledBreaks, setEnabledBreaks] = React.useState<Set<string>>(() => new Set());
@@ -707,7 +712,7 @@ function AgendaPage() {
     // guardar; la validación de "horario que ya pasó" se hace recién al
     // confirmar, contra la hora FINAL elegida (ver `submit` en
     // appointment-dialog.tsx), no acá.
-    const schedule = getScheduleForDate(data.schedule, target);
+    const schedule = resolveSingleDay(data.schedule, data.businessSpecialDates ?? {}, target);
     if (!schedule?.enabled) {
       toast.error("Negocio cerrado este día.");
       return;
@@ -2156,6 +2161,17 @@ function AgendaPage() {
             );
           })()}
 
+        {abrirDia && data.businessId && (
+          <AbrirDiaVentana
+            businessId={data.businessId}
+            date={abrirDia}
+            schedule={data.schedule}
+            employees={data.employees}
+            onClose={() => setAbrirDia(null)}
+            onGuardado={() => data.refresh()}
+          />
+        )}
+
         {/* Modal "Días cerrados" — se abre desde el "+" (opción "Día cerrado") */}
         {closuresOpen && (
           <ClosuresModal
@@ -2207,6 +2223,7 @@ function AgendaPage() {
             onChangeStatus={handleChangeStatus}
             onCobrar={handleCobrar}
             onLocalOccupancy={setLocalOccupancy}
+            onAbrirDia={puedeAbrirDia ? () => setAbrirDia(cursor) : undefined}
             onBreakClick={(item) => {
               setBreakModal({
                 employeeId: item.employeeId === "__none__" ? null : item.employeeId,
@@ -2687,8 +2704,11 @@ const DayView = React.memo(function DayView({
   onCobrar,
   onBreakClick,
   onLocalOccupancy,
+  onAbrirDia,
   climaHoras = null,
 }: {
+  /** Si se pasa, el aviso de día cerrado ofrece «Abrir este día» (solo esa fecha). */
+  onAbrirDia?: () => void;
   date: Date;
   data: ReturnType<typeof useAgendaData>;
   /** Clima por hora (0–23) del día; null = sin datos (no se muestra nada). */
@@ -3472,6 +3492,11 @@ const DayView = React.memo(function DayView({
             <div className="text-xs text-muted-foreground mt-1">
               Este día está desactivado en Configuración &gt; Horarios.
             </div>
+            {onAbrirDia && (
+              <button type="button" onClick={onAbrirDia} className="mt-4 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-5 py-2.5 text-sm font-semibold text-background">
+                Abrir este día
+              </button>
+            )}
           </div>
         </section>
       </>
