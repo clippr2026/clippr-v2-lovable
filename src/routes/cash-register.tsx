@@ -17092,7 +17092,8 @@ export function NuevaVentaTab({
     // rechazaba el cobro completo y válido. finalTotal ya es la cifra
     // correcta: es la misma que exige el resumen de arriba y la que usan
     // change/cashShortfall más abajo.
-    if (turnoChargeMode !== "manual" && paymentMode === "simple" && !isSinCargo) {
+    // Pagado con seña (la seña cubre todo): no hay monto que pedir, el campo ni se muestra.
+    if (turnoChargeMode !== "manual" && paymentMode === "simple" && !isSinCargo && !cubiertoPorSena) {
       if (received.trim() === "") {
         toast.error("Ingresá el monto recibido para continuar");
         return;
