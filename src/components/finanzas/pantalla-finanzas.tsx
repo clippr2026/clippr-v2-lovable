@@ -265,6 +265,17 @@ export function PantallaFinanzas({
             <div><div className="text-xs text-white/55">Efectivo</div><div className="text-base font-bold tabular-nums text-white">{plata(c.efectivo)}</div></div>
             <div><div className="text-xs text-white/55">Fondos bancarios</div><div className="text-base font-bold tabular-nums text-white">{plata(c.banco)}</div></div>
           </div>
+          {/* Informativo: lo cobrado que todavía no pasó por un cierre. No se suma a los fondos hasta cerrar la caja. */}
+          {(Math.abs(caja.efectivo) >= 1 || Math.abs(caja.banco) >= 1) && (
+            <div className="mt-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-semibold text-white">En la caja sin cerrar</span>
+                <span className="text-sm font-extrabold tabular-nums text-emerald-400">{caja.efectivo + caja.banco >= 0 ? "+" : "−"}{plata(Math.abs(caja.efectivo + caja.banco))}</span>
+              </div>
+              <div className="mt-0.5 text-xs text-white/55">Efectivo {plata(caja.efectivo)} · Cuenta {plata(caja.banco)}</div>
+              <div className="mt-0.5 text-xs text-white/45">Se suma a los fondos al cerrar la caja.</div>
+            </div>
+          )}
           </div>
         </Seccion>
 
