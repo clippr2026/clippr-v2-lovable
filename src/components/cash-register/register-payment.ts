@@ -5,6 +5,7 @@ import { avisarCobroTerminado, canjearRecompensa } from "@/lib/fidelizacion";
 import {
   normalizeClientKeys,
   computeCommissionAmount,
+  resolveServiceCommission,
   type PromotionDiscountType,
   type EmployeeCommissionMap,
 } from "@/lib/service-pricing";
@@ -405,11 +406,10 @@ export async function registerPayment(input: RegisterPaymentInput) {
     // que represente el total — el pct congelado queda null. (El fallback
     // fijo general, employees.commission_fixed, no participa del cálculo
     // — ver computeCommissionAmount — así que no entra en esta decisión.)
-    usedSpecificOverride = input.items.some((item) => {
-      if (!item.serviceId) return false;
-      const cfg = input.employeeCommissions?.[input.employeeId!]?.[item.serviceId];
-      return !!cfg && cfg.enabled !== false;
-    });
+    // Cuenta también la comisión del servicio ("*"): mismo orden que el cálculo.
+    usedSpecificOverride = input.items.some(
+      (item) => !!item.serviceId && !!resolveServiceCommission(item.serviceId, input.employeeId, input.employeeCommissions ?? null),
+    );
 
     // Mismo cálculo, pero solo con los ítems de catálogo — para informar al
     // RPC qué parte de commissionAmount ya es de productos (nunca cambia
@@ -508,7 +508,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
     p_discount: hasDiscount ? discountAmount : 0,
     p_original_amount: originalAmount,
     p_commission_amount: commissionAmount,
-    p_commission_pct: usedSpecificOverride ? null : commissionPct,
+    p_commission_pct: usedSpecificOverride || !(commissionPct > 0) ? null : commissionPct,
     p_charged_by: chargedByUuid,
     p_created_at: nowIso,
     p_idempotency_key: input.idempotencyKey ?? null,
