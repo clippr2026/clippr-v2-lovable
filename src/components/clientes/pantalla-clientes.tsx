@@ -35,7 +35,7 @@ export function PantallaClientes({
         side="right"
         hideClose
         {...(sinBloqueo ? { onInteractOutside: (e: Event) => e.preventDefault(), onFocusOutside: (e: Event) => e.preventDefault() } : {})}
-        className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-xl">
+        className="cli-panel cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-xl">
         <div className="cj-linea shrink-0 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
           <div className="flex items-start gap-3">
             {(onVolver || soloVolver) && (

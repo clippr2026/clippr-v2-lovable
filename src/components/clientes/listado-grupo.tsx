@@ -2,12 +2,13 @@ import * as React from "react";
 import { textoUltimaVisita, textoVisitas, profesionalHabitual } from "@/lib/clientes-vista";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import type { ClientListRow } from "@/hooks/use-clients-data";
-import { GRUPOS_CLIENTE, type ClientGrupo } from "@/components/clientes/grupo-cliente";
+import { GRUPOS_CLIENTE, type ClientGrupo, type ListaClientes } from "@/components/clientes/grupo-cliente";
 import { PantallaClientes } from "@/components/clientes/pantalla-clientes";
 import { FilaCliente } from "@/components/clientes/fila-cliente";
 import type { InfoBarbero } from "@/components/clientes/barbero-cliente";
 
-const TITULO: Record<ClientGrupo, string> = {
+const TITULO: Record<ListaClientes, string> = {
+  fieles: "Clientes fieles",
   semanal: "Clientes semanales",
   nuevo: "Clientes nuevos",
   una_visita: "Clientes con una visita",
@@ -21,7 +22,7 @@ const TITULO: Record<ClientGrupo, string> = {
 };
 const SIN = "sin_preferencia";
 
-type DatoGrupo = { dias_visitas: number; ultima_visita: string | null; gasto: number | string | null };
+type DatoGrupo = { grupo: ClientGrupo; dias_visitas: number; ultima_visita: string | null; gasto: number | string | null };
 
 /** Listado de una clasificación, con filtro por profesional habitual. */
 export function ListadoGrupo({
@@ -33,7 +34,7 @@ export function ListadoGrupo({
   onClose,
   onCliente,
 }: {
-  grupo: ClientGrupo | null;
+  grupo: ListaClientes | null;
   clientes: ClientListRow[];
   cargando: boolean;
   /** La misma base de las clasificaciones: visitas, última visita y gasto. */
@@ -45,7 +46,7 @@ export function ListadoGrupo({
   const [filtro, setFiltro] = React.useState<string | null>(null);
   React.useEffect(() => setFiltro(null), [grupo]);
   // El título se conserva mientras la pantalla se cierra.
-  const ultimo = React.useRef<ClientGrupo>("semanal");
+  const ultimo = React.useRef<ListaClientes>("semanal");
   if (grupo) ultimo.current = grupo;
   const hoy = cajaDateKeyBA();
 
@@ -58,6 +59,8 @@ export function ListadoGrupo({
         visitas: d?.dias_visitas ?? c.visits,
         ultima: d ? textoUltimaVisita(d.ultima_visita, hoy) : c.lastVisit,
         valor: Number(d?.gasto ?? c.spent),
+        // Entre los fieles conviven varias frecuencias: ahí sí se muestra la de cada uno.
+        clasificacion: grupo === "fieles" ? d?.grupo : null,
       };
     })
     .sort((a, b) => b.valor - a.valor);
@@ -95,7 +98,7 @@ export function ListadoGrupo({
         <p className="cj-suave py-10 text-center text-sm">No hay clientes en este grupo.</p>
       ) : (
         visibles.map((f) => (
-          <FilaCliente key={f.c.id} nombre={f.c.name} detalle={`${textoVisitas(f.visitas)} · ${f.ultima ?? "sin visitas"}`} valor={f.valor} onClick={() => onCliente(f.c.id)}>
+          <FilaCliente key={f.c.id} nombre={f.c.name} detalle={`${textoVisitas(f.visitas)} · ${f.ultima ?? "sin visitas"}`} grupo={f.clasificacion} valor={f.valor} onClick={() => onCliente(f.c.id)}>
             {barberos && <span className="cj-violeta mt-0.5 block text-[13px] font-semibold">{nombre(f.profesional)}</span>}
           </FilaCliente>
         ))

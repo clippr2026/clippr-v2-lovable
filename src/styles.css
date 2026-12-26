@@ -1976,8 +1976,6 @@ html.modo-claro .cli-fecha > div > button, html.modo-claro .cli-fecha > div > bu
 .cj-naranja { color: #fdba74; }
 html.modo-claro .cj-naranja { color: #c2410c !important; }
 html.modo-claro .cli-color { color: color-mix(in srgb, rgb(var(--cli)) 52%, #000) !important; }
-.cli-tarjeta[aria-pressed="true"] { border-color: rgb(var(--cli)); background: #221c3a; }
-html.modo-claro .cli-tarjeta[aria-pressed="true"] { border-color: color-mix(in srgb, rgb(var(--cli)) 70%, #000); background: #ede9fe; }
 .cli-fila[aria-current="true"] { border-color: rgba(167, 139, 250, 0.55); }
 /* Tarjeta destacada del Simulador de precios (Diagnóstico). */
 .cj-simulador { background: #1d1633; border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 20px; }
@@ -2607,6 +2605,12 @@ html.modo-claro .cierres-fila + .cierres-fila { border-top-color: #e2dcf3; }
 /* Mi Panel → Estadísticas: tarjetas lisas, sin degradado ni resplandor; el color queda para los datos. */
 html:not(.modo-claro) .est-panel .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 html.modo-claro .est-panel .cj-tarjeta { background: #ffffff; border-color: #ecebf3; box-shadow: none; }
+/* Clientes: mismas tarjetas lisas; el color queda para el estado de cada cliente. */
+html:not(.modo-claro) .cli-panel .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
+html.modo-claro .cli-panel .cj-tarjeta { background: #ffffff; border-color: #ecebf3; box-shadow: none; }
+.cli-cuadro { background: rgba(255, 255, 255, 0.05); }
+.cli-cuadro[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.6); }
+html.modo-claro .cli-cuadro { background: #f4f4f9; }
 .est-cuadro { background: rgba(255, 255, 255, 0.05); }
 html.modo-claro .est-cuadro { background: #f4f4f9; }
 .est-serie { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }

@@ -30,7 +30,7 @@ export function FilaCliente({
       aria-current={seleccionada || undefined}
       className="cj-tarjeta cli-fila flex w-full touch-manipulation items-center gap-3 rounded-2xl! p-3 text-left active:scale-[0.99]"
     >
-      <AvatarCliente className="size-12" />
+      <AvatarCliente className="size-10" />
       <span className="min-w-0 flex-1">
         <span className="cj-texto block break-words text-[15px] font-semibold leading-snug">{nombre}</span>
         <span className="cj-suave block text-[13px] leading-snug">{detalle}</span>

@@ -52,6 +52,12 @@ export const GRUPOS_CLIENTE: Array<{
 /** "VIP de un barbero" solo existe para quien ya tiene un ritmo de visitas: no en Nuevos, Una visita ni Sin visitas. */
 export const grupoPermiteVip = (g: ClientGrupo | null | undefined) => g !== "nuevo" && g !== "una_visita" && g !== "sin_visitas";
 
+/** Lo que se puede abrir como listado: una clasificación o los clientes fieles. */
+export type ListaClientes = ClientGrupo | "fieles";
+
+/** Fiel: 3 visitas o más y al día (no está en riesgo ni perdido). El mismo criterio de «habituales al día» del Asesor. */
+export const esFiel = (d: { grupo: ClientGrupo; dias_visitas: number }) => d.dias_visitas >= 3 && d.grupo !== "en_riesgo" && d.grupo !== "perdido";
+
 export const grupoInfo = (g: ClientGrupo | null | undefined) => GRUPOS_CLIENTE.find((x) => x.key === g) ?? null;
 
 type GrupoRow = { client_id: string; grupo: ClientGrupo; cada_dias: number | string | null; ultima_visita: string | null; dias_visitas: number; gasto: number | string | null };
@@ -64,6 +70,7 @@ function armarGrupos(rows: GrupoRow[], genericosIds: string[]) {
   const counts: Record<string, number> = {};
   for (const r of rows) {
     porCliente.set(r.client_id, r);
+    if (esFiel(r)) counts.fieles = (counts.fieles ?? 0) + 1;
     counts[r.grupo] = (counts[r.grupo] ?? 0) + 1;
   }
   return { porCliente, counts, genericos: new Set<string>(genericosIds) };
@@ -106,6 +113,25 @@ export function useClientGroups(businessId: string | null) {
         /* sin espacio: se sigue sin guardar */
       }
       return armarGrupos(rows, genericosIds);
+    },
+  });
+}
+
+export type RegresoNuevos = { nuevos: number; evaluables: number; volvieron: number; en_plazo: number; desde: string | null };
+
+/** Cuántos clientes nuevos volvieron por segunda vez. null si no se puede medir (todavía no hay cobros o no tiene permiso). */
+export function useRegresoNuevos(businessId: string | null) {
+  const { activeBranchId } = useAuth();
+  return useQuery({
+    queryKey: ["clients-regreso", businessId, activeBranchId],
+    enabled: !!businessId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("clippr_clientes_regreso_v1" as any, { p_business_id: businessId, p_branch_id: activeBranchId });
+      if (error) throw new Error("Error cargando clientes nuevos que volvieron: " + error.message);
+      const r = ((data ?? []) as RegresoNuevos[])[0];
+      return r?.desde ? r : null;
     },
   });
 }

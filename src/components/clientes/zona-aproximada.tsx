@@ -91,7 +91,7 @@ export function ZonaAproximada({ businessId, abierta, onClose, onCliente }: { bu
   return (
     <PantallaClientes
       abierta={abierta}
-      titulo={zona ?? "Zona aprox."}
+      titulo={zona ?? "Ubicación de clientes"}
       detalle={zona ? `${lista.length} ${lista.length === 1 ? "cliente" : "clientes"} en el período` : "Desde dónde reservan online"}
       onClose={cerrar}
       onVolver={zona ? () => setZona(null) : undefined}

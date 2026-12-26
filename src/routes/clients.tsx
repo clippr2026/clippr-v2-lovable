@@ -16,7 +16,7 @@ import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
 import { estadoDeHistorial, textoUltimaVisita, textoVisitas } from "@/lib/clientes-vista";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { useClientBarberos } from "@/components/clientes/barbero-cliente";
-import { GRUPOS_CLIENTE, GrupoHistorial, grupoInfo, useClientGroups, type ClientGrupo } from "@/components/clientes/grupo-cliente";
+import { GRUPOS_CLIENTE, GrupoHistorial, esFiel, grupoInfo, useClientGroups, useRegresoNuevos, type ClientGrupo, type ListaClientes } from "@/components/clientes/grupo-cliente";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -1227,7 +1227,7 @@ function ClientDetailModal({
   return createPortal(
     // pointer-events-auto: si se abre desde otra pantalla que se está cerrando, igual responde.
     <div className="pointer-events-auto fixed inset-0 z-[300] flex items-stretch justify-center bg-black/75 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="cj-hoja cj-linea relative flex h-[100dvh] w-full flex-col overflow-hidden sm:h-[88dvh] sm:max-w-2xl sm:rounded-[28px] sm:border" onClick={(e) => e.stopPropagation()}>
+      <div className="cli-panel cj-hoja cj-linea relative flex h-[100dvh] w-full flex-col overflow-hidden sm:h-[88dvh] sm:max-w-2xl sm:rounded-[28px] sm:border" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           aria-label="Cerrar"
@@ -1314,7 +1314,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const [query, setQuery] = useState(() => search.q ?? "");
   const [sort, setSort] = useState<"gasto" | "recientes" | "nombre">("gasto");
   const [selected, setSelected] = useState<string | null>(() => deepLink.clientId ?? null);
-  const [segmentModal, setSegmentModal] = useState<{ grupo: ClientGrupo; clients: ClientListRow[]; loading?: boolean } | null>(null);
+  const [segmentModal, setSegmentModal] = useState<{ grupo: ListaClientes; clients: ClientListRow[]; loading?: boolean } | null>(null);
   const [acquisitionModalOpen, setAcquisitionModalOpen] = useState(false);
   const [zonaAbierta, setZonaAbierta] = useState(false);
   // Debounce the search so we don't hit the server on every keystroke.
@@ -1339,6 +1339,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   } = useClientsPage(businessId, debouncedQuery, sort);
 
   const { data: grupos } = useClientGroups(businessId);
+  const { data: regreso } = useRegresoNuevos(businessId);
   const { data: barberos } = useClientBarberos(businessId);
   const { data: currentDetail, isLoading: detailLoading } = useClientDetail(businessId, selected);
 
@@ -1371,7 +1372,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
   const current = currentDetail ?? null;
 
   const showGroup = useCallback(
-    async (_titulo: string, grupo: ClientGrupo) => {
+    async (_titulo: string, grupo: ListaClientes) => {
       setSegmentModal({ grupo, clients: [], loading: true });
       if (!businessId) {
         setSegmentModal({ grupo, clients: [], loading: false });
@@ -1379,7 +1380,10 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
       }
       try {
         const [rows, g] = await Promise.all([fetchAllClientRows(businessId), Promise.resolve(grupos?.porCliente)]);
-        const del = rows.filter((r) => g?.get(r.id)?.grupo === grupo);
+        const del = rows.filter((r) => {
+          const d = g?.get(r.id);
+          return !!d && (grupo === "fieles" ? esFiel(d) : d.grupo === grupo);
+        });
         // Si mientras cargaba se cerró la pantalla, no se vuelve a abrir.
         setSegmentModal((actual) => (actual?.grupo === grupo ? { grupo, clients: del, loading: false } : actual));
       } catch (err) {
@@ -1494,12 +1498,13 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
       <div className="app-premium-shell">
         {/* Celular: la página se desplaza de forma natural (AppShell ya deja lugar para la barra inferior).
             Computadora (lg+): el listado se desplaza dentro de su panel. */}
-        <div className="lg:h-[calc(100dvh-92px)] lg:overflow-hidden animate-fade-up flex flex-col gap-3 pb-2 lg:pb-0">
+        <div className="cli-panel lg:h-[calc(100dvh-92px)] lg:overflow-hidden animate-fade-up flex flex-col gap-3 pb-2 lg:pb-0">
           <BarraSucursal className="pt-1" />
           <ResumenClientes
             registrados={registrados}
             counts={grupos?.counts ?? {}}
             seleccionado={segmentModal?.grupo ?? null}
+            regreso={regreso ?? null}
             onGrupo={showGroup}
             onOrigen={() => setAcquisitionModalOpen(true)}
             onZona={() => setZonaAbierta(true)}
@@ -1521,7 +1526,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
                 valor={sort}
                 onChange={setSort}
                 opciones={[
-                  { id: "gasto", nombre: "Mayor gasto" },
+                  { id: "gasto", nombre: "Mayor valor histórico" },
                   { id: "recientes", nombre: "Recientes" },
                   { id: "nombre", nombre: "Nombre" },
                 ]}

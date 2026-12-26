@@ -1,11 +1,13 @@
 import * as React from "react";
-import { ArrowRight, ChevronRight, Clock, Info, MapPin, Megaphone, UserMinus } from "lucide-react";
-import { GRUPOS_CLIENTE, type ClientGrupo } from "@/components/clientes/grupo-cliente";
+import { ArrowRight, ChevronRight, Clock, Info, MapPin, Megaphone, Repeat, UserMinus } from "lucide-react";
+import { GRUPOS_CLIENTE, type ClientGrupo, type ListaClientes, type RegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
-import { pasosClasificacion } from "@/lib/clientes-explicacion";
+import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { pasosClasificacion, textoRegreso } from "@/lib/clientes-explicacion";
 
-// Orden de las tarjetas: Semanal y los de una sola vez arriba, las frecuencias en el medio y Perdidos aparte.
-const ORDEN_TARJETAS: ClientGrupo[] = ["semanal", "nuevo", "una_visita", "sin_visitas", "quincenal", "tres_semanas", "mensual", "dos_meses"];
+// Dos secciones: en qué estado está cada cliente (con color) y cada cuánto viene (neutro). En riesgo y Perdidos van aparte.
+const ESTADO: ClientGrupo[] = ["nuevo", "una_visita", "sin_visitas"];
+const FRECUENCIA: ClientGrupo[] = ["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"];
 
 const colorDe = (rgb: string) => ({ "--cli": rgb }) as React.CSSProperties;
 
@@ -13,6 +15,7 @@ const colorDe = (rgb: string) => ({ "--cli": rgb }) as React.CSSProperties;
 export function ResumenClientes({
   registrados,
   counts,
+  regreso,
   seleccionado,
   onGrupo,
   onOrigen,
@@ -21,9 +24,11 @@ export function ResumenClientes({
   /** Total de clientes registrados; null mientras carga. */
   registrados: number | null;
   counts: Record<string, number>;
+  /** Nuevos que volvieron por segunda vez; null si no se puede medir. */
+  regreso: RegresoNuevos | null;
   /** Grupo cuyo listado está abierto. */
-  seleccionado: ClientGrupo | null;
-  onGrupo: (label: string, grupo: ClientGrupo) => void;
+  seleccionado: ListaClientes | null;
+  onGrupo: (label: string, grupo: ListaClientes) => void;
   onOrigen: () => void;
   onZona: () => void;
 }) {
@@ -31,9 +36,25 @@ export function ResumenClientes({
   const raiz = React.useRef<HTMLDivElement>(null);
   const [pasos, setPasos] = React.useState<PasoRecorrido[] | null>(null);
   const explicar = () => {
-    const visibles = pasosVisibles(raiz.current, pasosClasificacion(registrados, counts));
+    const visibles = pasosVisibles(raiz.current, pasosClasificacion(registrados, counts, regreso));
     if (visibles.length) setPasos(visibles);
   };
+  const tarjeta = (k: ListaClientes, label: string, rgb?: string) => (
+    <button
+      key={k}
+      type="button"
+      data-guia={k}
+      aria-pressed={seleccionado === k}
+      onClick={() => onGrupo(label, k)}
+      style={rgb ? colorDe(rgb) : undefined}
+      className="cli-cuadro flex min-w-0 touch-manipulation flex-col justify-between gap-1.5 rounded-2xl px-3 py-2.5 text-left active:scale-[0.98]"
+    >
+      <span className="cj-suave text-[13px] font-medium leading-tight">{label}</span>
+      <span className={`${rgb ? "cli-color" : "cj-texto"} font-display text-2xl font-semibold leading-none tabular-nums`}>{cargados ? (counts[k] ?? 0).toLocaleString("es-AR") : "—"}</span>
+    </button>
+  );
+  const info = (k: ClientGrupo) => GRUPOS_CLIENTE.find((x) => x.key === k)!;
+  const vuelta = regreso ? textoRegreso(regreso, cajaDateKeyBA()) : null;
   return (
     <div ref={raiz} className="flex shrink-0 flex-col gap-2">
       {pasos ? <Recorrido raiz={raiz} pasos={pasos} onCerrar={() => setPasos(null)} /> : null}
@@ -46,25 +67,25 @@ export function ResumenClientes({
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-        {ORDEN_TARJETAS.map((k) => {
-          const g = GRUPOS_CLIENTE.find((x) => x.key === k)!;
-          return (
-            <button
-              key={k}
-              type="button"
-              data-guia={k}
-              aria-pressed={seleccionado === k}
-              onClick={() => onGrupo(g.label, k)}
-              style={colorDe(g.rgb)}
-              className="cj-tarjeta cli-tarjeta flex min-w-0 touch-manipulation flex-col justify-between gap-1 rounded-2xl! px-2 py-2 text-left active:scale-[0.98] sm:px-3.5"
-            >
-              <span className="cli-color text-[11.5px] font-semibold leading-tight sm:text-sm">{g.label}</span>
-              <span className="cj-texto font-display text-2xl font-semibold leading-none tabular-nums">{cargados ? counts[k] ?? 0 : "—"}</span>
-            </button>
-          );
-        })}
-      </div>
+      <section className="cj-tarjeta rounded-2xl! p-3.5">
+        <h2 className="cj-texto text-[15px] font-bold">Estado de clientes</h2>
+        <div className="mt-2 grid grid-cols-3 gap-2">{ESTADO.map((k) => tarjeta(k, info(k).label, info(k).rgb))}</div>
+        <h2 className="cj-texto mt-4 text-[15px] font-bold">Frecuencia de visita</h2>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {FRECUENCIA.map((k) => tarjeta(k, info(k).label))}
+          {tarjeta("fieles", "Fieles", "167, 139, 250")}
+        </div>
+        {vuelta && (
+          <div data-guia="regreso" className="cj-linea mt-3.5 flex items-center gap-3 border-t pt-3">
+            <Repeat className="cj-violeta size-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="cj-texto block text-[15px] font-semibold leading-tight">Nuevos que volvieron</span>
+              <span className="cj-suave block text-[13px] leading-snug">{vuelta.detalle}</span>
+            </span>
+            <span className="cj-texto shrink-0 font-display text-2xl font-semibold tabular-nums">{vuelta.valor}</span>
+          </div>
+        )}
+      </section>
       {/* Los dos momentos para actuar: antes de perderlos y para recuperarlos. */}
       {(
         [
@@ -97,7 +118,7 @@ export function ResumenClientes({
       </button>
       <button type="button" onClick={onZona} className="cj-tarjeta flex min-h-12 touch-manipulation items-center gap-3 rounded-2xl! px-3.5 text-left active:scale-[0.99]">
         <MapPin className="cj-violeta size-5 shrink-0" />
-        <span className="cj-texto flex-1 text-[15px] font-semibold">Zona aprox.</span>
+        <span className="cj-texto flex-1 text-[15px] font-semibold">Ubicación de clientes</span>
         <ChevronRight className="cj-suave size-5" />
       </button>
     </div>
