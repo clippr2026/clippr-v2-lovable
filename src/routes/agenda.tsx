@@ -4,6 +4,8 @@ import { mensajeErrorBloqueo } from "@/lib/bloqueo-horario";
 import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import { ocupacionLocal, OCUPACION_AGENDADA_TEXTO, type OcupacionLocal } from "@/lib/ocupacion";
 import { textoReservaCreada } from "@/lib/origen-reserva";
+import { cambioElServicio } from "@/lib/cobro-del-turno";
+import { useCobroDelTurno } from "@/components/agenda/use-cobro-del-turno";
 import { useServedMinutesByEmployee } from "@/components/agenda/use-served-minutes";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
@@ -4660,7 +4662,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
     setRevisarSena(0);
   }, [apptId]);
   const puedeVerWhatsapp = usePuedeVerWhatsapp();
+  // Turno cobrado: se muestra lo que se cobró, que puede no ser lo que se había reservado.
+  const { cobro, cargando: cargandoCobro } = useCobroDelTurno(apptId, open && appointment?.status === "charged");
   if (!appointment) return null;
+  const servicioCambiado = cambioElServicio(appointment.service_name, cobro);
+  const nombreServicio = cobro?.servicios.length ? cobro.servicios.join(" + ") : appointment.service_name;
 
   const employee = employees.find((e) => e.id === appointment.employee_id);
   const client = clients.find((c) => c.id === appointment.client_id);
@@ -4668,8 +4674,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   // servicios con " + "), no hay FK a price_catalog. Resolvemos la imagen
   // buscando el primer servicio del catálogo cuyo nombre matchee alguno de
   // los segmentos del texto guardado.
-  const serviceImageUrl = getServiceImageByName(appointment.service_name, services);
-  const serviceImagePosition = getServiceImagePositionByName(appointment.service_name, services);
+  const serviceImageUrl = getServiceImageByName(nombreServicio, services);
+  const serviceImagePosition = getServiceImagePositionByName(nombreServicio, services);
   const start = new Date(appointment.starts_at);
   const end = appointment.ends_at
     ? new Date(appointment.ends_at)
@@ -4876,20 +4882,23 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             {/* Tarjeta del servicio: imagen, nombre y seña a la izquierda; precios a la derecha */}
             <div className="cj-tarjeta p-3" style={{ borderLeft: `4px solid ${meta.dot}` }}>
               <div className={cn("flex items-center gap-3.5 sm:gap-4", isBlocked && "flex-wrap sm:flex-nowrap")}>
-                <div className="pr-campo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl">
+                <div className={cn("pr-campo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl transition-opacity", cargandoCobro && "opacity-0")}>
                   <ServiceImage
                     src={serviceImageUrl}
-                    alt={appointment.service_name || "Servicio"}
+                    alt={nombreServicio || "Servicio"}
                     position={serviceImagePosition}
                     className="h-full w-full rounded-2xl"
                     fallback={<Scissors className="h-6 w-6 shrink-0" style={{ color: meta.dot }} />}
                   />
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-2">
+                <div className={cn("min-w-0 flex-1 space-y-2 transition-opacity", cargandoCobro && "opacity-0")}>
                   <div className="cj-texto break-words font-display text-lg font-semibold leading-tight">
-                    {appointment.service_name || "Servicio"}
+                    {nombreServicio || "Servicio"}
                   </div>
+                  {cobro && cobro.productos.length > 0 && (
+                    <div className="cj-suave break-words text-xs">Con {cobro.productos.join(", ")}</div>
+                  )}
                   {promoSnapshot && (
                     <div className="turno-color truncate text-sm font-semibold" style={{ ["--tono" as string]: meta.dot }}>
                       {promoSnapshot.name}
@@ -4906,7 +4915,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                     <div className="cj-suave text-sm">({durationMin} min)</div>
                   </div>
                 )}
-                {appointment.service_price ? (
+                {cargandoCobro ? null : cobro ? (
+                  <div className="cj-texto shrink-0 text-lg font-display font-semibold tracking-tight tabular-nums">
+                    ${cobro.total.toLocaleString("es-AR")}
+                  </div>
+                ) : appointment.service_price ? (
                   promoSnapshot ? (
                     <div className="shrink-0 text-right leading-none">
                       <div className="cj-suave text-sm line-through tabular-nums">
@@ -4939,6 +4952,12 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                 ) : null}
 
               </div>
+              {servicioCambiado && (
+                <div className="cj-linea cj-suave mt-3 border-t pt-2.5 text-xs">
+                  Reservado: {appointment.service_name}
+                  {serviceTotal > 0 && ` · $${serviceTotal.toLocaleString("es-AR")}`}
+                </div>
+              )}
             </div>
 
 
@@ -4997,7 +5016,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             abrirComprobante={revisarSena}
           />
 
-{appointmentProducts.length > 0 && (
+{/* Cobrado: los productos y el total ya salen del cobro, no de lo pedido al reservar. */}
+          {!cobro && !cargandoCobro && appointmentProducts.length > 0 && (
             <div className="cj-tarjeta p-3">
               <div className="cj-amarillo mb-2 text-xs font-bold uppercase tracking-wide">Productos agregados</div>
               <div className="space-y-2">
