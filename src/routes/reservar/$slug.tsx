@@ -320,6 +320,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   const businessTimeZone = business?.timezone || DEFAULT_TIMEZONE;
   const [branches, setBranches] = React.useState<PublicBranch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = React.useState<string | null>(null);
+  // Nombre de la sucursal cuando el cliente ya la traía elegida: se muestra fija, sin volver a preguntar.
+  const [sucursalYaElegida, setSucursalYaElegida] = React.useState<string | null>(null);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   // Promedio de estrellas por profesional (vista pública public_review_stats).
   const [proRatings, setProRatings] = React.useState<Record<string, ProfessionalRating>>({});
@@ -1000,6 +1002,11 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           const suya = (filaPro as { branch_id?: string | null } | null)?.branch_id ?? null;
           if (suya && branchList.some((b) => b.id === suya)) branchList = branchList.filter((b) => b.id === suya);
         }
+        // Ya eligió la sucursal antes de entrar (página de la sucursal, ?sucursal= o enlace corto): no se vuelve a
+        // preguntar. Si esa sucursal no existe o no está activa, se ofrecen todas.
+        const sucursalDelEnlace = inicio?.sucursal ?? new URLSearchParams(window.location.search).get("sucursal");
+        const yaElegida = branchList.length > 1 ? branchList.find((b) => b.id === sucursalDelEnlace) : undefined;
+        if (yaElegida) branchList = [yaElegida];
         let effectiveBranchId: string | null = null;
         if (branchList.length > 0) {
           const candidate =
@@ -1210,6 +1217,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             } as Business);
           } else setBusiness(businessData as Business);
           setBranches(branchList);
+          setSucursalYaElegida(yaElegida?.name ?? null);
           setSelectedBranchId(effectiveBranchId);
           setEmployees(visibleEmployees);
           setServices(visibleServices);
@@ -2186,6 +2194,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                       </div>
                     </div>
                   )}
+                  {sucursalYaElegida && <p className="text-base font-semibold">{sucursalYaElegida}</p>}
                   <p className="text-sm text-white/60">
                     {offeredServices.length === 0
                       ? lockedEmployeeId
