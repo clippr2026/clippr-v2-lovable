@@ -65,11 +65,11 @@ const PASOS: Paso[] = [
     varios: "vienen",
   },
   {
-    clave: "fieles",
-    titulo: "Fieles",
-    texto: "Vinieron 3 veces o más y siguen al día: no están en riesgo ni perdidos. También figuran en su frecuencia.",
-    uno: "es fiel",
-    varios: "son fieles",
+    clave: "fidelizados",
+    titulo: "Total fidelizados",
+    texto: "Es la suma de Semanal, 2 semanas, 3 semanas, Mensual y +30 días. No incluye a los que están en riesgo ni a los perdidos.",
+    uno: "está fidelizado",
+    varios: "están fidelizados",
   },
   {
     clave: "en_riesgo",

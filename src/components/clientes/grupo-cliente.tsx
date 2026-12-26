@@ -52,11 +52,14 @@ export const GRUPOS_CLIENTE: Array<{
 /** "VIP de un barbero" solo existe para quien ya tiene un ritmo de visitas: no en Nuevos, Una visita ni Sin visitas. */
 export const grupoPermiteVip = (g: ClientGrupo | null | undefined) => g !== "nuevo" && g !== "una_visita" && g !== "sin_visitas";
 
-/** Lo que se puede abrir como listado: una clasificación o los clientes fieles. */
-export type ListaClientes = ClientGrupo | "fieles";
+/** Lo que se puede abrir como listado: una clasificación o el total de fidelizados. */
+export type ListaClientes = ClientGrupo | "fidelizados";
 
-/** Fiel: 3 visitas o más y al día (no está en riesgo ni perdido). El mismo criterio de «habituales al día» del Asesor. */
-export const esFiel = (d: { grupo: ClientGrupo; dias_visitas: number }) => d.dias_visitas >= 3 && d.grupo !== "en_riesgo" && d.grupo !== "perdido";
+/** Las categorías de frecuencia. Cada cliente está en un solo grupo, así que sumarlas no duplica a nadie. */
+export const FRECUENCIAS: ClientGrupo[] = ["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"];
+
+/** Fidelizado: está en alguna de las categorías de frecuencia (los que están en riesgo o perdidos quedan afuera). */
+export const esFidelizado = (g: ClientGrupo | null | undefined) => !!g && FRECUENCIAS.includes(g);
 
 export const grupoInfo = (g: ClientGrupo | null | undefined) => GRUPOS_CLIENTE.find((x) => x.key === g) ?? null;
 
@@ -70,7 +73,7 @@ function armarGrupos(rows: GrupoRow[], genericosIds: string[]) {
   const counts: Record<string, number> = {};
   for (const r of rows) {
     porCliente.set(r.client_id, r);
-    if (esFiel(r)) counts.fieles = (counts.fieles ?? 0) + 1;
+    if (esFidelizado(r.grupo)) counts.fidelizados = (counts.fidelizados ?? 0) + 1;
     counts[r.grupo] = (counts[r.grupo] ?? 0) + 1;
   }
   return { porCliente, counts, genericos: new Set<string>(genericosIds) };

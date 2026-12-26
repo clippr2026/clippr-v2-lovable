@@ -16,7 +16,7 @@ import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
 import { estadoDeHistorial, textoUltimaVisita, textoVisitas } from "@/lib/clientes-vista";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { useClientBarberos } from "@/components/clientes/barbero-cliente";
-import { GRUPOS_CLIENTE, GrupoHistorial, esFiel, grupoInfo, useClientGroups, useRegresoNuevos, type ClientGrupo, type ListaClientes } from "@/components/clientes/grupo-cliente";
+import { GRUPOS_CLIENTE, GrupoHistorial, esFidelizado, grupoInfo, useClientGroups, useRegresoNuevos, type ClientGrupo, type ListaClientes } from "@/components/clientes/grupo-cliente";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -1382,7 +1382,7 @@ function ClientsPage({ soloFicha = false }: { soloFicha?: boolean }) {
         const [rows, g] = await Promise.all([fetchAllClientRows(businessId), Promise.resolve(grupos?.porCliente)]);
         const del = rows.filter((r) => {
           const d = g?.get(r.id);
-          return !!d && (grupo === "fieles" ? esFiel(d) : d.grupo === grupo);
+          return !!d && (grupo === "fidelizados" ? esFidelizado(d.grupo) : d.grupo === grupo);
         });
         // Si mientras cargaba se cerró la pantalla, no se vuelve a abrir.
         setSegmentModal((actual) => (actual?.grupo === grupo ? { grupo, clients: del, loading: false } : actual));

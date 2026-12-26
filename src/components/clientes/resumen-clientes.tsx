@@ -1,13 +1,12 @@
 import * as React from "react";
-import { ArrowRight, ChevronRight, Clock, Info, MapPin, Megaphone, Repeat, UserMinus } from "lucide-react";
-import { GRUPOS_CLIENTE, type ClientGrupo, type ListaClientes, type RegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { ArrowRight, ChevronRight, Clock, Info, MapPin, Megaphone, Repeat, UserMinus, Users } from "lucide-react";
+import { FRECUENCIAS, GRUPOS_CLIENTE, type ClientGrupo, type ListaClientes, type RegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { pasosClasificacion, textoRegreso } from "@/lib/clientes-explicacion";
 
 // Dos secciones: en qué estado está cada cliente (con color) y cada cuánto viene (neutro). En riesgo y Perdidos van aparte.
 const ESTADO: ClientGrupo[] = ["nuevo", "una_visita", "sin_visitas"];
-const FRECUENCIA: ClientGrupo[] = ["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"];
 
 const colorDe = (rgb: string) => ({ "--cli": rgb }) as React.CSSProperties;
 
@@ -54,6 +53,7 @@ export function ResumenClientes({
     </button>
   );
   const info = (k: ClientGrupo) => GRUPOS_CLIENTE.find((x) => x.key === k)!;
+  const fidelizados = counts.fidelizados ?? 0;
   const vuelta = regreso ? textoRegreso(regreso, cajaDateKeyBA()) : null;
   return (
     <div ref={raiz} className="flex shrink-0 flex-col gap-2">
@@ -72,9 +72,26 @@ export function ResumenClientes({
         <div className="mt-2 grid grid-cols-3 gap-2">{ESTADO.map((k) => tarjeta(k, info(k).label, info(k).rgb))}</div>
         <h2 className="cj-texto mt-4 text-[15px] font-bold">Frecuencia de visita</h2>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {FRECUENCIA.map((k) => tarjeta(k, info(k).label))}
-          {tarjeta("fieles", "Fieles", "167, 139, 250")}
+          {FRECUENCIAS.map((k) => tarjeta(k, info(k).label))}
         </div>
+        <button
+          type="button"
+          data-guia="fidelizados"
+          aria-pressed={seleccionado === "fidelizados"}
+          onClick={() => onGrupo("Clientes fidelizados", "fidelizados")}
+          className="cj-linea mt-3.5 flex w-full touch-manipulation items-center gap-3 border-t pt-3 text-left"
+        >
+          <Users className="cj-verde size-5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="cj-texto block text-[15px] font-semibold leading-tight">Total fidelizados</span>
+            {registrados ? (
+              <span className="cj-suave block text-[13px] leading-snug">
+                {((fidelizados / registrados) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}% de los registrados
+              </span>
+            ) : null}
+          </span>
+          <span className="cj-verde shrink-0 font-display text-2xl font-semibold tabular-nums">{cargados ? fidelizados.toLocaleString("es-AR") : "—"}</span>
+        </button>
         {vuelta && (
           <div data-guia="regreso" className="cj-linea mt-3.5 flex items-center gap-3 border-t pt-3">
             <Repeat className="cj-violeta size-5 shrink-0" />

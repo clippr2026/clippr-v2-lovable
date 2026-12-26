@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { GRUPOS_CLIENTE, esFidelizado } from "@/components/clientes/grupo-cliente";
 import { pasosClasificacion, textoRegreso } from "./clientes-explicacion";
 
 const ej = (clave: string, total: number | null, counts: Record<string, number>) =>
@@ -12,6 +13,10 @@ it("explica cada grupo con los números de la sucursal", () => {
   expect(ej("sin_visitas", 880, { sin_visitas: 84 })).toBe(
     "de 880 clientes registrados, 84 no vinieron ni tienen turno.",
   );
+});
+
+it("total fidelizados: suma las cinco frecuencias, sin en riesgo ni perdidos", () => {
+  expect(GRUPOS_CLIENTE.map((g) => g.key).filter(esFidelizado)).toEqual(["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"]);
 });
 
 it("sin clientes o mientras carga no inventa números", () => {

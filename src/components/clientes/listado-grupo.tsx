@@ -8,7 +8,7 @@ import { FilaCliente } from "@/components/clientes/fila-cliente";
 import type { InfoBarbero } from "@/components/clientes/barbero-cliente";
 
 const TITULO: Record<ListaClientes, string> = {
-  fieles: "Clientes fieles",
+  fidelizados: "Clientes fidelizados",
   semanal: "Clientes semanales",
   nuevo: "Clientes nuevos",
   una_visita: "Clientes con una visita",
@@ -59,8 +59,8 @@ export function ListadoGrupo({
         visitas: d?.dias_visitas ?? c.visits,
         ultima: d ? textoUltimaVisita(d.ultima_visita, hoy) : c.lastVisit,
         valor: Number(d?.gasto ?? c.spent),
-        // Entre los fieles conviven varias frecuencias: ahí sí se muestra la de cada uno.
-        clasificacion: grupo === "fieles" ? d?.grupo : null,
+        // Entre los fidelizados conviven varias frecuencias: ahí sí se muestra la de cada uno.
+        clasificacion: grupo === "fidelizados" ? d?.grupo : null,
       };
     })
     .sort((a, b) => b.valor - a.valor);
