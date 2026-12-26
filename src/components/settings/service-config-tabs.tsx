@@ -40,6 +40,9 @@ const DAY_LABEL: Record<DayKey, string> = {
 };
 const WEEK: DayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
+// Puntos de miles solo para mostrar: el estado y lo guardado siguen siendo dígitos.
+const conPuntos = (v: string) => (/^\d+$/.test(v) ? Number(v).toLocaleString("es-AR") : v);
+
 const inputCls = "pr-campo h-11 w-full min-w-0 rounded-xl px-3 text-base font-semibold outline-none";
 const cardCls = "cj-tarjeta p-3.5";
 const saveBtnCls = "pr-guardar h-11 w-full rounded-full text-sm font-bold";
@@ -357,9 +360,9 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
                           <span className="cj-suave pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">$</span>
                           <input
                             inputMode="numeric"
-                            value={d.price}
+                            value={conPuntos(d.price)}
                             onChange={(ev) => update(e.id, { price: ev.target.value.replace(/\D/g, "") })}
-                            placeholder={String(listPrice)}
+                            placeholder={conPuntos(String(listPrice))}
                             className={cn(inputCls, "pl-7")}
                           />
                         </span>
@@ -370,9 +373,9 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
                           <span className="cj-suave pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">$</span>
                           <input
                             inputMode="numeric"
-                            value={d.effPrice}
+                            value={conPuntos(d.effPrice)}
                             onChange={(ev) => update(e.id, { effPrice: ev.target.value.replace(/\D/g, "") })}
-                            placeholder={cashPrice > 0 ? String(cashPrice) : "Igual a lista"}
+                            placeholder={cashPrice > 0 ? conPuntos(String(cashPrice)) : "Igual a lista"}
                             className={cn(inputCls, "pl-7")}
                           />
                         </span>
@@ -408,9 +411,9 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
                           />
                           <input
                             inputMode="decimal"
-                            value={d.commValue}
-                            onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(/[^\d.,]/g, "") })}
-                            placeholder={d.commMode === "fixed" ? "Ej: 5000" : "Ej: 50"}
+                            value={d.commMode === "fixed" ? conPuntos(d.commValue) : d.commValue}
+                            onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(d.commMode === "fixed" ? /\D/g : /[^\d.,]/g, "") })}
+                            placeholder={d.commMode === "fixed" ? "Ej: 5.000" : "Ej: 50"}
                             className={inputCls}
                           />
                         </div>
@@ -856,9 +859,9 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
             />
             <input
               inputMode="numeric"
-              value={draft.value}
+              value={conPuntos(draft.value)}
               onChange={(e) => set({ value: e.target.value.replace(/\D/g, "") })}
-              placeholder={draft.kind === "percent" ? "Ej: 20" : "Ej: 5000"}
+              placeholder={draft.kind === "percent" ? "Ej: 20" : "Ej: 5.000"}
               className={cn(inputCls, "mt-2")}
             />
             {draft.value ? (

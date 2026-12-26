@@ -1110,8 +1110,8 @@ function PriceEditorModal({
                   />
                   <input
                     inputMode="decimal"
-                    value={form.commissionValue}
-                    onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(/[^\d.,]/g, "") })}
+                    value={form.commissionMode === "fixed" && /^\d+$/.test(form.commissionValue) ? formatThousands(form.commissionValue) : form.commissionValue}
+                    onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(form.commissionMode === "fixed" ? /\D/g : /[^\d.,]/g, "") })}
                     placeholder="Ej: 50"
                     className={campoCls}
                   />
@@ -1291,8 +1291,8 @@ function PriceEditorModal({
                     />
                     <input
                       inputMode="decimal"
-                      value={form.commissionValue}
-                      onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(/[^\d.,]/g, "") })}
+                      value={form.commissionMode === "fixed" && /^\d+$/.test(form.commissionValue) ? formatThousands(form.commissionValue) : form.commissionValue}
+                      onChange={(e) => setForm({ ...form, commissionValue: e.target.value.replace(form.commissionMode === "fixed" ? /\D/g : /[^\d.,]/g, "") })}
                       placeholder="Ej: 10"
                       className={campoCls}
                     />
