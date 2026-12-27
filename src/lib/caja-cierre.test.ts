@@ -705,9 +705,9 @@ describe("Guarda contra la reaparición del bug de ventas anuladas en Caja (26/1
     expect(src.match(/isCountableCajaPayment/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
-  it("cash-register.tsx: closeoutByMethod usa isCountableCajaPayment", () => {
-    const src = readGuardSrc("src/routes/cash-register.tsx");
-    expect(src).toMatch(/if \(!isCountableCajaPayment\(payment\.status\)\) continue;/);
+  it("resumen-movimientos-dia.ts: el resumen del día usa isCountableCajaPayment", () => {
+    const src = readGuardSrc("src/lib/resumen-movimientos-dia.ts");
+    expect(src).toMatch(/if \(!isCountableCajaPayment\(p\.status\)\) continue;/);
   });
 
   it("cash-register.tsx: el historial unificado usa pagoRowColor, no un chequeo manual de color", () => {

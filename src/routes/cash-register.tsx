@@ -1,3 +1,4 @@
+import { resumenMovimientosDia } from "@/lib/resumen-movimientos-dia";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { conPuntos, conPuntosYSigno, soloDigitos } from "@/lib/monto-input";
@@ -76,8 +77,6 @@ import {
   type Conciliacion,
   distributeCobroByMethod,
   isCountableCajaPayment,
-  collectionPaymentIdSet,
-  cuentaPorCobros,
   tieneCobrosRegistrados,
   pagoRowColor,
 } from "@/lib/caja-cierre";
@@ -13365,7 +13364,7 @@ function MovimientosUnificados({
   // Cobros de pendientes (payment_collections) de la fecha elegida — por
   // collected_at, igual criterio que paymentsForSelectedDate. Necesario
   // para que "Resumen por método de pago" cuente la plata real de una
-  // venta pendiente/parcial (su total NO se suma ahí, ver closeoutByMethod
+  // venta pendiente/parcial (su total NO se suma ahí, ver resumenDelDia
   // más abajo — mismo criterio que computeExpectedCashAndDigital).
   const collectionsForSelectedDate = React.useMemo(
     () => filterToDayBA(data.collectionsForPeriod, (c) => c.collected_at, selectedDateKey),
@@ -13402,49 +13401,28 @@ function MovimientosUnificados({
     [collectionsForSelectedDate, selectedProfessionalId],
   );
 
-  // Resumen por método de pago — mismo cálculo que ya existía en History
-  // (closeout). Con un profesional elegido, reutiliza professionalPayments
-  // (ya filtrado por profesional Y por fecha); sin profesional ("Todos"),
-  // usa paymentsForSelectedDate (ya acotado a la fecha elegida, nunca el
-  // acumulado completo). En los dos casos la fuente es siempre payments —
-  // nunca gastos, movimientos manuales ni pendientes — y un método sin
-  // cobros simplemente no genera entrada en el reduce, así que "monto > 0"
-  // queda garantizado sin un filtro aparte. Nunca suma tip_amount: la
-  // propina es plata del profesional, no facturación del negocio — mismo
-  // criterio que "Ingresos" en toda la app. (computeExpectedCashAndDigital
-  // SÍ suma la propina, pero para "efectivo/cuenta esperados" — plata que
-  // físicamente entra a la caja —, nunca para facturación/Ingresos como
-  // este resumen.)
-  const closeoutByMethod = React.useMemo(() => {
-    const paySource = selectedProfessionalId ? professionalPayments : paymentsForSelectedDate;
-    const collSource = selectedProfessionalId ? professionalCollections : collectionsForSelectedDate;
-    const groups: Record<string, { method: string; total: number; count: number }> = {};
-    const viaCobros = collectionPaymentIdSet(collSource);
-    for (const payment of paySource) {
-      if (cuentaPorCobros(payment, viaCobros)) continue;
-      // pendiente/parcial: su plata real (al vender Y cualquier cobro
-      // posterior) se cuenta exclusivamente vía collSource, más abajo —
-      // sumar acá TAMBIÉN payment.total mostraría el total de la venta
-      // como si estuviera cobrado por ese medio, mismo bug que ya se
-      // corrigió en computeExpectedCashAndDigital. anulado/reembolsado:
-      // tampoco (bug real 26/10/2026, ver isCountableCajaPayment).
-      if (!isCountableCajaPayment(payment.status)) continue;
-      const method = String(payment.method ?? payment.payment_method ?? "cash");
-      if (!groups[method]) groups[method] = { method, total: 0, count: 0 };
-      // Con la propina: es plata real que entra por el mismo medio (así el
-      // chip coincide con "Dinero digital" y con el banco).
-      groups[method].total +=
-        Number(payment.total ?? payment.amount ?? 0) + Number((payment as any).tip_amount ?? (payment as any).tip ?? 0);
-      groups[method].count += 1;
-    }
-    for (const c of collSource) {
-      const method = String(c.method ?? "cash");
-      if (!groups[method]) groups[method] = { method, total: 0, count: 0 };
-      groups[method].total += Number(c.amount ?? 0);
-      groups[method].count += 1;
-    }
-    return Object.values(groups).sort((a, b) => b.total - a.total);
-  }, [selectedProfessionalId, professionalPayments, paymentsForSelectedDate, professionalCollections, collectionsForSelectedDate]);
+  // Resumen por medio de pago: lo que entró ese día, con el mismo reparto que la caja (señas por su medio y el
+  // día en que se aprueban, pagos con varios medios cada parte en el suyo). Con un profesional elegido, solo
+  // sus cobros. Ver resumen-movimientos-dia.ts.
+  const resumenDelDia = React.useMemo(
+    () =>
+      resumenMovimientosDia({
+        pagos: selectedProfessionalId ? professionalPayments : paymentsForSelectedDate,
+        cobros: selectedProfessionalId ? professionalCollections : collectionsForSelectedDate,
+        movimientos: selectedProfessionalId
+          ? []
+          : filterToDayBA(movementsData.movements, (m) => m.created_at, selectedDateKey),
+      }),
+    [
+      selectedProfessionalId,
+      professionalPayments,
+      paymentsForSelectedDate,
+      professionalCollections,
+      collectionsForSelectedDate,
+      movementsData.movements,
+      selectedDateKey,
+    ],
+  );
 
   // Comisión real de cada cobro — commission_records.amount, la misma
   // fuente que ya usa DetailModal (computeCommissionAmount al momento del
@@ -13659,10 +13637,10 @@ function MovimientosUnificados({
                 desplazan juntos, para dejar el máximo espacio a los
                 movimientos (sobre todo en el celular). */}
             <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
-            {closeoutByMethod.length > 0 && (
+            {resumenDelDia.medios.length > 0 && (
               <div className="px-3 pt-3 sm:px-5">
                 <div className="rounded-2xl bg-white/[0.04] px-3.5 py-2 ring-1 ring-white/10">
-                  {closeoutByMethod.map((g) => (
+                  {resumenDelDia.medios.map((g) => (
                     <div key={g.method} className="flex items-baseline justify-between gap-3 py-0.5">
                       <span className="text-[13px] text-white/65">
                         {paymentMethodLabel(g.method)} · {g.count}
@@ -13675,9 +13653,14 @@ function MovimientosUnificados({
                   <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-white/10 pt-1.5">
                     <span className="text-sm font-bold text-white">Total de ingresos</span>
                     <span className="whitespace-nowrap text-base font-extrabold tabular-nums text-emerald-300">
-                      ${Math.round(closeoutByMethod.reduce((t, g) => t + g.total, 0)).toLocaleString("es-AR")}
+                      ${Math.round(resumenDelDia.total).toLocaleString("es-AR")}
                     </span>
                   </div>
+                  {resumenDelDia.propinas > 0 && (
+                    <p className="text-[12px] text-white/55">
+                      Incluye ${Math.round(resumenDelDia.propinas).toLocaleString("es-AR")} de propinas
+                    </p>
+                  )}
                 </div>
               </div>
             )}
