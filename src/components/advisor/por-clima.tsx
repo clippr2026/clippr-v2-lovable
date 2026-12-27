@@ -86,7 +86,7 @@ function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; v
 
 // Calidad de la muestra, con un solo aviso por clima. Sin la muestra mínima (12 horas en 3 días) no se
 // muestra la variación: una sola venta la cambiaría mucho y engañaría.
-const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Datos insuficientes" : g.horas < 30 || g.dias < 7 ? "Muestra limitada" : null);
+const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Pocas horas para comparar" : g.horas < 30 || g.dias < 7 ? "Pocas horas" : null);
 
 /** «1 al 26 de diciembre de 2026» (siempre dentro de un mismo mes). */
 const rangoDelMes = (desde: string, hasta: string) => {
@@ -164,28 +164,26 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               const m = medida(foco, g!);
               const aviso = avisoMuestra(g!);
               const v = g!.suficiente && m.var != null && Number.isFinite(m.var) ? m.var : null;
-              const igual = v != null && Math.abs(v) < 0.03;
+              const igual = v != null && Math.abs(v) < 0.05;
               return (
                 <div key={k} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
                   <p className="cj-texto text-[14.5px] font-semibold">
                     <span className="mr-1.5">{icono}</span>
                     {label}
                   </p>
-                  <div className="mt-1.5 flex items-end justify-between gap-3">
+                  <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
                     <div className="min-w-0">
                       <p className="cj-texto text-[22px] font-bold leading-tight tabular-nums">{m.valor}</p>
-                      <p className="cj-suave text-[12.5px]">{m.etiqueta}</p>
+                      <p className="cj-suave whitespace-nowrap text-[12.5px]">{m.etiqueta}</p>
                     </div>
-                    {v != null ? (
+                    {v != null && (
                       <div className="shrink-0 text-right">
-                        {/* Con muestra limitada va en gris: orienta, pero no es un resultado firme. */}
-                        <p className={cn("text-[16px] font-bold leading-tight tabular-nums", igual || aviso ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo")}>
-                          {igual ? "Igual" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`}
+                        {/* En palabras; el porcentaje acompaña. Con pocas horas va en gris: orienta, pero no es firme. */}
+                        <p className={cn("text-[14px] font-bold leading-tight", igual || aviso ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo")}>
+                          {igual ? "Casi igual que siempre" : v > 0 ? "Más que siempre" : "Menos que siempre"}
                         </p>
-                        <p className="cj-suave text-[12.5px]">{igual ? "que lo habitual" : "vs. lo habitual"}</p>
+                        {!igual && <p className="cj-suave text-[12.5px] tabular-nums">{`${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`}</p>}
                       </div>
-                    ) : (
-                      aviso && <Aviso>{aviso}</Aviso>
                     )}
                   </div>
                   {m.datos.length > 0 && (
@@ -198,11 +196,11 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       ))}
                     </dl>
                   )}
-                  <div className="cj-suave mt-2.5 flex items-center justify-between gap-2 border-t border-violet-500/10 pt-2 text-[12.5px]">
-                    <span>
+                  <div className="cj-suave mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-violet-500/10 pt-2 text-[12.5px]">
+                    <span className="whitespace-nowrap">
                       {g!.horas} {g!.horas === 1 ? "hora" : "horas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                     </span>
-                    {v != null && aviso && <Aviso>{aviso}</Aviso>}
+                    {aviso && <Aviso>{aviso}</Aviso>}
                   </div>
                 </div>
               );
@@ -214,8 +212,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             ) : (
               <>
                 <p>
-                  El porcentaje compara {foco === "facturacion" ? "lo cobrado" : "los servicios cobrados"} en esas horas con lo habitual: el mismo día de la semana y
-                  horario en las semanas cercanas.
+                  «Siempre» es lo que {foco === "facturacion" ? "se cobra" : "se atiende"} normalmente ese mismo día de la semana y a esa misma hora, en las semanas
+                  cercanas. Cada clima se compara con sus propios horarios, no con los otros climas. Con menos de 5% de diferencia dice «Casi igual que siempre».
                 </p>
                 <p className="cj-texto font-semibold">El porcentaje no significa que el clima sea la causa: también influyen las promociones, el equipo disponible o el crecimiento del negocio.</p>
               </>
@@ -224,7 +222,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             <p>
               El clima es el observado en el aeropuerto o la estación más cercana
               {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Con menos de 12 horas o 3 días dice
-              «Datos insuficientes», porque una sola venta podría cambiar mucho el resultado; con menos de 30 horas o 7 días, «Muestra limitada». Se recalcula cada noche.
+              «Pocas horas para comparar», porque una sola venta podría cambiar mucho el resultado; con menos de 30 horas o 7 días, «Pocas horas». Se recalcula cada noche.
             </p>
           </ComoSeCalcula>
         </>
