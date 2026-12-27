@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, ChevronLeft, ChevronRight, Download, HandCoins, Info, Receipt, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Download, HandCoins, Info, Receipt, RefreshCw, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useIdentidadComercial } from "@/hooks/use-identidad";
@@ -18,6 +18,11 @@ import {
 import { printMonthlyPerformance } from "@/lib/monthly-performance-pdf";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
 import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
+import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detalle-indicador";
+import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { textoRegreso } from "@/lib/clientes-explicacion";
+import { DIAS_REGRESO } from "@/lib/estadisticas";
+import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 const pctText = (n: number) => `${Math.abs(n).toFixed(1).replace(".", ",")}%`;
@@ -42,23 +47,38 @@ function DeltaValue({
   label = "vs mes anterior",
   partialStart = false,
   masEsMalo = false,
+  neutro = false,
 }: {
   pct: number | null;
   label?: string;
   partialStart?: boolean;
   /** En los gastos, subir es malo: la flecha hacia arriba va en rojo. */
   masEsMalo?: boolean;
+  /** En las comisiones, subir no es ni bueno ni malo: sin verde ni rojo. */
+  neutro?: boolean;
 }) {
   // Sin mes anterior que se pueda comparar (por ejemplo, fue el mes de arranque): no se muestra nada.
   if (pct == null) return null;
   const good = masEsMalo ? pct <= 0 : pct >= 0;
   const Icon = pct >= 0 ? TrendingUp : TrendingDown;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", good ? "cj-verde" : "cj-rojo")}>
+    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", neutro ? "cj-suave" : good ? "cj-verde" : "cj-rojo")}>
       <Icon className="size-4" />
       {pct >= 0 ? "+" : "-"}
       {pctText(pct)}
       {label ? ` ${label}` : ""}
+    </span>
+  );
+}
+
+/** Diferencia entre dos porcentajes, en puntos. */
+function Puntos({ dif, largo = false }: { dif: number; largo?: boolean }) {
+  const Icon = dif >= 0 ? TrendingUp : TrendingDown;
+  return (
+    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", dif >= 0 ? "cj-verde" : "cj-rojo")}>
+      <Icon className="size-4 shrink-0" />
+      {dif >= 0 ? "+" : "-"}
+      {Math.abs(dif).toFixed(1).replace(".", ",")} {largo ? "puntos porcentuales" : "puntos"}
     </span>
   );
 }
@@ -82,15 +102,15 @@ function Kpi({
     <Tag
       type={onDetail ? "button" : undefined}
       onClick={onDetail}
-      className={cn("cj-tarjeta flex h-full min-w-0 flex-col items-start p-3.5 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
+      className={cn("cj-tarjeta flex h-full min-w-0 flex-col items-start px-3.5 py-3 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
     >
       <Icono className="cj-violeta size-5" />
-      <span className="cj-suave mt-2 text-[13px]">{label}</span>
+      <span className="cj-suave mt-1.5 text-[13px] leading-tight">{label}</span>
       {/* El tamaño acompaña el ancho de la pantalla para que el importe entre entero. */}
       <span className="cj-texto mt-0.5 max-w-full whitespace-nowrap font-display text-[clamp(1rem,5.2vw,1.5rem)] font-semibold tabular-nums">{value}</span>
       {sub && <span className="cj-suave mt-0.5 block text-sm">{sub}</span>}
       {onDetail && (
-        <span className="cj-suave mt-auto flex w-full items-center justify-between pt-2.5 text-[13px] font-semibold">
+        <span className="cj-suave mt-auto flex w-full items-center justify-between pt-1.5 text-[13px] font-semibold">
           Ver detalle
           <ChevronRight className="cj-violeta size-4" />
         </span>
@@ -168,21 +188,25 @@ type RendimientoMensualProps = {
   onMonthKeyChange?: (monthKey: string) => void;
   // Primer mes que se puede elegir (no se puede ir más atrás).
   minMonthKey?: string;
+  // Ocupación del mes elegido y la del mes anterior hasta el mismo día (la misma cuenta que Diagnóstico).
+  ocupacion?: OcupacionPeriodo | null;
+  ocupacionAnterior?: OcupacionPeriodo | null;
 };
 
-export function RendimientoMensual({ monthKey: controlledMonthKey }: RendimientoMensualProps = {}) {
+export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = null, ocupacionAnterior = null }: RendimientoMensualProps = {}) {
   const { businessId, activeBranchId, branches } = useAuth();
   const todayKey = cajaDateKeyBA();
   const currentMonth = todayKey.slice(0, 7);
   const todayDay = Number(todayKey.slice(8, 10));
   const monthKey = controlledMonthKey ?? currentMonth;
   const isCurrentMonth = monthKey >= currentMonth;
-  const [detalle, setDetalle] = React.useState<DetalleKind | null>(null);
+  const [detalle, setDetalle] = React.useState<DetalleKind | IndicadorKind | null>(null);
+  const { data: regreso } = useRegresoNuevos(businessId);
   const [margenInfo, setMargenInfo] = React.useState(false);
   // Al cerrar un detalle se vuelve al mismo lugar de la pantalla donde se estaba.
   const raiz = React.useRef<HTMLDivElement | null>(null);
   const scrollGuardado = React.useRef<{ el: HTMLElement; top: number } | null>(null);
-  function abrirDetalle(k: DetalleKind) {
+  function abrirDetalle(k: DetalleKind | IndicadorKind) {
     let el: HTMLElement | null = raiz.current;
     while (el && el !== document.body) {
       const ov = getComputedStyle(el).overflowY;
@@ -240,6 +264,10 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
 
 
   const difMargen = canCompare && comparable!.margen != null && perfCmp!.margen != null ? perfCmp!.margen - comparable!.margen : null;
+  // Mismos días en los dos meses: la ocupación solo cuenta días terminados.
+  const difOcupacion = canCompare ? variacionOcupacion(ocupacion, ocupacionAnterior) : null;
+  const retorno = regreso ? textoRegreso(regreso, todayKey) : null;
+  const indicador: IndicadorKind | null = detalle === "ocupacion" || detalle === "retorno" ? detalle : null;
 
   return (
     <div ref={raiz} className="mx-auto w-full max-w-5xl space-y-2.5">
@@ -293,7 +321,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
             {margenInfo && perf.margen != null && <MargenInfoTexto margen={perf.margen} />}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             <Kpi
               label="Facturación cobrada"
               Icono={Wallet}
@@ -313,7 +341,13 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
               }
               onDetail={() => abrirDetalle("gastos")}
             />
-            <Kpi label="Comisiones" Icono={HandCoins} value={money(perf.pagoProfesionales)} onDetail={() => abrirDetalle("profesionales")} />
+            <Kpi
+              label="Comisiones"
+              Icono={HandCoins}
+              value={money(perf.pagoProfesionales)}
+              sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.pagoProfesionales, comparable!.pagoProfesionales) : null} label="" partialStart={prevIsStart} neutro />}
+              onDetail={() => abrirDetalle("profesionales")}
+            />
             <Kpi
               label="Ventas"
               Icono={Receipt}
@@ -321,17 +355,62 @@ export function RendimientoMensual({ monthKey: controlledMonthKey }: Rendimiento
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.ventas, comparable!.ventas) : null} label="" partialStart={prevIsStart} />}
               onDetail={() => abrirDetalle("ventas")}
             />
-            <Kpi label="Ticket promedio" Icono={BarChart3} value={money(perf.ticket)} onDetail={() => abrirDetalle("ticket")} />
-            <Kpi label="Clientes atendidos" Icono={Users} value={perf.clientes.toLocaleString("es-AR")} onDetail={() => abrirDetalle("clientes")} />
+            <Kpi
+              label="Ticket promedio"
+              Icono={BarChart3}
+              value={money(perf.ticket)}
+              sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.ticket, comparable!.ticket) : null} label="" partialStart={prevIsStart} />}
+              onDetail={() => abrirDetalle("ticket")}
+            />
+            <Kpi
+              label="Clientes atendidos"
+              Icono={Users}
+              value={perf.clientes.toLocaleString("es-AR")}
+              sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.clientes, comparable!.clientes) : null} label="" partialStart={prevIsStart} />}
+              onDetail={() => abrirDetalle("clientes")}
+            />
+            {ocupacion?.atendida != null && (
+              <Kpi
+                label="Ocupación real"
+                Icono={CalendarCheck}
+                value={`${ocupacion.atendida}%`}
+                sub={difOcupacion != null && <Puntos dif={difOcupacion} />}
+                onDetail={() => abrirDetalle("ocupacion")}
+              />
+            )}
+            {retorno && (
+              <Kpi
+                label="Retorno de clientes nuevos"
+                Icono={RefreshCw}
+                value={retorno.valor}
+                sub={<span className="block text-[13px] leading-tight">{retorno.valor === "—" ? retorno.detalle : `Últimos ${DIAS_REGRESO} días`}</span>}
+                onDetail={() => abrirDetalle("retorno")}
+              />
+            )}
           </div>
           <DetalleSheet
-            kind={detalle}
+            kind={detalle === "ocupacion" || detalle === "retorno" ? null : detalle}
             onClose={cerrarDetalle}
             monthKey={monthKey}
             perf={perf}
             prev={comparable}
             vsLabel={vsLabel}
             compDay={compDay}
+          />
+          <DetalleIndicador
+            kind={indicador}
+            onClose={cerrarDetalle}
+            mes={monthLabel(monthKey)}
+            ocupacion={ocupacion}
+            comparacion={
+              difOcupacion != null && (
+                <p className="cj-suave text-sm">
+                  <Puntos dif={difOcupacion} largo /> {vsLabel}
+                </p>
+              )
+            }
+            regreso={regreso ?? null}
+            hoy={todayKey}
           />
 
         </>

@@ -77,6 +77,12 @@ export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeri
   return { ...ocupacionLocal(trabajadas), porDia, porProfesional };
 }
 
+/** Diferencia de la ocupación atendida entre dos períodos, en puntos porcentuales. null si alguno no se puede medir. */
+export function variacionOcupacion(actual: OcupacionLocal | null, anterior: OcupacionLocal | null): number | null {
+  if (!actual || !anterior || actual.disponible <= 0 || anterior.disponible <= 0) return null;
+  return (100 * actual.minutosAtendidos) / actual.disponible - (100 * anterior.minutosAtendidos) / anterior.disponible;
+}
+
 // Las mismas explicaciones en la Agenda, el Asesor IA y Clippi.
 export const OCUPACION_AGENDADA_TEXTO = "Agendada: porcentaje de los horarios disponibles que fueron reservados.";
 export const OCUPACION_ATENDIDA_TEXTO =

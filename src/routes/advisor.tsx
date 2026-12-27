@@ -368,7 +368,11 @@ function AdvisorContent({
           {/* Margen abajo: lo último puede quedar por encima de la burbuja de Clippi. */}
           <div className="pb-16 lg:pb-0">
             <h2 className="cj-texto px-0.5 text-2xl font-bold tracking-tight">Evolución del negocio</h2>
-            <RendimientoMensual monthKey={selectedMonthKey} />
+            <RendimientoMensual
+              monthKey={selectedMonthKey}
+              ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null}
+              ocupacionAnterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
+            />
           </div>
           {/* /Evolución */}
 
