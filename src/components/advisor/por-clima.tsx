@@ -150,6 +150,9 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   // «¿Cómo se calcula?»: se ilumina un clima de ejemplo (el que tiene más horas) y, si hay, uno con aviso.
   const ejemplo = [...filas].sort((a, b) => b.g!.horas - a.g!.horas)[0];
   const conAviso = filas.find((f) => f.k !== ejemplo?.k && avisoMuestra(f.g!));
+  const este = eje === "clima" ? "este clima" : "esta temperatura";
+  const cuanto = (g: Grupo) => `${g.horas} ${g.horas === 1 ? "hora" : "horas"}`;
+  const enDias = (g: Grupo) => `${cuanto(g)} en ${g.dias} ${g.dias === 1 ? "día" : "días"}`;
   const pasos: PasoRecorrido[] = !ejemplo
     ? []
     : [
@@ -157,25 +160,25 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           clave: "clima",
           titulo: ejemplo.label,
           texto:
-            foco === "facturacion"
-              ? `Lo cobrado, en promedio, por cada hora de atención con este clima. Son ${ejemplo.g!.horas} horas en ${ejemplo.g!.dias} días del mes.`
-              : foco === "ventas"
-                ? `Los servicios cobrados, en promedio, por cada hora de atención con este clima. Son ${ejemplo.g!.horas} horas en ${ejemplo.g!.dias} días del mes.`
-                : "Turnos cancelados sobre el total de turnos de esas horas. Abajo, los que no asistieron y los reservados el mismo día.",
-          nota: "Solo cuenta el horario de atención, sin feriados ni días excepcionales. El clima es el de la estación más cercana y se actualiza cada noche.",
+            foco === "clientes"
+              ? `De los turnos en las horas con ${este}, se canceló el ${medida(foco, ejemplo.g!).valor}. Fueron ${enDias(ejemplo.g!)}.`
+              : `En las horas con ${este} ${foco === "facturacion" ? "se cobraron" : "se hicieron"}, en promedio, ${medida(foco, ejemplo.g!).valor} ${foco === "facturacion" ? "" : "servicios "}por hora. Fueron ${enDias(ejemplo.g!)}.`,
         },
         {
           clave: "siempre",
           titulo: "¿Qué es «siempre»?",
-          texto: `Lo que ${foco === "facturacion" ? "se cobra" : "se atiende"} normalmente ese mismo día de la semana y a esa misma hora, en las semanas cercanas. No se compara un clima con otro. Con menos de 5% de diferencia dice «Casi igual que siempre».`,
-          nota: "No significa que el clima sea la causa: también influyen las promociones, el equipo disponible o el crecimiento del negocio.",
+          texto: `Lo que ${foco === "facturacion" ? "cobrás" : "atendés"} normalmente ese mismo día y a esa misma hora.`,
+          ejemplo: `un martes a las 15 con ${este} se compara con otros martes a las 15.`,
+          nota: `Que dé más o menos no quiere decir que sea por ${eje === "clima" ? "el clima" : "la temperatura"}.`,
         },
         ...(conAviso
           ? [
               {
                 clave: "aviso",
                 titulo: avisoMuestra(conAviso.g!)!,
-                texto: "Con pocas horas, una sola venta puede cambiar mucho el resultado. Con menos de 12 horas o 3 días no se compara; con menos de 30 horas o 7 días se compara y se avisa.",
+                texto: `Hubo solo ${cuanto(conAviso.g!)} con ${este}. Con tan poco, ${foco === "clientes" ? "un solo turno" : "una sola venta"} cambia el resultado, por eso ${
+                  conAviso.g!.suficiente || foco === "clientes" ? "tomalo solo como orientación" : "no se compara"
+                }.`,
               },
             ]
           : []),
