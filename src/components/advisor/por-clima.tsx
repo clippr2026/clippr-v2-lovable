@@ -103,7 +103,7 @@ function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: strin
   };
 }
 
-// Con resultado, pero con pocas horas o pocos días: se muestra y se avisa.
+// Pocas horas o pocos días: se muestra igual y se avisa.
 const muestraLimitada = (g: Grupo) => g.horas < 30 || g.dias < 7;
 
 const fechaCorta = (iso: string) =>
@@ -154,9 +154,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const lista = eje === "clima" ? CLIMA : TEMP;
   const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje);
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
-  const validas = filas.filter((f) => f.g!.suficiente);
-  const max = Math.max(1e-9, ...validas.map((f) => medida(foco, f.g!).valor ?? 0));
-  const maxVar = Math.max(0.05, ...validas.map((f) => Math.abs(medida(foco, f.g!).var ?? 0)));
+  const max = Math.max(1e-9, ...filas.map((f) => medida(foco, f.g!).valor ?? 0));
+  const maxVar = Math.max(0.05, ...filas.map((f) => Math.abs(medida(foco, f.g!).var ?? 0)));
 
   const cal = q.data?.calidad;
   return (
@@ -179,7 +178,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           <div className="space-y-5">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
-              const conVar = g!.suficiente && m.var != null && Number.isFinite(m.var);
+              const conVar = m.var != null && Number.isFinite(m.var);
               const v = conVar ? m.var! : 0;
               const igual = conVar && Math.abs(v) < 0.03;
               return (
@@ -191,15 +190,14 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 whitespace-nowrap tabular-nums",
-                        !g!.suficiente ? "cj-suave text-[13px]" : conVar ? cn("text-[15px] font-bold", igual ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo") : "cj-texto text-[15px] font-bold",
+                        "shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums",
+                        !conVar ? "cj-texto" : igual ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo",
                       )}
                     >
-                      {!g!.suficiente ? "Datos insuficientes" : conVar ? (igual ? "Igual" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`) : m.texto}
+                      {conVar ? (igual ? "Igual" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`) : m.texto}
                     </span>
                   </div>
-                  {g!.suficiente &&
-                    (conVar ? (
+                  {conVar ? (
                       // Barra desde el centro: a la derecha (verde) más que lo habitual, a la izquierda (roja) menos.
                       <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
                         <div className="absolute inset-y-0 left-1/2 w-px bg-violet-500/40" />
@@ -212,8 +210,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
                         <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.max(0, Math.min(100, ((m.valor ?? 0) / max) * 100))}%` }} />
                       </div>
-                    ))}
-                  {g!.suficiente && (
+                    )}
                     <dl className="mt-2 space-y-1 text-sm">
                       {m.datos.map((x) => (
                         <div key={x.etiqueta} className="flex items-baseline justify-between gap-3">
@@ -222,14 +219,13 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                         </div>
                       ))}
                     </dl>
-                  )}
                   <div className="cj-suave mt-1.5 flex items-center justify-between gap-2 text-[12.5px] leading-snug">
                     <span>
                       {g!.horas} {g!.horas === 1 ? "hora" : "horas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                     </span>
-                    {g!.suficiente && muestraLimitada(g!) && (
+                    {muestraLimitada(g!) && (
                       <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">
-                        Muestra limitada
+                        {g!.suficiente ? "Muestra limitada" : "Muy pocas horas"}
                       </span>
                     )}
                   </div>
@@ -252,8 +248,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             <p>Solo cuentan las horas dentro del horario de atención, sin feriados ni días excepcionales.</p>
             <p>
               El clima es el observado en el aeropuerto o la estación más cercana
-              {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Hacen falta al menos 12 horas en 3 días para mostrar un
-              resultado; con menos de 30 horas o 7 días se marca «Muestra limitada». Se recalcula cada noche.
+              {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Con menos de 30 horas o 7 días se marca
+              «Muestra limitada»; con menos de 12 horas o 3 días, «Muy pocas horas»: una sola venta puede cambiar mucho el porcentaje. Se recalcula cada noche.
             </p>
           </ComoSeCalcula>
         </>
