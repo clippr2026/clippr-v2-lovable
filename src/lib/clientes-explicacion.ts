@@ -5,7 +5,7 @@ import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-c
 
 /** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
 const DIAS_REGRESO = 90;
-/** Los que vinieron por primera vez en estos últimos días todavía no cuentan: no les tocó volver. */
+/** Los que vinieron por primera vez en estos últimos días y no volvieron todavía no cuentan; si vuelven, suman. */
 const DIAS_RECIENTES = 21;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
@@ -122,7 +122,7 @@ export function pasosClasificacion(registrados: number | null, counts: Record<st
     clave: "regreso",
     titulo: "Nuevos que volvieron",
     texto:
-      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. Los que vinieron por primera vez en los últimos ${DIAS_RECIENTES} días todavía no cuentan, porque no les tocó volver. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
+      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. El que vuelve suma en el momento. Los que vinieron por primera vez en los últimos ${DIAS_RECIENTES} días y no volvieron todavía no cuentan, porque están a tiempo. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
     ejemplo: regreso?.evaluables
       ? `${regreso.volvieron.toLocaleString("es-AR")} de ${regreso.evaluables.toLocaleString("es-AR")} ${regreso.volvieron === 1 ? "volvió" : "volvieron"}.`
       : null,
