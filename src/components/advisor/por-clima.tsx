@@ -18,6 +18,8 @@ type Grupo = {
   horas: number;
   dias: number;
   suficiente: boolean;
+  /** Horas que se pudieron comparar contra lo habitual (las que tienen al menos dos horas equivalentes). */
+  horas_ref: number;
   ocup_agendada: number | null;
   ocup_real: number | null;
   servicios: number;
@@ -85,9 +87,15 @@ function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; v
   };
 }
 
+/** Cuántas horas sostienen lo que se muestra: en Facturación y Ventas, solo las que se pudieron comparar. */
+const horasDeMuestra = (foco: FocoClima, g: Grupo) => (foco === "clientes" ? g.horas : g.horas_ref);
+/** Sin 12 horas comparables no hay porcentaje, aunque el grupo tenga muchas más horas registradas. */
+const conMuestra = (foco: FocoClima, g: Grupo): Grupo => ({ ...g, suficiente: g.suficiente && horasDeMuestra(foco, g) >= 12 });
+
 // Calidad de la muestra, con un solo aviso por clima. Sin la muestra mínima (12 horas en 3 días) no se
 // muestra la variación: una sola venta la cambiaría mucho y engañaría.
-const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Datos insuficientes" : g.horas < 30 || g.dias < 7 ? "Datos limitados" : null);
+const avisoMuestra = (foco: FocoClima, g: Grupo): string | null =>
+  !g.suficiente ? "Datos insuficientes" : horasDeMuestra(foco, g) < 30 || g.dias < 7 ? "Datos limitados" : null;
 
 const CUANDO: Record<string, string> = {
   soleado: "Durante las horas soleadas",
@@ -118,7 +126,7 @@ function resumen(foco: FocoClima, eje: "clima" | "temp", grupos: Grupo[]): strin
         : foco === "facturacion"
           ? `facturó un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de lo habitual`
           : `hizo un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de servicios de lo habitual`;
-    return `${CUANDO[g.clave]}, tu negocio ${cuanto}${g.horas < 30 || g.dias < 7 ? " (con datos limitados)" : ""}.`;
+    return `${CUANDO[g.clave]}, tu negocio ${cuanto}${avisoMuestra(foco, g) ? " (con datos limitados)" : ""}.`;
   };
   if (comparables.length === 0) return "Todavía no hay suficientes datos para comparar con lo habitual.";
   if (eje === "temp") return frase(comparables[0]);
@@ -183,14 +191,14 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   });
 
   const lista = eje === "clima" ? CLIMA : TEMP;
-  const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje);
+  const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje).map((g) => conMuestra(foco, g));
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
   const cal = q.data?.calidad;
   const analisis = resumen(foco, eje, filas.map((f) => f.g!));
 
   // «¿Cómo se calcula?»: se ilumina un clima de ejemplo (el que tiene más horas) y, si hay, uno con aviso.
   const ejemplo = [...filas].sort((a, b) => b.g!.horas - a.g!.horas)[0];
-  const conAviso = filas.find((f) => f.k !== ejemplo?.k && avisoMuestra(f.g!));
+  const conAviso = filas.find((f) => f.k !== ejemplo?.k && avisoMuestra(foco, f.g!));
   const este = eje === "clima" ? "este clima" : "esta temperatura";
   const cuanto = (g: Grupo) => `${g.horas} ${g.horas === 1 ? "hora" : "horas"}`;
   const enDias = (g: Grupo) => `${cuanto(g)} en ${g.dias} ${g.dias === 1 ? "día" : "días"}`;
@@ -216,8 +224,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           ? [
               {
                 clave: "aviso",
-                titulo: avisoMuestra(conAviso.g!)!,
-                texto: `Hubo solo ${cuanto(conAviso.g!)} con ${este}. Con tan poco, ${foco === "clientes" ? "un solo turno" : "una sola venta"} cambia el resultado, por eso ${
+                titulo: avisoMuestra(foco, conAviso.g!)!,
+                texto: `Hubo solo ${horasDeMuestra(foco, conAviso.g!)} ${foco === "clientes" ? "horas" : "horas comparables"} con ${este}. Con tan poco, ${foco === "clientes" ? "un solo turno" : "una sola venta"} cambia el resultado, por eso ${
                   conAviso.g!.suficiente || foco === "clientes" ? "tomalo solo como orientación" : "no se compara"
                 }.`,
               },
@@ -248,7 +256,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           <div className="space-y-2.5">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
-              const aviso = avisoMuestra(g!);
+              const aviso = avisoMuestra(foco, g!);
               const v = g!.suficiente && m.var != null && Number.isFinite(m.var) ? m.var : null;
               const igual = v != null && Math.abs(v) < 0.05;
               const color =
@@ -291,8 +299,9 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                     </dl>
                   )}
                   <div className="cj-suave mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-violet-500/10 pt-2 text-[12.5px]">
-                    <span className="whitespace-nowrap">
+                    <span>
                       {g!.horas} {g!.horas === 1 ? "hora registrada" : "horas registradas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
+                      {foco !== "clientes" && aviso && g!.horas_ref < g!.horas && ` · ${g!.horas_ref} comparables`}
                     </span>
                     {g!.suficiente && aviso && <Aviso>{aviso}</Aviso>}
                   </div>
