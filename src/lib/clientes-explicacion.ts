@@ -137,9 +137,9 @@ export function textoRegreso(r: RegresoNuevos, hoy: string): { valor: string; de
   const n = (v: number) => v.toLocaleString("es-AR");
   const [a, m, d] = (r.desde ?? "").split("-");
   if (r.desde && r.desde > hoy) return { valor: "—", detalle: `Se empieza a medir el ${d}/${m}/${a}` };
-  const recientes = r.en_plazo > 0 ? ` · ${n(r.en_plazo)} de los últimos ${DIAS_RECIENTES} días todavía no ${r.en_plazo === 1 ? "cuenta" : "cuentan"}` : "";
+  const recientes = r.en_plazo > 0 ? ` · ${n(r.en_plazo)} todavía no ${r.en_plazo === 1 ? "cuenta" : "cuentan"}` : "";
   if (r.evaluables < 5) return { valor: "—", detalle: "Todavía hay pocos clientes nuevos para medir" };
-  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)} nuevos en ${DIAS_REGRESO} días${recientes}` };
+  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)} nuevos en los últimos ${DIAS_REGRESO} días${recientes}` };
 }
 
 function ejemploDe(
