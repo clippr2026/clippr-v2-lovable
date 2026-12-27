@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Sparkles } from "lucide-react";
 import { ComoSeCalcula } from "@/components/advisor/como-se-calcula";
 
 // «Por clima» de los detalles del Asesor: cómo se comportó el negocio según el
@@ -159,30 +158,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const max = Math.max(1e-9, ...validas.map((f) => medida(foco, f.g!).valor ?? 0));
   const maxVar = Math.max(0.05, ...validas.map((f) => Math.abs(medida(foco, f.g!).var ?? 0)));
 
-  // Conclusión: el clima con la diferencia más marcada (solo con datos suficientes).
-  const conclusion = React.useMemo((): { titulo: string; texto: string } | null => {
-    if (foco === "clientes") {
-      // Tasa general del período: cancelados sobre turnos de todas las horas (cada hora está una sola vez por eje).
-      const reservas = grupos.reduce((s, g) => s + (g.tasa_cancelacion ? g.cancelaciones / g.tasa_cancelacion : 0), 0);
-      const base = reservas > 0 ? grupos.reduce((s, g) => s + g.cancelaciones, 0) / reservas : 0;
-      const peor = validas.filter((f) => (f.g!.tasa_cancelacion ?? 0) > base * 1.25).sort((a, b) => (b.g!.tasa_cancelacion ?? 0) - (a.g!.tasa_cancelacion ?? 0))[0];
-      return peor
-        ? { titulo: `Más cancelaciones con ${peor.label.toLowerCase()}`, texto: `Se cancelaron el ${pct(peor.g!.tasa_cancelacion ?? 0)} de los turnos, contra el ${pct(base)} en general.` }
-        : null;
-    }
-    const top = validas
-      .map((f) => ({ f, v: medida(foco, f.g!).var }))
-      .filter((x) => x.v != null && Math.abs(x.v) >= 0.1)
-      .sort((a, b) => Math.abs(b.v!) - Math.abs(a.v!))[0];
-    if (!top) return null;
-    const mas = top.v! > 0;
-    const clima = top.f.label.toLowerCase();
-    const n = pct(Math.abs(top.v!));
-    return foco === "facturacion"
-      ? { titulo: `${mas ? "Mayor" : "Menor"} facturación con ${clima}`, texto: `${n} ${mas ? "más" : "menos"} que en horarios habituales comparables.` }
-      : { titulo: `${mas ? "Más" : "Menos"} servicios con ${clima}`, texto: `${n} ${mas ? "más" : "menos"} que en horarios habituales comparables.` };
-  }, [foco, validas, grupos]);
-
   const cal = q.data?.calidad;
   return (
     <div className="space-y-3">
@@ -199,15 +174,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             <p className="cj-suave text-[12.5px]">
               Período analizado: del {fechaCorta(cal.desde)} al {fechaCorta(cal.hasta)}
             </p>
-          )}
-          {conclusion && (
-            <div className="flex gap-2.5 rounded-2xl bg-violet-500/[0.07] p-3 ring-1 ring-violet-500/10">
-              <Sparkles className="cj-violeta mt-0.5 size-4 shrink-0" />
-              <div className="min-w-0">
-                <p className="cj-texto text-[14px] font-bold leading-snug">{conclusion.titulo}</p>
-                <p className="cj-texto mt-0.5 text-[13px] leading-snug">{conclusion.texto}</p>
-              </div>
-            </div>
           )}
           {foco === "clientes" && <p className="cj-suave text-[12.5px] font-semibold">Turnos cancelados</p>}
           <div className="space-y-5">
