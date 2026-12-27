@@ -132,6 +132,7 @@ function Bars({
   tono,
   suave,
   nota,
+  enCurso,
 }: {
   rows: Fila[];
   total?: number;
@@ -143,6 +144,8 @@ function Bars({
   suave?: boolean;
   /** Dato aparte, en su propio renglón (ej. el descuento). */
   nota?: (r: Fila) => string | null;
+  /** Marca la fila del período que todavía no terminó. */
+  enCurso?: (r: Fila) => boolean;
 }) {
   if (rows.length === 0) return <Vacio>{empty}</Vacio>;
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -153,7 +156,10 @@ function Bars({
         return (
           <div key={r.label} data-guia={i === 0 ? "fila" : undefined}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="cj-texto min-w-0 text-sm font-semibold">{r.label}</span>
+              <span className="cj-texto min-w-0 text-sm font-semibold">
+                {r.label}
+                {enCurso?.(r) && <EnCurso />}
+              </span>
               <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
             </div>
             {suave ? (
@@ -173,6 +179,10 @@ function Bars({
   );
 }
 
+const EnCurso = () => (
+  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">En curso</span>
+);
+
 function KV({ rows }: { rows: Array<[string, React.ReactNode]> }) {
   return (
     <dl className="space-y-1.5 text-sm">
@@ -187,14 +197,14 @@ function KV({ rows }: { rows: Array<[string, React.ReactNode]> }) {
 }
 
 // `lowerIsBetter`: en gastos, que baje es bueno (verde). Sin cambio se ve en gris.
-function Delta({ cur, prev, lowerIsBetter = false, neutro = false }: { cur: number; prev: number | null; lowerIsBetter?: boolean; neutro?: boolean }) {
+function Delta({ cur, prev, lowerIsBetter = false, neutro = false, flecha = false }: { cur: number; prev: number | null; lowerIsBetter?: boolean; neutro?: boolean; flecha?: boolean }) {
   const v = prev != null ? variationPct(cur, prev) : null;
   if (v == null) return null;
   if (Math.abs(v) < 0.05) return <span className="cj-suave">0,0%</span>;
   const good = lowerIsBetter ? v < 0 : v > 0;
   return (
     <span className={cn("font-semibold", neutro ? "cj-suave" : good ? "cj-verde" : "cj-rojo")}>
-      {v >= 0 ? "+" : "-"}
+      {flecha ? (v >= 0 ? "↗ " : "↘ ") : v >= 0 ? "+" : "-"}
       {pct1(Math.abs(v))}
     </span>
   );
@@ -482,44 +492,76 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
 
 const TIPO_GASTO: Record<string, string> = { Fijo: "Gastos fijos", Variable: "Gastos variables", Ocasional: "Gastos ocasionales" };
 
-function GastosView({ d, perf, prev }: ViewProps) {
+function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
   const g = d.gastos;
+  // Con el mes en curso se compara hasta el último día completo contra los mismos días del mes anterior.
+  const parcial = !!perfCmp && perfCmp !== perf;
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+  const semanaActual = hoy.startsWith(monthKey) ? `Semana ${Math.min(5, Math.ceil(Number(hoy.slice(8, 10)) / 7))} ` : null;
+  const gastos = (r: Fila) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`;
   return (
     <div className="space-y-2.5">
       <StatGrid>
-        <Stat Icon={TrendingDown} label="Gastos del mes" value={money(g.total)} tone="neg" sub={<Delta cur={perf.gastosTotal} prev={prev?.gastosTotal ?? null} lowerIsBetter />} />
-        <Stat Icon={Percent} label="% de los ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="Sobre lo cobrado" />
+        <Stat
+          Icon={Wallet}
+          label="Gastos del mes"
+          value={money(g.total)}
+          sub={
+            prev ? (
+              <>
+                <Delta cur={(perfCmp ?? perf).gastosTotal} prev={prev.gastosTotal} lowerIsBetter flecha />
+                <span className="block">{parcial ? "vs. mismos días del mes anterior" : "vs. mes anterior"}</span>
+              </>
+            ) : undefined
+          }
+        />
+        <Stat Icon={Percent} label="Gastos sobre ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="De la facturación cobrada, sin comisiones" />
       </StatGrid>
 
       <Titulo>Detalle de gastos</Titulo>
       <Seccion titulo="Por tipo de gasto" Icon={Layers}>
-        <div className="space-y-4">
-          <Bars rows={g.porTipo.map((r) => ({ ...r, label: TIPO_GASTO[r.label] ?? r.label }))} total={g.total} tono="rojo" sub={(r) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`} />
-          {g.porCategoria.length > 0 && (
-            <>
-              <div className="cj-suave text-[12px] font-semibold uppercase tracking-wide">Por categoría</div>
-              <Bars rows={g.porCategoria} total={g.total} tono="rojo" />
-            </>
-          )}
-          <Nota>Incluye los gastos descontados y los no descontados de caja.</Nota>
-        </div>
+        <ComoSeCalcula
+          pasos={
+            g.porTipo.length === 0
+              ? []
+              : [
+                  {
+                    clave: "fila",
+                    titulo: "Los gastos del mes",
+                    texto: "Suma los gastos cargados en el mes. Incluye los descontados y los no descontados de caja.",
+                    nota: "Las comisiones del equipo no entran acá: se ven en «Comisiones».",
+                  },
+                ]
+          }
+        >
+          <div className="space-y-4">
+            <Bars rows={g.porTipo.map((r) => ({ ...r, label: TIPO_GASTO[r.label] ?? r.label }))} total={g.total} sub={gastos} />
+            {g.porCategoria.length > 0 && (
+              <>
+                <div className="cj-suave text-[12px] font-semibold uppercase tracking-wide">Por categoría</div>
+                <Bars rows={g.porCategoria} total={g.total} />
+              </>
+            )}
+          </div>
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por medio de pago" Icon={CreditCard}>
-        <Bars rows={g.porMedio} total={g.total} tono="rojo" />
+        <Bars rows={g.porMedio} total={g.total} />
       </Seccion>
       <Seccion titulo="Por semana del mes" Icon={CalendarDays}>
-        <Bars rows={g.porSemana} total={g.total} tono="rojo" sub={(r) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`} />
+        <Bars rows={g.porSemana} total={g.total} sub={gastos} enCurso={(r) => !!semanaActual && r.label.startsWith(semanaActual)} />
       </Seccion>
       <Seccion titulo="Principales gastos" Icon={ListOrdered}>
         {g.mayores.length === 0 ? (
           <Vacio>Sin gastos en el mes.</Vacio>
         ) : (
           <div className="space-y-3.5">
+            <p className="cj-suave text-[13px]">{g.mayores.length === 5 ? "Los 5 gastos más grandes del mes" : "Los gastos más grandes del mes"}</p>
             {g.mayores.map((e, i) => (
               <div key={`${e.name}-${i}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="cj-texto min-w-0 text-sm font-semibold">{e.name}</span>
-                  <span className="cj-rojo shrink-0 text-sm font-bold tabular-nums">{money(e.amount)}</span>
+                  <span className="cj-texto shrink-0 text-sm font-bold tabular-nums">{money(e.amount)}</span>
                 </div>
                 <div className="cj-suave text-[12.5px]">
                   {[TIPO_GASTO[e.type] ?? e.type, e.date ? dateLabel(e.date) : null, g.total > 0 ? pctParte((e.amount / g.total) * 100) : null].filter(Boolean).join(" · ")}
