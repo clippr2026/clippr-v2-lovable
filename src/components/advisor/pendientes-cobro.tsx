@@ -48,6 +48,7 @@ export function PendientesDeCobro() {
             .select("id,client_id,client_name,service_name,total,collected_amount,created_at,employee_id,status,method,branch_id")
             .eq("business_id", businessId!)
             .in("status", ["pendiente", "parcial"])
+            .is("debt_cancelled_at" as any, null)
             .order("created_at", { ascending: true })
             .order("id", { ascending: true });
           if (activeBranchId) q = q.or(`branch_id.eq.${activeBranchId},branch_id.is.null`);

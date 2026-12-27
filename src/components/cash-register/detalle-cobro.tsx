@@ -14,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { VistaComprobante } from "@/components/senas/vista-comprobante";
+import { CancelarDeuda } from "@/components/cash-register/cancelar-deuda";
 import { getPaymentCollectionHistory } from "@/components/cash-register/cobrar-pendiente";
 import { paymentMethodLabel } from "@/components/liquidaciones/movimiento-format";
 import {
@@ -234,12 +235,14 @@ export function DetalleCobro({
   const [sena, setSena] = React.useState<SenaDelTurno | null>(null);
   const [cobros, setCobros] = React.useState<CobroParcial[] | null>(null);
   const [cargando, setCargando] = React.useState(true);
+  // El saldo se canceló: ya no se espera cobrarlo.
+  const [cancelada, setCancelada] = React.useState(false);
 
   React.useEffect(() => {
     let vigente = true;
     setCargando(true);
     void (async () => {
-      const [dep, hist] = await Promise.all([
+      const [dep, hist, deuda] = await Promise.all([
         turno
           ? (supabase.from("appointment_deposits" as any) as any)
               .select(
@@ -249,8 +252,12 @@ export function DetalleCobro({
               .maybeSingle()
           : Promise.resolve({ data: null }),
         conSaldo ? getPaymentCollectionHistory(payment.id).catch(() => []) : Promise.resolve(null),
+        conSaldo
+          ? (supabase.from("payments").select("debt_cancelled_at" as any).eq("id", payment.id).maybeSingle() as any)
+          : Promise.resolve({ data: null }),
       ]);
       if (!vigente) return;
+      setCancelada(!!(deuda as { data: { debt_cancelled_at?: string | null } | null }).data?.debt_cancelled_at);
       const d = (dep as { data: Record<string, unknown> | null }).data;
       setSena(
         d &&
@@ -405,11 +412,23 @@ export function DetalleCobro({
                 </div>
                 {desglose.saldo > 0 && (
                   <div className="flex items-center justify-between gap-3 pb-2.5 pt-1">
-                    <span className="text-sm text-muted-foreground">Saldo pendiente</span>
-                    <span className="text-sm font-semibold tabular-nums text-amber-300">
+                    <span className="text-sm text-muted-foreground">{cancelada ? "Saldo cancelado" : "Saldo pendiente"}</span>
+                    <span className={cn("text-sm font-semibold tabular-nums", cancelada ? "text-muted-foreground line-through" : "text-amber-300")}>
                       {pesos(desglose.saldo)}
                     </span>
                   </div>
+                )}
+                {cancelada && desglose.saldo > 0 && typeof payment.business_id === "string" && (
+                  <CancelarDeuda
+                    reactivar
+                    businessId={payment.business_id}
+                    ids={[payment.id]}
+                    saldo={desglose.saldo}
+                    onDone={() => {
+                      setCancelada(false);
+                      window.dispatchEvent(new CustomEvent("clippr:caja-cierre-guardado"));
+                    }}
+                  />
                 )}
               </>
             )}

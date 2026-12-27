@@ -41,6 +41,8 @@ export type MonthlyPaymentRow = {
   // Corrección de un cobro de un día cerrado (registro de ajuste): suma su importe, pero no es otra venta ni otra atención.
   adjustment_of_payment_id?: string | null;
   payment_collections?: unknown;
+  // Con fecha: el saldo se canceló y ya no se espera cobrarlo.
+  debt_cancelled_at?: string | null;
 };
 export type MonthlyCollectionRow = {
   id: string;
@@ -285,7 +287,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   const idsConCobros = new Set(cobrosMes.map((c) => String(c.payment_id)));
   // Lo que falta cobrar de las ventas de este mes (informativo: no suma en ningún resultado).
   const sinCobrar = ventasMes
-    .filter((p) => !isCountableCajaPayment(p.status))
+    .filter((p) => !isCountableCajaPayment(p.status) && !p.debt_cancelled_at)
     .reduce((s, p) => {
       const cobros = [...raw.collections.filter((c) => c.payment_id === p.id), ...cobrosMes.filter((c) => c.payment_id === p.id)];
       const unicos = new Map(cobros.map((c) => [c.id, Number(c.amount ?? 0)]));
@@ -470,7 +472,7 @@ export async function fetchMonthlyRawData(
   const payments = await fetchAllRows<MonthlyPaymentRow>((from, to) => {
     let q = supabase
       .from("payments")
-      .select("id,total,amount,tip_amount,fee_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,adjustment_of_payment_id,payment_collections(id)")
+      .select("id,total,amount,tip_amount,fee_amount,status,method,payment_method,splits,employee_id,client_id,client_name,created_at,adjustment_of_payment_id,debt_cancelled_at,payment_collections(id)")
       .eq("business_id", businessId)
       .gte("created_at", startIso)
       .lte("created_at", endIso)

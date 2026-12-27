@@ -203,6 +203,8 @@ export type Payment = {
   // status=cobrado; < total cuando status en (pendiente, parcial). El
   // saldo pendiente es total - collected_amount.
   collected_amount?: number | null;
+  // Con fecha: el saldo se canceló y ya no se cobra.
+  debt_cancelled_at?: string | null;
   observations?: string | null;
   // Descuento aplicado ($) y precio de lista previo, mismas columnas que
   // escribe registerPayment (register-payment.ts) — discount, no
@@ -696,7 +698,7 @@ export function useCajaData() {
       // (ver attachReceiptToPaymentSplit, payment-receipts.ts) — sin esto
       // acá, esas filas llegaban sin splits y el comprobante de cada
       // medio quedaba invisible en el detalle.
-      .select("id,business_id,total,amount,method,payment_method,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,charged_at,observations,discount,original_amount,tip_amount,fee_amount,fee_pct,net_amount,settlement_status,items,receipt_path,splits,payment_collections(id)")
+      .select("id,business_id,total,amount,method,payment_method,client_name,service_name,created_at,employee_id,appointment_id,charged_by,charge_type,status,collected_amount,debt_cancelled_at,charged_at,observations,discount,original_amount,tip_amount,fee_amount,fee_pct,net_amount,settlement_status,items,receipt_path,splits,payment_collections(id)")
       .eq("business_id", businessId)
       .gte("created_at", today.toISOString())
       .lte("created_at", todayEnd.toISOString());

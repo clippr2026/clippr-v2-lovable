@@ -275,6 +275,7 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
             .select("id,client_id,client_name,total,amount,collected_amount,created_at,branch_id")
             .eq("business_id", businessId)
             .in("status", ["pendiente", "parcial"])
+            .is("debt_cancelled_at", null)
             .order("created_at", { ascending: false })
             .limit(300) as any,
           branchId,

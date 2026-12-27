@@ -37,10 +37,15 @@ export const ventaVigente = (v: { status?: string | null }) => v.status !== "anu
 
 export type TonoCobro = "verde" | "amarillo" | "naranja" | "rojo" | "azul" | "violeta" | "gris";
 
+/** Estado del cobro de una venta para el historial: una deuda cancelada se distingue de una pendiente. */
+export const estadoDeCobro = (v: { status?: string | null; debt_cancelled_at?: string | null }): string | null =>
+  v.debt_cancelled_at && (v.status === "pendiente" || v.status === "parcial") ? "deuda_cancelada" : (v.status ?? null);
+
 /** Estado visible de un turno o de una venta del historial; si hay cobro, manda el estado del cobro. */
 export function estadoDeHistorial(turno: string | null, cobro: string | null | undefined): { texto: string; tono: TonoCobro } {
   if (cobro === "anulado") return { texto: "Anulado", tono: "rojo" };
   if (cobro === "reembolsado") return { texto: "Reembolsado", tono: "rojo" };
+  if (cobro === "deuda_cancelada") return { texto: "Deuda cancelada", tono: "gris" };
   if (cobro === "parcial") return { texto: "Pago parcial", tono: "amarillo" };
   if (cobro === "pendiente") return { texto: "Pendiente de cobro", tono: "naranja" };
   if (turno == null || turno === "charged") return { texto: "Cobrado", tono: "verde" };

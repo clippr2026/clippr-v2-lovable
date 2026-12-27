@@ -17,6 +17,7 @@ const IN_CHUNK = 150;
 
 export type DetailPayment = {
   id: string;
+  debt_cancelled_at?: string | null;
   total: number | null;
   amount: number | null;
   original_amount: number | null;
@@ -100,7 +101,7 @@ export async function fetchMonthlyDetailRaw(
     let q = supabase
       .from("payments")
       .select(
-        "id,total,amount,original_amount,discount,promotion_name,service_name,items,tip_amount,status,method,payment_method,employee_id,client_id,client_name,created_at,appointment_id,adjustment_of_payment_id",
+        "id,total,amount,original_amount,discount,promotion_name,service_name,items,tip_amount,status,method,payment_method,employee_id,client_id,client_name,created_at,appointment_id,adjustment_of_payment_id,debt_cancelled_at",
       )
       .eq("business_id", businessId)
       .gte("created_at", startIso)
@@ -526,7 +527,7 @@ export function computeMonthlyDetail(
 ): MonthlyDetail {
   const voided = raw.payments.filter((p) => p.status === "anulado" || p.status === "reembolsado");
   const sales = plegarAjustes(raw.payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado"));
-  const pending = sales.filter((p) => p.status === "pendiente" || p.status === "parcial");
+  const pending = sales.filter((p) => (p.status === "pendiente" || p.status === "parcial") && !p.debt_cancelled_at);
   const total = sales.reduce((s, p) => s + payTotal(p), 0);
   // Facturación del detalle: lo cobrado, en la fecha de cada pago (las ventas, el ticket y los clientes siguen por
   // la fecha del servicio).

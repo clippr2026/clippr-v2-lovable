@@ -1,4 +1,5 @@
 import { leerConfigActual, guardarConfigActual } from "@/lib/config-sucursal";
+import { CancelarDeuda } from "@/components/cash-register/cancelar-deuda";
 import * as React from "react";
 import { avisarCobroTerminado } from "@/lib/fidelizacion";
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
@@ -75,6 +76,7 @@ export async function searchPendingDebts(params: {
       "id,client_name,service_name,employee_id,created_at,total,amount,collected_amount,status,method,payment_method,branch_id",
     )
     .eq("business_id", params.businessId)
+    .is("debt_cancelled_at" as any, null)
     .order("created_at", { ascending: false })
     .limit(300);
 
@@ -127,6 +129,7 @@ export async function getPendingDebtSummary(
     .select("total,amount,collected_amount")
     .eq("business_id", businessId)
     .in("status", ["pendiente", "parcial"])
+    .is("debt_cancelled_at" as any, null)
     .limit(2000);
   if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`);
 
@@ -584,6 +587,7 @@ export function CollectForm({
         onObservacion={setObservations}
       />
       <BotonConfirmar total={isTotal} deshabilitado={amount <= 0} enviando={submitting} onClick={handleConfirm} />
+      <CancelarDeuda businessId={businessId} ids={[debt.id]} saldo={saldo} deshabilitado={submitting} onDone={() => onDone({ newStatus: debt.status, amount: 0 })} />
       {feeDialog && (
         <ComisionMedioDialog
           lineas={feeDialog}
@@ -746,6 +750,7 @@ export function CollectManyForm({
         onObservacion={setObservations}
       />
       <BotonConfirmar total={amount >= Math.round(saldo)} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={confirmar} />
+      <CancelarDeuda businessId={businessId} ids={debts.map((d) => d.id)} saldo={saldo} deshabilitado={submitting} onDone={onDone} />
       {feeDialog && (
         <ComisionMedioDialog
           lineas={feeDialog}

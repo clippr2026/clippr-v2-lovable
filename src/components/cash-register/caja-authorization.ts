@@ -79,6 +79,18 @@ export async function voidPaymentAuthorized(
   return { newStatus: row?.new_status ?? "anulado" };
 }
 
+/** Cancela el saldo de una o varias deudas (o las vuelve a activar). La venta y lo ya cobrado no cambian. */
+export async function cancelarDeuda(input: { businessId: string; paymentIds: string[]; password: string; reason: string; reactivar?: boolean }): Promise<void> {
+  const { error } = await supabase.rpc("cancelar_deuda" as any, {
+    p_business_id: input.businessId,
+    p_payment_ids: input.paymentIds,
+    p_password: input.password,
+    p_reason: input.reason,
+    p_reactivar: input.reactivar ?? false,
+  });
+  if (error) throw new Error(rpcErrorMessage(error, "No se pudo actualizar la deuda"));
+}
+
 export type RestorePaymentAuthorizedInput = {
   paymentId: string;
   businessId: string;
@@ -185,7 +197,7 @@ export async function correctPaymentAuthorized(
 // 20261025060000, así que esto nunca necesita un join en vivo contra
 // payments/employees.
 
-export type PaymentAuthorizationLogAction = "correction" | "void" | "deletion" | "restoration";
+export type PaymentAuthorizationLogAction = "correction" | "void" | "deletion" | "restoration" | "debt_cancel" | "debt_restore";
 
 export type PaymentAuthorizationLogRow = {
   id: string;

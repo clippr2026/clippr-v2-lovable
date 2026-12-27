@@ -117,6 +117,8 @@ const ACCION: Record<AccionHistorial, { label: string; tono: string; icono: type
   void: { label: "Venta anulada", tono: "cj-rojo", icono: ShieldX },
   deletion: { label: "Cobro eliminado", tono: "cj-rojo", icono: ShieldX },
   restoration: { label: "Venta restablecida", tono: "cj-verde", icono: History },
+  debt_cancel: { label: "Deuda cancelada", tono: "cj-rojo", icono: ShieldX },
+  debt_restore: { label: "Deuda reactivada", tono: "cj-verde", icono: History },
 };
 const METODO: Record<string, string> = { cash: "Efectivo", transfer: "Transferencia", debit: "Débito", credit: "Crédito", qr: "QR", cuenta: "Cuenta" };
 const NO_DISPONIBLE = "No disponible";

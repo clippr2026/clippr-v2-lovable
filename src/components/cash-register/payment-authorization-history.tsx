@@ -24,6 +24,8 @@ const ACTION_LABEL: Record<PaymentAuthorizationLogAction, string> = {
   void: "Venta anulada",
   deletion: "Cobro eliminado",
   restoration: "Venta restablecida",
+  debt_cancel: "Deuda cancelada",
+  debt_restore: "Deuda reactivada",
 };
 
 // Rojo para anulación/eliminación (son, en los hechos, la misma
@@ -36,6 +38,8 @@ const ACTION_TONE: Record<PaymentAuthorizationLogAction, string> = {
   void: "text-red-400",
   deletion: "text-red-400",
   restoration: "text-emerald-400",
+  debt_cancel: "text-red-400",
+  debt_restore: "text-emerald-400",
 };
 
 function fmtDT(iso: string) {

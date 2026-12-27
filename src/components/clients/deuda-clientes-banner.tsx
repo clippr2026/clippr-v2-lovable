@@ -82,6 +82,7 @@ export async function deudasDelNegocio(businessId: string, branchId?: string | n
     .select("id,client_id,client_name,service_name,employee_id,created_at,total,amount,collected_amount,status,method,payment_method,branch_id")
     .eq("business_id", businessId)
     .in("status", ["pendiente", "parcial"])
+    .is("debt_cancelled_at" as any, null)
     .limit(2000);
   if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`);
   const pedido = (async () => {

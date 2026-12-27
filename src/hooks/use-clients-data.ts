@@ -7,7 +7,7 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { plegarAjustes } from "@/lib/ventas-ajustes";
-import { textoHace, ventaVigente } from "@/lib/clientes-vista";
+import { estadoDeCobro, textoHace, ventaVigente } from "@/lib/clientes-vista";
 import { claveTelefono, emailValido, errorTelefono, telefonoValido } from "@/lib/contacto-valido";
 import { supabase } from "@/integrations/supabase/client";
 import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
@@ -546,7 +546,7 @@ export function useClientSegmentSummary(businessId: string | null) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const PAYMENT_COLUMNS =
-  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items,status,adjustment_of_payment_id";
+  "id,client_id,client_name,service_name,employee_id,appointment_id,total,amount,method,payment_method,promotion_name,discount_type,discount_value,reference,created_at,items,status,debt_cancelled_at,adjustment_of_payment_id";
 
 /** Una venta es "solo producto" si todos sus ítems son del catálogo de productos (is_catalog = true). */
 function esVentaDeProducto(items: unknown): boolean {
@@ -661,7 +661,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
     discountType: p.discount_type ?? null,
     discountValue: p.discount_value != null ? String(p.discount_value) : null,
     reference: p.reference ?? null,
-    estado: (p as { status?: string | null }).status ?? null,
+    estado: estadoDeCobro(p as { status?: string | null; debt_cancelled_at?: string | null }),
   }));
   // Las anuladas siguen en el historial (marcadas), pero no suman visitas, gasto ni favoritos.
   const vigentes = history.filter((h) => ventaVigente({ status: h.estado }));
@@ -703,7 +703,7 @@ async function loadClientDetail(businessId: string, clientId: string): Promise<C
       discountValue: p.discount_value != null ? String(p.discount_value) : null,
       reference: p.reference ?? null,
       paidAt: p.created_at,
-      estado: (p as { status?: string | null }).status ?? null,
+      estado: estadoDeCobro(p as { status?: string | null; debt_cancelled_at?: string | null }),
     });
   });
 
