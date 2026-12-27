@@ -5,6 +5,8 @@ import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-c
 
 /** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
 const DIAS_REGRESO = 90;
+/** Los que vinieron por primera vez en estos últimos días todavía no cuentan: no les tocó volver. */
+const DIAS_RECIENTES = 15;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
 
@@ -120,7 +122,7 @@ export function pasosClasificacion(registrados: number | null, counts: Record<st
     clave: "regreso",
     titulo: "Nuevos que volvieron",
     texto:
-      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. Los más recientes todavía están a tiempo de volver. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
+      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. Los que vinieron por primera vez en los últimos ${DIAS_RECIENTES} días todavía no cuentan, porque no les tocó volver. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
     ejemplo: regreso?.evaluables
       ? `${regreso.volvieron.toLocaleString("es-AR")} de ${regreso.evaluables.toLocaleString("es-AR")} ${regreso.volvieron === 1 ? "volvió" : "volvieron"}.`
       : null,
@@ -135,8 +137,9 @@ export function textoRegreso(r: RegresoNuevos, hoy: string): { valor: string; de
   const n = (v: number) => v.toLocaleString("es-AR");
   const [a, m, d] = (r.desde ?? "").split("-");
   if (r.desde && r.desde > hoy) return { valor: "—", detalle: `Se empieza a medir el ${d}/${m}/${a}` };
+  const recientes = r.en_plazo > 0 ? ` · ${n(r.en_plazo)} de los últimos ${DIAS_RECIENTES} días todavía no ${r.en_plazo === 1 ? "cuenta" : "cuentan"}` : "";
   if (r.evaluables < 5) return { valor: "—", detalle: "Todavía hay pocos clientes nuevos para medir" };
-  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)} nuevos de los últimos ${DIAS_REGRESO} días` };
+  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)} nuevos en ${DIAS_REGRESO} días${recientes}` };
 }
 
 function ejemploDe(
