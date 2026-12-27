@@ -264,7 +264,9 @@ function linesOf(p: DetailPayment): Line[] {
     name: String(it.name ?? "").trim() || "Servicio",
     qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1,
     amount: Math.max(0, Number(it.amount ?? 0)),
-    isProduct: Boolean(it.is_catalog),
+    // Al cobrar un turno, lo que acompaña al servicio son productos reservados: si la Caja no lo encontró en el
+    // catálogo quedó como «__pending__<turno>__1» (o 2, 3…) sin la marca de producto.
+    isProduct: Boolean(it.is_catalog) || /^__pending__.+__[1-9]\d*$/.test(String(it.id ?? "")),
   }));
   const sum = lines.reduce((s, l) => s + l.amount, 0);
   const factor = sum > 0 ? total / sum : 0;
@@ -305,6 +307,7 @@ export type MonthlyDetail = {
     consumos: number;
     total: number;
     porServicio: ShareRow[];
+    porProducto: ShareRow[];
     // Señas sin un servicio hecho: retenidas o devueltas. Las demás suman en el servicio que se señó.
     senasAparte: ShareRow[];
     consumosSinDescontar: number;
@@ -571,6 +574,7 @@ export function computeMonthlyDetail(
   const svc = new Map<string, { value: number; count: number }>();
   let ventasServicios = 0;
   let ventasProductos = 0;
+  const prods = new Map<string, { value: number; count: number }>();
   const senasAparte = new Map<string, { value: number; count: number }>();
   for (const p of cobradas) {
     if (p.senaAparte) {
@@ -582,6 +586,8 @@ export function computeMonthlyDetail(
     for (const l of linesOf(p)) {
       if (l.isProduct) {
         ventasProductos += l.amount;
+        const prod = prods.get(l.name) ?? { value: 0, count: 0 };
+        prods.set(l.name, { value: prod.value + l.amount, count: prod.count + (p.esSena ? 0 : l.qty) });
         continue;
       }
       ventasServicios += l.amount;
@@ -887,6 +893,7 @@ export function computeMonthlyDetail(
       consumos: perf.consumosProfesionales,
       total: perf.facturacion,
       porServicio: groupRows(svc),
+      porProducto: groupRows(prods),
       senasAparte: groupRows(senasAparte).filter((r) => Math.round(r.value) !== 0),
       consumosSinDescontar: perf.consumosSinDescontar,
       porProfesional: groupRows(porProf),

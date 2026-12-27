@@ -85,6 +85,23 @@ describe("Detalle del mes", () => {
     expect(f.descuentoTotal).toBe(2000);
   });
 
+  it("un producto reservado que la Caja no encontró en el catálogo se cuenta como producto, no como servicio", () => {
+    const payments = [
+      pay({
+        id: "a",
+        total: 45000,
+        items: [
+          { id: "__pending__t1__0", name: "Corte", qty: 1, amount: 20000, is_catalog: false },
+          { id: "__pending__t1__1", name: "Pomada", qty: 1, amount: 25000, is_catalog: false },
+        ],
+      }),
+    ];
+    const f = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), []).facturacion;
+    expect(f.porServicio.map((r) => r.label)).toEqual(["Corte"]);
+    expect(f.porProducto.map((r) => [r.label, r.value, r.count])).toEqual([["Pomada", 25000, 1]]);
+    expect(f.ventasProductos).toBe(25000);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),

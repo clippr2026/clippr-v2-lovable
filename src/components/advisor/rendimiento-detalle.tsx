@@ -111,10 +111,10 @@ const Nota = ({ children }: { children: React.ReactNode }) => <p className="cj-s
 const Vacio = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-sm">{children}</p>;
 
 /** Barra violeta de 0 a 1. */
-function Barra({ parte }: { parte: number }) {
+function Barra({ parte, suave }: { parte: number; suave?: boolean }) {
   return (
-    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
-      <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.max(0, Math.min(100, parte * 100))}%` }} />
+    <div className={cn("mt-1.5 overflow-hidden rounded-full", suave ? "h-1.5 bg-violet-500/10" : "h-2 bg-violet-500/15")}>
+      <div className={cn("h-full rounded-full", suave ? "bg-violet-400" : "bg-violet-500")} style={{ width: `${Math.max(0, Math.min(100, parte * 100))}%` }} />
     </div>
   );
 }
@@ -130,6 +130,7 @@ function Bars({
   sub,
   empty = "Sin datos en el mes.",
   tono,
+  suave,
 }: {
   rows: Fila[];
   total?: number;
@@ -137,6 +138,8 @@ function Bars({
   sub?: (r: Fila) => string;
   empty?: string;
   tono?: "rojo";
+  /** Barra fina y clara, con la cantidad a la izquierda y la participación a la derecha. */
+  suave?: boolean;
 }) {
   if (rows.length === 0) return <Vacio>{empty}</Vacio>;
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -148,12 +151,17 @@ function Bars({
           <div key={r.label} data-guia={i === 0 ? "fila" : undefined}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="cj-texto min-w-0 text-sm font-semibold">{r.label}</span>
-              <span className={cn("shrink-0 text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
+              <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
             </div>
-            {(sub || total != null) && (
+            {suave ? (
+              <div className="cj-suave flex justify-between gap-3 text-[12.5px]">
+                <span>{sub?.(r)}</span>
+                <span className="tabular-nums">{total != null ? pctParte(parte * 100) : null}</span>
+              </div>
+            ) : (sub || total != null) && (
               <div className="cj-suave text-[12.5px]">{[sub?.(r), total != null ? pctParte(parte * 100) : null].filter(Boolean).join(" · ")}</div>
             )}
-            <Barra parte={parte} />
+            <Barra parte={parte} suave={suave} />
           </div>
         );
       })}
@@ -281,18 +289,36 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
             {
               clave: "aparte",
               titulo: "Lo que va aparte",
-              texto: f.senasAparte.length > 0 ? "Las señas retenidas o devueltas van aparte porque no hubo servicio." : "Los productos vendidos completan la facturación, pero no son un servicio.",
+              texto: f.senasAparte.length > 0 ? "Las señas retenidas o devueltas van aparte porque no hubo servicio." : "Los productos vendidos completan la facturación y se ven en «Por producto».",
             },
           ]}
         >
-        <Bars rows={f.porServicio} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "servicio" : "servicios"}` : "")} />
-        {(productos > 0 || f.senasAparte.length > 0) && (
+        <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+        <Bars suave rows={f.porServicio} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "servicio" : "servicios"}` : "")} />
+        {f.senasAparte.length > 0 && (
           <div data-guia="aparte" className="cj-linea mt-4 border-t pt-3">
-            <KV rows={[...f.senasAparte.map((r): [string, React.ReactNode] => [r.label, money(r.value)]), ...(productos > 0 ? [["Productos", money(productos)] as [string, React.ReactNode]] : [])]} />
+            <KV rows={f.senasAparte.map((r): [string, React.ReactNode] => [r.label, money(r.value)])} />
           </div>
         )}
         </ComoSeCalcula>
       </Seccion>
+      {productos > 0 && (
+        <Seccion titulo="Por producto" Icon={Package}>
+          <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+          <Bars
+            suave
+            rows={f.porProducto}
+            total={f.total}
+            sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "unidad" : "unidades"}` : "")}
+            empty="Sin productos vendidos en el mes."
+          />
+          {f.consumos > 0 && (
+            <div className="cj-linea mt-4 border-t pt-3">
+              <KV rows={[["Retirados por el equipo y ya descontados", money(f.consumos)]]} />
+            </div>
+          )}
+        </Seccion>
+      )}
       <Seccion titulo="Por profesional" Icon={Users}>
         <ComoSeCalcula
           pasos={fila(f.porProfesional, "Lo cobrado por lo que hizo este profesional en el mes. El porcentaje es su parte de la facturación.", notaCuenta)}
