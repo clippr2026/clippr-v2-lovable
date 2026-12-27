@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { RegresoNuevos } from "@/components/clientes/grupo-cliente";
 
 // Mi Panel → Estadísticas. Los números salen de la función del servidor `estadisticas_profesional` (ver la migración
 // 20261203050000): el profesional nunca recibe datos de otros, solo los suyos y el promedio de su sucursal.
@@ -14,10 +15,12 @@ export const PERIODOS: Array<{ id: Periodo; label: string }> = [
 
 /** Mínimo de casos para mostrar un porcentaje; con menos se muestra «Sin datos suficientes». */
 export const MINIMO_CASOS = 5;
-/** Días que se le dan a un cliente nuevo para volver antes de contarlo en la retención. */
-export const DIAS_PARA_VOLVER = 60;
+/** «Nuevos que volvieron» (Clientes y Mi Panel) mira este tramo, de hoy para atrás. */
+export const DIAS_REGRESO = 90;
+/** Los nuevos de estos últimos días que no volvieron todavía no cuentan; si vuelven, suman en el momento. */
+export const DIAS_RECIENTES = 21;
 
-const iso = (d: Date) =>
+export const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function rangoDePeriodo(
@@ -81,6 +84,8 @@ export type Estadisticas = {
     recurrentes: number | null;
     inasistencias: number | null;
   } | null;
+  /** «Nuevos que volvieron» con el profesional en los últimos 90 días, sin importar el período elegido. */
+  regreso?: RegresoNuevos | null;
   evolucion: Array<{
     mes: string;
     turnos: number;

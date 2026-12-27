@@ -1,6 +1,6 @@
 import {
-  DIAS_PARA_VOLVER,
-  MINIMO_CASOS,
+  DIAS_RECIENTES,
+  DIAS_REGRESO,
   horasOcupacion,
   indicadores,
   type Estadisticas,
@@ -67,6 +67,7 @@ export function pasosRendimiento(p: MetricasPropias, dias: number | null): Paso[
 export function pasosClientes(
   p: MetricasPropias,
   medible: { midenNuevos: boolean; desdeNuevos: string | null },
+  regreso?: Estadisticas["regreso"],
 ): Paso[] {
   const ind = indicadores(p);
   const base = p.una + p.dos + p.tres_mas;
@@ -101,32 +102,13 @@ export function pasosClientes(
     },
     {
       clave: "retencion",
-      titulo: "Retención de nuevos",
-      texto: `Cuántos de tus clientes nuevos volvieron con vos después de su primera visita. Cada uno se evalúa cuando pasaron ${DIAS_PARA_VOLVER} días.`,
-      ejemplo: !midenNuevos || p.nuevos === 0 ? null : ejemploRetencion(p, ind.retencionPropia),
+      titulo: "Nuevos que volvieron",
+      texto: `De los clientes que vinieron por primera vez con vos en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron con vos. El que vuelve suma en el momento. Los de los últimos ${DIAS_RECIENTES} días que no volvieron todavía no cuentan. No depende del período elegido arriba.`,
+      ejemplo: regreso?.evaluables
+        ? `de ${n(regreso.evaluables, "cliente nuevo", "clientes nuevos")}, ${regreso.volvieron} ${regreso.volvieron === 1 ? "volvió" : "volvieron"} con vos.`
+        : null,
     },
   ];
-}
-
-function ejemploRetencion(p: MetricasPropias, pct: number | null): string {
-  if (p.evaluables === 0) {
-    return `${p.recientes === 1 ? "tu cliente nuevo todavía está" : `tus ${p.recientes} clientes nuevos todavía están`} dentro de los ${DIAS_PARA_VOLVER} días. Por eso dice «En evaluación».`;
-  }
-  const cumplidos = `${n(p.evaluables, "cliente nuevo ya cumplió", "clientes nuevos ya cumplieron")} los ${DIAS_PARA_VOLVER} días y ${
-    p.volvieron_propio === 0 ? "ninguno volvió" : n(p.volvieron_propio, "volvió", "volvieron")
-  } con vos.`;
-  const cierre =
-    pct === null
-      ? ` El porcentaje se calcula a partir de ${MINIMO_CASOS}.`
-      : ` Eso representa un ${pct}%.`;
-  const enPlazo =
-    p.recientes > 0
-      ? ` Otros ${p.recientes} todavía están en plazo.`.replace(
-          "Otros 1 todavía están",
-          "Otro todavía está",
-        )
-      : "";
-  return cumplidos + cierre + enPlazo;
 }
 
 const MESES = [
@@ -151,7 +133,7 @@ export function pasosEvolucion(meses: Estadisticas["evolucion"]): Paso[] {
     {
       clave: "serie",
       titulo: "Qué dato ver",
-      texto: "Tocá acá para cambiar el gráfico: turnos, ocupación, clientes nuevos o retención.",
+      texto: "Tocá acá para cambiar el gráfico: turnos, ocupación, clientes nuevos o nuevos que volvieron.",
     },
     {
       clave: "meses",

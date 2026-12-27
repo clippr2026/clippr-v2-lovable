@@ -10,15 +10,16 @@ import {
   pasosEvolucion,
   pasosRendimiento,
 } from "@/lib/estadisticas-explicacion";
+import { textoRegreso } from "@/lib/clientes-explicacion";
 import { isAdminGeneralBarber } from "@/lib/fichaje-cobro-gate";
 import {
-  DIAS_PARA_VOLVER,
   MINIMO_CASOS,
   PERIODOS,
   cargarEstadisticas,
   evolucionConDatos,
   horasOcupacion,
   indicadores,
+  iso,
   mesEnCurso,
   nuevosMedibles,
   ocupacionMes,
@@ -205,7 +206,7 @@ const SERIES: Array<{ id: Serie; label: string; sufijo: string }> = [
   { id: "atendidos", label: "Turnos atendidos", sufijo: "" },
   { id: "ocupacion", label: "Ocupación atendida", sufijo: "%" },
   { id: "nuevos", label: "Clientes nuevos", sufijo: "" },
-  { id: "retencion", label: "Retención de nuevos", sufijo: "%" },
+  { id: "retencion", label: "Nuevos que volvieron", sufijo: "%" },
 ];
 
 function Evolucion({
@@ -346,6 +347,7 @@ export function MisEstadisticas({
   const ficha = a ? (a.fichaje ?? a.jornadas !== undefined) : false;
   const jornadasFichadas = a?.jornadas_fichadas ?? a?.jornadas ?? 0;
   const midenNuevos = nuevosMedibles(datos?.nuevos_desde, rango.hasta, hoy);
+  const regreso = datos?.regreso ? textoRegreso(datos.regreso, iso(hoy)) : null;
   // La aclaración solo hace falta si el período elegido empieza antes de poder contarlos.
   const desdeNuevos =
     datos?.nuevos_desde && datos.nuevos_desde > rango.desde
@@ -433,7 +435,7 @@ export function MisEstadisticas({
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="Mis clientes" info={pasosClientes(p, { midenNuevos, desdeNuevos })}>
+          <Tarjeta titulo="Mis clientes" info={pasosClientes(p, { midenNuevos, desdeNuevos }, datos?.regreso)}>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
@@ -478,35 +480,16 @@ export function MisEstadisticas({
               )}
             </div>
             <div className="cj-linea border-t border-current/10" />
-            <div data-guia="retencion" className="flex items-center justify-between gap-3">
-              <span className="cj-texto text-[15px] font-medium">Retención de nuevos</span>
-              {!midenNuevos ? (
-                <span className="cj-suave text-sm">{SIN_DATOS}</span>
-              ) : p.nuevos === 0 ? (
-                <span className="cj-suave text-sm">Sin clientes nuevos</span>
-              ) : ind.retencionPropia !== null ? (
-                <span className="flex shrink-0 items-baseline gap-2">
-                  <span className="cj-suave text-[13px]">
-                    {p.volvieron_propio === 1 ? "Volvió" : "Volvieron"} {p.volvieron_propio} de{" "}
-                    {p.evaluables}
-                  </span>
-                  <span className="cj-violeta text-lg font-bold tabular-nums">
-                    {ind.retencionPropia}%
-                  </span>
+            {regreso ? (
+              <div data-guia="retencion" className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="cj-texto text-[15px] font-medium">Nuevos que volvieron</div>
+                  <div className="cj-suave mt-0.5 text-[13px]">{regreso.detalle}</div>
+                </div>
+                <span className="cj-violeta shrink-0 text-lg font-bold tabular-nums">
+                  {regreso.valor}
                 </span>
-              ) : p.recientes > 0 ? (
-                <span className="est-estado cj-texto shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold">
-                  En evaluación
-                </span>
-              ) : (
-                <span className="cj-suave text-sm">{SIN_DATOS}</span>
-              )}
-            </div>
-            {midenNuevos && p.recientes > 0 ? (
-              <p data-guia="retencion" className="cj-suave -mt-1.5 text-[13px]">
-                {p.recientes} {p.recientes === 1 ? "nuevo todavía" : "nuevos todavía"} en plazo para
-                volver ({DIAS_PARA_VOLVER} días)
-              </p>
+              </div>
             ) : null}
           </Tarjeta>
 

@@ -29,22 +29,11 @@ it("ejemplos con los números reales", () => {
   expect(ej(pasosClientes(p, medible), "nuevos")).toBe(
     "de 43 clientes que atendiste, 7 vinieron por primera vez.",
   );
-  expect(ej(pasosClientes(p, medible), "retencion")).toContain(
-    "tus 7 clientes nuevos todavía están dentro de los 60 días",
+  const regreso = { nuevos: 17, evaluables: 10, volvieron: 1, en_plazo: 7, desde: "2026-11-10" };
+  expect(ej(pasosClientes(p, medible, regreso), "retencion")).toBe(
+    "de 10 clientes nuevos, 1 volvió con vos.",
   );
-  expect(
-    ej(
-      pasosClientes({ ...p, nuevos: 17, evaluables: 10, volvieron_propio: 1 }, medible),
-      "retencion",
-    ),
-  ).toBe(
-    "10 clientes nuevos ya cumplieron los 60 días y 1 volvió con vos. Eso representa un 10%. Otros 7 todavía están en plazo.",
-  );
-  expect(
-    ej(pasosClientes({ ...p, nuevos: 4, recientes: 1, evaluables: 3 }, medible), "retencion"),
-  ).toBe(
-    "3 clientes nuevos ya cumplieron los 60 días y ninguno volvió con vos. El porcentaje se calcula a partir de 5. Otro todavía está en plazo.",
-  );
+  expect(ej(pasosClientes(p, medible, { ...regreso, evaluables: 0, volvieron: 0 }), "retencion")).toBeNull();
   expect(ej(pasosRendimiento(p, 15), "inasistencias")).toBe(
     "en 1 turno el cliente no se presentó.",
   );

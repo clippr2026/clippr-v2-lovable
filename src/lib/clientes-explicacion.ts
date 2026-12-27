@@ -1,12 +1,8 @@
 import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { DIAS_RECIENTES, DIAS_REGRESO } from "@/lib/estadisticas";
 
 // Explicación paso a paso de los grupos de Clientes. Tiene que respetar las reglas de la base (clippr_clientes_grupos_v1):
 // la frecuencia sale de las últimas 3 visitas; en riesgo desde 1,5 veces esa frecuencia y perdido desde 2 veces.
-
-/** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
-const DIAS_REGRESO = 90;
-/** Los que vinieron por primera vez en estos últimos días y no volvieron todavía no cuentan; si vuelven, suman. */
-const DIAS_RECIENTES = 21;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
 
