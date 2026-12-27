@@ -3,6 +3,8 @@ import { precioTurnoConPromo } from "@/lib/service-pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { appendHistorialCobro } from "@/lib/cobro-historial";
 import { devolverSena, type DevolucionSena } from "@/components/senas/devolucion-sena";
+import { resolverSenaDeTurnoCancelado } from "@/components/senas/sena-al-cancelar";
+import type { DecisionSena } from "@/lib/sena-al-cancelar";
 import { cancelAppointment, setAppointmentStatus, type Appointment } from "@/components/agenda/use-agenda-data";
 
 type ApptStatus = Parameters<typeof setAppointmentStatus>[1];
@@ -25,6 +27,23 @@ export type ContextoAccionesTurno = {
   isPast: (a: Appointment) => boolean;
   hasStarted: (a: Appointment) => boolean;
 };
+
+/** Cancela un turno con una seña por revisar y aplica lo que se eligió hacer con ella. La usan la Agenda y Mi Agenda. */
+export async function cancelarConSenaPorRevisar(
+  a: Appointment,
+  senaId: string,
+  decision: DecisionSena,
+  reason: string,
+  por: { id?: string | null; full_name?: string | null; role?: string | null } | null | undefined,
+  silent: boolean,
+) {
+  try {
+    await cancelAppointment(a.id, { userId: por?.id ?? null, name: por?.full_name ?? null, role: por?.role ?? null, reason, silent });
+    toast.success(await resolverSenaDeTurnoCancelado(senaId, decision, reason));
+  } catch (e) {
+    toast.error((e as Error).message);
+  }
+}
 
 export function crearAccionesTurno(ctx: ContextoAccionesTurno) {
   const cambiarEstado = async (a: Appointment, status: ApptStatus, reason?: string) => {
@@ -189,5 +208,11 @@ export function crearAccionesTurno(ctx: ContextoAccionesTurno) {
     ctx.refresh();
   };
 
-  return { cambiarEstado, pedirSena, noAsistioConSena, cancelarConSena };
+  const cancelarConSenaRevisada = async (a: Appointment, senaId: string, decision: DecisionSena, reason: string) => {
+    await cancelarConSenaPorRevisar(a, senaId, decision, reason, ctx.profile, ctx.isPast(a));
+    ctx.onClose?.();
+    ctx.refresh();
+  };
+
+  return { cambiarEstado, pedirSena, noAsistioConSena, cancelarConSena, cancelarConSenaRevisada };
 }

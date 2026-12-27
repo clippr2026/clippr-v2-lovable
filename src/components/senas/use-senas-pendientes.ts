@@ -11,6 +11,8 @@ export type SenaPendiente = {
   client_name: string | null;
   service_name: string | null;
   starts_at: string | null;
+  /** Estado del turno: una seña por revisar puede ser de un turno ya cancelado. */
+  estado_turno?: string | null;
 };
 
 /**
@@ -42,7 +44,7 @@ function useSenasPorEstado(businessId: string | null | undefined, estado: "revie
       return;
     }
     let q = (supabase.from("appointment_deposits" as any) as any)
-      .select("id,appointment_id,amount,paid_amount,method,proof_uploaded_at,appointments:appointment_id(client_name,service_name,starts_at)")
+      .select("id,appointment_id,amount,paid_amount,method,proof_uploaded_at,appointments:appointment_id(client_name,service_name,starts_at,status)")
       .eq("business_id", businessId)
       .eq("status", estado)
       .order("proof_uploaded_at", { ascending: true });
@@ -60,6 +62,7 @@ function useSenasPorEstado(businessId: string | null | undefined, estado: "revie
           client_name: r.appointments?.client_name ?? null,
           service_name: r.appointments?.service_name ?? null,
           starts_at: r.appointments?.starts_at ?? null,
+          estado_turno: r.appointments?.status ?? null,
         })),
       );
     }

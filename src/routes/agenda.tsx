@@ -70,6 +70,9 @@ import { DarkCalendar } from "@/components/agenda/dark-calendar";
 import { ClosuresModal } from "@/components/agenda/closures-button";
 import { useClosures, type Closure } from "@/hooks/use-closures";
 import { Button } from "@/components/ui/button";
+import { SenaAlCancelar, useSenaEnRevision } from "@/components/senas/sena-al-cancelar";
+import type { DecisionSena } from "@/lib/sena-al-cancelar";
+import { cancelarConSenaPorRevisar } from "@/components/agenda/appointment-actions";
 import { DevolucionSenaForm, devolverSena, type DevolucionSena } from "@/components/senas/devolucion-sena";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClipprLoader } from "@/components/ui/clippr-loader";
@@ -1600,6 +1603,11 @@ function AgendaPage() {
   });
   const handleMarkDeposit = useStableCallback(onMarkDeposit);
   const handleCancelWithDeposit = useStableCallback(onCancelWithDeposit);
+  const handleCancelWithReview = useStableCallback(async (a: Appointment, senaId: string, decision: DecisionSena, reason: string) => {
+    await cancelarConSenaPorRevisar(a, senaId, decision, reason, profile, isPastAppointment(a));
+    setActiveDrawer(null);
+    data.refresh();
+  });
   const handleNoShowWithDeposit = useStableCallback(onNoShowWithDeposit);
   const handleReleaseBlock = useStableCallback(releaseBlock);
   // "Ver recurrencia" — misma navegación que handleFicha, pero directo a la
@@ -2519,6 +2527,7 @@ function AgendaPage() {
           onChangeStatus={handleChangeStatus}
           onMarkDeposit={handleMarkDeposit}
           onCancelWithDeposit={handleCancelWithDeposit}
+          onCancelWithReview={handleCancelWithReview}
           onNoShowWithDeposit={handleNoShowWithDeposit}
           onDepositChanged={() => data.refresh()}
           onReleaseBlock={handleReleaseBlock}
@@ -4592,6 +4601,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   onChangeStatus,
   onMarkDeposit,
   onCancelWithDeposit,
+  onCancelWithReview,
   onNoShowWithDeposit,
   senasConfigRaw,
   onReleaseBlock,
@@ -4621,6 +4631,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   onChangeStatus: (a: Appointment, s: ApptStatus) => void;
   onMarkDeposit: (a: Appointment) => void;
   onCancelWithDeposit: (a: Appointment, action: "keep" | "return", reason: string, devolucion?: DevolucionSena) => void;
+  /** Cancelar un turno cuya seña tiene un comprobante sin revisar: se aplica lo elegido (rechazar, aceptar o después). */
+  onCancelWithReview: (a: Appointment, senaId: string, decision: DecisionSena, reason: string) => void;
   onNoShowWithDeposit: (a: Appointment, action: "keep" | "return", devolucion?: DevolucionSena) => void;
   /** Configuración de señas ya cargada por la Agenda (evita volver a pedirla al abrir el turno). */
   senasConfigRaw?: Record<string, any> | null;
@@ -4664,6 +4676,11 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   const puedeVerWhatsapp = usePuedeVerWhatsapp();
   // Turno cobrado: se muestra lo que se cobró, que puede no ser lo que se había reservado.
   const { cobro, cargando: cargandoCobro } = useCobroDelTurno(apptId, open && appointment?.status === "charged");
+  // Al cancelar: si el cliente mandó un comprobante sin revisar, se pregunta qué hacer con esa seña.
+  const { sena: senaPorRevisar, cargando: buscandoSena } = useSenaEnRevision(
+    apptId,
+    open && confirmCancel && appointment?.deposit_status === "pending",
+  );
   if (!appointment) return null;
   const servicioCambiado = cambioElServicio(appointment.service_name, cobro);
   const nombreServicio = cobro?.servicios.length ? cobro.servicios.join(" + ") : appointment.service_name;
@@ -5312,6 +5329,20 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                             Volver
                           </button>
                         </>
+                      ) : senaPorRevisar ? (
+                        <SenaAlCancelar
+                          sena={senaPorRevisar}
+                          motivo={cancelReason}
+                          onConfirm={(d) => {
+                            onCancelWithReview(appointment, senaPorRevisar.id, d, cancelReason.trim());
+                            setConfirmCancel(false);
+                            setCancelReason("");
+                          }}
+                          onVolver={() => {
+                            setConfirmCancel(false);
+                            setCancelReason("");
+                          }}
+                        />
                       ) : (
                         <div className="grid grid-cols-2 gap-2">
                           <Button
@@ -5327,7 +5358,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                           <Button
                             variant="destructive"
                             className="h-9"
-                            disabled={cancelReasonMissing}
+                            disabled={cancelReasonMissing || buscandoSena}
                             onClick={() => {
                               onCancel(appointment, cancelReason.trim());
                               setConfirmCancel(false);

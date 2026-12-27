@@ -8,7 +8,7 @@ import { pedirAutorizacionFondos } from "@/lib/autorizaciones";
 export type DevolucionSena = { motivo: string; origen: "caja" | "otros"; medio: "efectivo" | "cuenta" | null };
 
 // Roles que pueden devolver una seña (lo vuelve a validar la base en refund_deposit_v1).
-const ROLES_DEVOLUCION = ["admin_general", "owner", "socio", "admin_local", "recepcionista"];
+export const ROLES_DEVOLUCION = ["admin_general", "owner", "socio", "admin_local", "recepcionista"];
 
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 

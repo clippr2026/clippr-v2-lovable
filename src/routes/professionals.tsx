@@ -1990,6 +1990,7 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
               onChangeStatus={(a, s) => { void accionesTurno.cambiarEstado(a, s); }}
               onMarkDeposit={accionesTurno.pedirSena}
               onCancelWithDeposit={accionesTurno.cancelarConSena}
+              onCancelWithReview={accionesTurno.cancelarConSenaRevisada}
               onNoShowWithDeposit={accionesTurno.noAsistioConSena}
               onDepositChanged={() => { agendaData.refresh(); refetch(); }}
               onReleaseBlock={async (a) => {

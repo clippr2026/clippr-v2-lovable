@@ -7,6 +7,7 @@ import type { SenaPendiente } from "./use-senas-pendientes";
 import { DestinoSena } from "./destino-sena";
 import { CampoImporteRecibido } from "./campo-importe-recibido";
 import { VistaComprobante } from "./vista-comprobante";
+import { avisoTurnoCaido } from "@/lib/sena-al-cancelar";
 import { AuthorizationModal } from "@/components/cash-register/authorization-modal";
 
 const money = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
@@ -40,6 +41,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
   // Sin carga predeterminada: se escribe el monto que figura en el comprobante.
   const [recibido, setRecibido] = React.useState("");
   const montoRecibido = Number(recibido);
+  const turnoCaido = avisoTurnoCaido(item.estado_turno);
 
   React.useEffect(() => {
     if (!showProof || proof) return;
@@ -72,7 +74,7 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
         return;
       }
       if (!data?.ok) throw new Error(data?.error ?? "No se pudo completar la acción.");
-      toast.success(approve ? "Seña aprobada" : "Comprobante rechazado");
+      toast.success(approve ? (turnoCaido ? "Seña aprobada. Elegí en el turno si la devolvés o la retenés." : "Seña aprobada") : "Comprobante rechazado");
       onDone();
     } catch (e) {
       toast.error((e as Error).message);
@@ -129,6 +131,12 @@ function Row({ item, onDone }: { item: SenaPendiente; onDone: () => void }) {
         </span>
         {item.proof_uploaded_at && <span>{fmtSubida(item.proof_uploaded_at)}</span>}
       </div>
+
+      {turnoCaido && (
+        <p className="rounded-xl bg-rose-500/12 px-3 py-2 text-xs font-semibold leading-snug text-rose-200 ring-1 ring-rose-400/35">
+          {turnoCaido}. Si la plata no llegó o es repetida, rechazala. Si llegó, aprobala y después elegí en el turno si la devolvés o la retenés.
+        </p>
+      )}
 
       <button
         type="button"
