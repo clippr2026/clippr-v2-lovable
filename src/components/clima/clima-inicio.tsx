@@ -503,9 +503,7 @@ export function ClimaInicioCard({
   const etBase = etiquetaCondicion(obs?.condicion ?? (obs ? null : actual.condicion), deNoche(obs?.hora ?? actual.hora));
   const et = obs && !obs.condicion && obs.texto ? { ...etiquetaCondicion(actual.condicion, deNoche(actual.hora)), label: obs.texto } : etBase;
   const fu = fuentesDe(filas, obs);
-  const lista = [fu.google && "Google", fu.smn && "SMN", (fu.met || !obs) && "MET Norway"].filter(Boolean).join(", ");
-  const pron = filas.filter((f) => f.tipo === "pronostico" && f.actualizado);
-  const actualizado = pron.length ? pron[pron.length - 1].actualizado : actual.actualizado;
+  const fuenteAhora = obs?.fuente === "SMN" ? "SMN" : obs?.fuente === "METAR" ? "parte del aeropuerto" : !obs && actual.fuente?.startsWith("Meteostat") ? "Meteostat" : null;
 
   return (
     <>
@@ -549,22 +547,10 @@ export function ClimaInicioCard({
           </div>
         )}
 
-        <div className="mt-2.5 text-[11px] text-muted-foreground/80">
-          {obs ? (
-            <>
-              Ahora: {obs.fuente === "SMN" ? `SMN, ${obs.estacion} ${hhmm(obs.hora)}${obs.cielo_metar ? ` (cielo: parte del aeropuerto ${hhmm(obs.cielo_metar)})` : ""}` : obs.fuente === "METAR" ? `parte del aeropuerto ${hhmm(obs.hora)}` : `Google ${hhmm(obs.hora)}`} · Datos: {lista}
-            </>
-          ) : (
-            <>
-              Datos: {actual.fuente?.startsWith("Meteostat") ? (actual.fuente.includes("METAR") ? "Meteostat, METAR, " : "Meteostat, ") : ""}
-              {lista}
-              {actualizado ? ` · Actualizado ${hhmm(actualizado)}` : ""}
-            </>
-          )}
-          {fu.google && <span className="block">{ATRIBUCION_GOOGLE}.</span>}
-        </div>
+        {/* Las fuentes van en el detalle; Google exige que su crédito se vea junto a sus datos. */}
+        {fu.google && <div className="mt-2.5 text-[11px] text-muted-foreground/80">{ATRIBUCION_GOOGLE}.</div>}
       </div>
-      {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} horario={horario} onClose={() => setAbierto(false)} />, document.body)}
+      {abierto && typeof document !== "undefined" && createPortal(<PronosticoExtendido filas={filas} sucursal={sucursal} horario={horario} fuenteAhora={fuenteAhora} onClose={() => setAbierto(false)} />, document.body)}
     </>
   );
 }
@@ -573,11 +559,14 @@ function PronosticoExtendido({
   filas,
   sucursal,
   horario,
+  fuenteAhora,
   onClose,
 }: {
   filas: HoraClima[];
   sucursal?: string | null;
   horario?: ReturnType<typeof useHorarioSucursal>;
+  /** De dónde sale la temperatura actual de la tarjeta. */
+  fuenteAhora?: string | null;
   onClose: () => void;
 }) {
   const hoy = diaKey(new Date().toISOString());
@@ -656,6 +645,7 @@ function PronosticoExtendido({
         </div>
         <p className="shrink-0 border-t border-white/10 px-5 py-2.5 text-[10px] text-white/45">
           {fuentesDe(futuras).google && `${ATRIBUCION_GOOGLE} (próximas 24 horas y resumen de cada día). `}
+          {fuenteAhora && `Temperatura actual: ${fuenteAhora}. `}
           {futuras.some((f) => f.lluvia_fuente === "SMN") && "Lluvia: Servicio Meteorológico Nacional (SMN), en bloques de 3 horas repartidos por hora. "}
           Resto: MET Norway (met.no){actualizado ? ` · actualizado ${hhmm(actualizado)}` : ""}. Los días lejanos vienen en franjas de 6 horas.
         </p>
