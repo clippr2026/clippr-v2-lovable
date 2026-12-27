@@ -220,7 +220,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       </div>
     ) : null;
   const notaCuenta =
-    f.consumos > 0 ? <p>Los productos que retiró el equipo y ya se le descontaron al liquidar van aparte: completan el total, pero no son un cobro.</p> : null;
+    f.consumos > 0 ? <p>No incluye {money(f.consumos)} de productos que retiró el equipo y ya se le descontaron al liquidar: completan el total, pero no son un cobro.</p> : null;
   return (
     <div className="space-y-2.5">
       <div className="cj-tarjeta fact-principal p-4">
@@ -278,7 +278,6 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       </Seccion>
       <Seccion titulo="Por profesional" Icon={Users}>
         <Bars rows={f.porProfesional} total={f.total} sub={(r) => cobros(r.count)} />
-        {aCuenta}
         {notaCuenta && <ComoSeCalcula>{notaCuenta}</ComoSeCalcula>}
       </Seccion>
       <Seccion titulo="Por promoción" Icon={Tag}>
@@ -287,7 +286,6 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
           total={f.total}
           sub={(r) => [cobros(r.count), r.extra ? `descuento ${money(r.extra)}` : null].filter(Boolean).join(" · ")}
         />
-        {aCuenta}
         <ComoSeCalcula>
           <p>El descuento es el precio de lista menos lo que se cobró. En «Descuentos otorgados» también entra el precio especial por pagar en efectivo, aunque no haya promoción.</p>
           {notaCuenta}
@@ -319,7 +317,6 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
                 </div>
               ))}
             </div>
-            {aCuenta}
             <ComoSeCalcula>
               <p>Se usa la fecha de cada cobro.</p>
               <p>«Por profesional y jornada» es lo cobrado ese día de la semana dividido por las jornadas en que cada profesional atendió.</p>
@@ -369,7 +366,6 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
             />
           </div>
         )}
-        {aCuenta}
         <ComoSeCalcula>
           <p>Los promedios cuentan solo los días con cobros; por eso se pueden comparar aunque una quincena siga en curso.</p>
           {notaCuenta}
@@ -377,7 +373,6 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       </Seccion>
       <Seccion titulo="Por franja horaria" Icon={Clock}>
         <Bars rows={f.porFranja} total={f.total} sub={(r) => cobros(r.count)} />
-        {aCuenta}
         <ComoSeCalcula>
           <p>Se usa la hora de cada cobro, no la del turno.</p>
           {notaCuenta}
