@@ -1446,9 +1446,8 @@ const TABS: {
   { id: "finanzas", label: "Finanzas", icon: Landmark },
 ];
 
-// Botón de pestaña usado solo en la fila mobile de 2 filas (ver Tabs). `compact`
-// apila ícono + texto para que las 4 pestañas de la fila 2 entren sin scroll
-// horizontal en un iPhone/Android chico.
+// Botón de pestaña de la barra en dos filas (ver Tabs). `compact` apila ícono + texto
+// para que entren tres por fila sin scroll horizontal en un iPhone/Android chico.
 function TabButton({
   t,
   tab,
@@ -1470,7 +1469,7 @@ function TabButton({
       className={cn(
         "group relative inline-flex min-w-0 items-center justify-center rounded-2xl font-semibold transition-all duration-200",
         compact
-          ? "flex-col gap-1 px-0.5 py-2 text-center text-[10.5px] leading-tight"
+          ? "flex-col gap-1 px-0.5 py-1.5 text-center text-[13px] leading-tight"
           : "gap-2 px-4 py-2 text-sm whitespace-nowrap sm:py-2.5",
         active
           ? "bg-[linear-gradient(135deg,rgba(59,130,246,0.22),rgba(139,92,246,0.22))] text-white ring-1 ring-violet-200/28 shadow-[0_0_26px_rgba(99,102,241,0.18),0_1px_0_rgba(255,255,255,0.10)_inset]"
@@ -1482,7 +1481,7 @@ function TabButton({
     >
       <Icon
         className={cn(
-          compact ? "size-[18px]" : "size-4",
+          compact ? "size-5" : "size-4",
           "transition-all",
           active ? "text-blue-200" : compact ? "text-white/70" : "text-white/40 group-hover:text-white/70",
         )}
@@ -1511,16 +1510,23 @@ function Tabs({
   const verFinanzas = useFinanzasAcceso(data.businessId);
   const tabs = verFinanzas ? TABS : TABS.filter((t) => t.id !== "finanzas");
   return (
-    <div className="mt-2 flex flex-wrap items-end justify-between gap-5 border-b border-white/[0.055] pb-1.5 sm:mt-3 sm:pb-2">
-      {/* Celular: una sola fila con todas, ícono arriba y nombre abajo; las de nombre largo con más ancho. */}
-      <div className={cn("relative grid w-full gap-0.5 rounded-[24px] cj-menu p-1 sm:hidden", verFinanzas ? "grid-cols-[repeat(6,auto)]" : "grid-cols-[1fr_0.9fr_1.1fr_1.3fr_0.9fr]")}>
-        {tabs.map((t) => (
-          <TabButton key={t.id} t={t} tab={tab} onChange={onChange} compact />
+    <div className="@container mt-2 flex flex-wrap items-end justify-between gap-5 border-b border-white/[0.055] pb-1.5 sm:mt-3 sm:pb-2">
+      {/* Si no entran todas en una fila: dos filas, tres arriba y el resto abajo (con cinco, las dos de abajo ocupan todo el ancho). */}
+      <div className="relative grid w-full grid-cols-6 gap-0.5 rounded-[24px] cj-menu p-1 @[56rem]:hidden">
+        {tabs.map((t, i) => (
+          <TabButton
+            key={t.id}
+            t={t}
+            tab={tab}
+            onChange={onChange}
+            compact
+            className={i >= 3 && tabs.length === 5 ? "col-span-3" : "col-span-2"}
+          />
         ))}
       </div>
 
-      {/* Desktop/tablet: fila única, sin cambios visuales. */}
-      <div className="relative hidden sm:flex gap-1.5 overflow-x-auto rounded-[28px] cj-menu p-1.5 sm:flex-none">
+      {/* Con espacio suficiente (escritorio): fila única. */}
+      <div className="relative hidden gap-1.5 overflow-x-auto rounded-[28px] cj-menu p-1.5 @[56rem]:flex">
         {tabs.map((t) => {
           const active = t.id === tab;
           const Icon = t.icon;
