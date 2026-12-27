@@ -37,9 +37,22 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+// Los archivos que existen los entrega el hosting sin pasar por acá. Si un pedido de /assets/ llega al
+// servidor, ese archivo no está (versión anterior o publicación en curso): se responde «no existe» y que
+// no se guarde. Antes se contestaba una página común, que el navegador guardaba un año como si fuera el archivo.
+function respuestaArchivoFaltante(request: Request): Response | null {
+  if (!new URL(request.url).pathname.startsWith("/assets/")) return null;
+  return new Response("No existe", {
+    status: 404,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store, max-age=0" },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const faltante = respuestaArchivoFaltante(request);
+      if (faltante) return faltante;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
