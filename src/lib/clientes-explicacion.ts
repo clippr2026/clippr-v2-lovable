@@ -1,8 +1,10 @@
 import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-cliente";
-import { DIAS_PARA_VOLVER } from "@/lib/estadisticas";
 
 // Explicación paso a paso de los grupos de Clientes. Tiene que respetar las reglas de la base (clippr_clientes_grupos_v1):
 // la frecuencia sale de las últimas 3 visitas; en riesgo desde 1,5 veces esa frecuencia y perdido desde 2 veces.
+
+/** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
+const DIAS_REGRESO = 60;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
 
@@ -118,7 +120,7 @@ export function pasosClasificacion(registrados: number | null, counts: Record<st
     clave: "regreso",
     titulo: "Nuevos que volvieron",
     texto:
-      `De los clientes nuevos que ya tuvieron ${DIAS_PARA_VOLVER} días para volver, cuántos vinieron por segunda vez. Se cuentan desde los 60 días de uso de Clippr en la sucursal, porque antes no se sabe quién ya era cliente.`,
+      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. Los más recientes todavía están a tiempo de volver. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
     ejemplo: regreso?.evaluables
       ? `${regreso.volvieron.toLocaleString("es-AR")} de ${regreso.evaluables.toLocaleString("es-AR")} ${regreso.volvieron === 1 ? "volvió" : "volvieron"}.`
       : null,
@@ -133,17 +135,8 @@ export function textoRegreso(r: RegresoNuevos, hoy: string): { valor: string; de
   const n = (v: number) => v.toLocaleString("es-AR");
   const [a, m, d] = (r.desde ?? "").split("-");
   if (r.desde && r.desde > hoy) return { valor: "—", detalle: `Se empieza a medir el ${d}/${m}/${a}` };
-  // Los primeros nuevos todavía no cumplieron el plazo: se dice cuándo va a haber resultado.
-  if (r.desde && r.evaluables === 0 && r.en_plazo > 0) {
-    const primero = new Date(Date.UTC(Number(a), Number(m) - 1, Number(d) + DIAS_PARA_VOLVER)).toISOString().slice(0, 10);
-    if (primero > hoy) {
-      const [pa, pm, pd] = primero.split("-");
-      return { valor: "—", detalle: `${n(r.en_plazo)} en plazo para volver · Primer resultado desde el ${pd}/${pm}/${pa}` };
-    }
-  }
-  const plazo = r.en_plazo > 0 ? ` · ${n(r.en_plazo)} todavía en plazo` : "";
-  if (r.evaluables < 5) return { valor: "—", detalle: `Todavía hay pocos casos${plazo}` };
-  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)}${plazo}` };
+  if (r.evaluables < 5) return { valor: "—", detalle: "Todavía hay pocos clientes nuevos para medir" };
+  return { valor: `${Math.round((r.volvieron / r.evaluables) * 100)}%`, detalle: `${n(r.volvieron)} de ${n(r.evaluables)} nuevos de los últimos ${DIAS_REGRESO} días` };
 }
 
 function ejemploDe(
