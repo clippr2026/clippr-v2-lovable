@@ -25,9 +25,9 @@ it("sin clientes o mientras carga no inventa números", () => {
   expect(pasosClasificacion(null, {})).toHaveLength(13);
 });
 
-it("nuevos que volvieron: de los últimos 60 días, con casos suficientes y la sucursal ya medible", () => {
+it("nuevos que volvieron: de los últimos 90 días, con casos suficientes y la sucursal ya medible", () => {
   const base = { nuevos: 255, evaluables: 255, volvieron: 33, en_plazo: 222, desde: "2026-11-10" };
-  expect(textoRegreso(base, "2026-12-27")).toEqual({ valor: "13%", detalle: "33 de 255 nuevos de los últimos 60 días" });
+  expect(textoRegreso(base, "2026-12-27")).toEqual({ valor: "13%", detalle: "33 de 255 nuevos de los últimos 90 días" });
   expect(textoRegreso({ ...base, evaluables: 4, volvieron: 2 }, "2026-12-27").valor).toBe("—");
   expect(textoRegreso({ nuevos: 0, evaluables: 0, volvieron: 0, en_plazo: 0, desde: "2027-02-10" }, "2026-12-27").detalle).toBe(
     "Se empieza a medir el 10/02/2027",

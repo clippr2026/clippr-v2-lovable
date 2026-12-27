@@ -1,4 +1,4 @@
--- «Nuevos que volvieron» (Clientes) mira los últimos 60 días, de hoy para atrás: de los clientes nuevos de ese tramo,
+-- «Nuevos que volvieron» (Clientes) mira los últimos 90 días, de hoy para atrás: de los clientes nuevos de ese tramo,
 -- cuántos ya vinieron por segunda vez. Antes esperaba a que cada uno cumpliera 60 días y no había resultado hasta entonces.
 -- Devuelve: nuevos y evaluables (los del tramo), volvieron, en_plazo (todavía no volvieron) y desde (inicio de la medición).
 -- Solo lectura, no modifica datos. Para volver atrás: la versión de 20261227020000.
@@ -49,8 +49,8 @@ AS $function$
     select exists (select 1 from dias x where x.client_id = pr.client_id and x.d > pr.d) as volvio
     from primera pr
     join inicio i on i.branch_id is not distinct from pr.branch_id
-    -- solo los nuevos de los últimos 60 días, contando hoy
-    where pr.d >= i.desde and pr.d > (select d from hoy) - 60 and pr.client_id not in (select client_id from previos)
+    -- solo los nuevos de los últimos 90 días, contando hoy
+    where pr.d >= i.desde and pr.d > (select d from hoy) - 90 and pr.client_id not in (select client_id from previos)
   )
   select count(*)::int,
          count(*)::int,

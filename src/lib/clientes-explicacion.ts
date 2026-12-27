@@ -4,7 +4,7 @@ import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-c
 // la frecuencia sale de las últimas 3 visitas; en riesgo desde 1,5 veces esa frecuencia y perdido desde 2 veces.
 
 /** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
-const DIAS_REGRESO = 60;
+const DIAS_REGRESO = 90;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
 
