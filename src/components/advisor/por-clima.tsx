@@ -72,7 +72,7 @@ function limitesMes(monthKey: string): [string, string] {
  * hora y, como comparación, cuánto varía contra lo habitual. */
 function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
   if (foco === "facturacion")
-    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Promedio por hora", var: g.var_facturacion, datos: [] };
+    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Facturación por hora", var: g.var_facturacion, datos: [] };
   if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Servicios por hora", var: g.var_servicios, datos: [] };
   return {
     valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
@@ -87,7 +87,47 @@ function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; v
 
 // Calidad de la muestra, con un solo aviso por clima. Sin la muestra mínima (12 horas en 3 días) no se
 // muestra la variación: una sola venta la cambiaría mucho y engañaría.
-const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Pocas horas para comparar" : g.horas < 30 || g.dias < 7 ? "Pocas horas" : null);
+const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Datos insuficientes" : g.horas < 30 || g.dias < 7 ? "Datos limitados" : null);
+
+const CUANDO: Record<string, string> = {
+  soleado: "Durante las horas soleadas",
+  parcial: "Durante las horas parcialmente nubladas",
+  nublado: "Durante las horas nubladas",
+  lluvia_leve: "Durante las horas con lluvia leve",
+  lluvia_moderada: "Durante las horas con lluvia moderada",
+  lluvia_fuerte: "Durante las horas con lluvia fuerte",
+  tormenta: "Durante las horas con tormenta",
+  menos_15: "Durante las horas con menos de 15°",
+  "15_22": "Durante las horas de 15° a 22°",
+  "22_28": "Durante las horas de 22° a 28°",
+  mas_28: "Durante las horas con más de 28°",
+};
+const esLluvia = (clave: string) => clave.startsWith("lluvia") || clave === "tormenta";
+
+/** Resumen en palabras: el clima con más horas que se puede comparar y, si de la lluvia no alcanza, se dice.
+ * En Clientes no hay comparación contra lo habitual, así que no hay resumen. */
+function resumen(foco: FocoClima, eje: "clima" | "temp", grupos: Grupo[]): string | null {
+  if (foco === "clientes" || grupos.length === 0) return null;
+  const tema = foco === "facturacion" ? "la facturación" : "la cantidad de servicios";
+  const comparables = grupos.filter((g) => g.suficiente && medida(foco, g).var != null).sort((a, b) => b.horas - a.horas);
+  const frase = (g: Grupo) => {
+    const v = medida(foco, g).var!;
+    const cuanto =
+      Math.abs(v) < 0.05
+        ? foco === "facturacion" ? "facturó dentro de lo habitual" : "hizo una cantidad de servicios dentro de lo habitual"
+        : foco === "facturacion"
+          ? `facturó un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de lo habitual`
+          : `hizo un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de servicios de lo habitual`;
+    return `${CUANDO[g.clave]}, tu negocio ${cuanto}${g.horas < 30 || g.dias < 7 ? " (con datos limitados)" : ""}.`;
+  };
+  if (comparables.length === 0) return "Todavía no hay suficientes datos para comparar con lo habitual.";
+  if (eje === "temp") return frase(comparables[0]);
+  const seco = comparables.find((g) => !esLluvia(g.clave));
+  const lluvia = comparables.find((g) => esLluvia(g.clave));
+  return [seco && frase(seco), lluvia ? frase(lluvia) : `Todavía no hay suficientes datos para saber cómo se comporta ${tema} durante la lluvia.`]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** «1 al 26 de diciembre de 2026» (siempre dentro de un mismo mes). */
 const rangoDelMes = (desde: string, hasta: string) => {
@@ -146,6 +186,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje);
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
   const cal = q.data?.calidad;
+  const analisis = resumen(foco, eje, filas.map((f) => f.g!));
 
   // «¿Cómo se calcula?»: se ilumina un clima de ejemplo (el que tiene más horas) y, si hay, uno con aviso.
   const ejemplo = [...filas].sort((a, b) => b.g!.horas - a.g!.horas)[0];
@@ -166,8 +207,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
         },
         {
           clave: "siempre",
-          titulo: "¿Qué es «siempre»?",
-          texto: `Lo que ${foco === "facturacion" ? "cobrás" : "atendés"} normalmente ese mismo día y a esa misma hora.`,
+          titulo: "¿Qué es «lo habitual»?",
+          texto: `Lo que ${foco === "facturacion" ? "cobrás" : "atendés"} normalmente ese mismo día y a esa misma hora, en las 4 semanas anteriores y posteriores.`,
           ejemplo: `un martes a las 15 con ${este} se compara con otros martes a las 15.`,
           nota: `Que dé más o menos no quiere decir que sea por ${eje === "clima" ? "el clima" : "la temperatura"}.`,
         },
@@ -197,6 +238,12 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           {cal?.desde && cal.hasta && (
             <p className="cj-suave text-[13px]">{rangoDelMes(cal.desde, cal.hasta)}</p>
           )}
+          {analisis && (
+            <div className="rounded-2xl bg-violet-500/10 px-3.5 py-3">
+              <p className="cj-texto text-[14px] font-bold">Análisis del clima</p>
+              <p className="cj-suave mt-1 text-[13.5px] leading-snug">{analisis}</p>
+            </div>
+          )}
           <ComoSeCalcula pasos={pasos}>
           <div className="space-y-2.5">
             {filas.map(({ k, icono, label, g }) => {
@@ -204,27 +251,35 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               const aviso = avisoMuestra(g!);
               const v = g!.suficiente && m.var != null && Number.isFinite(m.var) ? m.var : null;
               const igual = v != null && Math.abs(v) < 0.05;
+              const color =
+                v == null || igual || aviso
+                  ? { texto: "cj-suave", fondo: "bg-violet-500/10" }
+                  : v > 0
+                    ? { texto: "cj-verde", fondo: "bg-emerald-500/15" }
+                    : { texto: "cj-rojo", fondo: "bg-red-500/15" };
               return (
                 <div key={k} data-guia={k === ejemplo?.k ? "clima" : k === conAviso?.k ? "aviso" : undefined} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
-                  <p className="cj-texto text-[14.5px] font-semibold">
-                    <span className="mr-1.5">{icono}</span>
-                    {label}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-                    <div className="min-w-0">
-                      <p className="cj-texto text-[22px] font-bold leading-tight tabular-nums">{m.valor}</p>
-                      <p className="cj-suave whitespace-nowrap text-[12.5px]">{m.etiqueta}</p>
-                    </div>
-                    {v != null && (
-                      <div data-guia={k === ejemplo?.k ? "siempre" : undefined} className="shrink-0 text-right">
-                        {/* En palabras; el porcentaje acompaña. Con pocas horas va en gris: orienta, pero no es firme. */}
-                        <p className={cn("text-[14px] font-bold leading-tight", igual || aviso ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo")}>
-                          {igual ? "Casi igual que siempre" : v > 0 ? "Más que siempre" : "Menos que siempre"}
-                        </p>
-                        {!igual && <p className="cj-suave text-[12.5px] tabular-nums">{`${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`}</p>}
-                      </div>
-                    )}
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="cj-texto min-w-0 text-[14.5px] font-semibold">
+                      <span className="mr-1.5">{icono}</span>
+                      {label}
+                    </p>
+                    {!g!.suficiente ? (
+                      <Aviso>{aviso}</Aviso>
+                    ) : v != null ? (
+                      // Con datos limitados va en gris: orienta, pero no es firme.
+                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums", color.fondo, color.texto)}>
+                        {`${v > 0 ? "+" : v < 0 ? "−" : ""}${pct(Math.abs(v))}`}
+                      </span>
+                    ) : null}
                   </div>
+                  <p className="cj-texto mt-1.5 text-[22px] font-bold leading-tight tabular-nums">{m.valor}</p>
+                  <p className="cj-suave text-[12.5px]">{m.etiqueta}</p>
+                  {v != null && (
+                    <p data-guia={k === ejemplo?.k ? "siempre" : undefined} className={cn("mt-1 text-[14px] font-bold leading-tight", color.texto)}>
+                      {igual ? "Dentro de lo habitual" : v > 0 ? "Por encima de lo habitual" : "Por debajo de lo habitual"}
+                    </p>
+                  )}
                   {m.datos.length > 0 && (
                     <dl className="mt-2 space-y-0.5 text-[13px]">
                       {m.datos.map((x) => (
@@ -237,9 +292,9 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                   )}
                   <div className="cj-suave mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-violet-500/10 pt-2 text-[12.5px]">
                     <span className="whitespace-nowrap">
-                      {g!.horas} {g!.horas === 1 ? "hora" : "horas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
+                      {g!.horas} {g!.horas === 1 ? "hora registrada" : "horas registradas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                     </span>
-                    {aviso && <Aviso>{aviso}</Aviso>}
+                    {g!.suficiente && aviso && <Aviso>{aviso}</Aviso>}
                   </div>
                 </div>
               );
