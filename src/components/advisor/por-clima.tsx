@@ -32,11 +32,8 @@ type Grupo = {
   var_ocupacion: number | null;
   var_facturacion: number | null;
   var_servicios: number | null;
-  dif_facturacion?: number | null;
-  dif_servicios?: number | null;
-  horas_ref?: number;
 };
-type Dato = { etiqueta: string; valor: string; tono?: "verde" | "rojo" };
+type Dato = { etiqueta: string; valor: string };
 type Impacto = {
   grupos: Grupo[];
   calidad: { horas: number; observadas: number; estimadas: number; sin_dato: number; desde: string | null; hasta: string | null };
@@ -71,14 +68,9 @@ function claveMes(monthKey: string, meses: number): [string, string] {
 }
 
 /** Qué se mira en cada detalle: un solo indicador por detalle (sin mezclar). En Facturación y Ventas el número
- * principal es la variación contra lo habitual; debajo, la diferencia estimada y el promedio por hora. */
+ * principal es la variación contra lo habitual; debajo, el promedio por hora. */
 function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: string; var: number | null; datos: Dato[] } {
-  // Diferencia estimada: solo si hubo horas comparables.
-  const conRef = (g.horas_ref ?? 0) > 0;
-  const signo = (d: number) => (d >= 0 ? "+" : "−");
-  const tono = (d: number): Dato["tono"] => (Math.abs(g[foco === "ventas" ? "var_servicios" : "var_facturacion"] ?? 0) < 0.03 ? undefined : d >= 0 ? "verde" : "rojo");
   if (foco === "facturacion") {
-    const d = g.dif_facturacion;
     const hora = g.facturacion_hora != null ? money(g.facturacion_hora) : "—";
     return {
       valor: g.facturacion_hora,
@@ -86,13 +78,10 @@ function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: strin
       var: g.var_facturacion,
       datos: [
         { etiqueta: "Promedio por hora", valor: hora },
-        ...(d != null && conRef ? [{ etiqueta: "Diferencia estimada", valor: `${signo(d)}${money(Math.abs(d))}`, tono: tono(d) }] : []),
       ],
     };
   }
   if (foco === "ventas") {
-    const d = g.dif_servicios;
-    const n = d != null ? Math.round(Math.abs(d)) : 0;
     const hora = g.servicios_hora != null ? dec(g.servicios_hora) : "—";
     return {
       valor: g.servicios_hora,
@@ -100,7 +89,6 @@ function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: strin
       var: g.var_servicios,
       datos: [
         { etiqueta: "Servicios por hora", valor: hora },
-        ...(d != null && conRef ? [{ etiqueta: "Diferencia estimada", valor: `${n === 0 ? "" : signo(d)}${n} ${n === 1 ? "servicio" : "servicios"}`, tono: n === 0 ? undefined : tono(d) }] : []),
       ],
     };
   }
@@ -267,7 +255,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       {m.datos.map((x) => (
                         <div key={x.etiqueta} className="flex items-baseline justify-between gap-3">
                           <dt className="cj-suave">{x.etiqueta}</dt>
-                          <dd className={cn("text-right font-bold tabular-nums", x.tono === "verde" ? "cj-verde" : x.tono === "rojo" ? "cj-rojo" : "cj-texto")}>{x.valor}</dd>
+                          <dd className="cj-texto text-right font-bold tabular-nums">{x.valor}</dd>
                         </div>
                       ))}
                     </dl>
@@ -293,10 +281,9 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               <>
                 <p>
                   El porcentaje compara {foco === "facturacion" ? "lo cobrado" : "los servicios cobrados"} en esas horas con lo habitual: el mismo día de la semana y
-                  horario en las semanas cercanas. La diferencia estimada es esa misma comparación en {foco === "facturacion" ? "plata" : "cantidad de servicios"}, solo
-                  en las horas que se pueden comparar.
+                  horario en las semanas cercanas.
                 </p>
-                <p className="cj-texto font-semibold">La diferencia no significa que el clima la haya causado: también influyen las promociones, los feriados cercanos o el equipo disponible.</p>
+                <p className="cj-texto font-semibold">El porcentaje no significa que el clima sea la causa: también influyen las promociones, el equipo disponible o el crecimiento del negocio.</p>
               </>
             )}
             <p>Solo cuentan las horas dentro del horario de atención, sin feriados ni días excepcionales.</p>
