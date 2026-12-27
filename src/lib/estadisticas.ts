@@ -15,7 +15,7 @@ export const PERIODOS: Array<{ id: Periodo; label: string }> = [
 /** Mínimo de casos para mostrar un porcentaje; con menos se muestra «Sin datos suficientes». */
 export const MINIMO_CASOS = 5;
 /** Días que se le dan a un cliente nuevo para volver antes de contarlo en la retención. */
-export const DIAS_PARA_VOLVER = 21;
+export const DIAS_PARA_VOLVER = 60;
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

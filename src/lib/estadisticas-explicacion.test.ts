@@ -30,7 +30,7 @@ it("ejemplos con los números reales", () => {
     "de 43 clientes que atendiste, 7 vinieron por primera vez.",
   );
   expect(ej(pasosClientes(p, medible), "retencion")).toContain(
-    "tus 7 clientes nuevos todavía están dentro de los 21 días",
+    "tus 7 clientes nuevos todavía están dentro de los 60 días",
   );
   expect(
     ej(
@@ -38,12 +38,12 @@ it("ejemplos con los números reales", () => {
       "retencion",
     ),
   ).toBe(
-    "10 clientes nuevos ya cumplieron los 21 días y 1 volvió con vos. Eso representa un 10%. Otros 7 todavía están en plazo.",
+    "10 clientes nuevos ya cumplieron los 60 días y 1 volvió con vos. Eso representa un 10%. Otros 7 todavía están en plazo.",
   );
   expect(
     ej(pasosClientes({ ...p, nuevos: 4, recientes: 1, evaluables: 3 }, medible), "retencion"),
   ).toBe(
-    "3 clientes nuevos ya cumplieron los 21 días y ninguno volvió con vos. El porcentaje se calcula a partir de 5. Otro todavía está en plazo.",
+    "3 clientes nuevos ya cumplieron los 60 días y ninguno volvió con vos. El porcentaje se calcula a partir de 5. Otro todavía está en plazo.",
   );
   expect(ej(pasosRendimiento(p, 15), "inasistencias")).toBe(
     "en 1 turno el cliente no se presentó.",

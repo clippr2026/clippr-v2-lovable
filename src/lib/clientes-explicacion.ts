@@ -10,7 +10,7 @@ const PASOS: Paso[] = [
   {
     clave: "nuevo",
     titulo: "Nuevos",
-    texto: "Vinieron una sola vez, hace menos de 21 días, o tienen reservado su primer turno.",
+    texto: "Vinieron una sola vez, hace menos de 30 días, o tienen reservado su primer turno.",
     uno: "es nuevo",
     varios: "son nuevos",
   },
@@ -18,7 +18,7 @@ const PASOS: Paso[] = [
     clave: "una_visita",
     titulo: "Una visita",
     texto:
-      "Vinieron una sola vez y hace entre 21 y 44 días que no vuelven. Es un buen momento para escribirles.",
+      "Vinieron una sola vez y hace entre 30 y 44 días que no vuelven. Es un buen momento para escribirles.",
     uno: "está en esa situación",
     varios: "están en esa situación",
   },
@@ -117,7 +117,7 @@ export function pasosClasificacion(registrados: number | null, counts: Record<st
     clave: "regreso",
     titulo: "Nuevos que volvieron",
     texto:
-      "De los clientes nuevos que ya tuvieron 21 días para volver, cuántos vinieron por segunda vez. Se cuentan desde los 60 días de uso de Clippr en la sucursal, porque antes no se sabe quién ya era cliente.",
+      "De los clientes nuevos que ya tuvieron 60 días para volver, cuántos vinieron por segunda vez. Se cuentan desde los 60 días de uso de Clippr en la sucursal, porque antes no se sabe quién ya era cliente.",
     ejemplo: regreso?.evaluables
       ? `${regreso.volvieron.toLocaleString("es-AR")} de ${regreso.evaluables.toLocaleString("es-AR")} ${regreso.volvieron === 1 ? "volvió" : "volvieron"}.`
       : null,
