@@ -287,7 +287,7 @@ export type DetailClient = { id: string; name: string; created_at: string; statu
 // Clasificación actual de Clientes (la misma de esa pantalla).
 const NOMBRE_GRUPO: Record<string, string> = {
   sin_visitas: "Sin visitas", nuevo: "Nuevos", una_visita: "Una visita", semanal: "Semanal", quincenal: "2 semanas",
-  tres_semanas: "3 semanas", mensual: "Mensual", dos_meses: "+30 días", en_riesgo: "En riesgo", perdido: "Perdidos",
+  tres_semanas: "3 semanas", mensual: "Mensual", mas_un_mes: "+1 mes", dos_meses: "+2 meses", en_riesgo: "En riesgo", perdido: "Perdidos",
 };
 
 export type MonthlyDetail = {

@@ -1,3 +1,4 @@
+import { precisarGrupo } from "@/lib/clientes-ritmo";
 import {
   useQuery,
   useInfiniteQuery,
@@ -210,7 +211,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
     fetchStatusRows(businessId, { limit: Math.max(rawClients.length, 1) }),
     // Grupo de cada cliente (la misma base de las tarjetas de Clientes). Si falla, el resto de la ficha sigue igual.
     Promise.resolve(supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: sucursalActiva() })).then(
-      ({ data }) => new Map(((data ?? []) as Array<{ client_id: string; grupo: string }>).map((g) => [g.client_id, g.grupo])),
+      ({ data }) => new Map(((data ?? []) as Array<{ client_id: string; grupo: string; cada_dias: number | string | null }>).map((g) => [g.client_id, precisarGrupo(g.grupo, g.cada_dias)])),
       () => new Map<string, string>(),
     ),
   ]);

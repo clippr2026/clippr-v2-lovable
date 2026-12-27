@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { diasDelMotivo, precisarGrupo } from "@/lib/clientes-ritmo";
 
 // Clasificación de clientes por frecuencia de visita. Las reglas viven en la base de datos (clippr_clientes_grupos_v1);
-// acá solo se lee y se muestra. La clave «dos_meses» es la categoría «+30 días».
+// acá solo se lee y se muestra. La base manda juntos a los de 31 días o más; precisarGrupo los separa en «+1 mes» y «+2 meses».
 export type ClientGrupo =
   | "nuevo"
   | "una_visita"
@@ -14,6 +15,7 @@ export type ClientGrupo =
   | "quincenal"
   | "tres_semanas"
   | "mensual"
+  | "mas_un_mes"
   | "dos_meses"
   | "en_riesgo"
   | "perdido";
@@ -41,8 +43,10 @@ export const GRUPOS_CLIENTE: Array<{
     rgb: "79, 156, 255" },
   { key: "mensual", label: "Mensual", corto: "MENSUAL", cls: "bg-blue-500/10 text-blue-400 ring-blue-500/30", glow: "bg-blue-600/20",
     rgb: "59, 115, 246" },
-  { key: "dos_meses", label: "+30 días", corto: "+30 DÍAS", cls: "bg-indigo-400/10 text-indigo-300 ring-indigo-400/30", glow: "bg-indigo-500/20",
+  { key: "mas_un_mes", label: "+1 mes", corto: "+1 MES", cls: "bg-indigo-400/10 text-indigo-300 ring-indigo-400/30", glow: "bg-indigo-500/20",
     rgb: "99, 102, 241" },
+  { key: "dos_meses", label: "+2 meses", corto: "+2 MESES", cls: "bg-violet-400/10 text-violet-300 ring-violet-400/30", glow: "bg-violet-500/20",
+    rgb: "139, 92, 246" },
   { key: "en_riesgo", label: "En riesgo", corto: "EN RIESGO", cls: "bg-orange-400/10 text-orange-300 ring-orange-400/30", glow: "bg-orange-500/20",
     rgb: "251, 146, 60" },
   { key: "perdido", label: "Perdidos", corto: "PERDIDO", cls: "bg-rose-400/10 text-rose-300 ring-rose-400/30", glow: "bg-rose-500/20",
@@ -56,7 +60,7 @@ export const grupoPermiteVip = (g: ClientGrupo | null | undefined) => g !== "nue
 export type ListaClientes = ClientGrupo | "fidelizados";
 
 /** Las categorías de frecuencia. Cada cliente está en un solo grupo, así que sumarlas no duplica a nadie. */
-export const FRECUENCIAS: ClientGrupo[] = ["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"];
+export const FRECUENCIAS: ClientGrupo[] = ["semanal", "quincenal", "tres_semanas", "mensual", "mas_un_mes", "dos_meses"];
 
 /** Fidelizado: está en alguna de las categorías de frecuencia (los que están en riesgo o perdidos quedan afuera). */
 export const esFidelizado = (g: ClientGrupo | null | undefined) => !!g && FRECUENCIAS.includes(g);
@@ -71,7 +75,8 @@ const claveGrupos = (businessId: string | null, branchId: string | null | undefi
 function armarGrupos(rows: GrupoRow[], genericosIds: string[]) {
   const porCliente = new Map<string, GrupoRow>();
   const counts: Record<string, number> = {};
-  for (const r of rows) {
+  for (const fila of rows) {
+    const r = { ...fila, grupo: precisarGrupo(fila.grupo, fila.cada_dias) };
     porCliente.set(r.client_id, r);
     if (esFidelizado(r.grupo)) counts.fidelizados = (counts.fidelizados ?? 0) + 1;
     counts[r.grupo] = (counts[r.grupo] ?? 0) + 1;
@@ -161,7 +166,7 @@ export function GrupoHistorial({ clientId, activo = true }: { clientId: string; 
     queryFn: async () => {
       const { data, error } = await supabase.rpc("clippr_client_grupo_historial_v1" as any, { p_client_id: clientId });
       if (error) throw new Error(error.message);
-      return ((data ?? []) as Cambio[]).slice().reverse();
+      return ((data ?? []) as Cambio[]).map((c) => ({ ...c, grupo: precisarGrupo(c.grupo, diasDelMotivo(c.motivo)) })).reverse();
     },
   });
   if (isLoading) return <div className="cj-tarjeta cj-suave rounded-2xl! p-4 text-sm">Cargando…</div>;

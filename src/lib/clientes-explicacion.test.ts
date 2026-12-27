@@ -15,14 +15,14 @@ it("explica cada grupo con los números de la sucursal", () => {
   );
 });
 
-it("total fidelizados: suma las cinco frecuencias, sin en riesgo ni perdidos", () => {
-  expect(GRUPOS_CLIENTE.map((g) => g.key).filter(esFidelizado)).toEqual(["semanal", "quincenal", "tres_semanas", "mensual", "dos_meses"]);
+it("total fidelizados: suma las seis frecuencias, sin en riesgo ni perdidos", () => {
+  expect(GRUPOS_CLIENTE.map((g) => g.key).filter(esFidelizado)).toEqual(["semanal", "quincenal", "tres_semanas", "mensual", "mas_un_mes", "dos_meses"]);
 });
 
 it("sin clientes o mientras carga no inventa números", () => {
   expect(ej("nuevo", null, {})).toBeNull();
   expect(ej("nuevo", 0, {})).toBeNull();
-  expect(pasosClasificacion(null, {})).toHaveLength(12);
+  expect(pasosClasificacion(null, {})).toHaveLength(13);
 });
 
 it("nuevos que volvieron: porcentaje solo con casos suficientes y sucursal con 60 días de uso", () => {

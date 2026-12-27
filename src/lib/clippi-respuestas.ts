@@ -148,7 +148,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("cliente-recuperar", "Recuperar clientes", ["clientes que dejaron de venir", "clientes perdidos", "como hago que vuelvan", "mandar whatsapp a clientes"],
     "En Clientes abrí «En riesgo» para contactar a quienes se están demorando, o «Perdidos» para recuperar a los que dejaron de venir.", clientes),
   t("cliente-grupos", "Grupos de clientes", ["que significan los grupos", "cada cuanto viene un cliente", "frecuencia de visitas", "clientes nuevos"],
-    "Los clientes se clasifican según cada cuánto vuelven: sin visitas, nuevos, una visita, semanal, 2 o 3 semanas, mensual, +30 días, en riesgo y perdidos. Cuenta como visita un día con un servicio realizado. En Clientes tocá la «i» para ver cada una.", clientes),
+    "Los clientes se clasifican según cada cuánto vuelven: sin visitas, nuevos, una visita, semanal, 2 o 3 semanas, mensual, +1 mes, +2 meses, en riesgo y perdidos. Cuenta como visita un día con un servicio realizado. En Clientes tocá la «i» para ver cada una.", clientes),
   t("cliente-crear", "Agregar un cliente", ["como cargo un cliente nuevo", "quiero agregar un cliente", "dar de alta un cliente"],
     "Los clientes se suman solos con las ventas y las reservas. Al agendar un turno podés cargar nombre, apellido y teléfono de alguien nuevo.", agenda),
 

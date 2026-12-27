@@ -58,16 +58,23 @@ const PASOS: Paso[] = [
     varios: "vienen",
   },
   {
+    clave: "mas_un_mes",
+    titulo: "+1 mes",
+    texto: "Vuelven cada 31 a 60 días.",
+    uno: "viene",
+    varios: "vienen",
+  },
+  {
     clave: "dos_meses",
-    titulo: "+30 días",
-    texto: "Vuelven, pero dejan pasar 31 días o más entre una visita y otra.",
+    titulo: "+2 meses",
+    texto: "Vuelven, pero dejan pasar 61 días o más entre una visita y otra.",
     uno: "viene",
     varios: "vienen",
   },
   {
     clave: "fidelizados",
     titulo: "Total fidelizados",
-    texto: "Es la suma de Semanal, 2 semanas, 3 semanas, Mensual y +30 días. No incluye a los que están en riesgo ni a los perdidos.",
+    texto: "Es la suma de Semanal, 2 semanas, 3 semanas, Mensual, +1 mes y +2 meses. No incluye a los que están en riesgo ni a los perdidos.",
     uno: "está fidelizado",
     varios: "están fidelizados",
   },
@@ -94,6 +101,7 @@ const RITMO: Partial<Record<ListaClientes, string>> = {
   quincenal: "con ese ritmo",
   tres_semanas: "con ese ritmo",
   mensual: "con ese ritmo",
+  mas_un_mes: "con ese ritmo",
   dos_meses: "con ese ritmo",
 };
 
