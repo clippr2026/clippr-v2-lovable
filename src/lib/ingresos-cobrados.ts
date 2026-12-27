@@ -44,6 +44,10 @@ export type SenaDelMes = {
   method: string | null;
   created_at: string;
   employee_id?: string | null;
+  // Turno señado: la seña es un pago adelantado de ese servicio, no un servicio aparte.
+  appointment_id?: string | null;
+  service_name?: string | null;
+  estado?: string | null;
 };
 export type ComisionHabilitada = {
   amount: number | null;
@@ -61,6 +65,8 @@ export type Ingreso = {
   sale_id: string | null;
   // Datos de la venta cobrada otro día (puede ser de un mes anterior).
   venta?: VentaDeCobro | null;
+  // Seña: el turno y el servicio que se señó, y en qué quedó.
+  sena?: { appointment_id: string | null; service_name: string | null; estado: string | null };
 };
 
 const anulada = (s: string | null | undefined) => s === "anulado" || s === "reembolsado";
@@ -106,7 +112,9 @@ export function ingresosDelMes({
   }
   for (const s of senas) {
     const monto = (s.type === "retiro" ? -1 : 1) * Number(s.amount ?? 0);
-    ingresos.push({ tipo: s.type === "retiro" ? "devolucion" : "sena", fecha: s.created_at, monto, employee_id: s.employee_id ?? null, sale_id: null });
+    ingresos.push({ tipo: s.type === "retiro" ? "devolucion" : "sena", fecha: s.created_at, monto, employee_id: s.employee_id ?? null, sale_id: null,
+      sena: { appointment_id: s.appointment_id ?? null, service_name: s.service_name ?? null, estado: s.estado ?? null },
+    });
     sumarMetodo(medioDeSena(s.method), monto);
   }
   for (const d of devoluciones) {

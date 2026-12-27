@@ -68,6 +68,23 @@ describe("Detalle del mes", () => {
     expect(d.facturacion.porPromo[0].extra).toBe(2000);
   });
 
+  it("la seña suma en el servicio que se señó, sin contar otro servicio ni figurar como descuento", () => {
+    const payments = [pay({ id: "a", total: 20000, original_amount: 22000, appointment_id: "t1", items: [{ name: "Corte", qty: 1, amount: 20000 }] })];
+    const raw = {
+      payments: payments.map((p) => ({ ...p, splits: [{ method: "sena", amount: 8000 }, { method: "cash", amount: 12000 }] })) as any,
+      collections: [], expenses: [], commissions: [], attendance: [], consumos: [], employees: [],
+      senas: [
+        { id: "s1", type: "ingreso", amount: 8000, method: "cuenta", created_at: "2026-10-03T15:00:00Z", appointment_id: "t1", service_name: "Corte", estado: "applied" },
+        { id: "s2", type: "ingreso", amount: 5000, method: "cuenta", created_at: "2026-10-03T15:00:00Z", appointment_id: "t2", service_name: "Color", estado: "retained" },
+      ],
+    } as MonthlyRawData;
+    const f = computeMonthlyDetail("2026-10", detailRaw(payments), computeMonthlyPerformance("2026-10", raw), []).facturacion;
+    expect(f.porServicio).toEqual([{ label: "Corte", value: 20000, count: 1, extra: undefined }]);
+    expect(f.senasAparte.map((r) => [r.label, r.value])).toEqual([["Señas retenidas", 5000]]);
+    expect(f.ventasServicios).toBe(25000);
+    expect(f.descuentoTotal).toBe(2000);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),

@@ -17,11 +17,17 @@ import {
 } from "@/lib/monthly-detail";
 import { methodLabel } from "@/lib/monthly-performance-pdf";
 import { PorClima } from "@/components/advisor/por-clima";
+import { ComoSeCalcula } from "@/components/advisor/como-se-calcula";
 
 export type DetalleKind = "facturacion" | "gastos" | "profesionales" | "ventas" | "ticket" | "clientes";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 const pct1 = (n: number) => `${n.toFixed(1).replace(".", ",")}%`;
+// Participación: un decimal solo cuando hace falta (12%, 0,3%); algo chico nunca se muestra como 0%.
+export const pctParte = (n: number) => {
+  if (n > 0 && n < 0.05) return "menos de 0,1%";
+  return pct1(n).replace(",0%", "%");
+};
 const int = (n: number) => Math.round(n).toLocaleString("es-AR");
 const dateLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 
@@ -142,7 +148,7 @@ function Bars({
               <span className={cn("shrink-0 text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
             </div>
             {(sub || total != null) && (
-              <div className="cj-suave text-[12.5px]">{[sub?.(r), total != null ? `${Math.round(parte * 100)}%` : null].filter(Boolean).join(" · ")}</div>
+              <div className="cj-suave text-[12.5px]">{[sub?.(r), total != null ? pctParte(parte * 100) : null].filter(Boolean).join(" · ")}</div>
             )}
             <Barra parte={parte} />
           </div>
@@ -166,13 +172,13 @@ function KV({ rows }: { rows: Array<[string, React.ReactNode]> }) {
 }
 
 // `lowerIsBetter`: en gastos, que baje es bueno (verde). Sin cambio se ve en gris.
-function Delta({ cur, prev, lowerIsBetter = false }: { cur: number; prev: number | null; lowerIsBetter?: boolean }) {
+function Delta({ cur, prev, lowerIsBetter = false, neutro = false }: { cur: number; prev: number | null; lowerIsBetter?: boolean; neutro?: boolean }) {
   const v = prev != null ? variationPct(cur, prev) : null;
   if (v == null) return null;
   if (Math.abs(v) < 0.05) return <span className="cj-suave">0,0%</span>;
   const good = lowerIsBetter ? v < 0 : v > 0;
   return (
-    <span className={cn("font-semibold", good ? "cj-verde" : "cj-rojo")}>
+    <span className={cn("font-semibold", neutro ? "cj-suave" : good ? "cj-verde" : "cj-rojo")}>
       {v >= 0 ? "+" : "-"}
       {pct1(Math.abs(v))}
     </span>
@@ -183,115 +189,207 @@ const SIN_PROFESIONAL = "Sin profesional";
 
 // ───────────────────────────── vistas ─────────────────────────────
 
-function FacturacionView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
+/** Indicador secundario del resumen: ícono, nombre, importe y variación. */
+function Mini({ Icon, label, value, delta }: { Icon: Icono; label: string; value: string; delta: React.ReactNode }) {
+  return (
+    <div className="cj-tarjeta min-w-0 p-3.5">
+      <Icon className="cj-violeta size-5" />
+      <div className="cj-suave mt-2 text-[13px]">{label}</div>
+      <div className="cj-texto mt-0.5 whitespace-nowrap font-display text-[clamp(1rem,4.9vw,1.4rem)] font-bold tabular-nums">{value}</div>
+      <div className="mt-1 text-sm">{delta}</div>
+    </div>
+  );
+}
+
+const cobros = (n: number | undefined) => (n ? `${int(n)} ${n === 1 ? "cobro" : "cobros"}` : "");
+
+export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmpDet }: ViewProps) {
   const f = d.facturacion;
+  // Lo que se compara con el mes anterior: los mismos días en los dos meses (el mes en curso, hasta ayer).
+  const c = cmpDet?.facturacion ?? f;
   const productos = f.ventasProductos + f.consumos;
-  const A_CUENTA = "Productos retirados a cuenta";
-  const conCuenta = (rows: Fila[]) => (f.consumos > 0 ? [...rows, { label: A_CUENTA, value: f.consumos }] : rows);
   const dias = f.porDiaSemana.filter((r) => r.total !== 0 && !r.cerrado);
-  const sinHora = f.consumos > 0 ? <Nota>No incluye {money(f.consumos)} de productos retirados a cuenta, que no tienen un cobro con fecha.</Nota> : null;
-  const q = f.porQuincena;
+  const q = f.porQuincena.filter((x) => x.estado !== "sin_empezar");
   const variacionQ = q.length === 2 && q[0].promedio > 0 && q[1].promedio > 0 ? variationPct(q[1].promedio, q[0].promedio) : null;
+  const variacion = prev ? variationPct((perfCmp ?? perf).facturacion, prev.facturacion) : null;
+  // Productos a cuenta ya descontados: completan el total, pero no son un medio de pago, una promoción ni un cobro con fecha.
+  const aCuenta =
+    f.consumos > 0 ? (
+      <div className="cj-linea mt-4 border-t pt-3">
+        <KV rows={[["Productos descontados al liquidar", money(f.consumos)]]} />
+      </div>
+    ) : null;
+  const notaCuenta =
+    f.consumos > 0 ? <p>Los productos que retiró el equipo y ya se le descontaron al liquidar van aparte: completan el total, pero no son un cobro.</p> : null;
   return (
     <div className="space-y-2.5">
+      <div className="cj-tarjeta fact-principal p-4">
+        <div className="flex items-center gap-2.5">
+          <Wallet className="cj-violeta size-5" />
+          <span className="cj-suave text-sm font-medium">Facturación cobrada</span>
+        </div>
+        <div className="cj-texto mt-1.5 whitespace-nowrap font-display text-[clamp(1.9rem,10vw,2.75rem)] font-bold leading-tight tabular-nums">{money(f.total)}</div>
+        {variacion != null && (
+          <div className={cn("mt-1 flex items-center gap-1.5 text-[15px] font-semibold", Math.abs(variacion) < 0.05 ? "cj-suave" : variacion > 0 ? "cj-verde" : "cj-rojo")}>
+            {variacion >= 0 ? <TrendingUp className="size-4" /> : <TrendingDown className="size-4" />}
+            {variacion >= 0 ? "+" : "−"}
+            {pct1(Math.abs(variacion))} vs. mes anterior
+          </div>
+        )}
+      </div>
       <StatGrid>
-        <Stat Icon={Wallet} label="Facturación cobrada" value={money(f.total)} sub={<Delta cur={perf.facturacion} prev={prev?.facturacion ?? null} />} />
-        <Stat Icon={Scissors} label="Servicios" value={money(f.ventasServicios)} sub={<Delta cur={f.ventasServicios} prev={prevDet?.facturacion.ventasServicios ?? null} />} />
-        <Stat
+        <Mini Icon={Scissors} label="Servicios" value={money(f.ventasServicios)} delta={<Delta cur={c.ventasServicios} prev={prevDet?.facturacion.ventasServicios ?? null} />} />
+        <Mini
           Icon={Package}
-          label="Venta de productos"
+          label="Productos"
           value={money(productos)}
-          sub={<Delta cur={productos} prev={prevDet ? prevDet.facturacion.ventasProductos + prevDet.facturacion.consumos : null} />}
+          delta={<Delta cur={c.ventasProductos + c.consumos} prev={prevDet ? prevDet.facturacion.ventasProductos + prevDet.facturacion.consumos : null} />}
         />
-        <Stat Icon={Tag} label="Descuentos otorgados" value={money(f.descuentoTotal)} sub={<Delta cur={f.descuentoTotal} prev={prevDet?.facturacion.descuentoTotal ?? null} lowerIsBetter />} />
       </StatGrid>
+      <div className="cj-tarjeta flex items-center gap-3 p-3.5">
+        <Tag className="cj-violeta size-5 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="cj-suave text-[13px]">Descuentos otorgados</div>
+          <div className="cj-texto font-display text-xl font-bold tabular-nums">{money(f.descuentoTotal)}</div>
+        </div>
+        <div className="shrink-0 text-[15px]">
+          <Delta cur={c.descuentoTotal} prev={prevDet?.facturacion.descuentoTotal ?? null} neutro />
+        </div>
+      </div>
+      {f.consumosSinDescontar > 0 && (
+        <div className="cj-tarjeta px-3.5 py-3">
+          <KV rows={[["Productos a cuenta sin descontar (no suman)", <span className="cj-amarillo">{money(f.consumosSinDescontar)}</span>]]} />
+        </div>
+      )}
 
       <Titulo>Detalle de facturación</Titulo>
       <Seccion titulo="Por servicio" Icon={Scissors}>
-        <div className="space-y-3">
-          <Bars rows={f.porServicio} total={f.total} sub={(r) => `${r.count} serv.`} />
-          {productos > 0 && <Nota>Los productos ({money(productos)}) van aparte: completan el total de {money(f.total)}.</Nota>}
-        </div>
+        <Bars rows={f.porServicio} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "servicio" : "servicios"}` : "")} />
+        {(productos > 0 || f.senasAparte.length > 0) && (
+          <div className="cj-linea mt-4 border-t pt-3">
+            <KV rows={[...f.senasAparte.map((r): [string, React.ReactNode] => [r.label, money(r.value)]), ...(productos > 0 ? [["Productos", money(productos)] as [string, React.ReactNode]] : [])]} />
+          </div>
+        )}
+        <ComoSeCalcula>
+          <p>Es lo cobrado en el mes, con los descuentos ya aplicados.</p>
+          <p>La seña no es un servicio: suma en el servicio que se señó, el día en que se acreditó, y no se vuelve a contar cuando se paga el resto.</p>
+          {f.senasAparte.length > 0 && <p>Las señas retenidas o devueltas van aparte porque no hubo servicio.</p>}
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por profesional" Icon={Users}>
-        <Bars rows={conCuenta(f.porProfesional)} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "cobro" : "cobros"}` : "")} />
+        <Bars rows={f.porProfesional} total={f.total} sub={(r) => cobros(r.count)} />
+        {aCuenta}
+        {notaCuenta && <ComoSeCalcula>{notaCuenta}</ComoSeCalcula>}
       </Seccion>
       <Seccion titulo="Por promoción" Icon={Tag}>
         <Bars
-          rows={conCuenta([...f.porPromo, { label: "Sin promoción", value: f.sinPromo.facturado, count: f.sinPromo.ventas }])}
+          rows={[...f.porPromo, { label: "Sin promoción", value: f.sinPromo.facturado, count: f.sinPromo.ventas }]}
           total={f.total}
-          sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "cobro" : "cobros"}${r.extra ? ` · descuento ${money(r.extra)}` : ""}` : "")}
+          sub={(r) => [cobros(r.count), r.extra ? `descuento ${money(r.extra)}` : null].filter(Boolean).join(" · ")}
         />
+        {aCuenta}
+        <ComoSeCalcula>
+          <p>El descuento es el precio de lista menos lo que se cobró. En «Descuentos otorgados» también entra el precio especial por pagar en efectivo, aunque no haya promoción.</p>
+          {notaCuenta}
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
         {dias.length === 0 ? (
           <Vacio>Sin cobros en el mes.</Vacio>
         ) : (
-          <div className="space-y-3">
-            <Nota>Según la fecha de cada cobro. El promedio por profesional cuenta las jornadas en que cada uno atendió.</Nota>
-            {dias.map((r) => (
-              <div key={r.label} className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="cj-texto text-sm font-semibold">{r.label}</span>
-                  <span className="cj-texto text-sm font-bold tabular-nums">{money(r.total)}</span>
+          <>
+            <div className="space-y-5">
+              {dias.map((r) => (
+                <div key={r.label}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="cj-texto text-[15px] font-semibold">
+                      {r.label} <span className="cj-suave text-[12.5px] font-normal">· {r.dias} {r.dias === 1 ? "día" : "días"}</span>
+                    </span>
+                    <span className="cj-texto text-[15px] font-bold tabular-nums">{money(r.total)}</span>
+                  </div>
+                  <Barra parte={r.total / Math.max(1, f.total)} />
+                  <div className="mt-2">
+                    <KV
+                      rows={[
+                        ["Promedio por día", money(r.promedio)],
+                        ["Por profesional y jornada", r.facturaPorBarbero > 0 ? money(r.facturaPorBarbero) : "—"],
+                      ]}
+                    />
+                  </div>
                 </div>
-                <Barra parte={r.total / Math.max(1, f.total)} />
-                <div className="mt-1.5">
-                  <KV
-                    rows={[
-                      [`${r.dias} ${r.dias === 1 ? "día" : "días"} · promedio por día`, money(r.promedio)],
-                      ["Promedio por profesional", r.facturaPorBarbero > 0 ? money(r.facturaPorBarbero) : "—"],
-                    ]}
-                  />
-                </div>
-              </div>
-            ))}
-            {sinHora}
-          </div>
+              ))}
+            </div>
+            {aCuenta}
+            <ComoSeCalcula>
+              <p>Se usa la fecha de cada cobro.</p>
+              <p>«Por profesional y jornada» es lo cobrado ese día de la semana dividido por las jornadas en que cada profesional atendió.</p>
+              {notaCuenta}
+            </ComoSeCalcula>
+          </>
         )}
       </Seccion>
       <Seccion titulo="Por quincena" Icon={CalendarRange}>
-        <div className="space-y-3">
+        <div className="space-y-5">
           {q.map((x) => (
-            <div key={x.label} className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="cj-texto text-sm font-semibold">{x.label}</span>
-                <span className="cj-texto text-sm font-bold tabular-nums">{money(x.total)}</span>
+            <div key={x.label}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="cj-texto flex min-w-0 flex-wrap items-center gap-2 text-[15px] font-semibold">
+                  {x.label}
+                  {x.estado === "en_curso" && (
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">En curso</span>
+                  )}
+                </span>
+                <span className="cj-texto text-[15px] font-bold tabular-nums">{money(x.total)}</span>
               </div>
               <Barra parte={x.total / Math.max(1, f.total)} />
-              <div className="mt-1.5">
+              <div className="mt-2">
                 <KV
                   rows={[
-                    [x.ventas === 1 ? "Cobro" : "Cobros", int(x.ventas)],
-                    ["Días con cobros", int(x.dias)],
                     ["Promedio por día", money(x.promedio)],
                     ["Promedio por cobro", money(x.ticket)],
+                    [`${cobros(x.ventas) || "Sin cobros"} · ${x.dias} ${x.dias === 1 ? "día" : "días"}`, ""],
                   ]}
                 />
               </div>
             </div>
           ))}
-          {variacionQ != null && (
-            <Nota>
-              Promedio por día de la 2ª quincena respecto de la 1ª: {variacionQ >= 0 ? "+" : "-"}
-              {pct1(Math.abs(variacionQ))}.
-            </Nota>
-          )}
-          {sinHora}
         </div>
+        {variacionQ != null && (
+          <div className="cj-linea mt-4 border-t pt-3">
+            <KV
+              rows={[
+                [
+                  "2ª quincena vs. 1ª, por día",
+                  <span className={Math.abs(variacionQ) < 0.05 ? "cj-suave" : variacionQ > 0 ? "cj-verde" : "cj-rojo"}>
+                    {variacionQ >= 0 ? "+" : "−"}
+                    {pct1(Math.abs(variacionQ))}
+                  </span>,
+                ],
+              ]}
+            />
+          </div>
+        )}
+        {aCuenta}
+        <ComoSeCalcula>
+          <p>Los promedios cuentan solo los días con cobros; por eso se pueden comparar aunque una quincena siga en curso.</p>
+          {notaCuenta}
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por franja horaria" Icon={Clock}>
-        <div className="space-y-3">
-          <Nota>Según la hora de cada cobro.</Nota>
-          <Bars rows={f.porFranja} total={f.total} sub={(r) => `${r.count} ${r.count === 1 ? "cobro" : "cobros"}`} />
-          {sinHora}
-        </div>
+        <Bars rows={f.porFranja} total={f.total} sub={(r) => cobros(r.count)} />
+        {aCuenta}
+        <ComoSeCalcula>
+          <p>Se usa la hora de cada cobro, no la del turno.</p>
+          {notaCuenta}
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por clima" Icon={CloudSun}>
         <PorClima foco="facturacion" monthKey={monthKey} />
       </Seccion>
       <Seccion titulo="Por medio de pago" Icon={CreditCard}>
-        <Bars rows={conCuenta(perf.metodos.filter((m) => m.key !== "sena" && m.key !== "sin_cobrar").map((m) => ({ label: methodLabel(m.key), value: m.monto })))} total={f.total} />
+        <Bars rows={perf.metodos.filter((m) => m.key !== "sena" && m.key !== "sin_cobrar").map((m) => ({ label: methodLabel(m.key), value: m.monto }))} total={f.total} />
+        {aCuenta}
+        {notaCuenta && <ComoSeCalcula>{notaCuenta}</ComoSeCalcula>}
       </Seccion>
     </div>
   );
@@ -339,7 +437,7 @@ function GastosView({ d, perf, prev }: ViewProps) {
                   <span className="cj-rojo shrink-0 text-sm font-bold tabular-nums">{money(e.amount)}</span>
                 </div>
                 <div className="cj-suave text-[12.5px]">
-                  {[TIPO_GASTO[e.type] ?? e.type, e.date ? dateLabel(e.date) : null, g.total > 0 ? `${Math.round((e.amount / g.total) * 100)}%` : null].filter(Boolean).join(" · ")}
+                  {[TIPO_GASTO[e.type] ?? e.type, e.date ? dateLabel(e.date) : null, g.total > 0 ? pctParte((e.amount / g.total) * 100) : null].filter(Boolean).join(" · ")}
                 </div>
                 <Barra parte={g.total > 0 ? e.amount / g.total : 0} />
               </div>
@@ -365,7 +463,7 @@ function Integrante({ f, totalComisiones }: { f: MonthlyDetail["profesionales"][
         <span className="cj-violeta text-[15px] font-bold tabular-nums">{money(f.comision)}</span>
         <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", abierto && "rotate-180")} />
       </button>
-      <div className="cj-suave text-[12.5px]">{Math.round(parte * 100)}% de las comisiones</div>
+      <div className="cj-suave text-[12.5px]">{pctParte(parte * 100)} de las comisiones</div>
       <Barra parte={parte} />
       {abierto && (
         <div className="mt-2.5">
@@ -610,7 +708,11 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
   );
 }
 
-type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null; monthKey: string };
+type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null; monthKey: string; perfCmp?: MonthlyPerformance | null; cmpDet?: MonthlyDetail | null };
+
+const diaAR = (iso: string) => Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).slice(8, 10));
+const hastaDia = <T extends { payments: Array<{ created_at: string }> }>(raw: T, dia: number | null | undefined): T =>
+  dia ? { ...raw, payments: raw.payments.filter((p) => diaAR(p.created_at) <= dia) } : raw;
 
 export function DetalleSheet({
   kind,
@@ -620,8 +722,11 @@ export function DetalleSheet({
   prev,
   vsLabel,
   compDay,
+  perfCmp,
 }: {
   compDay?: number | null;
+  /** El mes en curso hasta el último día completo: es lo que se compara. */
+  perfCmp?: MonthlyPerformance | null;
   kind: DetalleKind | null;
   onClose: () => void;
   monthKey: string;
@@ -647,11 +752,7 @@ export function DetalleSheet({
   });
   const prevDet = React.useMemo(() => {
     if (!prevRaw.data || !prev) return null;
-    const diaAR = (iso: string) =>
-      Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).slice(8, 10));
-    const raw = compDay
-      ? { ...prevRaw.data, payments: prevRaw.data.payments.filter((p) => diaAR(p.created_at) <= compDay) }
-      : prevRaw.data;
+    const raw = hastaDia(prevRaw.data, compDay);
     const clients = (clientsQuery.data ?? []).map((c) => ({
       id: c.id,
       name: c.name,
@@ -674,14 +775,19 @@ export function DetalleSheet({
     return computeMonthlyDetail(monthKey, raw.data, perf, clients);
   }, [raw.data, clientsQuery.data, monthKey, perf]);
 
-  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet, monthKey } : null;
+  const cmpDet = React.useMemo(
+    () => (raw.data && perfCmp && compDay && kind === "facturacion" ? computeMonthlyDetail(monthKey, hastaDia(raw.data, compDay), perfCmp, []) : null),
+    [raw.data, perfCmp, compDay, kind, monthKey],
+  );
+
+  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet, monthKey, perfCmp, cmpDet } : null;
 
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
         hideClose
-        className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl"
+        className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl"
       >
         {/* Encabezado fijo: título, mes y cerrar siempre a la vista. */}
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">

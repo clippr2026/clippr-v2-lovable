@@ -173,6 +173,22 @@ describe("Rendimiento mensual", () => {
     expect(perf.ganancia).toBe(105000 - 20000);
   });
 
+  it("un producto a cuenta que todavía no se le descontó al profesional no está cobrado: no suma en la facturación", () => {
+    const perf = computeMonthlyPerformance(
+      "2026-10",
+      base({
+        payments: [pay({ id: "p1", total: 100000 })],
+        consumos: [
+          { id: "a1", amount: 3500, professional_id: "emp-a", settlement_run_id: "liq" },
+          { id: "a2", amount: 1500, professional_id: "emp-b", settlement_run_id: null },
+        ],
+      }),
+    );
+    expect(perf.facturacion).toBe(103500);
+    expect(perf.consumosProfesionales).toBe(3500);
+    expect(perf.consumosSinDescontar).toBe(1500);
+  });
+
   it("los retiros de stock se identifican por la nota 'Retiro de stock:' del adelanto", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");

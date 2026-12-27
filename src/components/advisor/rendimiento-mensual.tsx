@@ -381,6 +381,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
             prev={comparable}
             vsLabel={vsLabel}
             compDay={compDay}
+            perfCmp={perfCmp}
           />
           <DetalleIndicador
             kind={indicador}

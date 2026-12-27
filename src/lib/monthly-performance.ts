@@ -66,6 +66,8 @@ export type MonthlyConsumoRow = {
   amount: number | null;
   professional_id: string | null;
   advanced_at?: string | null;
+  // null = todavía no se le descontó al profesional en una liquidación.
+  settlement_run_id?: string | null;
 };
 export type MonthlyCommissionRow = { sale_id: string | null; professional_id: string | null; amount: number | null; settlement_run_id?: string | null };
 export type MonthlyAttendanceRow = {
@@ -110,8 +112,8 @@ export type MonthlyProfessional = {
 
 export type MonthlyPerformance = {
   monthKey: string;
-  // Facturación cobrada = lo que entró en el mes (ventas cobradas, pagos de deudas, señas) + los consumos de
-  // profesionales. Las propinas NO entran (son plata del cliente para el profesional).
+  // Facturación cobrada = lo que entró en el mes (ventas cobradas, pagos de deudas, señas) + los productos
+  // que los profesionales retiraron a cuenta y ya se les descontaron al liquidar. Las propinas NO entran (son plata del cliente para el profesional).
   facturacion: number;
   // La facturación cobrada sin los consumos.
   cobrado: number;
@@ -131,8 +133,10 @@ export type MonthlyPerformance = {
   // Devoluciones de señas: no se cuentan como gasto (la seña devuelta nunca entró como venta); se informan aparte.
   devolucionesSena: number;
   gastosPorTipo: { tipo: string; total: number }[];
-  // Productos que los profesionales retiraron "a cuenta" (se les descuenta al liquidar).
+  // Productos que los profesionales retiraron "a cuenta" y ya se les descontaron al liquidar.
   consumosProfesionales: number;
+  // Los que todavía no se descontaron: no están cobrados, no suman en la facturación.
+  consumosSinDescontar: number;
   consumosCount: number;
   // Ganancia = facturación cobrada − gastos − pago a profesionales.
   ganancia: number;
@@ -378,7 +382,9 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
 
   const descuentoPuntualidad = raw.attendance.reduce((s, a) => s + Number(a.discount_amount_applied ?? 0), 0);
   const pagoProfesionales = comisiones - descuentoPuntualidad;
-  const consumosProfesionales = raw.consumos.reduce((s, c) => s + Number(c.amount ?? 0), 0);
+  const sumaConsumos = (lista: MonthlyConsumoRow[]) => lista.reduce((s, c) => s + Number(c.amount ?? 0), 0);
+  const consumosSinDescontar = sumaConsumos(raw.consumos.filter((c) => c.settlement_run_id === null));
+  const consumosProfesionales = sumaConsumos(raw.consumos) - consumosSinDescontar;
   const facturacion = entradas.total + consumosProfesionales;
   const cobrado = entradas.total;
   // Comisión del cobro inicial de cada venta del mes + la de los cobros posteriores de saldos hechos en el mes.
@@ -420,6 +426,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
     puntualidadActiva: raw.attendance.length > 0 || descuentoPuntualidad !== 0,
     pagoProfesionales,
     consumosProfesionales,
+    consumosSinDescontar,
     consumosCount: raw.consumos.length,
     metodos: entradas.metodos,
     profesionales: [...pro.values()].sort((a, b) => b.facturacion - a.facturacion),
@@ -536,22 +543,26 @@ export async function fetchMonthlyRawData(
   ]).then(async ([cobros, eventos, movimientos]) => {
     // De qué profesional es cada seña (el del turno señado). Si no se puede leer, queda sin profesional.
     const profPorDeposito = new Map<string, string>();
+    const turnoPorDeposito = new Map<string, { appointment_id: string | null; service_name: string | null; estado: string | null }>();
     try {
       const ids = Array.from(new Set(movimientos.map((m: any) => m.deposit_id as string)));
-      const depositos = await pedirPorLotes<{ id: string; appointment_id: string | null }>(ids, (lote) =>
-        supabase.from("appointment_deposits" as any).select("id,appointment_id").in("id", lote) as any,
+      const depositos = await pedirPorLotes<{ id: string; appointment_id: string | null; status: string | null }>(ids, (lote) =>
+        supabase.from("appointment_deposits" as any).select("id,appointment_id,status").in("id", lote) as any,
       );
-      const turnos = await pedirPorLotes<{ id: string; employee_id: string | null }>(
+      const turnos = await pedirPorLotes<{ id: string; employee_id: string | null; service_name: string | null }>(
         depositos.map((d) => d.appointment_id).filter(Boolean) as string[],
-        (lote) => supabase.from("appointments").select("id,employee_id").in("id", lote),
+        (lote) => supabase.from("appointments").select("id,employee_id,service_name").in("id", lote),
       );
-      const porTurno = new Map(turnos.map((t) => [t.id, t.employee_id]));
+      const porTurno = new Map(turnos.map((t) => [t.id, t]));
       for (const d of depositos) {
-        const e = d.appointment_id ? porTurno.get(d.appointment_id) : null;
+        const t = d.appointment_id ? porTurno.get(d.appointment_id) : null;
+        const e = t?.employee_id;
+        turnoPorDeposito.set(d.id, { appointment_id: d.appointment_id, service_name: t?.service_name ?? null, estado: d.status });
         if (e) profPorDeposito.set(d.id, e);
       }
     } catch {
       profPorDeposito.clear();
+      turnoPorDeposito.clear();
     }
     const uno = (x: any) => (Array.isArray(x) ? x[0] : x) ?? null;
     return {
@@ -571,7 +582,7 @@ export async function fetchMonthlyRawData(
           };
         })
         .filter((e: any) => !branchId || !e.branch_id || e.branch_id === branchId) as ComisionHabilitada[],
-      senas: movimientos.map((m: any) => ({ ...m, employee_id: profPorDeposito.get(m.deposit_id) ?? null })) as SenaDelMes[],
+      senas: movimientos.map((m: any) => ({ ...m, ...turnoPorDeposito.get(m.deposit_id), employee_id: profPorDeposito.get(m.deposit_id) ?? null })) as SenaDelMes[],
     };
   });
 
@@ -609,7 +620,7 @@ export async function fetchMonthlyRawData(
     fetchAllRows<MonthlyConsumoRow>((from, to) =>
       supabase
         .from("professional_advances" as any)
-        .select("id,amount,professional_id,advanced_at")
+        .select("id,amount,professional_id,advanced_at,settlement_run_id")
         .eq("business_id", businessId)
         .gte("advanced_at", startIso)
         .lte("advanced_at", endIso)

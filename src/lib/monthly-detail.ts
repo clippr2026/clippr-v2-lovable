@@ -225,7 +225,7 @@ export type DayRow = {
   facturaPorBarbero: number;
   ganaPorBarbero: number;
 };
-export type QuincenaRow = { label: string; total: number; ventas: number; dias: number; promedio: number; ticket: number };
+export type QuincenaRow = { label: string; estado: "terminada" | "en_curso" | "sin_empezar"; total: number; ventas: number; dias: number; promedio: number; ticket: number };
 export type DateRow = { date: string; total: number; ventas: number };
 
 const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -238,6 +238,11 @@ const weekdayOf = (dateKey: string) => {
   return new Date(y, m - 1, d, 12, 0, 0).getDay();
 };
 const payTotal = (p: DetailPayment) => Number(p.total ?? p.amount ?? 0);
+// Descuento otorgado en una venta: precio de lista menos lo que se cobró (se mira la venta entera, con su seña incluida).
+const descuentoDe = (p: DetailPayment) => {
+  const fromOriginal = Number(p.original_amount ?? 0) - payTotal(p);
+  return Math.max(0, fromOriginal > 0 ? fromOriginal : Number(p.discount ?? 0));
+};
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 const clientKey = (p: Pick<DetailPayment, "client_id" | "client_name">) => p.client_id || norm(p.client_name) || "";
 
@@ -300,6 +305,9 @@ export type MonthlyDetail = {
     consumos: number;
     total: number;
     porServicio: ShareRow[];
+    // Señas sin un servicio hecho: retenidas o devueltas. Las demás suman en el servicio que se señó.
+    senasAparte: ShareRow[];
+    consumosSinDescontar: number;
     porProfesional: ShareRow[];
     porPromo: ShareRow[]; // value = facturado, count = ventas, extra = descuento otorgado
     sinPromo: { ventas: number; facturado: number };
@@ -532,9 +540,15 @@ export function computeMonthlyDetail(
   // Facturación del detalle: lo cobrado, en la fecha de cada pago (las ventas, el ticket y los clientes siguen por
   // la fecha del servicio).
   const ventaPorId = new Map(raw.payments.map((p) => [p.id, p]));
+  const ventaPorTurno = new Map(sales.filter((p) => p.appointment_id).map((p) => [p.appointment_id as string, p]));
   const cobradas = perf.ingresos.map((i, n) => {
     const venta = ((i.sale_id ? ventaPorId.get(i.sale_id) : undefined) ?? i.venta ?? null) as DetailPayment | null;
     const esSena = i.tipo === "sena" || i.tipo === "devolucion";
+    // La seña es un pago del servicio que se señó: suma ahí, sin contar otro servicio. Retenida o devuelta va aparte.
+    const estado = i.sena?.estado;
+    const aparte = !esSena ? null : i.tipo === "devolucion" || estado === "returned" ? "Señas devueltas" : estado === "retained" ? "Señas retenidas" : null;
+    const ventaSenada = esSena && !aparte && i.sena?.appointment_id ? (ventaPorTurno.get(i.sena.appointment_id) ?? null) : null;
+    const servicioSena = aparte ?? ventaSenada?.service_name ?? i.sena?.service_name ?? "Señas";
     return {
       ...(venta ?? {}),
       id: `${i.sale_id ?? i.tipo}-${n}`,
@@ -543,17 +557,28 @@ export function computeMonthlyDetail(
       amount: i.monto,
       created_at: i.fecha,
       tip_amount: 0,
-      items: esSena ? null : venta?.items,
-      service_name: esSena ? (i.tipo === "sena" ? "Señas" : "Señas devueltas") : venta?.service_name,
-      promotion_name: esSena ? null : venta?.promotion_name,
-    } as unknown as DetailPayment;
+      items: esSena ? ventaSenada?.items : venta?.items,
+      service_name: esSena ? servicioSena : venta?.service_name,
+      promotion_name: esSena ? ventaSenada?.promotion_name : venta?.promotion_name,
+      senaAparte: aparte,
+      esSena,
+      // Descuento de la venta. En una venta pagada en partes, la parte que corresponde a este cobro.
+      descuento: esSena || !venta ? 0 : descuentoDe(venta) * (i.tipo === "cobro" && payTotal(venta) > 0 ? Math.min(1, i.monto / payTotal(venta)) : 1),
+    } as unknown as DetailPayment & { senaAparte: string | null; esSena: boolean; descuento: number };
   });
 
   // ── Servicios / productos ──
   const svc = new Map<string, { value: number; count: number }>();
   let ventasServicios = 0;
   let ventasProductos = 0;
+  const senasAparte = new Map<string, { value: number; count: number }>();
   for (const p of cobradas) {
+    if (p.senaAparte) {
+      const cur = senasAparte.get(p.senaAparte) ?? { value: 0, count: 0 };
+      senasAparte.set(p.senaAparte, { value: cur.value + payTotal(p), count: cur.count + 1 });
+      ventasServicios += payTotal(p);
+      continue;
+    }
     for (const l of linesOf(p)) {
       if (l.isProduct) {
         ventasProductos += l.amount;
@@ -562,7 +587,7 @@ export function computeMonthlyDetail(
       ventasServicios += l.amount;
       const cur = svc.get(l.name) ?? { value: 0, count: 0 };
       cur.value += l.amount;
-      cur.count += l.qty;
+      cur.count += p.esSena ? 0 : l.qty;
       svc.set(l.name, cur);
     }
   }
@@ -599,13 +624,9 @@ export function computeMonthlyDetail(
   const promos = new Map<string, { value: number; count: number; extra: number }>();
   let sinPromo = { ventas: 0, facturado: 0 };
   let descuentoTotal = 0;
-  const discountOf = (p: DetailPayment) => {
-    const fromOriginal = Number(p.original_amount ?? 0) - payTotal(p);
-    return Math.max(0, fromOriginal > 0 ? fromOriginal : Number(p.discount ?? 0));
-  };
   for (const p of cobradas) {
     const name = (p.promotion_name ?? "").trim();
-    const disc = discountOf(p);
+    const disc = p.descuento;
     descuentoTotal += disc;
     if (!name) {
       sinPromo = { ventas: sinPromo.ventas + 1, facturado: sinPromo.facturado + payTotal(p) };
@@ -664,7 +685,9 @@ export function computeMonthlyDetail(
     });
     const tot = rows.reduce((s, r) => s + r.total, 0);
     const vts = rows.reduce((s, r) => s + r.ventas, 0);
-    return { label: q.label, total: tot, ventas: vts, dias: rows.length, promedio: avg(tot, rows.length), ticket: avg(tot, vts) };
+    const dia = hoy.startsWith(monthKey) ? Number(hoy.slice(8, 10)) : hoy.slice(0, 7) < monthKey ? 0 : 99;
+    const estado = dia > q.to ? "terminada" : dia >= q.from ? "en_curso" : "sin_empezar";
+    return { label: q.label, estado, total: tot, ventas: vts, dias: rows.length, promedio: avg(tot, rows.length), ticket: avg(tot, vts) };
   });
   const FRANJAS = ["Mañana (antes de las 13)", "Tarde (13 a 18)", "Noche (desde las 18)"];
   const franjaOf = (p: DetailPayment) => {
@@ -864,6 +887,8 @@ export function computeMonthlyDetail(
       consumos: perf.consumosProfesionales,
       total: perf.facturacion,
       porServicio: groupRows(svc),
+      senasAparte: groupRows(senasAparte).filter((r) => Math.round(r.value) !== 0),
+      consumosSinDescontar: perf.consumosSinDescontar,
       porProfesional: groupRows(porProf),
       porPromo: groupRows(promos),
       sinPromo,
