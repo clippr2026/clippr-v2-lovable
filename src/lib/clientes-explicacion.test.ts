@@ -32,4 +32,8 @@ it("nuevos que volvieron: porcentaje solo con casos suficientes y sucursal con 6
   expect(textoRegreso({ nuevos: 0, evaluables: 0, volvieron: 0, en_plazo: 0, desde: "2027-02-10" }, "2026-12-26").detalle).toBe(
     "Se empieza a medir el 10/02/2027",
   );
+  // Hay nuevos, pero ninguno cumplió los 60 días: dice desde cuándo hay resultado.
+  const sinCumplir = { nuevos: 255, evaluables: 0, volvieron: 0, en_plazo: 255, desde: "2026-11-10" };
+  expect(textoRegreso(sinCumplir, "2026-12-27")).toEqual({ valor: "—", detalle: "255 en plazo para volver · Primer resultado desde el 09/01/2027" });
+  expect(textoRegreso(sinCumplir, "2027-01-09").detalle).toBe("Todavía hay pocos casos · 255 todavía en plazo");
 });
