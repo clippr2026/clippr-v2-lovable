@@ -1,9 +1,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Download, HandCoins, Info, Receipt, RefreshCw, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
-import { toast } from "sonner";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, HandCoins, Info, Receipt, RefreshCw, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { useIdentidadComercial } from "@/hooks/use-identidad";
 import { supabase } from "@/integrations/supabase/client";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { cn } from "@/lib/utils";
@@ -15,7 +13,6 @@ import {
   variationPct,
   type MonthlyPerformance,
 } from "@/lib/monthly-performance";
-import { printMonthlyPerformance } from "@/lib/monthly-performance-pdf";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
 import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
 import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detalle-indicador";
@@ -194,7 +191,7 @@ type RendimientoMensualProps = {
 };
 
 export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = null, ocupacionAnterior = null }: RendimientoMensualProps = {}) {
-  const { businessId, activeBranchId, branches } = useAuth();
+  const { businessId, activeBranchId } = useAuth();
   const todayKey = cajaDateKeyBA();
   const currentMonth = todayKey.slice(0, 7);
   const todayDay = Number(todayKey.slice(8, 10));
@@ -238,9 +235,6 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
     !isCurrentMonth || compDay != null,
   );
   const vsLabel = isCurrentMonth ? `vs del 1 al ${compDay ?? 0} del mes anterior (días completos)` : "vs mes anterior";
-  // Nombre comercial de la sucursal activa (el de su página pública), no el de la principal.
-  const identidad = useIdentidadComercial();
-  const businessName = { data: identidad?.nombre ?? null as string | null };
 
   const perf = current.data;
   // Lo que se compara contra el mes anterior: el mes en curso hasta ayer, o el mes cerrado completo.
@@ -252,15 +246,6 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
   const comparable = prev?.hasData && prev.representative ? prev : null;
   const canCompare = comparable !== null && !!perfCmp;
   const prevIsStart = Boolean(prev?.hasData && prev.partialStart);
-
-  function exportPdf() {
-    if (!perf) return;
-    // El encabezado identifica el negocio y la sucursal del informe.
-    const sucursal = branches.find((b) => b.id === activeBranchId)?.name;
-    const encabezado = [businessName.data ?? "Mi negocio", sucursal].filter(Boolean).join(" · ");
-    const ok = printMonthlyPerformance(perf, comparable, encabezado, vsLabel);
-    if (!ok) toast.error("El navegador bloqueó la ventana. Permití ventanas emergentes para exportar el PDF.");
-  }
 
 
   const difMargen = canCompare && comparable!.margen != null && perfCmp!.margen != null ? perfCmp!.margen - comparable!.margen : null;
@@ -417,15 +402,6 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
       )}
       {/* Deudas de cualquier mes: siguen acá hasta que se cobren. */}
       <PendientesDeCobro />
-      <button
-        type="button"
-        onClick={exportPdf}
-        disabled={!perf?.hasData}
-        className="cj-tarjeta cj-texto flex h-12 w-full touch-manipulation items-center justify-center gap-2 text-sm font-semibold disabled:opacity-40"
-      >
-        <Download className="size-4" />
-        Exportar informe PDF
-      </button>
     </div>
   );
 }
