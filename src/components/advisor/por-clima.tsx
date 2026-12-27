@@ -67,34 +67,15 @@ function limitesMes(monthKey: string): [string, string] {
   return [desde, hasta];
 }
 
-/** Qué se mira en cada detalle: un solo indicador por detalle (sin mezclar). En Facturación y Ventas el número
- * principal es la variación contra lo habitual; debajo, el promedio por hora. */
-function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: string; var: number | null; datos: Dato[] } {
-  if (foco === "facturacion") {
-    const hora = g.facturacion_hora != null ? money(g.facturacion_hora) : "—";
-    return {
-      valor: g.facturacion_hora,
-      texto: hora,
-      var: g.var_facturacion,
-      datos: [
-        { etiqueta: "Promedio por hora", valor: hora },
-      ],
-    };
-  }
-  if (foco === "ventas") {
-    const hora = g.servicios_hora != null ? dec(g.servicios_hora) : "—";
-    return {
-      valor: g.servicios_hora,
-      texto: hora,
-      var: g.var_servicios,
-      datos: [
-        { etiqueta: "Servicios por hora", valor: hora },
-      ],
-    };
-  }
+/** Qué se mira en cada detalle: un solo número por detalle (sin mezclar). En Facturación y Ventas, el promedio por
+ * hora y, como comparación, cuánto varía contra lo habitual. */
+function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
+  if (foco === "facturacion")
+    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Promedio por hora", var: g.var_facturacion, datos: [] };
+  if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Servicios por hora", var: g.var_servicios, datos: [] };
   return {
-    valor: g.tasa_cancelacion,
-    texto: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
+    valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
+    etiqueta: "Turnos cancelados",
     var: null,
     datos: [
       { etiqueta: "No asistieron", valor: g.tasa_inasistencia != null ? pct(g.tasa_inasistencia) : "—" },
@@ -103,11 +84,20 @@ function medida(foco: FocoClima, g: Grupo): { valor: number | null; texto: strin
   };
 }
 
-// Pocas horas o pocos días: se muestra igual y se avisa.
-const muestraLimitada = (g: Grupo) => g.horas < 30 || g.dias < 7;
+// Calidad de la muestra, con un solo aviso por clima. Sin la muestra mínima (12 horas en 3 días) no se
+// muestra la variación: una sola venta la cambiaría mucho y engañaría.
+const avisoMuestra = (g: Grupo): string | null => (!g.suficiente ? "Datos insuficientes" : g.horas < 30 || g.dias < 7 ? "Muestra limitada" : null);
 
-const fechaCorta = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "").replace(/ de /g, " ");
+/** «1 al 26 de diciembre de 2026» (siempre dentro de un mismo mes). */
+const rangoDelMes = (desde: string, hasta: string) => {
+  const [a, b] = [new Date(`${desde}T12:00:00`), new Date(`${hasta}T12:00:00`)];
+  const mes = `${b.toLocaleDateString("es-AR", { month: "long" })} de ${b.getFullYear()}`;
+  return desde === hasta ? `${b.getDate()} de ${mes}` : `${a.getDate()} al ${b.getDate()} de ${mes}`;
+};
+
+function Aviso({ children }: { children: React.ReactNode }) {
+  return <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">{children}</span>;
+}
 
 function Chips<T extends string>({ value, onChange, opciones }: { value: T; onChange: (v: T) => void; opciones: Array<[T, string]> }) {
   return (
@@ -154,9 +144,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const lista = eje === "clima" ? CLIMA : TEMP;
   const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje);
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
-  const max = Math.max(1e-9, ...filas.map((f) => medida(foco, f.g!).valor ?? 0));
-  const maxVar = Math.max(0.05, ...filas.map((f) => Math.abs(medida(foco, f.g!).var ?? 0)));
-
   const cal = q.data?.calidad;
   return (
     <div className="space-y-3">
@@ -170,64 +157,52 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
       ) : (
         <>
           {cal?.desde && cal.hasta && (
-            <p className="cj-suave text-[12.5px]">
-              Período analizado: del {fechaCorta(cal.desde)} al {fechaCorta(cal.hasta)}
-            </p>
+            <p className="cj-suave text-[13px]">{rangoDelMes(cal.desde, cal.hasta)}</p>
           )}
-          {foco === "clientes" && <p className="cj-suave text-[12.5px] font-semibold">Turnos cancelados</p>}
-          <div className="space-y-5">
+          <div className="space-y-2.5">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
-              const conVar = m.var != null && Number.isFinite(m.var);
-              const v = conVar ? m.var! : 0;
-              const igual = conVar && Math.abs(v) < 0.03;
+              const aviso = avisoMuestra(g!);
+              const v = g!.suficiente && m.var != null && Number.isFinite(m.var) ? m.var : null;
+              const igual = v != null && Math.abs(v) < 0.03;
               return (
-                <div key={k}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="cj-texto min-w-0 text-[15px] font-semibold">
-                      <span className="mr-1.5">{icono}</span>
-                      {label}
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums",
-                        !conVar ? "cj-texto" : igual ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo",
-                      )}
-                    >
-                      {conVar ? (igual ? "Igual" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`) : m.texto}
-                    </span>
-                  </div>
-                  {conVar ? (
-                      // Barra desde el centro: a la derecha (verde) más que lo habitual, a la izquierda (roja) menos.
-                      <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
-                        <div className="absolute inset-y-0 left-1/2 w-px bg-violet-500/40" />
-                        <div
-                          className={cn("absolute inset-y-0 rounded-full", v >= 0 ? "left-1/2 bg-emerald-500" : "right-1/2 bg-rose-500")}
-                          style={{ width: `${Math.min(50, (Math.abs(v) / maxVar) * 50)}%` }}
-                        />
+                <div key={k} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
+                  <p className="cj-texto text-[14.5px] font-semibold">
+                    <span className="mr-1.5">{icono}</span>
+                    {label}
+                  </p>
+                  <div className="mt-1.5 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="cj-texto text-[22px] font-bold leading-tight tabular-nums">{m.valor}</p>
+                      <p className="cj-suave text-[12.5px]">{m.etiqueta}</p>
+                    </div>
+                    {v != null ? (
+                      <div className="shrink-0 text-right">
+                        {/* Con muestra limitada va en gris: orienta, pero no es un resultado firme. */}
+                        <p className={cn("text-[16px] font-bold leading-tight tabular-nums", igual || aviso ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo")}>
+                          {igual ? "Igual" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`}
+                        </p>
+                        <p className="cj-suave text-[12.5px]">{igual ? "que lo habitual" : "vs. lo habitual"}</p>
                       </div>
                     ) : (
-                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-violet-500/15">
-                        <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.max(0, Math.min(100, ((m.valor ?? 0) / max) * 100))}%` }} />
-                      </div>
+                      aviso && <Aviso>{aviso}</Aviso>
                     )}
-                    <dl className="mt-2 space-y-1 text-sm">
+                  </div>
+                  {m.datos.length > 0 && (
+                    <dl className="mt-2 space-y-0.5 text-[13px]">
                       {m.datos.map((x) => (
                         <div key={x.etiqueta} className="flex items-baseline justify-between gap-3">
                           <dt className="cj-suave">{x.etiqueta}</dt>
-                          <dd className="cj-texto text-right font-bold tabular-nums">{x.valor}</dd>
+                          <dd className="cj-texto text-right font-semibold tabular-nums">{x.valor}</dd>
                         </div>
                       ))}
                     </dl>
-                  <div className="cj-suave mt-1.5 flex items-center justify-between gap-2 text-[12.5px] leading-snug">
+                  )}
+                  <div className="cj-suave mt-2.5 flex items-center justify-between gap-2 border-t border-violet-500/10 pt-2 text-[12.5px]">
                     <span>
                       {g!.horas} {g!.horas === 1 ? "hora" : "horas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                     </span>
-                    {muestraLimitada(g!) && (
-                      <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">
-                        {g!.suficiente ? "Muestra limitada" : "Muy pocas horas"}
-                      </span>
-                    )}
+                    {v != null && aviso && <Aviso>{aviso}</Aviso>}
                   </div>
                 </div>
               );
@@ -248,8 +223,8 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             <p>Solo cuentan las horas dentro del horario de atención, sin feriados ni días excepcionales.</p>
             <p>
               El clima es el observado en el aeropuerto o la estación más cercana
-              {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Con menos de 30 horas o 7 días se marca
-              «Muestra limitada»; con menos de 12 horas o 3 días, «Muy pocas horas»: una sola venta puede cambiar mucho el porcentaje. Se recalcula cada noche.
+              {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Con menos de 12 horas o 3 días dice
+              «Datos insuficientes», porque una sola venta podría cambiar mucho el resultado; con menos de 30 horas o 7 días, «Muestra limitada». Se recalcula cada noche.
             </p>
           </ComoSeCalcula>
         </>
