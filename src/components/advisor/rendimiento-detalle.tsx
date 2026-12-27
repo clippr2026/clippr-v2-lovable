@@ -17,7 +17,7 @@ import {
 } from "@/lib/monthly-detail";
 import { methodLabel } from "@/lib/monthly-performance-pdf";
 import { PorClima } from "@/components/advisor/por-clima";
-import { ComoSeCalcula } from "@/components/advisor/como-se-calcula";
+import { ComoSeCalcula, Desplegable } from "@/components/advisor/como-se-calcula";
 
 export type DetalleKind = "facturacion" | "gastos" | "profesionales" | "ventas" | "ticket" | "clientes";
 
@@ -82,7 +82,11 @@ function Stat({
         {value}
       </div>
       {sub && <div className="cj-suave mt-0.5 text-[13px] leading-snug">{sub}</div>}
-      {ver && <div className="cj-suave cj-linea mt-2 border-t pt-2 text-[12.5px] leading-snug">{info}</div>}
+      {info && (
+        <Desplegable abierto={ver}>
+          <div className="cj-suave cj-linea mt-2 border-t pt-2 text-[12.5px] leading-snug">{info}</div>
+        </Desplegable>
+      )}
     </div>
   );
 }
