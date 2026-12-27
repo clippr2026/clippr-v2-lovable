@@ -6,7 +6,7 @@ import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-c
 /** «Nuevos que volvieron» mira este tramo, de hoy para atrás (clippr_clientes_regreso_v1). */
 const DIAS_REGRESO = 90;
 /** Los que vinieron por primera vez en estos últimos días todavía no cuentan: no les tocó volver. */
-const DIAS_RECIENTES = 15;
+const DIAS_RECIENTES = 21;
 
 type Paso = { clave: ListaClientes; titulo: string; texto: string; uno: string; varios: string };
 

@@ -1,5 +1,5 @@
 -- «Nuevos que volvieron» (Clientes): sigue mirando los últimos 90 días, pero no cuenta a quienes vinieron por primera vez
--- en los últimos 15 (hayan vuelto o no), porque todavía no les tocó volver y bajaban el porcentaje.
+-- en los últimos 21 (hayan vuelto o no), porque todavía no les tocó volver y bajaban el porcentaje.
 -- Devuelve: nuevos (todos los del tramo), evaluables, volvieron, en_plazo (los recientes que no cuentan) y desde.
 -- Solo lectura, no modifica datos. Para volver atrás: la versión de 20261227030000.
 
@@ -46,7 +46,7 @@ AS $function$
     where a.status not in ('cancelled', 'no_show', 'blocked') and (a.starts_at at time zone (select z from tz))::date < pr.d
   ),
   n as (
-    select pr.d > (select d from hoy) - 15 as reciente,
+    select pr.d > (select d from hoy) - 21 as reciente,
            exists (select 1 from dias x where x.client_id = pr.client_id and x.d > pr.d) as volvio
     from primera pr
     join inicio i on i.branch_id is not distinct from pr.branch_id
