@@ -1,40 +1,39 @@
 import * as React from "react";
-import { ChevronDown, Info } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Info } from "lucide-react";
+import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 
-/** Contenido que se despliega y se pliega con una animación corta (sin animación si el teléfono pide menos movimiento). */
-export function Desplegable({ abierto, children }: { abierto: boolean; children: React.ReactNode }) {
-  return (
-    <div
-      inert={!abierto}
-      className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
-        abierto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-      )}
-    >
-      <div className="min-h-0 overflow-hidden">{children}</div>
-    </div>
-  );
+/** Explicación con el mismo recorrido que Clientes: la pantalla se oscurece y queda iluminado lo que se explica
+ * (los elementos con `data-guia`). `raiz` es el bloque donde se buscan. */
+export function useGuia<T extends HTMLElement = HTMLDivElement>() {
+  const raiz = React.useRef<T>(null);
+  const [pasos, setPasos] = React.useState<PasoRecorrido[] | null>(null);
+  const abrir = (todos: PasoRecorrido[]) => {
+    const visibles = pasosVisibles(raiz.current, todos);
+    if (visibles.length) setPasos(visibles);
+  };
+  return { raiz, abrir, guia: pasos ? <Recorrido raiz={raiz} pasos={pasos} onCerrar={() => setPasos(null)} /> : null };
 }
 
-/** Explicaciones de un detalle, cerradas al entrar: la pantalla muestra los números y acá se aclara de dónde salen. */
-export function ComoSeCalcula({ children }: { children: React.ReactNode }) {
-  const [abierto, setAbierto] = React.useState(false);
+/** Bloque de un detalle con su «¿Cómo se calcula?» al pie: la pantalla muestra los números y acá se aclara de dónde salen. */
+export function ComoSeCalcula({ pasos, children }: { pasos: PasoRecorrido[]; children: React.ReactNode }) {
+  const { raiz, abrir, guia } = useGuia();
   return (
-    <div className="cj-linea mt-4 border-t pt-1">
-      <button
-        type="button"
-        aria-expanded={abierto}
-        onClick={() => setAbierto((v) => !v)}
-        className="cj-texto flex min-h-11 w-full touch-manipulation items-center gap-2 text-left text-[13.5px] font-semibold"
-      >
-        <Info className="cj-violeta size-4 shrink-0" />
-        <span className="flex-1">¿Cómo se calcula?</span>
-        <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform duration-300 motion-reduce:transition-none", abierto && "rotate-180")} />
-      </button>
-      <Desplegable abierto={abierto}>
-        <div className="cj-suave space-y-1.5 pb-1 text-[12.5px] leading-snug">{children}</div>
-      </Desplegable>
+    <div>
+      <div ref={raiz}>{children}</div>
+      {guia}
+      {pasos.length > 0 && (
+        <div className="cj-linea mt-4 border-t pt-1">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => abrir(pasos)}
+            className="cj-texto flex min-h-11 w-full touch-manipulation items-center gap-2 text-left text-[13.5px] font-semibold"
+          >
+            <Info className="cj-violeta size-4 shrink-0" />
+            ¿Cómo se calcula?
+          </button>
+        </div>
+      )}
     </div>
   );
 }

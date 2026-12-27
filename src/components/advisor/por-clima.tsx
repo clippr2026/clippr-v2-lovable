@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { ComoSeCalcula } from "@/components/advisor/como-se-calcula";
+import type { PasoRecorrido } from "@/components/ui/recorrido";
 
 // «Por clima» de los detalles del Asesor: cómo se comportó el negocio según el
 // clima que hubo en cada hora de atención. Lo calcula la base cada noche
@@ -145,6 +146,40 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje);
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
   const cal = q.data?.calidad;
+
+  // «¿Cómo se calcula?»: se ilumina un clima de ejemplo (el que tiene más horas) y, si hay, uno con aviso.
+  const ejemplo = [...filas].sort((a, b) => b.g!.horas - a.g!.horas)[0];
+  const conAviso = filas.find((f) => f.k !== ejemplo?.k && avisoMuestra(f.g!));
+  const pasos: PasoRecorrido[] = !ejemplo
+    ? []
+    : [
+        {
+          clave: "clima",
+          titulo: ejemplo.label,
+          texto:
+            foco === "facturacion"
+              ? `Lo cobrado, en promedio, por cada hora de atención con este clima. Son ${ejemplo.g!.horas} horas en ${ejemplo.g!.dias} días del mes.`
+              : foco === "ventas"
+                ? `Los servicios cobrados, en promedio, por cada hora de atención con este clima. Son ${ejemplo.g!.horas} horas en ${ejemplo.g!.dias} días del mes.`
+                : "Turnos cancelados sobre el total de turnos de esas horas. Abajo, los que no asistieron y los reservados el mismo día.",
+          nota: "Solo cuenta el horario de atención, sin feriados ni días excepcionales. El clima es el de la estación más cercana y se actualiza cada noche.",
+        },
+        {
+          clave: "siempre",
+          titulo: "¿Qué es «siempre»?",
+          texto: `Lo que ${foco === "facturacion" ? "se cobra" : "se atiende"} normalmente ese mismo día de la semana y a esa misma hora, en las semanas cercanas. No se compara un clima con otro. Con menos de 5% de diferencia dice «Casi igual que siempre».`,
+          nota: "No significa que el clima sea la causa: también influyen las promociones, el equipo disponible o el crecimiento del negocio.",
+        },
+        ...(conAviso
+          ? [
+              {
+                clave: "aviso",
+                titulo: avisoMuestra(conAviso.g!)!,
+                texto: "Con pocas horas, una sola venta puede cambiar mucho el resultado. Con menos de 12 horas o 3 días no se compara; con menos de 30 horas o 7 días se compara y se avisa.",
+              },
+            ]
+          : []),
+      ];
   return (
     <div className="space-y-3">
       <Chips value={eje} onChange={setEje} opciones={[["clima", "Clima"], ["temp", "Temperatura"]]} />
@@ -159,6 +194,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           {cal?.desde && cal.hasta && (
             <p className="cj-suave text-[13px]">{rangoDelMes(cal.desde, cal.hasta)}</p>
           )}
+          <ComoSeCalcula pasos={pasos}>
           <div className="space-y-2.5">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
@@ -166,7 +202,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               const v = g!.suficiente && m.var != null && Number.isFinite(m.var) ? m.var : null;
               const igual = v != null && Math.abs(v) < 0.05;
               return (
-                <div key={k} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
+                <div key={k} data-guia={k === ejemplo?.k ? "clima" : k === conAviso?.k ? "aviso" : undefined} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
                   <p className="cj-texto text-[14.5px] font-semibold">
                     <span className="mr-1.5">{icono}</span>
                     {label}
@@ -177,7 +213,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       <p className="cj-suave whitespace-nowrap text-[12.5px]">{m.etiqueta}</p>
                     </div>
                     {v != null && (
-                      <div className="shrink-0 text-right">
+                      <div data-guia={k === ejemplo?.k ? "siempre" : undefined} className="shrink-0 text-right">
                         {/* En palabras; el porcentaje acompaña. Con pocas horas va en gris: orienta, pero no es firme. */}
                         <p className={cn("text-[14px] font-bold leading-tight", igual || aviso ? "cj-suave" : v > 0 ? "cj-verde" : "cj-rojo")}>
                           {igual ? "Casi igual que siempre" : v > 0 ? "Más que siempre" : "Menos que siempre"}
@@ -206,24 +242,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               );
             })}
           </div>
-          <ComoSeCalcula>
-            {foco === "clientes" ? (
-              <p>Turnos cancelados sobre el total de turnos de esas horas; también, los que no asistieron y los reservados el mismo día.</p>
-            ) : (
-              <>
-                <p>
-                  «Siempre» es lo que {foco === "facturacion" ? "se cobra" : "se atiende"} normalmente ese mismo día de la semana y a esa misma hora, en las semanas
-                  cercanas. Cada clima se compara con sus propios horarios, no con los otros climas. Con menos de 5% de diferencia dice «Casi igual que siempre».
-                </p>
-                <p className="cj-texto font-semibold">El porcentaje no significa que el clima sea la causa: también influyen las promociones, el equipo disponible o el crecimiento del negocio.</p>
-              </>
-            )}
-            <p>Solo cuentan las horas dentro del horario de atención, sin feriados ni días excepcionales.</p>
-            <p>
-              El clima es el observado en el aeropuerto o la estación más cercana
-              {cal && cal.horas > 0 ? ` (${Math.round((cal.observadas / cal.horas) * 100)}% de las horas)` : ""}. Con menos de 12 horas o 3 días dice
-              «Pocas horas para comparar», porque una sola venta podría cambiar mucho el resultado; con menos de 30 horas o 7 días, «Pocas horas». Se recalcula cada noche.
-            </p>
           </ComoSeCalcula>
         </>
       )}

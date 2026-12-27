@@ -4,6 +4,7 @@ import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-r
 import { ArrowRight, Check, ChevronDown, ChevronLeft, Info, Minus, Plus, Scissors, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
+import { useGuia } from "@/components/advisor/como-se-calcula";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
 import { cn } from "@/lib/utils";
 import { computeStandardEffectivePrice, resolveServicePricing, type EmployeeCommissionMap, type EmployeeServiceOverrideMap } from "@/lib/service-pricing";
@@ -144,8 +145,8 @@ export function Simulacion({ base }: { base: Base }) {
   const svc = base.servicios.find((s) => s.id === svcId) ?? base.servicios[0];
   const [aumento, setAumento] = React.useState(1000);
   const [lista, setLista] = React.useState(false);
-  const [infoPrecios, setInfoPrecios] = React.useState(false);
-  const [infoCalculo, setInfoCalculo] = React.useState(false);
+  const guiaPrecios = useGuia();
+  const guiaCalculo = useGuia<HTMLTableElement>();
   const [perdidasPedidas, setPerdidas] = React.useState(0);
 
   const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones, regla: base.regla });
@@ -163,6 +164,15 @@ export function Simulacion({ base }: { base: Base }) {
   const atajos = [...new Set(ventas < 20 ? [0, 1, 2] : [0, Math.round(ventas * 0.05), Math.round(ventas * 0.1)])].filter((n) => n <= ventas);
   const maxAumento = Math.max(5000, Math.round(svc.price));
   const incluyeDiciembre = base.desde.getMonth() === 11 || base.hasta.getMonth() === 11;
+  const explicarCalculo = () =>
+    guiaCalculo.abrir([
+      {
+        clave: "ganancia",
+        titulo: "Ganancia",
+        texto: `La simulación utiliza los ingresos cobrados (promedio ${fmtAR(Math.round(p.ingresosActuales / ventas))} por venta) y mantiene la proporción de descuentos y promociones.`,
+        nota: incluyeDiciembre ? "El período incluye diciembre, un mes de alta demanda: puede no representar un mes normal." : undefined,
+      },
+    ]);
 
   return (
     <div className="space-y-3">
@@ -232,15 +242,17 @@ export function Simulacion({ base }: { base: Base }) {
               {efectivoNuevo != null && <div className="cj-suave text-[13px] tabular-nums">Efectivo: {fmtAR(efectivoNuevo)}</div>}
             </div>
           </div>
-          <div className="mt-1 flex min-h-11 items-center justify-between gap-2">
+          <div ref={guiaPrecios.raiz}>
+          {guiaPrecios.guia}
+          <div data-guia="precio" className="mt-1 flex min-h-11 items-center justify-between gap-2">
             <span className="cj-violeta text-[15px] font-bold tabular-nums">Aumento del {pct.toFixed(1).replace(".", ",")}%</span>
             {preciosPropios && (
-              <button type="button" aria-label="Profesionales con precio propio" aria-expanded={infoPrecios} onClick={() => setInfoPrecios((v) => !v)} className="grid size-11 shrink-0 touch-manipulation place-items-center">
+              <button type="button" aria-label="Profesionales con precio propio" aria-haspopup="dialog" onClick={() => guiaPrecios.abrir([{ clave: "precio", titulo: "Precios propios", texto: "Hay profesionales con precio propio: a cada uno se le suma el mismo importe." }])} className="grid size-11 shrink-0 touch-manipulation place-items-center">
                 <Info className="cj-violeta size-5" />
               </button>
             )}
           </div>
-          {preciosPropios && infoPrecios && <p className="cj-suave pb-2 text-[13px] leading-snug">Hay profesionales con precio propio: a cada uno se le suma el mismo importe.</p>}
+          </div>
           <p className="cj-linea cj-suave flex items-center gap-2 border-t pt-3 text-[13px]">
             <ShieldCheck className="size-4 shrink-0" /> La simulación no modifica tus precios.
           </p>
@@ -297,7 +309,8 @@ export function Simulacion({ base }: { base: Base }) {
                 <span className={cn(tonoDif(p.difIngresos), "text-xl font-bold tabular-nums")}>{firmado(p.difIngresos)}</span>
               </div>
             </div>
-            <table className="mt-2 w-full text-sm tabular-nums">
+            {guiaCalculo.guia}
+            <table ref={guiaCalculo.raiz} className="mt-2 w-full text-sm tabular-nums">
               <thead>
                 <tr className="cj-suave text-[13px]">
                   <th className="pb-1 pt-1 text-left font-normal" />
@@ -314,10 +327,10 @@ export function Simulacion({ base }: { base: Base }) {
                     ["Ganancia", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
                   ] as const
                 ).map(([nombre, actual, despues]) => (
-                  <tr key={nombre} className="cj-linea border-t">
+                  <tr key={nombre} data-guia={nombre === "Ganancia" ? "ganancia" : undefined} className="cj-linea border-t">
                     <td className="cj-suave py-1.5">
                       {nombre === "Ganancia" ? (
-                        <button type="button" aria-label="Cómo se calcula" aria-expanded={infoCalculo} onClick={() => setInfoCalculo((v) => !v)} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5">
+                        <button type="button" aria-label="Cómo se calcula" aria-haspopup="dialog" onClick={explicarCalculo} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5">
                           Ganancia <Info className="cj-violeta size-4" />
                         </button>
                       ) : (
@@ -330,12 +343,6 @@ export function Simulacion({ base }: { base: Base }) {
                 ))}
               </tbody>
             </table>
-            {infoCalculo && (
-              <p className="cj-tarjeta cj-texto mt-1 rounded-xl! p-3 text-[13px] leading-snug">
-                La simulación utiliza los ingresos cobrados (promedio {fmtAR(Math.round(p.ingresosActuales / ventas))} por venta) y mantiene la proporción de descuentos y promociones.
-                {incluyeDiciembre && " El período incluye diciembre, un mes de alta demanda: puede no representar un mes normal."}
-              </p>
-            )}
             <p className="cj-suave mt-2 text-[13px] leading-snug">Ganancia después de comisiones, sin descontar los demás gastos del negocio.</p>
           </>
         )}

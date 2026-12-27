@@ -13,6 +13,7 @@ import {
   variationPct,
   type MonthlyPerformance,
 } from "@/lib/monthly-performance";
+import { useGuia } from "@/components/advisor/como-se-calcula";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
 import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
 import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detalle-indicador";
@@ -116,29 +117,12 @@ function Kpi({
   );
 }
 
-// Explicación corta del margen: se muestra en línea debajo de la fila (un globito se cortaba contra el borde de la tarjeta).
-function MargenInfoButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label="Qué es el margen de ganancia"
-      aria-expanded={open}
-      className="cj-suave grid size-5 place-items-center rounded-full border border-current"
-    >
-      <Info className="size-3" />
-    </button>
-  );
+// Explicación corta del margen, con la fila iluminada.
+function textoMargen(margen: number) {
+  const pesos = `$${Math.abs(margen).toFixed(2).replace(".", ",")}`;
+  return `Por cada $100 que cobrás, ${margen >= 0 ? `te quedan ${pesos} de ganancia` : `perdés ${pesos}`} después de descontar los gastos y las comisiones.`;
 }
 
-function MargenInfoTexto({ margen }: { margen: number }) {
-  const pesos = `$${Math.abs(margen).toFixed(2).replace(".", ",")}`;
-  return (
-    <div className="cj-tarjeta cj-texto mt-2 px-3.5 py-3 text-sm leading-relaxed">
-      Por cada $100 que cobrás, {margen >= 0 ? `te quedan ${pesos} de ganancia` : `perdés ${pesos}`} después de descontar los gastos y las comisiones.
-    </div>
-  );
-}
 
 // Selector de mes: va arriba del título "Evolución del negocio" y manda sobre toda la pantalla.
 export function MesSelector({
@@ -199,7 +183,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
   const isCurrentMonth = monthKey >= currentMonth;
   const [detalle, setDetalle] = React.useState<DetalleKind | IndicadorKind | null>(null);
   const { data: regreso } = useRegresoNuevos(businessId);
-  const [margenInfo, setMargenInfo] = React.useState(false);
+  const margenGuia = useGuia();
   // Al cerrar un detalle se vuelve al mismo lugar de la pantalla donde se estaba.
   const raiz = React.useRef<HTMLDivElement | null>(null);
   const scrollGuardado = React.useRef<{ el: HTMLElement; top: number } | null>(null);
@@ -287,11 +271,20 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
               </div>
             )}
             {perf.margen != null && (
-              <div className="cj-linea mt-3 border-t pt-3">
-                <div className="flex items-center justify-between gap-3">
+              <div ref={margenGuia.raiz} className="cj-linea mt-3 border-t pt-3">
+                {margenGuia.guia}
+                <div data-guia="margen" className="flex items-center justify-between gap-3">
                   <span className="cj-suave flex items-center gap-2 text-sm">
                     Margen de ganancia
-                    <MargenInfoButton open={margenInfo} onToggle={() => setMargenInfo((v) => !v)} />
+                    <button
+                      type="button"
+                      aria-label="Qué es el margen de ganancia"
+                      aria-haspopup="dialog"
+                      onClick={() => margenGuia.abrir([{ clave: "margen", titulo: "Margen de ganancia", texto: textoMargen(perf.margen!) }])}
+                      className="cj-suave grid size-5 place-items-center rounded-full border border-current"
+                    >
+                      <Info className="size-3" />
+                    </button>
                   </span>
                   <b className="cj-texto text-xl tabular-nums">{perf.margen < 0 ? "−" : ""}{pctText(perf.margen)}</b>
                 </div>
@@ -303,7 +296,6 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
                 )}
               </div>
             )}
-            {margenInfo && perf.margen != null && <MargenInfoTexto margen={perf.margen} />}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">

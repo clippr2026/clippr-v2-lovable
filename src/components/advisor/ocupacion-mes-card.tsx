@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Gauge, Info } from "lucide-react";
+import { useGuia } from "@/components/advisor/como-se-calcula";
 import { OCUPACION_AGENDADA_TEXTO, OCUPACION_ATENDIDA_TEXTO, type OcupacionPeriodo } from "@/lib/ocupacion";
 
 // Mismo semáforo que la Agenda para la atendida: rojo hasta 49%, amarillo de 50 a 69 y verde desde 70.
@@ -18,39 +19,36 @@ function Barra({ pct, clase }: { pct: number; clase: string }) {
 
 /** Ocupación del mes: agendada y atendida, en general y por día de la semana, sobre las mismas jornadas. */
 export function OcupacionMesCard({ ocupacion }: { ocupacion: OcupacionPeriodo | null }) {
-  const [info, setInfo] = React.useState(false);
+  const { raiz, abrir, guia } = useGuia<HTMLElement>();
+  const explicar = () =>
+    abrir(
+      [["agendada", OCUPACION_AGENDADA_TEXTO], ["atendida", OCUPACION_ATENDIDA_TEXTO]].map(([clave, texto]) => {
+        const [titulo, ...resto] = texto.split(": ");
+        const t = resto.join(": ");
+        return { clave, titulo, texto: t.charAt(0).toUpperCase() + t.slice(1) };
+      }),
+    );
   const agendada = ocupacion?.agendada ?? null;
   const atendida = ocupacion?.atendida ?? null;
   const porDia = ORDEN_SEMANA.map((dow) => ocupacion?.porDia.find((d) => d.dow === dow)).filter((d): d is OcupacionPeriodo["porDia"][number] => !!d);
   return (
-    <section className="cj-tarjeta p-4">
+    <section ref={raiz} className="cj-tarjeta p-4">
+      {guia}
       <div className="flex items-center justify-between gap-2">
         <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
           <Gauge className="cj-violeta size-5" /> Ocupación del mes
         </h2>
-        <button type="button" aria-label="Qué significan Agendada y Atendida" aria-expanded={info} onClick={() => setInfo((v) => !v)} className="grid size-11 shrink-0 touch-manipulation place-items-center">
+        <button type="button" aria-label="Qué significan Agendada y Atendida" aria-haspopup="dialog" onClick={explicar} className="grid size-11 shrink-0 touch-manipulation place-items-center">
           <Info className="cj-violeta size-5" />
         </button>
       </div>
-      {info && (
-        <div className="cj-suave mb-2 space-y-1.5 text-[13px] leading-snug">
-          {[OCUPACION_AGENDADA_TEXTO, OCUPACION_ATENDIDA_TEXTO].map((texto) => {
-            const [nombre, ...resto] = texto.split(": ");
-            return (
-              <p key={nombre}>
-                <b className="cj-texto">{nombre}:</b> {resto.join(": ")}
-              </p>
-            );
-          })}
-        </div>
-      )}
       <div className="mt-1 grid grid-cols-2">
-        <div className="pr-3">
+        <div data-guia="agendada" className="pr-3">
           <div className="cj-suave text-sm">Agendada</div>
           <div className="cj-violeta text-3xl font-bold tabular-nums">{agendada == null ? "—" : `${agendada}%`}</div>
           <Barra pct={agendada ?? 0} clase="bg-violet-500" />
         </div>
-        <div className="cj-linea border-l pl-3">
+        <div data-guia="atendida" className="cj-linea border-l pl-3">
           <div className="cj-suave text-sm">Atendida</div>
           <div className={`${atendida == null ? "cj-texto" : tonoAtendida(atendida).texto} text-3xl font-bold tabular-nums`}>{atendida == null ? "—" : `${atendida}%`}</div>
           <Barra pct={atendida ?? 0} clase={tonoAtendida(atendida ?? 0).barra} />

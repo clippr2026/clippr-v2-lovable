@@ -71,6 +71,14 @@ function cajaDe(els: HTMLElement[]): Caja | null {
   };
 }
 
+/** Borde de arriba de la zona que se desplaza dentro de una ventana. */
+function topeDe(el: HTMLElement, ventana: HTMLElement): number {
+  for (let p = el.parentElement; p && p !== ventana; p = p.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p.getBoundingClientRect().top;
+  }
+  return 0;
+}
+
 /** Pasos que tienen algo a la vista para iluminar; los demás se saltean. */
 export function pasosVisibles(raiz: HTMLElement | null, pasos: PasoRecorrido[]): PasoRecorrido[] {
   return pasos.filter((p) => elementos(raiz, p.clave).length > 0);
@@ -90,6 +98,8 @@ export function Recorrido({
   onCerrar: () => void;
 }) {
   const [i, setI] = React.useState(inicio);
+  // Si lo explicado está dentro de una ventana, el recorrido se dibuja en ella: afuera no recibiría los toques.
+  const [ventana] = React.useState(() => raiz.current?.closest<HTMLElement>('[role="dialog"]') ?? null);
   const foco = React.useRef<HTMLDivElement>(null);
   const tarjeta = React.useRef<HTMLDivElement>(null);
   const actual = React.useRef<Caja | null>(null);
@@ -108,12 +118,16 @@ export function Recorrido({
 
   React.useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cerrarRef.current();
+      if (e.key === "Escape") {
+        // Escape cierra la explicación, no la ventana que está detrás.
+        e.stopPropagation();
+        cerrarRef.current();
+      }
       else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, pasos.length - 1));
       else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
     };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
   }, [pasos.length]);
 
   // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
@@ -125,7 +139,9 @@ export function Recorrido({
     const margenPrevio = primero?.style.scrollMarginTop ?? "";
     if (primero) {
       const alto = (cajaDe(els)?.h ?? 0) + SEPARACION + (tarjeta.current?.offsetHeight ?? 0);
-      primero.style.scrollMarginTop = `${Math.max(BORDE, (window.innerHeight - alto) / 2) + MARGEN}px`;
+      // En una ventana, el desplazamiento empieza debajo de su encabezado.
+      const techo = ventana ? topeDe(primero, ventana) : 0;
+      primero.style.scrollMarginTop = `${Math.max(BORDE, (window.innerHeight - alto) / 2 - techo) + MARGEN}px`;
       primero.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
     }
     let cuadro = 0;
@@ -187,7 +203,7 @@ export function Recorrido({
       cancelAnimationFrame(cuadro);
       if (primero) primero.style.scrollMarginTop = margenPrevio;
     };
-  }, [paso.clave, raiz]);
+  }, [paso.clave, raiz, ventana]);
 
   return createPortal(
     <div className="recorrido" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
@@ -364,6 +380,6 @@ export function Recorrido({
         </div>
       </div>
     </div>,
-    document.body,
+    ventana ?? document.body,
   );
 }
