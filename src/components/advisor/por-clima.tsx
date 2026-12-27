@@ -60,9 +60,10 @@ const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const pct = (n: number) => `${(n * 100).toFixed(1).replace(".", ",")}%`;
 const dec = (n: number) => n.toFixed(1).replace(".", ",");
 
-function claveMes(monthKey: string, meses: number): [string, string] {
+/** Primer y último día del mes que se está mirando: la sección muestra solo ese mes, como el resto del detalle. */
+function limitesMes(monthKey: string): [string, string] {
   const [y, m] = monthKey.split("-").map(Number);
-  const desde = new Date(Date.UTC(y, m - meses, 1)).toISOString().slice(0, 10);
+  const desde = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10);
   const hasta = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   return [desde, hasta];
 }
@@ -132,9 +133,8 @@ function Chips<T extends string>({ value, onChange, opciones }: { value: T; onCh
 
 export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string }) {
   const { businessId, activeBranchId } = useAuth();
-  const [periodo, setPeriodo] = React.useState<"mes" | "3m" | "todo">("todo");
   const [eje, setEje] = React.useState<"clima" | "temp">("clima");
-  const [desde, hasta] = periodo === "mes" ? claveMes(monthKey, 1) : periodo === "3m" ? claveMes(monthKey, 3) : ["2000-01-01", claveMes(monthKey, 1)[1]];
+  const [desde, hasta] = limitesMes(monthKey);
 
   const q = useQuery({
     queryKey: ["clima-impacto", businessId, activeBranchId, desde, hasta],
@@ -186,16 +186,13 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const cal = q.data?.calidad;
   return (
     <div className="space-y-3">
-      <div className="space-y-2">
-        <Chips value={periodo} onChange={setPeriodo} opciones={[["mes", "Este mes"], ["3m", "3 meses"], ["todo", "Todo el historial"]]} />
-        <Chips value={eje} onChange={setEje} opciones={[["clima", "Clima"], ["temp", "Temperatura"]]} />
-      </div>
+      <Chips value={eje} onChange={setEje} opciones={[["clima", "Clima"], ["temp", "Temperatura"]]} />
       {q.isLoading ? (
         <p className="cj-suave text-sm">Calculando…</p>
       ) : q.isError || !q.data ? (
         <p className="cj-suave text-sm">No se pudo cargar el análisis por clima.</p>
       ) : filas.length === 0 ? (
-        <p className="cj-suave text-sm">Todavía no hay horas de atención con clima registrado en este período.</p>
+        <p className="cj-suave text-sm">Todavía no hay horas de atención con clima registrado en este mes.</p>
       ) : (
         <>
           {cal?.desde && cal.hasta && (
