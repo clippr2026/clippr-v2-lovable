@@ -323,7 +323,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
                   {
                     clave: "promedios",
                     titulo: "Los promedios",
-                    texto: "«Promedio por día» divide ese total por los días trabajados. «Por profesional y jornada» lo divide por las jornadas en que cada profesional atendió.",
+                    texto: "«Facturación promedio por día» divide el total acumulado por las jornadas trabajadas. «Por profesional y jornada» lo divide por las jornadas en que cada profesional atendió.",
                   },
                 ]
               : []}
@@ -332,23 +332,29 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
           <Vacio>Sin cobros en el mes.</Vacio>
         ) : (
           <>
-            <div className="space-y-5">
+            <div className="divide-y divide-violet-500/15">
               {dias.map((r, i) => (
-                <div key={r.label} data-guia={i === 0 ? "fila" : undefined}>
+                <div key={r.label} data-guia={i === 0 ? "fila" : undefined} className="py-3.5 first:pt-0 last:pb-0">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="cj-texto text-[15px] font-semibold">
-                      {r.label} <span className="cj-suave text-[12.5px] font-normal">· {r.dias} {r.dias === 1 ? "día" : "días"}</span>
+                    <span className="cj-texto text-[15px] font-semibold">{r.label}</span>
+                    <span className="cj-suave shrink-0 text-[12.5px]">
+                      {r.dias} {r.dias === 1 ? "jornada" : "jornadas"}
                     </span>
-                    <span className="cj-texto text-[15px] font-bold tabular-nums">{money(r.total)}</span>
                   </div>
-                  <Barra parte={r.total / Math.max(1, f.total)} />
-                  <div data-guia={i === 0 ? "promedios" : undefined} className="mt-2">
-                    <KV
-                      rows={[
-                        ["Promedio por día", money(r.promedio)],
+                  <div data-guia={i === 0 ? "promedios" : undefined}>
+                    <p className="cj-texto mt-1 text-[22px] font-bold leading-tight tabular-nums">{money(r.promedio)}</p>
+                    <p className="cj-suave text-[12.5px]">Facturación promedio por día</p>
+                    <dl className="mt-2 space-y-0.5 text-[13px]">
+                      {[
+                        ["Total acumulado", money(r.total)],
                         ["Por profesional y jornada", r.facturaPorBarbero > 0 ? money(r.facturaPorBarbero) : "—"],
-                      ]}
-                    />
+                      ].map(([etiqueta, valor]) => (
+                        <div key={etiqueta} className="flex items-baseline justify-between gap-3">
+                          <dt className="cj-suave">{etiqueta}</dt>
+                          <dd className="cj-suave text-right font-semibold tabular-nums">{valor}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 </div>
               ))}
