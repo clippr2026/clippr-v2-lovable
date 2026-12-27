@@ -111,10 +111,10 @@ const Nota = ({ children }: { children: React.ReactNode }) => <p className="cj-s
 const Vacio = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-sm">{children}</p>;
 
 /** Barra violeta de 0 a 1. */
-function Barra({ parte, suave }: { parte: number; suave?: boolean }) {
+function Barra({ parte }: { parte: number }) {
   return (
-    <div className={cn("mt-1.5 overflow-hidden rounded-full", suave ? "h-1.5 bg-violet-500/10" : "h-2 bg-violet-500/15")}>
-      <div className={cn("h-full rounded-full", suave ? "bg-violet-400" : "bg-violet-500")} style={{ width: `${Math.max(0, Math.min(100, parte * 100))}%` }} />
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-violet-500/10">
+      <div className="h-full rounded-full bg-violet-400" style={{ width: `${Math.max(0, Math.min(100, parte * 100))}%` }} />
     </div>
   );
 }
@@ -131,6 +131,7 @@ function Bars({
   empty = "Sin datos en el mes.",
   tono,
   suave,
+  nota,
 }: {
   rows: Fila[];
   total?: number;
@@ -138,8 +139,10 @@ function Bars({
   sub?: (r: Fila) => string;
   empty?: string;
   tono?: "rojo";
-  /** Barra fina y clara, con la cantidad a la izquierda y la participación a la derecha. */
+  /** La cantidad a la izquierda y la participación a la derecha, en lugar de juntas. */
   suave?: boolean;
+  /** Dato aparte, en su propio renglón (ej. el descuento). */
+  nota?: (r: Fila) => string | null;
 }) {
   if (rows.length === 0) return <Vacio>{empty}</Vacio>;
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -161,7 +164,8 @@ function Bars({
             ) : (sub || total != null) && (
               <div className="cj-suave text-[12.5px]">{[sub?.(r), total != null ? pctParte(parte * 100) : null].filter(Boolean).join(" · ")}</div>
             )}
-            <Barra parte={parte} suave={suave} />
+            {nota?.(r) && <div className="cj-suave text-[12.5px]">{nota(r)}</div>}
+            <Barra parte={parte} />
           </div>
         );
       })}
@@ -304,11 +308,11 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       </Seccion>
       {productos > 0 && (
         <Seccion titulo="Por producto" Icon={Package}>
-          <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+          <p className="cj-suave mb-3 text-[13px]">Participación en la venta de productos</p>
           <Bars
             suave
             rows={f.porProducto}
-            total={f.total}
+            total={f.porProducto.reduce((s, r) => s + r.value, 0)}
             sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "unidad" : "unidades"}` : "")}
             empty="Sin productos vendidos en el mes."
           />
@@ -324,6 +328,11 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
           pasos={fila(f.porProfesional, "Lo cobrado por lo que hizo este profesional en el mes. El porcentaje es su parte de la facturación.", notaCuenta)}
         >
         <Bars rows={f.porProfesional} total={f.total} sub={(r) => cobros(r.count)} />
+        {f.devueltasSinProfesional !== 0 && (
+          <div className="cj-linea mt-4 border-t pt-3">
+            <KV rows={[["Señas devueltas", money(f.devueltasSinProfesional)]]} />
+          </div>
+        )}
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por promoción" Icon={Tag}>
@@ -334,11 +343,8 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
             notaCuenta,
           )}
         >
-        <Bars
-          rows={promos}
-          total={f.total}
-          sub={(r) => [cobros(r.count), r.extra ? `descuento ${money(r.extra)}` : null].filter(Boolean).join(" · ")}
-        />
+        <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+        <Bars suave rows={promos} total={f.total} sub={(r) => cobros(r.count)} nota={(r) => (r.extra ? `Descuento otorgado: ${money(r.extra)}` : null)} />
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por día de la semana" Icon={CalendarDays}>

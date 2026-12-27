@@ -74,7 +74,7 @@ function limitesMes(monthKey: string): [string, string] {
  * hora y, como comparación, cuánto varía contra lo habitual. */
 function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
   if (foco === "facturacion")
-    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Facturación por hora", var: g.var_facturacion, datos: [] };
+    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Facturación promedio por hora", var: g.var_facturacion, datos: [] };
   if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Servicios por hora", var: g.var_servicios, datos: [] };
   return {
     valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
@@ -253,7 +253,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
             </div>
           )}
           <ComoSeCalcula pasos={pasos}>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {filas.map(({ k, icono, label, g }) => {
               const m = medida(foco, g!);
               const aviso = avisoMuestra(foco, g!);
@@ -266,7 +266,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                     ? { texto: "cj-verde", fondo: "bg-emerald-500/15" }
                     : { texto: "cj-rojo", fondo: "bg-red-500/15" };
               return (
-                <div key={k} data-guia={k === ejemplo?.k ? "clima" : k === conAviso?.k ? "aviso" : undefined} className="rounded-2xl border border-violet-500/15 px-3.5 py-3">
+                <div key={k} data-guia={k === ejemplo?.k ? "clima" : k === conAviso?.k ? "aviso" : undefined} className="rounded-2xl border border-violet-500/15 px-3.5 py-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <p className="cj-texto min-w-0 text-[14.5px] font-semibold">
                       <span className="mr-1.5">{icono}</span>
@@ -281,10 +281,10 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       </span>
                     ) : null}
                   </div>
-                  <p className="cj-texto mt-1.5 text-[22px] font-bold leading-tight tabular-nums">{m.valor}</p>
+                  <p className="cj-texto mt-0.5 text-[20px] font-bold leading-tight tabular-nums">{m.valor}</p>
                   <p className="cj-suave text-[12.5px]">{m.etiqueta}</p>
                   {v != null && (
-                    <p data-guia={k === ejemplo?.k ? "siempre" : undefined} className={cn("mt-1 text-[14px] font-bold leading-tight", color.texto)}>
+                    <p data-guia={k === ejemplo?.k ? "siempre" : undefined} className={cn("mt-0.5 text-[13.5px] font-bold leading-tight", color.texto)}>
                       {igual ? "Dentro de lo habitual" : v > 0 ? "Por encima de lo habitual" : "Por debajo de lo habitual"}
                     </p>
                   )}
@@ -298,7 +298,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       ))}
                     </dl>
                   )}
-                  <div className="cj-suave mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-violet-500/10 pt-2 text-[12.5px]">
+                  <div className="cj-suave mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-violet-500/10 pt-1.5 text-[12px]">
                     <span>
                       {g!.horas} {g!.horas === 1 ? "hora registrada" : "horas registradas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                       {foco !== "clientes" && aviso && g!.horas_ref < g!.horas && ` · ${g!.horas_ref} comparables`}

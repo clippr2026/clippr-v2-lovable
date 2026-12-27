@@ -102,6 +102,19 @@ describe("Detalle del mes", () => {
     expect(f.ventasProductos).toBe(25000);
   });
 
+  it("una seña devuelta sin profesional no aparece en el reparto por profesional, sino aparte", () => {
+    const payments = [pay({ id: "a", total: 20000 })];
+    const raw: MonthlyRawData = {
+      payments: payments.map((p) => ({ ...p, splits: null })) as any,
+      collections: [], commissions: [], attendance: [], consumos: [],
+      expenses: [{ amount: 5000, date: "2026-10-06", payment_method: "efectivo", deposit_id: "d1" } as any],
+      employees: [{ id: "emp-a", full_name: "Alan" }],
+    };
+    const f = computeMonthlyDetail("2026-10", detailRaw(payments), computeMonthlyPerformance("2026-10", raw), []).facturacion;
+    expect(f.porProfesional.map((r) => [r.label, r.value])).toEqual([["Alan", 20000]]);
+    expect(f.devueltasSinProfesional).toBe(-5000);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),

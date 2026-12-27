@@ -308,6 +308,8 @@ export type MonthlyDetail = {
     total: number;
     porServicio: ShareRow[];
     porProducto: ShareRow[];
+    /** Señas devueltas que no son de ningún profesional (en negativo). */
+    devueltasSinProfesional: number;
     // Señas sin un servicio hecho: retenidas o devueltas. Las demás suman en el servicio que se señó.
     senasAparte: ShareRow[];
     consumosSinDescontar: number;
@@ -623,7 +625,9 @@ export function computeMonthlyDetail(
       m.set(k, cur);
     }
   };
-  sumarProf(porProf, cobradas);
+  // Una seña devuelta sin turno asociado no es de ningún profesional: no entra al reparto (se muestra aparte,
+  // como en «Por servicio»), para que no aparezca «Sin profesional» con un importe negativo.
+  sumarProf(porProf, cobradas.filter((p) => p.employee_id || p.senaAparte !== "Señas devueltas"));
   sumarProf(porProfVentas, sales);
 
   // ── Promos ──
@@ -894,6 +898,7 @@ export function computeMonthlyDetail(
       total: perf.facturacion,
       porServicio: groupRows(svc),
       porProducto: groupRows(prods),
+      devueltasSinProfesional: cobradas.filter((p) => !p.employee_id && p.senaAparte === "Señas devueltas").reduce((t, p) => t + payTotal(p), 0),
       senasAparte: groupRows(senasAparte).filter((r) => Math.round(r.value) !== 0),
       consumosSinDescontar: perf.consumosSinDescontar,
       porProfesional: groupRows(porProf),
