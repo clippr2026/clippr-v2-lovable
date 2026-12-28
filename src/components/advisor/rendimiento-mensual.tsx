@@ -184,10 +184,17 @@ type RendimientoMensualProps = {
   // Ocupación del mes elegido y la del mes anterior hasta el mismo día (la misma cuenta que Diagnóstico).
   ocupacion?: OcupacionPeriodo | null;
   ocupacionAnterior?: OcupacionPeriodo | null;
+  /** La ocupación necesita meses de turnos y cobros: llega después que el resto. */
+  ocupacionCargando?: boolean;
 };
 
-export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = null, ocupacionAnterior = null }: RendimientoMensualProps = {}) {
-  const { businessId, activeBranchId } = useAuth();
+export function RendimientoMensual({
+  monthKey: controlledMonthKey,
+  ocupacion: ocupacionNueva = null,
+  ocupacionAnterior: anteriorNueva = null,
+  ocupacionCargando = false,
+}: RendimientoMensualProps = {}) {
+  const { businessId, activeBranchId, profile } = useAuth();
   const todayKey = cajaDateKeyBA();
   const currentMonth = todayKey.slice(0, 7);
   const todayDay = Number(todayKey.slice(8, 10));
@@ -195,6 +202,17 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
   const isCurrentMonth = monthKey >= currentMonth;
   const [detalle, setDetalle] = React.useState<DetalleKind | IndicadorKind | null>(null);
   const { data: regreso } = useRegresoNuevos(businessId);
+  // Mientras se calcula la ocupación, su tarjeta ya está en su lugar con lo último que se vio en este dispositivo.
+  const claveOcupacion = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|ocupacion`;
+  const guardada = React.useMemo(
+    () => (ocupacionCargando && profile?.id ? leerUltimo<{ actual: OcupacionPeriodo; anterior: OcupacionPeriodo | null }>(claveOcupacion) : undefined),
+    [ocupacionCargando, profile?.id, claveOcupacion],
+  );
+  React.useEffect(() => {
+    if (!ocupacionCargando && ocupacionNueva && profile?.id) guardarUltimo(claveOcupacion, { actual: ocupacionNueva, anterior: anteriorNueva });
+  }, [ocupacionCargando, ocupacionNueva, anteriorNueva, profile?.id, claveOcupacion]);
+  const ocupacion = ocupacionNueva ?? guardada?.actual ?? null;
+  const ocupacionAnterior = ocupacionNueva ? anteriorNueva : (guardada?.anterior ?? null);
   const margenGuia = useGuia();
   // Al cerrar un detalle se vuelve al mismo lugar de la pantalla donde se estaba.
   const raiz = React.useRef<HTMLDivElement | null>(null);
@@ -363,14 +381,14 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.clientes, comparable!.clientes) : null} label="" partialStart={prevIsStart} />}
               onDetail={() => abrirDetalle("clientes")}
             />
-            {ocupacion?.atendida != null && (
+            {(ocupacion?.atendida != null || ocupacionCargando) && (
               <Kpi
                 label="Ocupación real"
                 dosLineas={!!retorno}
                 Icono={CalendarCheck}
-                value={`${ocupacion.atendida}%`}
-                sub={difOcupacion != null && <Puntos dif={difOcupacion} />}
-                onDetail={() => abrirDetalle("ocupacion")}
+                value={ocupacion?.atendida != null ? `${ocupacion.atendida}%` : "…"}
+                sub={ocupacion?.atendida == null ? "Calculando" : difOcupacion != null && <Puntos dif={difOcupacion} />}
+                onDetail={ocupacion?.atendida != null ? () => abrirDetalle("ocupacion") : undefined}
               />
             )}
             {retorno && (

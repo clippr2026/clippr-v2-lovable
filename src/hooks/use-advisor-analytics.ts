@@ -303,9 +303,10 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
     return q.range(from, to) as any;
   }).catch(() => [] as RawFichaje[]);
 
-  const scheduleRes = await leerConfigActual(businessId);
-
-  const [payRes, apptRes, expRes, empRes, catRes] = await Promise.all([
+  // Todo en paralelo: cada ida y vuelta que se espera sola atrasa la ocupación en el celular.
+  const [scheduleRes, cierresRes, payRes, apptRes, expRes, empRes, catRes] = await Promise.all([
+    leerConfigActual(businessId),
+    supabase.from("closures" as any).select("branch_id,start_date,end_date").eq("business_id", businessId),
     paymentsPromise,
     apptsPromise,
     expensesPromise,
@@ -325,7 +326,6 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   // Sin cobros o turnos no hay análisis: se informa el error en vez de mostrar "sin movimientos".
   if (payRes.error) throw new Error(payRes.error.message);
   if (apptRes.error) throw new Error(apptRes.error.message);
-  const cierresRes = await supabase.from("closures" as any).select("branch_id,start_date,end_date").eq("business_id", businessId);
   return {
     cierres: cierresRes.error ? [] : ((cierresRes.data ?? []) as unknown as RawCierre[]),
     payments: (payRes.data ?? []) as RawPayment[],

@@ -372,6 +372,7 @@ function AdvisorContent({
               monthKey={selectedMonthKey}
               ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null}
               ocupacionAnterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
+              ocupacionCargando={analytics.loading}
             />
           </div>
           {/* /Evolución */}
