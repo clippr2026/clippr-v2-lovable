@@ -60,6 +60,9 @@ export type OcupacionPeriodo = OcupacionLocal & {
   /** Promedio de cada día de la semana (0 = domingo), solo con jornadas trabajadas. */
   porDia: Array<{ dow: number; agendada: number; atendida: number }>;
   porProfesional: Record<string, number>;
+  /** Fechas distintas trabajadas en el período y cuántas de cada día de la semana: cuánto respaldo tiene cada cifra. */
+  diasTrabajados: number;
+  diasPorSemana: number[];
   profesionales: Array<OcupacionLocal & { id: string; nombre: string }>;
   /** Semanas del mes: 1 = del 1 al 7, 2 = del 8 al 14, etc. */
   porSemana: Array<OcupacionLocal & { semana: number }>;
@@ -93,7 +96,9 @@ export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeri
   const porHora = agrupar(trabajadas.flatMap((j) => j.horas ?? []), (h) => h.hour)
     .map(([hour, hs]) => ({ hour, ...ocupacionLocal(hs) }))
     .sort((a, b) => a.hour - b.hour);
-  return { ...ocupacionLocal(trabajadas), porDia, porProfesional, profesionales, porSemana, porHora };
+  const fechas = [...new Set(trabajadas.map((j) => j.dateKey))];
+  const diasPorSemana = Array.from({ length: 7 }, (_, dow) => fechas.filter((f) => new Date(`${f}T12:00:00`).getDay() === dow).length);
+  return { ...ocupacionLocal(trabajadas), diasTrabajados: fechas.length, diasPorSemana, porDia, porProfesional, profesionales, porSemana, porHora };
 }
 
 /** Diferencia de la ocupación atendida entre dos períodos, en puntos porcentuales. null si alguno no se puede medir. */

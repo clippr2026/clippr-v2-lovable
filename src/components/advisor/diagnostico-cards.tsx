@@ -1,9 +1,10 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, Users } from "lucide-react";
+import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, Users, Wallet } from "lucide-react";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
 import { loadMonthlyPerformance } from "@/lib/monthly-performance";
@@ -44,12 +45,37 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales }
     const d = computeMonthlyDetail(monthKey, raw.data, perf.data, lista);
     return { total: d.ventas.total, conProducto: d.ventas.conProducto, conTurno: d.ticket.conTurno, sinTurno: d.ticket.sinTurno };
   }, [perf.data, raw.data, clientes.data, monthKey]);
+  // Productos con unidades para vender en la sucursal.
+  const stock = useQuery({
+    queryKey: ["hay-stock", businessId, activeBranchId],
+    enabled: !!businessId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      let q = supabase.from("price_catalog").select("id").eq("business_id", businessId!).eq("active", true).is("duration_min", null).gt("stock", 0);
+      if (activeBranchId) q = q.eq("branch_id", activeBranchId);
+      const { data, error } = await q.limit(1);
+      if (error) throw new Error(error.message);
+      return (data ?? []).length > 0;
+    },
+  });
+  const resultado = perf.data
+    ? { facturacion: perf.data.facturacion, ganancia: perf.data.ganancia, gastos: perf.data.gastosTotal + perf.data.comisionesMedios, comisiones: perf.data.pagoProfesionales }
+    : null;
   const r = resumirNoAtendidos(consulta.data?.filas ?? [], null);
-  const acciones = accionesRecomendadas({ nuevos, ventas, ocupacion, diasHabituales, sinDisponibilidad: r.sinDisponibilidad, porPrecio: r.porPrecio });
+  const acciones = accionesRecomendadas({
+    nuevos, ventas, resultado, ocupacion, diasHabituales, hayStock: stock.data === true,
+    sinDisponibilidad: r.sinDisponibilidad, porPrecio: r.porPrecio, rechazosPorHora: r.porHora,
+  });
   return acciones;
 }
 
-const ICONO = { clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
+const ICONO = { rentabilidad: Wallet, clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
+
+const ETIQUETA = {
+  alta: { texto: "Prioridad alta", clase: "cj-rojo bg-rose-500/15" },
+  media: { texto: "Prioridad media", clase: "cj-amarillo bg-amber-500/15" },
+  oportunidad: { texto: "Oportunidad", clase: "cj-violeta bg-violet-500/15" },
+} as const;
 
 /** Resumen en Análisis: las dos recomendaciones principales. Toda la tarjeta lleva a Diagnóstico. */
 export function ResumenAcciones({ onVerTodas, ...datos }: DatosAcciones & { onVerTodas: () => void }) {
@@ -61,7 +87,7 @@ export function ResumenAcciones({ onVerTodas, ...datos }: DatosAcciones & { onVe
       <span className="cj-texto flex items-center gap-2 text-lg font-bold">
         <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
       </span>
-      {altas > 0 && <span className="cj-amarillo mt-2 inline-block rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold">{altas} de prioridad alta</span>}
+      {altas > 0 && <span className="cj-rojo mt-2 inline-block rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-bold">{altas} de prioridad alta</span>}
       <span className="mt-1 block">
         {acciones.slice(0, 2).map((a) => {
           const Icono = ICONO[a.clave];
@@ -132,8 +158,8 @@ export function AccionesRecomendadas({
           const acceso = a.destino ? ir[a.destino] : null;
           return (
             <li key={a.clave} className="cj-linea border-b py-3 last:border-b-0">
-              <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${a.prioridad === "alta" ? "cj-amarillo bg-amber-500/15" : "cj-violeta bg-violet-500/15"}`}>
-                {a.prioridad === "alta" ? "Prioridad alta" : "Oportunidad"}
+              <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.prioridad].clase}`}>
+                {ETIQUETA[a.prioridad].texto}
               </span>
               <h3 className="cj-texto mt-1.5 text-[15px] font-bold leading-snug">{a.titulo}</h3>
               <p className="cj-suave mt-0.5 text-sm leading-relaxed">{a.texto}</p>

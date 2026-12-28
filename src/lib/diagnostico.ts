@@ -14,9 +14,11 @@ export function diaMasFlojo(ocupacion: OcupacionPeriodo | null, diasHabituales: 
   return { nombre: DIAS[d.dow], atendida: d.atendida };
 }
 
+export type Prioridad = "alta" | "media" | "oportunidad";
+
 export type Accion = {
-  clave: "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
-  prioridad: "alta" | "oportunidad";
+  clave: "rentabilidad" | "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
+  prioridad: Prioridad;
   titulo: string;
   texto: string;
   /** La misma idea en una línea, para el resumen de Análisis. */
@@ -32,7 +34,45 @@ export type VentasDelMes = {
   sinTurno: { ventas: number; ticket: number };
 };
 
-export const MAXIMO_ACCIONES = 5;
+export type DatosRecomendacion = {
+  ocupacion: OcupacionPeriodo | null;
+  diasHabituales?: number[];
+  nuevos: { elegibles: number; volvieron: number } | null;
+  ventas: VentasDelMes | null;
+  resultado: { facturacion: number; ganancia: number; gastos: number; comisiones: number } | null;
+  /** Hay algún producto activo con unidades para vender en la sucursal. */
+  hayStock: boolean;
+  sinDisponibilidad: number;
+  porPrecio: number;
+  /** Los rechazos agrupados por hora, para ver si la falta de lugar se repite en un horario. */
+  rechazosPorHora?: Array<{ nombre: string; n: number }>;
+};
+
+/** Condiciones de cada recomendación. Son las únicas cifras que las activan: cambiarlas acá cambia el comportamiento. */
+export const UMBRALES = {
+  maximo: 5,
+  /** Días trabajados en el mes antes de sacar conclusiones sobre ese mes. */
+  diasMinimos: 14,
+  /** Cuántas fechas de un mismo día de la semana hacen falta para compararlo. */
+  fechasPorDia: 3,
+  nuevosMinimos: 20,
+  noVuelvenMedia: 0.35,
+  noVuelvenAlta: 0.45,
+  ocupacionBaja: 70,
+  ocupacionMedia: 60,
+  ocupacionAlta: 40,
+  margenBajo: 15,
+  rechazosMinimos: 5,
+  /** Parte de las consultas (ventas + rechazos) perdidas por precio para considerarlo un problema. */
+  partePorPrecio: 0.01,
+  ventasMinimas: 30,
+  productosBajo: 15,
+  ventasPorModalidad: 20,
+  diferenciaTicket: 1.05,
+  diferenciaEntreDias: 10,
+};
+
+const ORDEN: Record<Prioridad, number> = { alta: 0, media: 1, oportunidad: 2 };
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const pct = (n: number) => `${n.toFixed(1).replace(".", ",").replace(",0", "")}%`;
@@ -40,30 +80,25 @@ const mil = (n: number) => Math.round(n).toLocaleString("es-AR");
 const plural = (dia: string) => (dia.endsWith("o") ? `${dia}s` : dia);
 
 /**
- * Recomendaciones que salen de cruzar los datos de la sucursal en el mes. Cada una muestra los números que la
- * justifican y solo aparece si hay base suficiente; sin evidencia no se recomienda nada. No se contradicen: sumar lugar
- * solo se propone con la agenda llena.
+ * Motor de reglas del Diagnóstico: cada recomendación cruza al menos dos datos de la sucursal, exige una cantidad mínima
+ * y muestra los números que la justifican. Sin evidencia no hay recomendación, y ninguna contradice a otra.
  */
-export function accionesRecomendadas(datos: {
-  ocupacion: OcupacionPeriodo | null;
-  diasHabituales?: number[];
-  nuevos: { elegibles: number; volvieron: number } | null;
-  ventas: VentasDelMes | null;
-  sinDisponibilidad: number;
-  porPrecio: number;
-}): Accion[] {
-  const { ocupacion, nuevos, ventas, sinDisponibilidad, porPrecio } = datos;
+export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
+  const U = UMBRALES;
+  const { ocupacion, nuevos, ventas, resultado, sinDisponibilidad, porPrecio } = datos;
   const acciones: Accion[] = [];
   const seFueron = (n: number) => `${n} ${n === 1 ? "cliente se fue" : "clientes se fueron"}`;
   const usada = ocupacion?.atendida ?? null;
-  const agendaLlena = usada != null && usada >= 70;
+  const agendaLlena = usada != null && usada >= U.ocupacionBaja;
 
-  if (nuevos && nuevos.elegibles >= 10) {
+  // Clientes nuevos × tiempo que tuvieron para volver. No depende del mes: cada uno ya cumplió sus 45 días.
+  if (nuevos && nuevos.elegibles >= U.nuevosMinimos) {
     const noVolvieron = nuevos.elegibles - nuevos.volvieron;
-    if (noVolvieron / nuevos.elegibles >= 0.35) {
+    const parte = noVolvieron / nuevos.elegibles;
+    if (parte >= U.noVuelvenMedia) {
       acciones.push({
         clave: "clientes",
-        prioridad: "alta",
+        prioridad: parte >= U.noVuelvenAlta ? "alta" : "media",
         titulo: "Convertí clientes nuevos en recurrentes",
         texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
         corto: `${mil(noVolvieron)} no volvieron dentro de los primeros 45 días.`,
@@ -72,76 +107,109 @@ export function accionesRecomendadas(datos: {
     }
   }
 
-  if (agendaLlena && sinDisponibilidad >= 2) {
-    acciones.push({
-      clave: "lugar",
-      prioridad: "alta",
-      titulo: "Te está faltando lugar",
-      texto: `La ocupación es del ${usada}% y ${seFueron(sinDisponibilidad)} por falta de disponibilidad. Evaluá sumar horarios o profesionales.`,
-      corto: `${seFueron(sinDisponibilidad)} por falta de lugar.`,
-      destino: "agenda",
-    });
-  } else if (usada != null && usada < 70 && ocupacion && ocupacion.disponible > 0) {
-    // Una sola recomendación para todo lo que es lugar libre: horas sin usar, días flojos y quienes no encontraron turno.
-    const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
-    const partes = [`Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad).`];
-    const dias = (ocupacion.porDia ?? []).filter((d) => !datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow));
-    const flojo = diaMasFlojo(ocupacion, datos.diasHabituales);
-    if (flojo && dias.length >= 2) {
-      const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
-      if (fuerte.atendida - flojo.atendida >= 10) {
-        partes.push(`Los ${plural(flojo.nombre)} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}: incentivá las reservas en los días más flojos.`);
+  // Todo lo demás mira el mes: con pocos días trabajados todavía no se concluye nada.
+  const conHistoria = (ocupacion?.diasTrabajados ?? 0) >= U.diasMinimos;
+  if (conHistoria) {
+    const margen = resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
+    const margenBajo = margen != null && margen < U.margenBajo;
+
+    // Rentabilidad × ocupación: con la agenda llena el problema está en precios y costos; si no, en gastos y comisiones.
+    if (resultado && margenBajo) {
+      const perdida = margen! < 0;
+      const situacion = perdida ? `Este mes perdés ${pesos(-resultado.ganancia)}` : `El margen es del ${pct(margen!)}`;
+      const reparto = `Sobre ${pesos(resultado.facturacion)} cobrados, ${pesos(resultado.gastos)} son gastos y ${pesos(resultado.comisiones)} comisiones.`;
+      acciones.push({
+        clave: "rentabilidad",
+        prioridad: perdida ? "alta" : "media",
+        titulo: agendaLlena ? "Revisá precios y costos" : "Revisá gastos y comisiones",
+        texto: agendaLlena
+          ? `${situacion} con la agenda al ${usada}%: hay demanda, así que el problema está en los precios o en los costos. ${reparto}`
+          : `${situacion}. ${reparto}`,
+        corto: perdida ? `Este mes perdés ${pesos(-resultado.ganancia)}.` : `El margen es del ${pct(margen!)}.`,
+        destino: agendaLlena ? "precios" : null,
+      });
+    }
+
+    // Ocupación × clientes que no encontraron lugar. Sumar capacidad solo con la agenda llena.
+    if (agendaLlena && sinDisponibilidad >= U.rechazosMinimos) {
+      acciones.push({
+        clave: "lugar",
+        prioridad: "alta",
+        titulo: "Te está faltando lugar",
+        texto: `La ocupación es del ${usada}% y ${seFueron(sinDisponibilidad)} por falta de disponibilidad. Evaluá sumar horarios o profesionales.`,
+        corto: `${seFueron(sinDisponibilidad)} por falta de lugar.`,
+        destino: "agenda",
+      });
+    } else if (usada != null && usada < U.ocupacionBaja && ocupacion && ocupacion.disponible > 0) {
+      const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
+      const partes = [`Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad).`];
+      const dias = ocupacion.porDia.filter(
+        (d) => (ocupacion.diasPorSemana?.[d.dow] ?? 0) >= U.fechasPorDia && (!datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow)),
+      );
+      if (dias.length >= 2) {
+        const flojo = dias.reduce((a, b) => (b.atendida < a.atendida ? b : a));
+        const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
+        if (fuerte.atendida - flojo.atendida >= U.diferenciaEntreDias) {
+          partes.push(`Los ${plural(DIAS[flojo.dow])} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}: enfocate en los días más flojos.`);
+        }
+      }
+      // Demanda sin atender repetida en un mismo horario, aunque en el mes sobre lugar.
+      const pico = [...(datos.rechazosPorHora ?? [])].sort((a, b) => b.n - a.n)[0];
+      if (pico && pico.n >= U.rechazosMinimos) partes.push(`${seFueron(pico.n)} de ${pico.nombre} por falta de lugar: evaluá reforzar ese horario.`);
+      else if (sinDisponibilidad >= U.rechazosMinimos) partes.push(`${seFueron(sinDisponibilidad)} porque no había lugar en ese momento: ofreceles otro horario.`);
+      partes.push(margenBajo ? "Generá demanda sin descuentos que achiquen más el margen." : "Generá demanda antes de sumar profesionales u horarios.");
+      acciones.push({
+        clave: "capacidad",
+        prioridad: usada < U.ocupacionAlta ? "alta" : usada < U.ocupacionMedia ? "media" : "oportunidad",
+        titulo: "Aprovechá tu capacidad disponible",
+        texto: partes.join(" "),
+        corto: `Tenés un ${100 - usada}% de capacidad sin aprovechar.`,
+        destino: "ocupacion",
+      });
+    }
+
+    // Ventas con producto × stock. Sin productos vendidos o sin stock no se recomienda.
+    if (datos.hayStock && ventas && ventas.total >= U.ventasMinimas && ventas.conProducto > 0) {
+      const parte = (100 * ventas.conProducto) / ventas.total;
+      if (parte < U.productosBajo) {
+        acciones.push({
+          clave: "productos",
+          prioridad: "oportunidad",
+          titulo: "Potenciá la venta de productos",
+          texto: `Solo ${mil(ventas.conProducto)} de ${mil(ventas.total)} ventas incluyeron productos (${pct(parte)}) y tenés stock. Pedile al equipo que recomiende el producto adecuado a cada cliente.`,
+          corto: `Solo el ${pct(parte)} de las ventas incluye productos.`,
+          destino: null,
+        });
       }
     }
-    if (sinDisponibilidad >= 2) partes.push(`${seFueron(sinDisponibilidad)} porque no había lugar en ese momento: ofreceles otro horario.`);
-    partes.push("Generá demanda antes de sumar profesionales u horarios.");
-    acciones.push({
-      clave: "capacidad",
-      prioridad: usada < 60 ? "alta" : "oportunidad",
-      titulo: "Aprovechá tu capacidad disponible",
-      texto: partes.join(" "),
-      corto: `Tenés un ${100 - usada}% de capacidad sin aprovechar.`,
-      destino: "ocupacion",
-    });
-  }
 
-  if (ventas && ventas.total >= 30 && ventas.conProducto > 0) {
-    const parte = (100 * ventas.conProducto) / ventas.total;
-    if (parte < 15) {
+    // Ticket con turno × por orden de llegada: hacen falta ventas suficientes de las dos.
+    const con = ventas?.conTurno;
+    const sin = ventas?.sinTurno;
+    if (con && sin && con.ventas >= U.ventasPorModalidad && sin.ventas >= U.ventasPorModalidad && sin.ticket > 0 && con.ticket / sin.ticket >= U.diferenciaTicket) {
+      const dif = pct((con.ticket / sin.ticket - 1) * 100);
       acciones.push({
-        clave: "productos",
+        clave: "reserva",
         prioridad: "oportunidad",
-        titulo: "Potenciá la venta de productos",
-        texto: `Solo ${mil(ventas.conProducto)} de ${mil(ventas.total)} ventas incluyeron productos (${pct(parte)}). Pedile al equipo que recomiende el producto adecuado a cada cliente.`,
-        corto: `Solo el ${pct(parte)} de las ventas incluye productos.`,
-        destino: null,
+        titulo: "Incentivá la próxima reserva",
+        texto: `Con turno agendado el ticket promedio es ${dif} mayor que por orden de llegada (${pesos(con.ticket)} contra ${pesos(sin.ticket)}). Ofrecé dejar reservada la próxima visita.`,
+        corto: `Con turno, el ticket es ${dif} mayor.`,
+        destino: "agenda",
+      });
+    }
+
+    // Rechazos por precio × volumen de ventas: unos pocos casos no son un problema.
+    if (ventas && porPrecio >= U.rechazosMinimos && porPrecio / (ventas.total + porPrecio) >= U.partePorPrecio) {
+      acciones.push({
+        clave: "precios",
+        prioridad: "media",
+        titulo: "Evaluá tus precios",
+        texto: `${seFueron(porPrecio)} por el precio, contra ${mil(ventas.total)} ventas. Simulá el efecto antes de cambiar nada.`,
+        corto: `${seFueron(porPrecio)} por el precio.`,
+        destino: "precios",
       });
     }
   }
 
-  const con = ventas?.conTurno;
-  const sin = ventas?.sinTurno;
-  if (con && sin && con.ventas >= 20 && sin.ventas >= 20 && sin.ticket > 0 && con.ticket / sin.ticket >= 1.05) {
-    acciones.push({
-      clave: "reserva",
-      prioridad: "oportunidad",
-      titulo: "Incentivá la próxima reserva",
-      texto: `Con turno agendado el ticket promedio es ${pct((con.ticket / sin.ticket - 1) * 100)} mayor que por orden de llegada (${pesos(con.ticket)} contra ${pesos(sin.ticket)}). Ofrecé dejar reservada la próxima visita.`,
-      corto: `Con turno, el ticket es ${pct((con.ticket / sin.ticket - 1) * 100)} mayor.`,
-      destino: "agenda",
-    });
-  }
-
-  if (porPrecio >= 2) {
-    acciones.push({
-      clave: "precios",
-      prioridad: "oportunidad",
-      titulo: "Evaluá tus precios",
-      texto: `${seFueron(porPrecio)} por el precio. Probá el efecto antes de cambiarlo.`,
-      corto: `${seFueron(porPrecio)} por el precio.`,
-      destino: "precios",
-    });
-  }
-
-  return acciones.sort((a, b) => Number(b.prioridad === "alta") - Number(a.prioridad === "alta")).slice(0, MAXIMO_ACCIONES);
+  return acciones.sort((a, b) => ORDEN[a.prioridad] - ORDEN[b.prioridad]).slice(0, U.maximo);
 }

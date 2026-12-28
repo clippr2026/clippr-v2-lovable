@@ -1,41 +1,120 @@
 import { describe, expect, it } from "vitest";
-import { accionesRecomendadas, diaMasFlojo } from "./diagnostico";
+import { accionesRecomendadas, diaMasFlojo, UMBRALES, type Accion, type DatosRecomendacion } from "./diagnostico";
 
-const ocupacion = { atendida: 52, porDia: [{ dow: 2, atendida: 43 }, { dow: 6, atendida: 70 }] } as any;
+type Clave = Accion["clave"];
 
-describe("recomendaciones del diagnóstico", () => {
-  it("un día abierto de forma puntual no se recomienda", () => {
-    const conDomingo = { atendida: 52, porDia: [{ dow: 0, atendida: 10 }, ...ocupacion.porDia] } as any;
-    expect(diaMasFlojo(conDomingo, [1, 2, 3, 4, 5, 6])).toEqual({ nombre: "martes", atendida: 43 });
+/** Ocupación de un mes: `pct` atendida, con los días trabajados y lo que rinde cada día de la semana. */
+const ocupacion = (pct: number, { dias = 26, disponible = 60_000, porDia = [[2, pct], [4, pct]] as Array<[number, number]> } = {}) =>
+  ({
+    atendida: pct,
+    disponible,
+    minutosAtendidos: (disponible * pct) / 100,
+    diasTrabajados: dias,
+    diasPorSemana: Array.from({ length: 7 }, () => Math.floor(dias / 6)),
+    porDia: porDia.map(([dow, atendida]) => ({ dow, atendida, agendada: atendida })),
+  }) as any;
+
+const ventas = (total: number, { conProducto = Math.round(total * 0.3), turno = total / 2, difTicket = 1 } = {}) => ({
+  total,
+  conProducto,
+  conTurno: { ventas: turno, ticket: 24_000 * difTicket },
+  sinTurno: { ventas: total - turno, ticket: 24_000 },
+});
+
+const plata = (margen: number) => ({ facturacion: 10_000_000, ganancia: 100_000 * margen, gastos: 3_000_000, comisiones: 4_000_000 });
+
+/** Una barbería sana: cada escenario cambia solo lo que la distingue. */
+const sana: DatosRecomendacion = {
+  ocupacion: ocupacion(78),
+  nuevos: { elegibles: 100, volvieron: 75 },
+  ventas: ventas(600),
+  resultado: plata(40),
+  hayStock: true,
+  sinDisponibilidad: 0,
+  porPrecio: 0,
+};
+
+const ESCENARIOS: Array<{ nombre: string; datos: Partial<DatosRecomendacion>; esperadas: Clave[]; prohibidas: Clave[] }> = [
+  {
+    nombre: "barbería nueva (cinco días)",
+    datos: { ocupacion: ocupacion(20, { dias: 5 }), nuevos: { elegibles: 0, volvieron: 0 }, ventas: ventas(40, { conProducto: 1 }), resultado: plata(-80), porPrecio: 6, sinDisponibilidad: 6 },
+    esperadas: [],
+    prohibidas: ["capacidad", "rentabilidad", "clientes", "productos", "precios", "lugar", "reserva"],
+  },
+  {
+    nombre: "un solo profesional con agenda a medias",
+    datos: { ocupacion: ocupacion(55, { disponible: 9_600 }), nuevos: { elegibles: 12, volvieron: 4 }, ventas: ventas(90) },
+    esperadas: ["capacidad"],
+    prohibidas: ["lugar", "clientes"],
+  },
+  {
+    nombre: "diez profesionales con poca gente",
+    datos: { ocupacion: ocupacion(35, { disponible: 120_000 }), ventas: ventas(900) },
+    esperadas: ["capacidad"],
+    prohibidas: ["lugar", "productos", "rentabilidad"],
+  },
+  { nombre: "con pérdidas", datos: { ocupacion: ocupacion(50), resultado: plata(-12) }, esperadas: ["rentabilidad", "capacidad"], prohibidas: ["lugar"] },
+  { nombre: "rentable con baja ocupación", datos: { ocupacion: ocupacion(45) }, esperadas: ["capacidad"], prohibidas: ["rentabilidad", "lugar", "precios"] },
+  { nombre: "agenda llena", datos: { ocupacion: ocupacion(86), sinDisponibilidad: 14 }, esperadas: ["lugar"], prohibidas: ["capacidad"] },
+  { nombre: "no vende productos", datos: { ventas: ventas(600, { conProducto: 0 }), hayStock: false }, esperadas: [], prohibidas: ["productos"] },
+  {
+    nombre: "solo por orden de llegada",
+    datos: { ocupacion: ocupacion(55), ventas: ventas(400, { turno: 0, difTicket: 2 }) },
+    esperadas: ["capacidad"],
+    prohibidas: ["reserva"],
+  },
+  { nombre: "no retiene clientes", datos: { nuevos: { elegibles: 200, volvieron: 60 } }, esperadas: ["clientes"], prohibidas: ["capacidad", "lugar", "rentabilidad"] },
+  { nombre: "todo saludable", datos: {}, esperadas: [], prohibidas: ["clientes", "capacidad", "lugar", "rentabilidad", "productos", "precios", "reserva"] },
+];
+
+describe("recomendaciones: distintos tipos de barbería", () => {
+  it.each(ESCENARIOS)("$nombre", ({ datos, esperadas, prohibidas }) => {
+    const claves = accionesRecomendadas({ ...sana, ...datos }).map((a) => a.clave);
+    for (const c of esperadas) expect(claves).toContain(c);
+    for (const c of prohibidas) expect(claves).not.toContain(c);
+    expect(claves.length).toBeLessThanOrEqual(UMBRALES.maximo);
+    expect(claves.includes("lugar") && claves.includes("capacidad")).toBe(false);
   });
+});
 
-  const completa = { ...ocupacion, disponible: 60_000, minutosAtendidos: 31_200 };
-  const ventas = { total: 600, conProducto: 32, conTurno: { ventas: 300, ticket: 27_480 }, sinTurno: { ventas: 300, ticket: 24_000 } };
-  const base = { ocupacion: completa, nuevos: { elegibles: 514, volvieron: 258 }, ventas, sinDisponibilidad: 3, porPrecio: 3 };
+describe("recomendaciones: reglas", () => {
+  const todo: DatosRecomendacion = {
+    ...sana,
+    ocupacion: ocupacion(52, { porDia: [[0, 5], [2, 43], [4, 58]] }),
+    diasHabituales: [1, 2, 3, 4, 5, 6],
+    nuevos: { elegibles: 512, volvieron: 257 },
+    ventas: ventas(600, { conProducto: 32, difTicket: 1.145 }),
+    sinDisponibilidad: 3,
+    porPrecio: 3,
+  };
 
-  it("cruza los datos, ordena por prioridad y no pasa de cinco", () => {
-    const r = accionesRecomendadas(base);
-    expect(r.map((a) => a.clave)).toEqual(["clientes", "capacidad", "productos", "reserva", "precios"]);
-    expect(r[0].texto).toContain("De 514 clientes nuevos con 45 días cumplidos, 256 no volvieron");
+  it("ordena por prioridad y muestra los números que la justifican", () => {
+    const r = accionesRecomendadas(todo);
+    expect(r.map((a) => [a.clave, a.prioridad])).toEqual([["clientes", "alta"], ["capacidad", "media"], ["productos", "oportunidad"], ["reserva", "oportunidad"]]);
+    expect(r[0].texto).toContain("De 512 clientes nuevos con 45 días cumplidos, 255 no volvieron");
     expect(r[1].texto).toContain("480 horas sin usar (48% de la capacidad)");
-    expect(r[2].texto).toContain("Solo 32 de 600 ventas incluyeron productos (5,3%)");
-    expect(r[3].texto).toContain("14,5% mayor");
-    // Todo lo que es lugar libre va junto en una sola recomendación.
-    expect(r[1].texto).toContain("Los martes tenés 43% de ocupación, contra 70% los sábados");
-    expect(r[1].texto).toContain("3 clientes se fueron porque no había lugar en ese momento");
-    expect(r[1].corto).toBe("Tenés un 48% de capacidad sin aprovechar.");
+    expect(r[1].texto).toContain("Los martes tenés 43% de ocupación, contra 58% los jueves");
   });
 
-  it("sumar lugar solo con la agenda llena: no se contradice con la capacidad libre", () => {
-    const libre = accionesRecomendadas({ ...base, nuevos: null, ventas: null });
-    expect(libre.map((a) => a.titulo)).not.toContain("Te está faltando lugar");
-    expect(libre.map((a) => a.clave)).toContain("capacidad");
-    const llena = accionesRecomendadas({ ...base, ocupacion: { ...completa, atendida: 82 } as any });
-    expect(llena.map((a) => a.titulo)).toContain("Te está faltando lugar");
-    expect(llena.map((a) => a.clave)).not.toContain("capacidad");
+  it("tres rechazos no son un problema", () => {
+    const r = accionesRecomendadas(todo);
+    expect(r.map((a) => a.clave)).not.toContain("precios");
+    expect(r[1].texto).not.toContain("no había lugar");
   });
 
-  it("sin evidencia suficiente no recomienda nada", () => {
-    expect(accionesRecomendadas({ ocupacion: null, nuevos: { elegibles: 7, volvieron: 1 }, ventas: { ...ventas, total: 10 , conTurno: { ventas: 5, ticket: 9 }, sinTurno: { ventas: 5, ticket: 1 } }, sinDisponibilidad: 1, porPrecio: 1 })).toEqual([]);
+  it("con margen bajo no propone promociones que lo achiquen; con agenda llena manda a precios", () => {
+    const flojo = accionesRecomendadas({ ...todo, resultado: plata(8) });
+    expect(flojo.find((a) => a.clave === "capacidad")!.texto).toContain("sin descuentos");
+    const lleno = accionesRecomendadas({ ...sana, ocupacion: ocupacion(85), resultado: plata(8) });
+    expect(lleno.find((a) => a.clave === "rentabilidad")).toMatchObject({ titulo: "Revisá precios y costos", destino: "precios" });
+  });
+
+  it("falta de lugar repetida en un horario aunque sobre capacidad", () => {
+    const r = accionesRecomendadas({ ...todo, sinDisponibilidad: 9, rechazosPorHora: [{ nombre: "18 a 19 h", n: 7 }] });
+    expect(r.find((a) => a.clave === "capacidad")!.texto).toContain("7 clientes se fueron de 18 a 19 h por falta de lugar");
+  });
+
+  it("un día abierto de forma puntual no se compara", () => {
+    expect(diaMasFlojo(todo.ocupacion, todo.diasHabituales)).toEqual({ nombre: "martes", atendida: 43 });
   });
 });
