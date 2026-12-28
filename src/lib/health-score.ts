@@ -1,3 +1,4 @@
+import { diaAR } from "@/lib/fecha-ar";
 // Puntaje de salud del negocio (0 a 100) con tres indicadores. Todos se ganan según resultados reales contra umbrales
 // fijos: no se regalan puntos y los puntos suben de forma gradual entre un umbral y el siguiente.
 //
@@ -230,7 +231,7 @@ export function computeHealthScore(i: HealthInput): HealthScore {
 // ─────────────────────────── Retención ───────────────────────────
 const toDay = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10))) / 86_400_000;
 const dayKeyOf = (iso: string) =>
-  new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  diaAR(iso);
 const fmtDM = (dayKey: string) => `${dayKey.slice(8, 10)}/${dayKey.slice(5, 7)}`;
 const addDays = (key: string, n: number) => new Date((toDay(key) + n) * 86_400_000).toISOString().slice(0, 10);
 

@@ -12,6 +12,7 @@
 //  reutiliza la misma respuesta en caché en vez de duplicar la consulta.
 // ════════════════════════════════════════════════════════════════════════════
 
+import { diaAR, fechaHoraAR } from "@/lib/fecha-ar";
 import { leerConfigActual } from "@/lib/config-sucursal";
 import * as React from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -194,7 +195,7 @@ function fmtMoney(n: number): string {
 }
 
 function monthKeyOf(iso: string): string {
-  return new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).slice(0, 7);
+  return diaAR(iso).slice(0, 7);
 }
 
 function monthLabelOf(monthKey: string): string {
@@ -360,7 +361,7 @@ function buildMonthSnapshot(
   const cutoffDay =
     uptoDay ?? (monthKey === todayKeyBA.slice(0, 7) ? Math.max(1, todayDayBA - 1) : daysInMonth);
   const dayOf = (iso: string) =>
-    Number(new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).slice(8, 10));
+    Number(diaAR(iso).slice(8, 10));
 
   const monthPayments = payments.filter((p) => monthKeyOf(p.created_at) === monthKey && dayOf(p.created_at) <= cutoffDay);
   // Meses que solo hacen falta para saber si tuvieron actividad: no se arma el resto (es la parte más pesada).
@@ -388,7 +389,7 @@ function buildMonthSnapshot(
   const doneCount = monthAppts.filter((a) => DONE_STATUSES.includes(a.status)).length;
   // Bloqueos de agenda (horarios que el profesional no estaba disponible): se restan de la capacidad.
   const baParts = (iso: string) => {
-    const s = new Date(iso).toLocaleString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+    const s = fechaHoraAR(iso);
     return { dateKey: s.slice(0, 10), min: Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16)) };
   };
   const blocks: BlockInterval[] = [];
@@ -444,7 +445,7 @@ function buildMonthSnapshot(
       list.push(...entries.filter((e) => e.name));
       soldByEmployee.set(p.employee_id, list);
       usedByEmployee.set(p.employee_id, (usedByEmployee.get(p.employee_id) ?? 0) + qtyTotal);
-      const diaKey = `${p.employee_id}|${new Date(p.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" })}`;
+      const diaKey = `${p.employee_id}|${diaAR(p.created_at)}`;
       usedByEmployeeDay.set(diaKey, (usedByEmployeeDay.get(diaKey) ?? 0) + qtyTotal);
       const parteCobro = baParts(p.created_at);
       cobrosPorProfesional.push({ empId: p.employee_id, dateKey: parteCobro.dateKey, endMin: parteCobro.min, entries: entries.filter((e) => e.name) });
@@ -915,7 +916,7 @@ export function useAdvisorAnalytics(
     for (const a of data.appts) {
       if (!DONE_STATUSES.includes(a.status) || monthKeyOf(a.starts_at) !== analysisKey) continue;
       const hora = Number(
-        new Date(a.starts_at).toLocaleString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).slice(11, 13),
+        fechaHoraAR(a.starts_at).slice(11, 13),
       );
       turnosPorHora.set(hora, (turnosPorHora.get(hora) ?? 0) + 1);
     }

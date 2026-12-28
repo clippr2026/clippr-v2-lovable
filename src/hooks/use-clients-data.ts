@@ -1,3 +1,4 @@
+import { diaAR } from "@/lib/fecha-ar";
 import { precisarGrupo } from "@/lib/clientes-ritmo";
 import {
   useQuery,
@@ -297,7 +298,7 @@ async function loadClients(businessId: string): Promise<Client[]> {
 
     // Primera visita y primera vuelta (en otro día: dos cobros seguidos del mismo día son una sola visita).
     const ascendentes = [...history].sort((a, b) => a.date.localeCompare(b.date));
-    const diaBA = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+    const diaBA = diaAR;
     const firstVisitAt = ascendentes[0]?.date ?? null;
     const secondVisitAt = firstVisitAt ? ascendentes.find((p) => diaBA(p.date) > diaBA(firstVisitAt))?.date ?? null : null;
 

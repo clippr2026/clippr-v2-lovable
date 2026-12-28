@@ -191,6 +191,19 @@ function AdvisorRoute() {
   // El análisis se inicia una vez por día; las demás veces que se entra, el Asesor abre normal. Mientras no se haga,
   // no se muestran las pestañas.
   const [introDone, setIntroDone] = React.useState(analisisHechoHoy);
+  // La pantalla se arma después del primer dibujo: así el toque en la barra marca el ícono en el acto, sin esperar
+  // los cálculos del análisis.
+  const [pintado, setPintado] = React.useState(false);
+  React.useEffect(() => {
+    let espera = 0;
+    const cuadro = requestAnimationFrame(() => {
+      espera = window.setTimeout(() => setPintado(true), 0);
+    });
+    return () => {
+      cancelAnimationFrame(cuadro);
+      window.clearTimeout(espera);
+    };
+  }, []);
   React.useEffect(() => {
     if (!loading && !session) navigate({ to: "/login", replace: true });
   }, [loading, session, navigate]);
@@ -252,14 +265,20 @@ function AdvisorRoute() {
         {/* Adentro del Asesor (no en la pantalla de inicio). */}
         {introDone && <BarraSucursal className="mt-3" />}
 
-        <AdvisorContent
-          advisorTab={advisorTab}
-          setAdvisorTab={setAdvisorTab}
-          introDone={introDone}
-          setIntroDone={setIntroDone}
-          verSimulador={verSimulador}
-          setVerSimulador={setVerSimulador}
-        />
+        {!pintado ? (
+          <div className="grid min-h-[50vh] place-items-center">
+            <ClipprLoader size="screen" delayMs={130} />
+          </div>
+        ) : (
+          <AdvisorContent
+            advisorTab={advisorTab}
+            setAdvisorTab={setAdvisorTab}
+            introDone={introDone}
+            setIntroDone={setIntroDone}
+            verSimulador={verSimulador}
+            setVerSimulador={setVerSimulador}
+          />
+        )}
       </div>
     </AppShell>
   );

@@ -6,6 +6,7 @@
 // Lo que se les paga a los profesionales (comisiones de lo cobrado, neto de puntualidad) se descuenta de la ganancia.
 // Los productos que un profesional retira del inventario "a cuenta" (adelanto con nota "Retiro de stock: …") son un
 // ingreso del mes en que se retiran.
+import { diaAR } from "@/lib/fecha-ar";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import {
@@ -194,9 +195,8 @@ export async function loadMonthlyPerformance(
 const AR_TZ = "America/Argentina/Buenos_Aires";
 const dayOfIso = (iso: string | null | undefined): number | null => {
   if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return Number(d.toLocaleDateString("sv-SE", { timeZone: AR_TZ }).slice(8, 10));
+  const dia = diaAR(iso);
+  return dia ? Number(dia.slice(8, 10)) : null;
 };
 const dayOfDate = (date: string | null | undefined): number | null =>
   date && /^\d{4}-\d{2}-\d{2}/.test(date) ? Number(date.slice(8, 10)) : null;
@@ -438,8 +438,7 @@ export function computeMonthlyPerformance(monthKey: string, raw: MonthlyRawData)
   };
 }
 
-const AR_TZ_NAME = "America/Argentina/Buenos_Aires";
-const arDay = (iso: string): string => new Date(iso).toLocaleDateString("sv-SE", { timeZone: AR_TZ_NAME });
+const arDay = diaAR;
 
 // Si la primera venta del negocio cae pasados los primeros días de un mes, ese mes es de arranque
 // y el mes siguiente no se compara contra él. Regla general para todos los negocios: hasta el
