@@ -1,5 +1,5 @@
 import type { ListaClientes, RegresoNuevos } from "@/components/clientes/grupo-cliente";
-import { DIAS_RECIENTES, DIAS_REGRESO } from "@/lib/estadisticas";
+import { DIAS_PLAZO, DIAS_REGRESO } from "@/lib/estadisticas";
 
 // Explicación paso a paso de los grupos de Clientes. Tiene que respetar las reglas de la base (clippr_clientes_grupos_v1):
 // la frecuencia sale de las últimas 3 visitas; en riesgo desde 1,5 veces esa frecuencia y perdido desde 2 veces.
@@ -118,7 +118,7 @@ export function pasosClasificacion(registrados: number | null, counts: Record<st
     clave: "regreso",
     titulo: "Nuevos que volvieron",
     texto:
-      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron. El que vuelve suma en el momento. Los que vinieron por primera vez en los últimos ${DIAS_RECIENTES} días y no volvieron todavía no cuentan, porque están a tiempo. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
+      `De los clientes que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, cuántos volvieron dentro de los ${DIAS_PLAZO} días. Solo se evalúa a quienes ya tuvieron esos ${DIAS_PLAZO} días completos para volver. No se cuentan los primeros 60 días de uso de Clippr en la sucursal, porque ahí no se sabe quién ya era cliente.`,
     ejemplo: regreso?.evaluables
       ? `${regreso.volvieron.toLocaleString("es-AR")} de ${regreso.evaluables.toLocaleString("es-AR")} ${regreso.volvieron === 1 ? "volvió" : "volvieron"}.`
       : null,

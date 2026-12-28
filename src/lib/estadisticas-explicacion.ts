@@ -1,5 +1,5 @@
 import {
-  DIAS_RECIENTES,
+  DIAS_PLAZO,
   DIAS_REGRESO,
   horasOcupacion,
   indicadores,
@@ -103,7 +103,7 @@ export function pasosClientes(
     {
       clave: "retencion",
       titulo: "Nuevos que volvieron",
-      texto: `De los clientes que vinieron por primera vez con vos en los últimos ${DIAS_REGRESO} días, cuántos ya volvieron con vos. El que vuelve suma en el momento. Los de los últimos ${DIAS_RECIENTES} días que no volvieron todavía no cuentan. No depende del período elegido arriba.`,
+      texto: `De los clientes que vinieron por primera vez con vos en los últimos ${DIAS_REGRESO} días, cuántos volvieron con vos dentro de los ${DIAS_PLAZO} días. Solo se evalúa a quienes ya tuvieron esos ${DIAS_PLAZO} días completos para volver. No depende del período elegido arriba.`,
       ejemplo: regreso?.evaluables
         ? `de ${n(regreso.evaluables, "cliente nuevo", "clientes nuevos")}, ${regreso.volvieron} ${regreso.volvieron === 1 ? "volvió" : "volvieron"} con vos.`
         : null,

@@ -17,8 +17,9 @@ export const PERIODOS: Array<{ id: Periodo; label: string }> = [
 export const MINIMO_CASOS = 5;
 /** «Nuevos que volvieron» (Clientes y Mi Panel) mira este tramo, de hoy para atrás. */
 export const DIAS_REGRESO = 90;
-/** Los nuevos de estos últimos días que no volvieron todavía no cuentan; si vuelven, suman en el momento. */
-export const DIAS_RECIENTES = 21;
+/** Plazo para volver: cuenta quien ya tuvo estos días completos, y vuelve si lo hizo dentro de ellos.
+ * La base usa el mismo número (clippr_clientes_regreso_v1 y _est_metricas). */
+export const DIAS_PLAZO = 45;
 
 export const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

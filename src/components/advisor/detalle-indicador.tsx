@@ -4,13 +4,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { OcupacionDetalle } from "@/components/advisor/ocupacion-detalle";
 import { monthLabel } from "@/lib/monthly-performance";
 import type { RegresoNuevos } from "@/components/clientes/grupo-cliente";
-import { textoRegreso } from "@/lib/clientes-explicacion";
-import { DIAS_RECIENTES, DIAS_REGRESO } from "@/lib/estadisticas";
+import { RetornoDetalle } from "@/components/advisor/retorno-detalle";
+import { DIAS_REGRESO } from "@/lib/estadisticas";
 import type { OcupacionPeriodo } from "@/lib/ocupacion";
 
 export type IndicadorKind = "ocupacion" | "retorno";
-
-const n = (v: number) => v.toLocaleString("es-AR");
 
 /** Detalle de la ocupación (el mismo de Diagnóstico) y del retorno de clientes nuevos (la misma cuenta que Clientes). */
 export function DetalleIndicador({
@@ -48,24 +46,7 @@ export function DetalleIndicador({
           {kind === "ocupacion" ? (
             <OcupacionDetalle ocupacion={ocupacion} diferencia={diferencia} vsLabel={vsLabel} monthKey={monthKey} />
           ) : kind === "retorno" && regreso ? (
-            <>
-              <div className="cj-tarjeta px-4 py-3.5">
-                <div className="cj-suave text-[13px]">Volvieron por segunda vez</div>
-                <div className="cj-texto text-3xl font-bold tabular-nums">{textoRegreso(regreso, hoy).valor}</div>
-                <div className="cj-suave text-[13px]">
-                  {regreso.evaluables > 0 ? `${n(regreso.volvieron)} de ${n(regreso.evaluables)} clientes nuevos` : textoRegreso(regreso, hoy).detalle}
-                </div>
-              </div>
-              {regreso.en_plazo > 0 && (
-                <div className="cj-tarjeta flex items-center justify-between gap-3 px-4 py-3.5">
-                  <span className="cj-suave text-sm">Vinieron hace menos de {DIAS_RECIENTES} días y todavía no volvieron</span>
-                  <b className="cj-texto text-lg tabular-nums">{n(regreso.en_plazo)}</b>
-                </div>
-              )}
-              <p className="cj-suave text-sm leading-snug">
-                Mira a quienes vinieron por primera vez en los últimos {DIAS_REGRESO} días, contando desde hoy, y no cambia con el mes elegido. El que vuelve suma en el momento. El que no volvió recién cuenta a los {DIAS_RECIENTES} días. Es el mismo número que «Nuevos que volvieron» en Clientes.
-              </p>
-            </>
+            <RetornoDetalle regreso={regreso} hoy={hoy} />
           ) : null}
         </div>
       </SheetContent>
