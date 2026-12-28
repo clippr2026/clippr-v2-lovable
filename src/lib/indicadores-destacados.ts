@@ -11,7 +11,7 @@ const sinDato = (label: string): FilaDestacada => ({ label, valor: "—" });
 
 const NOMBRE_DIA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-export function destacadosDelMes(d: MonthlyDetail, vipEnTotal: number, diasHabituales: number[] = []) {
+export function destacadosDelMes(d: MonthlyDetail, diasHabituales: number[] = []) {
   const vendido = [...d.ventas.porServicio].sort((a, b) => b.value - a.value)[0];
   const ingresos = d.facturacion.porServicio.filter((s) => !NO_ES_SERVICIO.has(s.label) && s.value > 0)[0];
   // Solo días del horario habitual: una apertura puntual o lo cobrado un día cerrado no hace competir a ese día.
@@ -40,7 +40,6 @@ export function destacadosDelMes(d: MonthlyDetail, vipEnTotal: number, diasHabit
     clientes: [
       cliente ? { label: "Cliente que más consumió", valor: cliente.name, detalle: `${money(cliente.gasto)} · ${veces(cliente.visitas, "visita", "visitas")}` } : sinDato("Cliente que más consumió"),
       { label: "Clientes nuevos atendidos en el mes", valor: d.clientes.nuevos.toLocaleString("es-AR") },
-      { label: "Clientes VIP atendidos en el mes", valor: d.clientes.vip.toLocaleString("es-AR"), detalle: `${vipEnTotal.toLocaleString("es-AR")} VIP en total` },
     ] as FilaDestacada[],
     productos: [
       { label: "Venta de productos", valor: money(productos), detalle: total > 0 ? `${((productos / total) * 100).toFixed(1).replace(".", ",")}% de los ingresos` : undefined },

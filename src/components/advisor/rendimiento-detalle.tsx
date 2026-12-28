@@ -1,6 +1,6 @@
 import * as React from "react";
 import {
-  AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Crown, Footprints,
+  AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Footprints,
   CloudSun, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
   UserCheck, UserPlus, Users, Wallet, X, XCircle,
 } from "lucide-react";
@@ -1087,7 +1087,6 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
         <Stat Icon={Users} label="Clientes atendidos" value={int(c.atendidos)} sub={<Delta cur={perf.clientes} prev={prev?.clientes ?? null} />} />
         <Stat Icon={UserPlus} label="Clientes nuevos" value={int(c.nuevos)} sub={<Delta cur={c.nuevos} prev={prevDet?.clientes.nuevos ?? null} />} info="Atendidos cuya ficha se creó este mes." />
         <Stat Icon={RefreshCw} label="Clientes recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} />} info="Atendidos con ficha creada antes de este mes." />
-        <Stat Icon={Crown} label="Clientes VIP" value={int(c.vip)} sub={<Delta cur={c.vip} prev={prevDet?.clientes.vip ?? null} />} info="Ya están contados entre los nuevos o los recurrentes." />
         <Stat Icon={User} label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} lowerIsBetter />} />
         <Stat
           Icon={UserCheck}
