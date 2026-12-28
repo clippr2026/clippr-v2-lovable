@@ -1,4 +1,3 @@
-import { diaAR } from "@/lib/fecha-ar";
 // Puntaje de salud del negocio (0 a 100) con tres indicadores. Todos se ganan según resultados reales contra umbrales
 // fijos: no se regalan puntos y los puntos suben de forma gradual entre un umbral y el siguiente.
 //
@@ -97,11 +96,13 @@ export type HealthInput = {
   turnosCancelados: number;
   turnosNoAsistio: number;
 
-  /** Clientes nuevos con 45 días completos para volver, y cuántos tuvieron un segundo servicio dentro de esos 45 días. */
+  /**
+   * «Nuevos que volvieron», con la misma regla que Clientes (clippr_clientes_regreso_v1): primeras visitas de los últimos
+   * 90 días, desde los 60 días de uso de la sucursal, que ya tuvieron 45 para volver. nuevosDesde es null si no se puede medir.
+   */
   nuevosElegibles: number;
   nuevosVolvieron: number;
-  nuevosDesde: string;
-  nuevosHasta: string;
+  nuevosDesde: string | null;
   /** Clientes habituales (3 visitas o más) y cuántos siguen viniendo dentro de su frecuencia esperada. */
   habituales: number;
   habitualesAlDia: number;
@@ -154,10 +155,13 @@ export function computeHealthScore(i: HealthInput): HealthScore {
     const evaluable = (ptsNuevos != null ? 20 : 0) + (ptsHab != null ? 10 : 0);
     const pts = evaluable > 0 ? (ptsNuevos ?? 0) + (ptsHab ?? 0) : null;
 
+    const desde = i.nuevosDesde ? `${i.nuevosDesde.slice(8, 10)}/${i.nuevosDesde.slice(5, 7)}/${i.nuevosDesde.slice(0, 4)}` : null;
     const datos: string[] = [
       nuevosOk
-        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt(rateNuevos as number)}) → ${ptsNuevos} de 20 puntos. Acá cuentan las primeras visitas del ${i.nuevosDesde} al ${i.nuevosHasta}; la tarjeta de Análisis mira los últimos 90 días hasta hoy, por eso el porcentaje puede ser distinto`
-        : `Nuevos: ${i.nuevosElegibles} clientes con 45 días para volver; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo`,
+        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt(rateNuevos as number)}) → ${ptsNuevos} de 20 puntos`
+        : desde
+          ? `Nuevos: ${i.nuevosElegibles} clientes con 45 días para volver; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo. Se cuentan desde el ${desde}, a los 60 días de usar Clippr: antes no se sabe quién ya era cliente`
+          : "Nuevos: todavía no se pueden medir",
       habitualesOk
         ? `Habituales: ${i.habitualesAlDia} de ${i.habituales} siguen viniendo dentro de su frecuencia (${pctTxt(rateHab as number)}) → ${ptsHab} de 10 puntos`
         : `Habituales: ${i.habituales} clientes con 3 visitas o más; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo`,
@@ -173,7 +177,7 @@ export function computeHealthScore(i: HealthInput): HealthScore {
         evaluable === 0
           ? "Todavía no hay suficientes clientes para medir la retención."
           : `Suma ${pts} de ${evaluable} puntos evaluados${evaluable < nominal ? ` (se pudieron evaluar ${evaluable} de ${nominal})` : ""}.`,
-      period: `Nuevos: primeras visitas del ${i.nuevosDesde} al ${i.nuevosHasta} · Habituales: hoy`,
+      period: "Nuevos: primeras visitas de los últimos 90 días · Habituales: hoy",
       escala: ESCALA_RETENCION,
       datos,
     });
@@ -229,42 +233,10 @@ export function computeHealthScore(i: HealthInput): HealthScore {
 }
 
 // ─────────────────────────── Retención ───────────────────────────
-const toDay = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10))) / 86_400_000;
-const dayKeyOf = (iso: string) =>
-  diaAR(iso);
-const fmtDM = (dayKey: string) => `${dayKey.slice(8, 10)}/${dayKey.slice(5, 7)}`;
-const addDays = (key: string, n: number) => new Date((toDay(key) + n) * 86_400_000).toISOString().slice(0, 10);
-
-export const NEW_CLIENT_WINDOW_DAYS = 45;
-/** Ancho del grupo de primeras visitas que se mide (cada una con sus 45 días completos). */
-export const NEW_CLIENT_COHORT_DAYS = 90;
-
 export type RetentionClient = {
-  firstVisitAt?: string | null;
-  secondVisitAt?: string | null;
   visits: number;
   grupo?: string | null;
 };
-
-// Nuevos: primeras visitas que ya tuvieron 45 días completos para volver (hasta `cutKey`) y que caen en los 90 días
-// anteriores a ese límite. Volvió = tuvo otro servicio, en otro día, dentro de los 45 días de la primera visita.
-export function computeNewClientRetention(clients: RetentionClient[], cutKey: string) {
-  const hasta = addDays(cutKey, -NEW_CLIENT_WINDOW_DAYS);
-  const desde = addDays(hasta, -(NEW_CLIENT_COHORT_DAYS - 1));
-  let elegibles = 0;
-  let volvieron = 0;
-  for (const c of clients) {
-    if (!c.firstVisitAt) continue;
-    const f = dayKeyOf(c.firstVisitAt);
-    if (f < desde || f > hasta) continue;
-    elegibles += 1;
-    if (c.secondVisitAt) {
-      const gap = toDay(dayKeyOf(c.secondVisitAt)) - toDay(f);
-      if (gap >= 1 && gap <= NEW_CLIENT_WINDOW_DAYS) volvieron += 1;
-    }
-  }
-  return { elegibles, volvieron, desde: fmtDM(desde), hasta: fmtDM(hasta) };
-}
 
 // Habituales: 3 visitas o más. "Al día" = no figuran En riesgo ni Perdidos en Clientes (En riesgo desde 1,5 veces su
 // frecuencia habitual entre visitas; Perdidos desde 2 veces).

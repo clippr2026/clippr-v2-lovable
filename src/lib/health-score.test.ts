@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   computeHabitualRetention,
   computeHealthScore,
-  computeNewClientRetention,
   pointsHabituales,
   pointsNuevos,
   pointsOcupacion,
@@ -26,8 +25,7 @@ const base: HealthInput = {
   turnosNoAsistio: 5,
   nuevosElegibles: 100,
   nuevosVolvieron: 70,
-  nuevosDesde: "01/08",
-  nuevosHasta: "29/10",
+  nuevosDesde: "2026-08-01",
   habituales: 100,
   habitualesAlDia: 85,
 };
@@ -132,27 +130,6 @@ describe("puntaje de salud — resultado parcial", () => {
 });
 
 describe("retención", () => {
-  const dia = (d: string) => `${d}T15:00:00-03:00`;
-  it("nuevos: solo primeras visitas con 45 días completos para volver; volvió = otro día dentro de 45 días", () => {
-    const clients = [
-      { visits: 2, firstVisitAt: dia("2026-08-10"), secondVisitAt: dia("2026-09-01") }, // volvió a los 22 días
-      { visits: 2, firstVisitAt: dia("2026-08-10"), secondVisitAt: dia("2026-10-20") }, // volvió, pero pasados los 45 días
-      { visits: 1, firstVisitAt: dia("2026-08-12"), secondVisitAt: null }, // no volvió
-      { visits: 1, firstVisitAt: dia("2026-10-25"), secondVisitAt: null }, // todavía no tuvo 45 días: no cuenta
-      { visits: 3, firstVisitAt: dia("2026-03-01"), secondVisitAt: dia("2026-03-20") }, // muy vieja: no cuenta
-    ];
-    const r = computeNewClientRetention(clients, "2026-11-18");
-    expect(r.elegibles).toBe(3);
-    expect(r.volvieron).toBe(1);
-    expect(r.hasta).toBe("04/10");
-  });
-  it("un segundo cobro el mismo día no cuenta como volver", () => {
-    const r = computeNewClientRetention(
-      [{ visits: 2, firstVisitAt: dia("2026-08-10"), secondVisitAt: dia("2026-08-10") }],
-      "2026-11-18",
-    );
-    expect(r.volvieron).toBe(0);
-  });
   it("habituales: 3 visitas o más; al día si no figuran como Perdidos", () => {
     const r = computeHabitualRetention([
       { visits: 5, grupo: "quincenal" },

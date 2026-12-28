@@ -19,11 +19,12 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
+import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { comparableUptoDay, loadMonthlyPerformance, shiftMonth, type MonthlyPerformance } from "@/lib/monthly-performance";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { ocupacionDelPeriodo, type OcupacionPeriodo } from "@/lib/ocupacion";
-import { computeHabitualRetention, computeHealthScore, computeNewClientRetention, type HealthScore } from "@/lib/health-score";
+import { computeHabitualRetention, computeHealthScore, type HealthScore } from "@/lib/health-score";
 import { countRecovery, type RecoveryCounts } from "@/lib/client-recovery";
 import {
   computeCapacity,
@@ -685,6 +686,8 @@ export function useAdvisorAnalytics(
   const { activeBranchId } = useAuth();
   const clientsQuery = useClientsData(businessId ?? null, { staleTime: 60_000 });
   const dataQuery = useAdvisorAnalyticsQuery(businessId, activeBranchId);
+  // Nuevos que volvieron: la misma cuenta que Clientes y Análisis.
+  const regresoQuery = useRegresoNuevos(businessId ?? null);
 
   // Los 6 meses de historial, en hora de Argentina (el más reciente primero).
   const currentMonth = cajaDateKeyBA().slice(0, 7);
@@ -741,6 +744,7 @@ export function useAdvisorAnalytics(
     const loading =
       dataQuery.isLoading ||
       clientsQuery.isLoading ||
+      regresoQuery.isLoading ||
       perfQueries.some((q) => q.isLoading) ||
       samePeriodQuery.isLoading ||
       currentComparableQuery.isLoading ||
@@ -835,13 +839,8 @@ export function useAdvisorAnalytics(
     const ticketPct =
       currentComparable && base && base.ticket > 0 ? ((currentComparable.ticket - base.ticket) / base.ticket) * 100 : null;
 
-    // Retención: nuevos que vuelven por un segundo servicio dentro de 45 días (solo primeras visitas con 45 días completos
-    // para volver) y habituales que siguen al día. Solo clientes reales (sin la ficha "Sin agendar").
-    const [ay, am] = analysisKey.split("-").map(Number);
-    const lastDayOfAnalysis = new Date(ay, am, 0).getDate();
-    const cutDay = isCurrentMonth ? (compDay ?? 0) : lastDayOfAnalysis;
-    const retCut = cutDay > 0 ? `${analysisKey}-${String(cutDay).padStart(2, "0")}` : `${shiftMonth(analysisKey, -1)}-28`;
-    const nuevos = computeNewClientRetention(clients, retCut);
+    // Retención: nuevos que vuelven (regla de Clientes) y habituales que siguen al día, sin la ficha "Sin agendar".
+    const nuevos = regresoQuery.data ?? null;
     const habituales = computeHabitualRetention(clients);
 
     const healthScore: HealthScore | null =
@@ -860,10 +859,9 @@ export function useAdvisorAnalytics(
             ocupacionAgendada: current.agendadaPct,
             turnosCancelados: current.cancellations,
             turnosNoAsistio: current.noShows,
-            nuevosElegibles: nuevos.elegibles,
-            nuevosVolvieron: nuevos.volvieron,
-            nuevosDesde: nuevos.desde,
-            nuevosHasta: nuevos.hasta,
+            nuevosElegibles: nuevos?.evaluables ?? 0,
+            nuevosVolvieron: nuevos?.volvieron ?? 0,
+            nuevosDesde: nuevos?.desde ?? null,
             habituales: habituales.habituales,
             habitualesAlDia: habituales.alDia,
           })
@@ -990,7 +988,7 @@ export function useAdvisorAnalytics(
       previous,
       health,
       healthScore,
-      nuevos: { elegibles: nuevos.elegibles, volvieron: nuevos.volvieron },
+      nuevos: nuevos ? { elegibles: nuevos.evaluables, volvieron: nuevos.volvieron } : null,
       recovery,
       history,
       radiografia,
@@ -1016,7 +1014,7 @@ export function useAdvisorAnalytics(
           : null,
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataQuery.data, dataQuery.isLoading, clientsQuery.data, clientsQuery.isLoading, monthKeys, perfSignature]);
+  }, [dataQuery.data, dataQuery.isLoading, clientsQuery.data, clientsQuery.isLoading, regresoQuery.data, regresoQuery.isLoading, monthKeys, perfSignature]);
 
   const analysisPerf = perfQueries[0]?.data;
   const refetchData = dataQuery.refetch;
