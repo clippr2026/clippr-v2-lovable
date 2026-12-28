@@ -33,7 +33,7 @@ import type {
   RecommendationTone,
   RecommendationPriority,
 } from "@/lib/ai-recommendation-engine";
-import {
+import { Info,
   Brain,
   AlertTriangle,
   BarChart2,
@@ -826,7 +826,7 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
             <span className="cj-texto text-[15px] font-semibold">{ind.label}</span>
-            <span className={cn("shrink-0 text-sm font-bold tabular-nums", ind.pts != null ? tono.texto : "cj-suave")}>
+            <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", ind.pts != null ? tono.texto : "cj-suave")}>
               {ind.pts ?? "—"} / {ind.max}
             </span>
           </span>
@@ -838,6 +838,8 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
             {ind.state !== "calculado" && <b className="cj-amarillo"> · {ind.state === "parcial" ? "Parcial" : "Datos insuficientes"}</b>}
           </span>
         </span>
+        {/* Avisa que hay una explicación: el pulso se detiene al abrirla. */}
+        <Info aria-hidden className={cn("cj-violeta -mr-1.5 mt-0.5 size-5 shrink-0", !open && "info-pulso")} />
         <ChevronDown className={cn("cj-suave mt-0.5 size-5 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
       {open && (

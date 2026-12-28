@@ -2687,3 +2687,8 @@ html.modo-claro .cj-relleno { background: #f2f0f8; }
 html.modo-claro .cj-cuidar-verde { color: #047857; }
 .cj-cuidar-consejo { background: rgba(16, 185, 129, 0.12); }
 html.modo-claro .cj-cuidar-consejo { background: #e9f6ef; }
+
+/* Salud del negocio: pulso suave del ícono de información mientras la explicación está cerrada. */
+@keyframes info-pulso { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.14); opacity: 0.6; } }
+.info-pulso { animation: info-pulso 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .info-pulso { animation: none; } }
