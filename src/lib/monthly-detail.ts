@@ -66,6 +66,8 @@ export type DetailAdvance = {
   amount: number | null;
   note: string | null;
   funds_source: string | null;
+  /** Liquidación en la que ya se descontó; sin dato, sigue pendiente. */
+  settlement_run_id?: string | null;
 };
 export type DetailAppt = {
   id: string;
@@ -142,7 +144,7 @@ export async function fetchMonthlyDetailRaw(
     advances = await fetchAllRows<DetailAdvance>((from, to) =>
       supabase
         .from("professional_advances" as any)
-        .select("id,professional_id,amount,note,funds_source")
+        .select("id,professional_id,amount,note,funds_source,settlement_run_id")
         .eq("business_id", businessId)
         .gte("advanced_at", startIso)
         .lte("advanced_at", endIso)
@@ -367,6 +369,9 @@ export type MonthlyDetail = {
     adelantosPorOrigen: ShareRow[];
     consumosTotal: number;
     consumosPorProducto: ShareRow[];
+    /** Retiros del mes por integrante: el total y, en `extra`, lo que todavía no se descontó. */
+    consumosPorProfesional: ShareRow[];
+    consumosPendientes: number;
     propinasTotal: number;
     comisionSobreFacturacion: number | null;
   };
@@ -778,6 +783,8 @@ export function computeMonthlyDetail(
   const stockProducts = new Map<string, { value: number; count: number }>();
   let adelantosTotal = 0;
   let consumosTotal = 0;
+  let consumosPendientes = 0;
+  const stockPros = new Map<string, { value: number; count: number; extra: number }>();
   for (const a of raw.advances) {
     const amount = Number(a.amount ?? 0);
     const cur = advByPro.get(a.professional_id ?? "") ?? { adel: 0, cons: 0 };
@@ -786,6 +793,11 @@ export function computeMonthlyDetail(
       cur.cons += amount;
       const prod = (a.note ?? "").replace("Retiro de stock:", "").replace(/\s*[x×]\s*\d+.*$/i, "").trim() || "Producto";
       add(stockProducts, prod, amount);
+      const pendiente = a.settlement_run_id ? 0 : amount;
+      consumosPendientes += pendiente;
+      const quien = proName(a.professional_id);
+      const deQuien = stockPros.get(quien) ?? { value: 0, count: 0, extra: 0 };
+      stockPros.set(quien, { value: deQuien.value + amount, count: deQuien.count + 1, extra: deQuien.extra + pendiente });
     } else {
       adelantosTotal += amount;
       cur.adel += amount;
@@ -949,6 +961,8 @@ export function computeMonthlyDetail(
       adelantosPorOrigen: groupRows(advOrigen),
       consumosTotal,
       consumosPorProducto: groupRows(stockProducts),
+      consumosPorProfesional: groupRows(stockPros),
+      consumosPendientes,
       propinasTotal: propinas,
       comisionSobreFacturacion: perf.facturacion > 0 ? (comisionTotal / perf.facturacion) * 100 : null,
     },

@@ -115,6 +115,14 @@ describe("Detalle del mes", () => {
     expect(f.devueltasSinProfesional).toBe(-5000);
   });
 
+  it("retiros del equipo: por integrante, separando lo pendiente de lo ya descontado", () => {
+    const payments = [pay({ id: "a" })];
+    const retiro = (id: string, amount: number, settlement_run_id: string | null) => ({ id, professional_id: "emp-a", amount, note: "Retiro de stock: Monster x1", funds_source: null, settlement_run_id });
+    const p = computeMonthlyDetail("2026-10", detailRaw(payments, { advances: [retiro("1", 3000, "run"), retiro("2", 2000, null)] }), perfOf(payments), []).profesionales;
+    expect(p.consumosPorProfesional.map((r) => [r.label, r.value, r.extra])).toEqual([["Alan", 5000, 2000]]);
+    expect(p.consumosPendientes).toBe(2000);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),

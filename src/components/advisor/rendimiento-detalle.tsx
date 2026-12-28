@@ -1,7 +1,7 @@
 import * as React from "react";
 import {
   AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Crown, Footprints,
-  CloudSun, HandCoins, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
+  CloudSun, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
   UserPlus, Users, Wallet, X, XCircle,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -579,15 +579,15 @@ function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
 const tardanzas = (n: number) => `${n} ${n === 1 ? "tardanza" : "tardanzas"}`;
 const ausencias = (n: number) => `${n} ${n === 1 ? "ausencia" : "ausencias"}`;
 
-function Integrante({ f, totalComisiones }: { f: MonthlyDetail["profesionales"]["filas"][number]; totalComisiones: number }) {
+function Integrante({ f, totalComisiones, guia }: { f: MonthlyDetail["profesionales"]["filas"][number]; totalComisiones: number; guia?: string }) {
   const [abierto, setAbierto] = React.useState(false);
   const faltas = [f.tardes ? tardanzas(f.tardes) : null, f.ausencias ? ausencias(f.ausencias) : null].filter(Boolean).join(" · ");
   const parte = totalComisiones > 0 ? f.comision / totalComisiones : 0;
   return (
-    <div className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
+    <div data-guia={guia} className="cj-linea border-b pb-3 last:border-b-0 last:pb-0">
       <button type="button" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)} className="flex min-h-11 w-full items-center gap-2 text-left">
         <span className="cj-texto min-w-0 flex-1 truncate text-[15px] font-semibold">{f.name}</span>
-        <span className="cj-violeta text-[15px] font-bold tabular-nums">{money(f.comision)}</span>
+        <span className="cj-texto text-[15px] font-bold tabular-nums">{money(f.comision)}</span>
         <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", abierto && "rotate-180")} />
       </button>
       <div className="cj-suave text-[12.5px]">{pctParte(parte * 100)} de las comisiones</div>
@@ -599,7 +599,7 @@ function Integrante({ f, totalComisiones }: { f: MonthlyDetail["profesionales"][
               ["Facturación cobrada", money(f.facturacion)],
               ["Comisión efectiva", f.comisionPct != null ? pct1(f.comisionPct) : "—"],
               [`Puntualidad${faltas ? ` · ${faltas}` : ""}`, f.puntualidad === 0 ? (faltas ? "$0" : "Sin faltas") : <span className="cj-rojo">{money(-f.puntualidad)}</span>],
-              ["Comisión a pagar", money(f.pagoNeto)],
+              ["Comisión neta", money(f.pagoNeto)],
               ["Productos retirados", money(f.consumos)],
             ]}
           />
@@ -609,51 +609,157 @@ function Integrante({ f, totalComisiones }: { f: MonthlyDetail["profesionales"][
   );
 }
 
-function ProfesionalesView({ d, perf, prev, prevDet }: ViewProps) {
+/** Retiros a cuenta: por producto o por integrante, separando lo ya descontado de lo que falta. */
+function Retiros({ p }: { p: MonthlyDetail["profesionales"] }) {
+  const [por, setPor] = React.useState<"producto" | "profesional">("producto");
+  const retiros = (r: Fila) => `${r.count} ${r.count === 1 ? "retiro" : "retiros"}`;
+  if (p.consumosTotal === 0) return <Vacio>Sin retiros en el mes.</Vacio>;
+  return (
+    <div className="space-y-3">
+      <KV
+        rows={[
+          ["Ya descontados en liquidaciones", money(p.consumosTotal - p.consumosPendientes)],
+          ["Pendientes de descontar", money(p.consumosPendientes)],
+        ]}
+      />
+      <div className="flex gap-1.5">
+        {(["producto", "profesional"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={por === k}
+            onClick={() => setPor(k)}
+            className={cn("rounded-full px-3 py-1 text-[13px] font-semibold ring-1 transition-colors", por === k ? "bg-violet-500 text-white ring-violet-500" : "cj-texto ring-violet-500/30")}
+          >
+            {k === "producto" ? "Por producto" : "Por profesional"}
+          </button>
+        ))}
+      </div>
+      {por === "producto" ? (
+        <Bars rows={p.consumosPorProducto} total={p.consumosTotal} sub={retiros} />
+      ) : (
+        <Bars rows={p.consumosPorProfesional} total={p.consumosTotal} sub={retiros} nota={(r) => (r.extra ? `Pendiente de descontar: ${money(r.extra)}` : "Todo descontado")} />
+      )}
+    </div>
+  );
+}
+
+function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
   const p = d.profesionales;
-  const conFaltas = p.filas.filter((f) => f.tardes || f.ausencias || f.puntualidad !== 0);
+  const porComision = [...p.filas].sort((a, b) => b.comision - a.comision);
+  const conFaltas = porComision.filter((f) => f.tardes || f.ausencias || f.puntualidad !== 0).sort((a, b) => b.puntualidad - a.puntualidad);
+  // Las dos comparaciones usan los mismos días y el mismo criterio (todo lo retirado, descontado o no).
+  const actual = perfCmp ?? perf;
+  const retirado = (m: MonthlyPerformance) => m.consumosProfesionales + m.consumosSinDescontar;
+  const vs = perfCmp && perfCmp !== perf ? "vs. mismos días del mes anterior" : "vs. mes anterior";
+  const comparacion = (cur: number, antes: number | null) =>
+    antes == null ? undefined : (
+      <>
+        <Delta cur={cur} prev={antes} neutro flecha />
+        <span className="block">{vs}</span>
+      </>
+    );
   return (
     <div className="space-y-2.5">
-      <StatGrid>
-        <Stat Icon={HandCoins} label="Comisiones generadas" value={money(p.comisionTotal)} sub={<Delta cur={perf.comisiones} prev={prev?.comisiones ?? null} />} />
-        <Stat
-          Icon={Clock}
-          label="Descuentos por puntualidad"
-          value={money(-p.puntualidadTotal)}
-          tone={p.puntualidadTotal > 0 ? "neg" : undefined}
-          sub={`${tardanzas(p.tardes)} · ${ausencias(p.ausencias)}`}
-        />
-        <Stat Icon={Package} label="Productos retirados" value={money(p.consumosTotal)} sub={<Delta cur={p.consumosTotal} prev={prevDet?.profesionales.consumosTotal ?? prev?.consumosProfesionales ?? null} lowerIsBetter />} />
-        <Stat Icon={Percent} label="Comisiones sobre ingresos" value={p.comisionSobreFacturacion != null ? pct1(p.comisionSobreFacturacion) : "—"} sub="Sobre lo cobrado" />
-      </StatGrid>
       <div className="cj-tarjeta px-3.5 py-3">
-        <KV rows={[["Comisiones a pagar (con puntualidad)", money(perf.pagoProfesionales)]]} />
+        <dl className="space-y-2 text-sm">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="cj-suave">Comisiones generadas</dt>
+            <dd className="cj-texto whitespace-nowrap font-bold tabular-nums">{money(p.comisionTotal)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="cj-suave">
+              Descuentos por puntualidad
+              <span className="block text-[12.5px]">{`${tardanzas(p.tardes)} · ${ausencias(p.ausencias)}`}</span>
+            </dt>
+            <dd className={cn("whitespace-nowrap font-bold tabular-nums", p.puntualidadTotal > 0 ? "cj-rojo" : "cj-texto")}>
+              {p.puntualidadTotal > 0 ? `−${money(p.puntualidadTotal)}` : money(0)}
+            </dd>
+          </div>
+        </dl>
+        <div className="cj-linea mt-3 border-t pt-2.5">
+          <div className="cj-suave text-[13px]">Comisiones netas del mes</div>
+          <div className="cj-violeta whitespace-nowrap font-display text-[1.6rem] font-bold tabular-nums">{money(perf.pagoProfesionales)}</div>
+          {prev && (
+            <div className="cj-suave text-[12.5px]">
+              Generadas: <Delta cur={actual.comisiones} prev={prev.comisiones} neutro flecha /> {vs}
+            </div>
+          )}
+        </div>
       </div>
+      <StatGrid>
+        <Stat Icon={Package} label="Productos retirados" value={money(p.consumosTotal)} sub={comparacion(retirado(actual), prev ? retirado(prev) : null)} />
+        <Stat Icon={Percent} label="Comisiones sobre ingresos" value={p.comisionSobreFacturacion != null ? pct1(p.comisionSobreFacturacion) : "—"} sub="Generadas, antes de descuentos" />
+      </StatGrid>
 
       <Titulo>Detalle de comisiones</Titulo>
       <Seccion titulo="Por profesional" Icon={Users}>
-        {p.filas.length === 0 ? (
+        {porComision.length === 0 ? (
           <Vacio>Sin datos en el mes.</Vacio>
         ) : (
-          <div className="space-y-3">
-            {p.filas.map((f) => (
-              <Integrante key={f.id} f={f} totalComisiones={p.comisionTotal} />
-            ))}
-          </div>
+          <ComoSeCalcula
+            pasos={[
+              {
+                clave: "fila",
+                titulo: porComision[0].name,
+                texto: "La comisión que generó con lo cobrado en el mes, antes de descuentos. El porcentaje es su parte del total de comisiones.",
+                nota: "Tocando el nombre se ve el detalle: facturación, puntualidad y comisión neta.",
+              },
+            ]}
+          >
+            <div className="space-y-3">
+              {porComision.map((f, i) => (
+                <Integrante key={f.id} f={f} totalComisiones={p.comisionTotal} guia={i === 0 ? "fila" : undefined} />
+              ))}
+            </div>
+          </ComoSeCalcula>
         )}
       </Seccion>
       <Seccion titulo="Descuentos por puntualidad" Icon={Clock}>
-        <Bars
-          rows={conFaltas.map((f) => ({ label: f.name, value: f.puntualidad, count: f.tardes, extra: f.ausencias }))}
-          total={p.puntualidadTotal}
-          tono="rojo"
-          format={(n) => money(-n)}
-          sub={(r) => `${tardanzas(r.count ?? 0)} · ${ausencias(r.extra ?? 0)}`}
-          empty="Sin tardanzas ni ausencias en el mes."
-        />
+        <ComoSeCalcula
+          pasos={
+            conFaltas.length === 0
+              ? []
+              : [
+                  {
+                    clave: "fila",
+                    titulo: conFaltas[0].name,
+                    texto: "Lo descontado por sus tardanzas y ausencias del mes. El porcentaje es su participación en el total de descuentos.",
+                    nota: "No es el porcentaje que se le descontó de su comisión.",
+                  },
+                ]
+          }
+        >
+          {conFaltas.length > 0 && <p className="cj-suave mb-3 text-[13px]">Participación en el total de descuentos</p>}
+          <Bars
+            rows={conFaltas.map((f) => ({ label: f.name, value: f.puntualidad, count: f.tardes, extra: f.ausencias }))}
+            total={p.puntualidadTotal}
+            tono="rojo"
+            format={(n) => money(-n)}
+            sub={(r) => `${tardanzas(r.count ?? 0)} · ${ausencias(r.extra ?? 0)}`}
+            empty="Sin tardanzas ni ausencias en el mes."
+          />
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Productos retirados a cuenta" Icon={Package}>
-        <Bars rows={p.consumosPorProducto} total={p.consumosTotal} sub={(r) => `${r.count} ${r.count === 1 ? "retiro" : "retiros"}`} empty="Sin retiros en el mes." />
+        <ComoSeCalcula
+          pasos={
+            p.consumosTotal === 0
+              ? []
+              : [
+                  {
+                    clave: "retiros",
+                    titulo: "Productos retirados",
+                    texto: "Lo que el equipo retiró del inventario en el mes, al precio del retiro.",
+                    nota: "«Pendientes» son los que todavía no entraron en una liquidación.",
+                  },
+                ]
+          }
+        >
+          <div data-guia="retiros">
+            <Retiros p={p} />
+          </div>
+        </ComoSeCalcula>
       </Seccion>
     </div>
   );
