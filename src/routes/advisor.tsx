@@ -18,7 +18,7 @@ import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { monthBounds, monthLabel as monthLabelES, shiftMonth } from "@/lib/monthly-performance";
 import { MesSelector, RendimientoMensual } from "@/components/advisor/rendimiento-mensual";
 import { ClientesPerdidosCard } from "@/components/advisor/clientes-perdidos-card";
-import { AccionesRecomendadas, DiagnosticoPersonalizado, ResumenAcciones } from "@/components/advisor/diagnostico-cards";
+import { AccionesRecomendadas, ResumenAcciones } from "@/components/advisor/diagnostico-cards";
 import { RadiografiaSection } from "@/components/advisor/indicadores-destacados";
 import { SimuladorPrecios } from "@/components/advisor/simulador-precios-panel";
 import { SimuladorDestacado } from "@/components/advisor/simulador-destacado";
@@ -986,7 +986,6 @@ function GrowthManagerTab({ enfocarAcciones, onAccionesEnfocadas, onOpenSimulado
     // La barra inferior ya tiene su lugar en el marco de la app; este margen es solo para que Clippi no tape el final.
     <div className="mt-5 space-y-5 pb-12 lg:pb-0">
       {diagnostico}
-      <DiagnosticoPersonalizado score={analytics.healthScore} />
       <AccionesRecomendadas
         businessId={businessId}
         monthKey={selectedMonthKey}

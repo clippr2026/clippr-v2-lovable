@@ -1,31 +1,16 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, Lightbulb, ListChecks, Package, Users } from "lucide-react";
+import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, Users } from "lucide-react";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
 import { loadMonthlyPerformance } from "@/lib/monthly-performance";
 import { useNoAtendidos } from "@/components/advisor/clientes-perdidos-card";
-import { accionesRecomendadas, interpretarSalud, type Accion } from "@/lib/diagnostico";
+import { accionesRecomendadas, type Accion } from "@/lib/diagnostico";
 import { resumirNoAtendidos } from "@/lib/clientes-no-atendidos-resumen";
-import type { HealthScore } from "@/lib/health-score";
 import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
-
-/** Qué quieren decir los puntos de salud, en una o dos frases. */
-export function DiagnosticoPersonalizado({ score }: { score: HealthScore | null }) {
-  const texto = interpretarSalud(score);
-  if (!texto) return null;
-  return (
-    <section className="cj-tarjeta p-4">
-      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <Lightbulb className="cj-violeta size-5 shrink-0" /> Diagnóstico personalizado
-      </h2>
-      <p className="cj-texto mt-2 text-[15px] leading-relaxed">{texto}</p>
-    </section>
-  );
-}
 
 type DatosAcciones = {
   businessId: string | null | undefined;
