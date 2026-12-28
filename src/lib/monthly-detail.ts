@@ -412,6 +412,10 @@ export type MonthlyDetail = {
     sinTurno: { ventas: number; ticket: number };
     unServicio: { ventas: number; ticket: number };
     combo: { ventas: number; ticket: number };
+    /** Ventas con servicios y ningún producto. */
+    soloServicios: { ventas: number; ticket: number };
+    /** Ventas con servicios y además algún producto. */
+    conProductos: { ventas: number; ticket: number };
   };
   // Clientes
   clientes: {
@@ -1005,6 +1009,8 @@ export function computeMonthlyDetail(
       sinTurno: tk(sales.filter(porLlegada)),
       unServicio: tk(sales.filter((p) => !comboOf(p))),
       combo: tk(sales.filter(comboOf)),
+      soloServicios: tk(sales.filter((p) => linesOf(p).every((l) => !l.isProduct))),
+      conProductos: tk(sales.filter((p) => linesOf(p).some((l) => l.isProduct) && linesOf(p).some((l) => !l.isProduct))),
     },
     clientes: {
       atendidos,

@@ -132,6 +132,18 @@ describe("Detalle del mes", () => {
     expect([v.total, v.conTurno, v.sinTurno, v.soloProductos]).toEqual([2, 0, 1, 1]);
   });
 
+  it("ticket de solo servicios y de servicios con productos: la compra de solo productos no entra en ninguno", () => {
+    const item = (name: string, amount: number, is_catalog = false) => ({ name, qty: 1, amount, is_catalog });
+    const payments = [
+      pay({ id: "a", total: 20000, items: [item("Corte", 20000)] }),
+      pay({ id: "b", total: 30000, items: [item("Corte", 20000), item("Pomada", 10000, true)] }),
+      pay({ id: "c", total: 5000, items: [item("Monster", 5000, true)] }),
+    ];
+    const t = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), []).ticket;
+    expect(t.soloServicios).toEqual({ ventas: 1, ticket: 20000 });
+    expect(t.conProductos).toEqual({ ventas: 1, ticket: 30000 });
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),
