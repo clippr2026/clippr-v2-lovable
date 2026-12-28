@@ -93,6 +93,8 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
 
 const firmado = (n: number) => `${n < 0 ? "-" : "+"}${fmtAR(Math.abs(n))}`;
 const tonoDif = (n: number) => (n > 0 ? "cj-verde" : n < 0 ? "cj-rojo" : "cj-texto");
+const decimal = (n: number) => n.toFixed(1).replace(".", ",");
+const fechaCorta = (d: Date) => d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 export function SimuladorPrecios({
   businessId,
@@ -168,7 +170,7 @@ export function Simulacion({ base }: { base: Base }) {
     guiaCalculo.abrir([
       {
         clave: "ganancia",
-        titulo: "Ganancia",
+        titulo: "Resultado después de comisiones",
         texto: `La simulación utiliza los ingresos cobrados (promedio ${fmtAR(Math.round(p.ingresosActuales / ventas))} por venta) y mantiene la proporción de descuentos y promociones.`,
         nota: incluyeDiciembre ? "El período incluye diciembre, un mes de alta demanda: puede no representar un mes normal." : undefined,
       },
@@ -205,8 +207,8 @@ export function Simulacion({ base }: { base: Base }) {
             ))}
           </ul>
         )}
-        <p className="cj-suave mt-2 text-[13px] tabular-nums">
-          {ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"} · Últimos {DIAS_BASE} días
+        <p className="cj-suave mt-2 text-[13px] leading-snug tabular-nums">
+          <b className="cj-texto">{ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"} de este servicio</b> en los últimos {DIAS_BASE} días (del {fechaCorta(base.desde)} al {fechaCorta(base.hasta)}). No incluye otros servicios ni productos, por eso no coincide con las ventas del mes en Análisis.
         </p>
 
         <div className="cj-linea mt-3 border-t pt-3">
@@ -245,7 +247,7 @@ export function Simulacion({ base }: { base: Base }) {
           <div ref={guiaPrecios.raiz}>
           {guiaPrecios.guia}
           <div data-guia="precio" className="mt-1 flex min-h-11 items-center justify-between gap-2">
-            <span className="cj-violeta text-[15px] font-bold tabular-nums">Aumento del {pct.toFixed(1).replace(".", ",")}%</span>
+            <span className="cj-verde rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold tabular-nums">Aumento del {decimal(pct)}%</span>
             {preciosPropios && (
               <button type="button" aria-label="Profesionales con precio propio" aria-haspopup="dialog" onClick={() => guiaPrecios.abrir([{ clave: "precio", titulo: "Precios propios", texto: "Hay profesionales con precio propio: a cada uno se le suma el mismo importe." }])} className="grid size-11 shrink-0 touch-manipulation place-items-center">
                 <Info className="cj-violeta size-5" />
@@ -274,24 +276,31 @@ export function Simulacion({ base }: { base: Base }) {
           </div>
         </div>
         {atajos.length > 1 && (
-          <div className="mt-2 grid grid-cols-[1.5fr_1fr_1fr] gap-1.5">
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
             {atajos.map((n) => (
-              <button key={n} type="button" aria-pressed={perdidas === n} onClick={() => setPerdidas(n)} className="cj-chip cj-linea min-h-11 whitespace-normal! border px-2! leading-tight touch-manipulation">
-                {n === 0 ? "Sin pérdida de ventas" : ventas < 20 ? `${n} menos` : `${Math.round((n / ventas) * 100)}% menos`}
+              <button key={n} type="button" aria-pressed={perdidas === n} onClick={() => setPerdidas(n)} className="cj-chip cj-linea flex min-h-14 flex-col! items-center justify-center whitespace-normal! rounded-xl! border px-1! leading-tight touch-manipulation">
+                <span className="text-lg font-bold tabular-nums">{ventas < 20 ? n : `${Math.round((n / ventas) * 100)}%`}</span>
+                <span className="text-xs font-medium">{n === 0 ? "Sin pérdida" : ventas < 20 ? (n === 1 ? "venta menos" : "ventas menos") : `${n} ventas`}</span>
               </button>
             ))}
           </div>
         )}
         {aumento > 0 && ventas > 0 && (
-          <p className="cj-simulador cj-texto mt-3 p-3.5 text-[15px] font-semibold leading-snug">
+          <div className="cj-simulador mt-3 p-3.5">
+            <div className="cj-violeta text-sm font-semibold">Margen de pérdida tolerable</div>
             {equilibrio > 0 ? (
               <>
-                Podés perder hasta <b className="cj-violeta">{equilibrio} {equilibrio === 1 ? "venta" : "ventas"}</b> por mes y seguir ganando lo mismo que antes.
+                <div className="cj-texto font-display text-2xl font-semibold tabular-nums">
+                  {equilibrio} {equilibrio === 1 ? "venta" : "ventas"} · {decimal((equilibrio / ventas) * 100)}%
+                </div>
+                <p className="cj-texto mt-1 text-sm leading-snug">
+                  Según la simulación, podrías perder hasta {equilibrio} {equilibrio === 1 ? "venta" : "ventas"} por mes sin reducir tu resultado después de comisiones.
+                </p>
               </>
             ) : (
-              "Con una sola venta menos ya ganarías menos que antes."
+              <p className="cj-texto mt-1 text-sm font-semibold leading-snug">Con una sola venta menos ya te quedaría menos que antes.</p>
             )}
-          </p>
+          </div>
         )}
       </div>
 
@@ -302,7 +311,7 @@ export function Simulacion({ base }: { base: Base }) {
         ) : (
           <>
             <div className={cn("mt-2.5 rounded-2xl border p-3.5", p.difGanancia > 0 ? "cj-ganancia" : p.difGanancia < 0 ? "cj-perdida" : "cj-linea")}>
-              <div className="cj-suave text-sm">{p.difGanancia < 0 ? "Ganancia que perderías por mes" : "Ganancia adicional por mes"}</div>
+              <div className="cj-suave text-sm">{p.difGanancia < 0 ? "Resultado que perderías por mes (después de comisiones)" : "Resultado adicional por mes (después de comisiones)"}</div>
               <div className={cn(tonoDif(p.difGanancia), "font-display text-[clamp(2rem,10vw,2.5rem)] font-semibold leading-tight tabular-nums")}>{firmado(p.difGanancia)}</div>
               <div className="cj-linea mt-2 flex items-baseline justify-between gap-3 border-t pt-2">
                 <span className="cj-suave text-sm">{p.difIngresos < 0 ? "Menos ingresos" : "Ingresos adicionales"}</span>
@@ -324,14 +333,14 @@ export function Simulacion({ base }: { base: Base }) {
                     ["Ventas", String(p.ventasActuales), String(p.ventasProyectadas)],
                     ["Ingresos", fmtAR(p.ingresosActuales), fmtAR(p.ingresosProyectados)],
                     ["Comisiones", fmtAR(p.comisionesActuales), fmtAR(p.comisionesProyectadas)],
-                    ["Ganancia", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
+                    ["Resultado después de comisiones", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
                   ] as const
                 ).map(([nombre, actual, despues]) => (
-                  <tr key={nombre} data-guia={nombre === "Ganancia" ? "ganancia" : undefined} className="cj-linea border-t">
+                  <tr key={nombre} data-guia={nombre.startsWith("Resultado") ? "ganancia" : undefined} className="cj-linea border-t">
                     <td className="cj-suave py-1.5">
-                      {nombre === "Ganancia" ? (
-                        <button type="button" aria-label="Cómo se calcula" aria-haspopup="dialog" onClick={explicarCalculo} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5">
-                          Ganancia <Info className="cj-violeta size-4" />
+                      {nombre.startsWith("Resultado") ? (
+                        <button type="button" aria-label="Cómo se calcula" aria-haspopup="dialog" onClick={explicarCalculo} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5 text-left leading-tight">
+                          Resultado después de comisiones <Info className="cj-violeta size-4 shrink-0" />
                         </button>
                       ) : (
                         nombre
@@ -343,7 +352,7 @@ export function Simulacion({ base }: { base: Base }) {
                 ))}
               </tbody>
             </table>
-            <p className="cj-suave mt-2 text-[13px] leading-snug">Ganancia después de comisiones, sin descontar los demás gastos del negocio.</p>
+            <p className="cj-suave mt-2 text-[13px] leading-snug">No es la ganancia final: falta descontar los demás gastos del negocio. Cada venta usa la comisión de su profesional en este servicio.</p>
           </>
         )}
       </div>
