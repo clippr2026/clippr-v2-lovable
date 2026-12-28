@@ -881,6 +881,8 @@ export function computeMonthlyDetail(
   let nuevos = 0;
   let sinFicha = 0;
   let vip = 0;
+  // "Sin agendar" es la ficha genérica de quien no se registró: junta a muchas personas, no es un cliente.
+  const esGenerico = (s: { name: string; client?: DetailClient }) => norm(s.client?.name ?? s.name) === norm(NOMBRE_CLIENTE_GENERICO);
   const estado = new Map<string, { value: number; count: number }>();
   for (const s of served.values()) {
     if (!s.client) {
@@ -889,11 +891,14 @@ export function computeMonthlyDetail(
     }
     if (arDateKey(s.client.created_at).startsWith(monthPrefix)) nuevos += 1;
     if (s.client.vipTag === "vip") vip += 1;
+    if (esGenerico(s)) continue;
     add(estado, (s.client.grupo && NOMBRE_GRUPO[s.client.grupo]) || "Sin clasificar", 1);
   }
   const atendidos = served.size;
   const frec = new Map<string, { value: number; count: number }>();
+  // Solo clientes con ficha: sin ella no se puede saber si la misma persona volvió.
   for (const s of served.values()) {
+    if (!s.client || esGenerico(s)) continue;
     const k = s.visitas >= 3 ? "3 o más visitas" : s.visitas === 2 ? "2 visitas" : "1 visita";
     add(frec, k, 1);
   }
@@ -902,6 +907,10 @@ export function computeMonthlyDetail(
   const agendados = appts.length;
   const cancelados = countStatus("cancelled");
   const noAsistieron = countStatus("no_show");
+  // Las tasas salen solo de los turnos cuya hora ya pasó: los que faltan todavía pueden cancelarse o no venir.
+  const ahora = Date.now();
+  const pasados = appts.filter((a) => Date.parse(a.starts_at) <= ahora);
+  const tasaDe = (status: string) => (pasados.length > 0 ? (pasados.filter((a) => a.status === status).length / pasados.length) * 100 : null);
 
   const mejor = pickBestWorst(dias);
   const soloProducto = (p: DetailPayment) => !p.appointment_id && linesOf(p).every((l) => l.isProduct);
@@ -1034,8 +1043,8 @@ export function computeMonthlyDetail(
         cancelados,
         noAsistieron,
         pendientes: countStatus("pending", "confirmed"),
-        tasaCancelacion: agendados > 0 ? (cancelados / agendados) * 100 : null,
-        tasaNoAsistencia: agendados > 0 ? (noAsistieron / agendados) * 100 : null,
+        tasaCancelacion: tasaDe("cancelled"),
+        tasaNoAsistencia: tasaDe("no_show"),
       },
       ventasSinTurno: sinTurnoCount,
     },

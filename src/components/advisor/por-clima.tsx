@@ -83,6 +83,8 @@ function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; v
     etiqueta: "Turnos cancelados",
     var: null,
     datos: [
+      { etiqueta: "Turnos analizados", valor: turnosDe(g) != null ? turnosDe(g)!.toLocaleString("es-AR") : "—" },
+      { etiqueta: "Cancelaciones", valor: g.cancelaciones.toLocaleString("es-AR") },
       { etiqueta: "No asistieron", valor: g.tasa_inasistencia != null ? pct(g.tasa_inasistencia) : "—" },
       { etiqueta: "Reservas del mismo día", valor: g.tasa_mismo_dia != null ? pct(g.tasa_mismo_dia) : "—" },
     ],
@@ -114,10 +116,35 @@ const CUANDO: Record<string, string> = {
 };
 const esLluvia = (clave: string) => clave.startsWith("lluvia") || clave === "tormenta";
 
+/** Turnos (atendidos o no, más cancelados) detrás de los porcentajes. La base devuelve las cantidades y las tasas,
+ * no el total: sale de la tasa con la cantidad más grande. null si todas las cantidades son cero. */
+function turnosDe(g: Grupo): number | null {
+  const pares: Array<[number, number | null]> = [
+    [g.mismo_dia, g.tasa_mismo_dia],
+    [g.cancelaciones, g.tasa_cancelacion],
+  ];
+  const [n, tasa] = pares.sort((a, b) => b[0] - a[0])[0];
+  return n > 0 && tasa ? Math.round(n / tasa) : null;
+}
+
+/** En Clientes: en qué clima se canceló más y en cuál menos, solo con muestra suficiente. */
+function resumenTurnos(eje: "clima" | "temp", grupos: Grupo[]): string {
+  const validos = grupos.filter((g) => g.suficiente && g.tasa_cancelacion != null).sort((a, b) => b.tasa_cancelacion! - a.tasa_cancelacion!);
+  if (validos.length === 0) return "Todavía no hay suficientes datos para sacar conclusiones.";
+  const frase = (g: Grupo) => `${CUANDO[g.clave].toLowerCase()} se canceló el ${pct(g.tasa_cancelacion!)} de los turnos${avisoMuestra("clientes", g) ? " (con datos limitados)" : ""}`;
+  const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const alto = validos[0];
+  const bajo = validos[validos.length - 1];
+  const partes = [alto === bajo ? `${mayuscula(frase(alto))}.` : `${mayuscula(frase(alto))}, y ${frase(bajo)}.`];
+  if (eje === "clima" && !validos.some((g) => esLluvia(g.clave))) partes.push("Todavía no hay suficientes datos sobre los días de lluvia.");
+  return partes.join(" ");
+}
+
 /** Resumen en palabras: el clima con más horas que se puede comparar y, si de la lluvia no alcanza, se dice.
- * En Clientes no hay comparación contra lo habitual, así que no hay resumen. */
+ * En Clientes no hay comparación contra lo habitual: compara las cancelaciones entre sí. */
 function resumen(foco: FocoClima, eje: "clima" | "temp", grupos: Grupo[]): string | null {
-  if (foco === "clientes" || grupos.length === 0) return null;
+  if (grupos.length === 0) return null;
+  if (foco === "clientes") return resumenTurnos(eje, grupos);
   const tema = foco === "facturacion" ? "la facturación" : "la cantidad de servicios";
   const comparables = grupos.filter((g) => g.suficiente && medida(foco, g).var != null).sort((a, b) => b.horas - a.horas);
   const frase = (g: Grupo) => {

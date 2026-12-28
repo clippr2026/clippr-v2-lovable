@@ -2,7 +2,7 @@ import * as React from "react";
 import {
   AlignLeft, BarChart3, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Clock, CreditCard, Crown, Footprints,
   CloudSun, Info, Layers, ListOrdered, Package, Percent, Receipt, RefreshCw, Scissors, Tag, TrendingDown, TrendingUp, Trophy, User,
-  UserPlus, Users, Wallet, X, XCircle,
+  UserCheck, UserPlus, Users, Wallet, X, XCircle,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,10 +11,13 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { cn } from "@/lib/utils";
 import { monthLabel, variationPct, type MonthlyPerformance } from "@/lib/monthly-performance";
 import {
+  type ShareRow,
   computeMonthlyDetail,
   fetchMonthlyDetailRaw,
   type MonthlyDetail,
 } from "@/lib/monthly-detail";
+import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { textoRegreso } from "@/lib/clientes-explicacion";
 import { methodLabel } from "@/lib/monthly-performance-pdf";
 import { PorClima } from "@/components/advisor/por-clima";
 import { ComoSeCalcula, useGuia } from "@/components/advisor/como-se-calcula";
@@ -997,10 +1000,87 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
   );
 }
 
+// Las clasificaciones en orden de frecuencia (no por cantidad). Los nombres son los que arma el detalle del mes.
+const ANTES_DE_FRECUENCIA: Array<[string, string]> = [["Nuevos", "Nuevos"], ["Una visita", "Una visita"], ["Sin visitas", "Sin visitas"], ["Sin clasificar", "Sin clasificar"]];
+const FIDELIZADOS: Array<[string, string]> = [
+  ["Semanal", "Semanal"], ["2 semanas", "Cada 2 semanas"], ["3 semanas", "Cada 3 semanas"],
+  ["Mensual", "Mensual"], ["+1 mes", "Más de 1 mes"], ["+2 meses", "Más de 2 meses"],
+];
+const ALEJADOS: Array<[string, string, string]> = [["En riesgo", "En riesgo", "text-amber-300 [html.modo-claro_&]:text-amber-700"], ["Perdidos", "Perdidos", "cj-rojo"]];
+
+function Clasificacion({ rows }: { rows: ShareRow[] }) {
+  const total = rows.reduce((s, r) => s + r.value, 0);
+  const valor = (k: string) => rows.find((r) => r.label === k)?.value ?? 0;
+  const armar = (lista: Array<[string, string]>) => lista.map(([k, label]) => ({ label, value: valor(k) })).filter((r) => r.value > 0);
+  const antes = armar(ANTES_DE_FRECUENCIA);
+  const frecuentes = armar(FIDELIZADOS);
+  const fidelizados = frecuentes.reduce((s, r) => s + r.value, 0);
+  if (total === 0) return <Vacio>Sin clientes con ficha en el mes.</Vacio>;
+  return (
+    <div className="space-y-3">
+      <Bars rows={[...antes, ...frecuentes]} total={total} format={int} />
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-violet-500/10 px-3.5 py-3">
+        <div className="min-w-0">
+          <div className="cj-violeta text-[14px] font-bold">Total fidelizados</div>
+          <div className="cj-suave text-[12.5px]">{`${pct1((fidelizados / total) * 100)} de los clientes identificados`}</div>
+        </div>
+        <div className="cj-violeta shrink-0 text-[22px] font-bold tabular-nums">{int(fidelizados)}</div>
+      </div>
+      <div className="cj-linea space-y-1.5 border-t pt-3">
+        {ALEJADOS.map(([k, label, color]) => (
+          <div key={k} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className={cn("font-semibold", color)}>{label}</span>
+            <b className="cj-texto tabular-nums">{int(valor(k))}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TurnosDelMes({ tn }: { tn: MonthlyDetail["clientes"]["turnos"] }) {
+  const ambar = "text-amber-300 [html.modo-claro_&]:text-amber-700";
+  const otros = tn.agendados - tn.cobrados - tn.pendientes - tn.cancelados - tn.noAsistieron;
+  const filas = [
+    { label: "Cobrados", n: tn.cobrados, texto: "cj-verde", barra: "bg-emerald-500", tasa: null as number | null },
+    { label: "Pendientes o confirmados", n: tn.pendientes, texto: ambar, barra: "bg-amber-400", tasa: null },
+    { label: "Cancelados", n: tn.cancelados, texto: "cj-rojo", barra: "bg-red-500", tasa: tn.tasaCancelacion },
+    { label: "No asistieron", n: tn.noAsistieron, texto: "cj-rojo", barra: "bg-red-800", tasa: tn.tasaNoAsistencia },
+    ...(otros > 0 ? [{ label: "Otros", n: otros, texto: "cj-suave", barra: "bg-violet-300", tasa: null }] : []),
+  ];
+  return (
+    <div>
+      <div className="cj-texto text-[28px] font-bold leading-tight tabular-nums">{int(tn.agendados)}</div>
+      <div className="cj-suave text-[12.5px]">Total de turnos agendados, sin contar los bloqueos</div>
+      {tn.agendados > 0 && (
+        <div className="mt-2.5 flex h-3 gap-1" aria-hidden>
+          {filas.filter((f) => f.n > 0).map((f) => (
+            <div key={f.label} className={cn("min-w-1 rounded-full", f.barra)} style={{ flexGrow: f.n, flexBasis: 0 }} />
+          ))}
+        </div>
+      )}
+      <div className="mt-2.5 space-y-1.5">
+        {filas.map((f) => (
+          <div key={f.label} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className={cn("min-w-0 font-semibold", f.texto)}>{f.label}</span>
+            <span className="shrink-0 tabular-nums">
+              {f.tasa != null && <span className="cj-suave mr-2 text-[12.5px]">{pct1(f.tasa)}</span>}
+              <b className="cj-texto">{int(f.n)}</b>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="cj-suave mt-2.5 text-[12.5px]">Los porcentajes salen solo de los turnos cuya hora ya pasó.</p>
+    </div>
+  );
+}
+
 function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
   const c = d.clientes;
-  const tn = c.turnos;
-  const conFicha = c.porEstado.reduce((s, r) => s + r.value, 0);
+  const { businessId } = useAuth();
+  const regreso = useRegresoNuevos(businessId ?? null).data ?? null;
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+  const retorno = regreso ? textoRegreso(regreso, hoy) : null;
   return (
     <div className="space-y-2.5">
       <StatGrid>
@@ -1009,18 +1089,27 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
         <Stat Icon={RefreshCw} label="Clientes recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} />} info="Atendidos con ficha creada antes de este mes." />
         <Stat Icon={Crown} label="Clientes VIP" value={int(c.vip)} sub={<Delta cur={c.vip} prev={prevDet?.clientes.vip ?? null} />} info="Ya están contados entre los nuevos o los recurrentes." />
         <Stat Icon={User} label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} lowerIsBetter />} />
-        <Stat Icon={Footprints} label="Por orden de llegada" value={int(c.ventasSinTurno)} sub={<Delta cur={c.ventasSinTurno} prev={prevDet?.clientes.ventasSinTurno ?? null} />} info="Son atenciones sin turno, no personas distintas." />
+        <Stat
+          Icon={UserCheck}
+          label="Retorno de clientes nuevos"
+          value={retorno?.valor ?? "—"}
+          sub={retorno?.detalle}
+          info="Nuevos que volvieron por segunda vez, contando desde hoy. No cambia con el mes elegido y es el mismo número que en Clientes."
+        />
       </StatGrid>
 
       <Titulo>Detalle de clientes</Titulo>
       <Seccion titulo="Clasificación de clientes" Icon={Users}>
         <div className="space-y-3">
           <Nota>Clasificación de hoy en Clientes (no la que tenían ese mes). «Nuevos» puede no coincidir con los nuevos del mes.</Nota>
-          <Bars rows={c.porEstado} total={conFicha} format={int} empty="Sin clientes con ficha en el mes." />
+          <Clasificacion rows={c.porEstado} />
         </div>
       </Seccion>
-      <Seccion titulo="Frecuencia de visitas" Icon={RefreshCw}>
-        <Bars rows={c.frecuencia} total={c.atendidos} format={int} />
+      <Seccion titulo="Visitas durante el mes" Icon={RefreshCw}>
+        <div className="space-y-3">
+          <Bars rows={c.frecuencia} total={c.frecuencia.reduce((s, r) => s + r.value, 0)} format={int} />
+          <Nota>Solo clientes con ficha: sin ella no se puede saber si volvieron.</Nota>
+        </div>
       </Seccion>
       <Seccion titulo="Clientes que más gastaron" Icon={Trophy}>
         {c.topClientes.length === 0 ? (
@@ -1055,18 +1144,7 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
         )}
       </Seccion>
       <Seccion titulo="Turnos del mes" Icon={CalendarDays}>
-        <div className="space-y-3">
-          <Nota>Turnos de la agenda, sin contar los bloqueos.</Nota>
-          <KV
-            rows={[
-              ["Agendados", int(tn.agendados)],
-              ["Cobrados", int(tn.cobrados)],
-              ["Pendientes o confirmados", int(tn.pendientes)],
-              ["Cancelados", `${int(tn.cancelados)}${tn.tasaCancelacion != null ? ` (${pct1(tn.tasaCancelacion)})` : ""}`],
-              ["No asistieron", `${int(tn.noAsistieron)}${tn.tasaNoAsistencia != null ? ` (${pct1(tn.tasaNoAsistencia)})` : ""}`],
-            ]}
-          />
-        </div>
+        <TurnosDelMes tn={c.turnos} />
       </Seccion>
       <Seccion titulo="Turnos por clima" Icon={CloudSun}>
         <PorClima foco="clientes" monthKey={monthKey} />

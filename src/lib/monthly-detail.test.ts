@@ -144,6 +144,20 @@ describe("Detalle del mes", () => {
     expect(t.conProductos).toEqual({ ventas: 1, ticket: 30000 });
   });
 
+  it("visitas durante el mes: solo clientes con ficha, sin la ficha genérica «Sin agendar»", () => {
+    const ficha = (id: string, name: string) => ({ id, name, created_at: "2026-01-01T12:00:00Z", status: "active", vipTag: null, grupo: "semanal" });
+    const payments = [
+      pay({ id: "a", total: 100, client_id: "c1", client_name: "Juan" }),
+      pay({ id: "b", total: 100, client_id: "c1", client_name: "Juan" }),
+      pay({ id: "c", total: 100, client_id: "g", client_name: "Sin agendar" }),
+      pay({ id: "d", total: 100, client_id: "g", client_name: "Sin agendar" }),
+      pay({ id: "e", total: 100, client_id: null, client_name: "Pedro de la calle" }),
+    ];
+    const c = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), [ficha("c1", "Juan"), ficha("g", "Sin agendar")]).clientes;
+    expect(c.frecuencia.map((r) => [r.label, r.value])).toEqual([["2 visitas", 1]]);
+    expect(c.porEstado.reduce((s, r) => s + r.value, 0)).toBe(1);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),
