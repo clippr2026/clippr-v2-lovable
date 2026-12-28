@@ -2,6 +2,7 @@
 // tarjeta del Rendimiento mensual (facturación, gastos, pago a profesionales, ventas, ticket
 // promedio y clientes). Se piden recién cuando se abre el módulo, así la pantalla principal
 // no carga más datos de los necesarios.
+import { diaAR, fechaHoraAR } from "@/lib/fecha-ar";
 import { plegarAjustes } from "@/lib/ventas-ajustes";
 import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +13,6 @@ import { parseCapacityContext } from "@/lib/agenda-capacity";
 
 import { NOMBRE_CLIENTE_GENERICO } from "@/lib/cliente-generico";
 
-const AR_TZ = "America/Argentina/Buenos_Aires";
 const IN_CHUNK = 150;
 
 export type DetailPayment = {
@@ -232,9 +232,8 @@ export type DateRow = { date: string; total: number; ventas: number };
 
 const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-const arDateKey = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: AR_TZ });
-const arHour = (iso: string) =>
-  Number(new Date(iso).toLocaleTimeString("sv-SE", { timeZone: AR_TZ, hour12: false }).slice(0, 2));
+const arDateKey = diaAR;
+const arHour = (iso: string) => Number(fechaHoraAR(iso).slice(11, 13));
 const weekdayOf = (dateKey: string) => {
   const [y, m, d] = dateKey.split("-").map(Number);
   return new Date(y, m - 1, d, 12, 0, 0).getDay();

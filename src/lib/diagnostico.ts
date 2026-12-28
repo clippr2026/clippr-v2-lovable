@@ -34,10 +34,12 @@ export function diaMasFlojo(ocupacion: OcupacionPeriodo | null, diasHabituales: 
 }
 
 export type Accion = {
-  clave: "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "dias" | "precios";
+  clave: "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
   prioridad: "alta" | "oportunidad";
   titulo: string;
   texto: string;
+  /** La misma idea en una línea, para el resumen de Análisis. */
+  corto: string;
   /** Pantalla a la que lleva; sin destino no hay botón. */
   destino: "ocupacion" | "clientes" | "precios" | "agenda" | null;
 };
@@ -83,6 +85,7 @@ export function accionesRecomendadas(datos: {
         prioridad: "alta",
         titulo: "Convertí clientes nuevos en recurrentes",
         texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
+        corto: `${mil(noVolvieron)} no volvieron dentro de los primeros 45 días.`,
         destino: "clientes",
       });
     }
@@ -94,15 +97,29 @@ export function accionesRecomendadas(datos: {
       prioridad: "alta",
       titulo: "Te está faltando lugar",
       texto: `La ocupación es del ${usada}% y ${seFueron(sinDisponibilidad)} por falta de disponibilidad. Evaluá sumar horarios o profesionales.`,
+      corto: `${seFueron(sinDisponibilidad)} por falta de lugar.`,
       destino: "agenda",
     });
   } else if (usada != null && usada < 70 && ocupacion && ocupacion.disponible > 0) {
+    // Una sola recomendación para todo lo que es lugar libre: horas sin usar, días flojos y quienes no encontraron turno.
     const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
+    const partes = [`Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad).`];
+    const dias = (ocupacion.porDia ?? []).filter((d) => !datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow));
+    const flojo = diaMasFlojo(ocupacion, datos.diasHabituales);
+    if (flojo && dias.length >= 2) {
+      const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
+      if (fuerte.atendida - flojo.atendida >= 10) {
+        partes.push(`Los ${plural(flojo.nombre)} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}: incentivá las reservas en los días más flojos.`);
+      }
+    }
+    if (sinDisponibilidad >= 2) partes.push(`${seFueron(sinDisponibilidad)} porque no había lugar en ese momento: ofreceles otro horario.`);
+    partes.push("Generá demanda antes de sumar profesionales u horarios.");
     acciones.push({
       clave: "capacidad",
       prioridad: usada < 60 ? "alta" : "oportunidad",
       titulo: "Aprovechá tu capacidad disponible",
-      texto: `Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad). Generá demanda antes de sumar profesionales u horarios.`,
+      texto: partes.join(" "),
+      corto: `Tenés un ${100 - usada}% de capacidad sin aprovechar.`,
       destino: "ocupacion",
     });
   }
@@ -115,6 +132,7 @@ export function accionesRecomendadas(datos: {
         prioridad: "oportunidad",
         titulo: "Potenciá la venta de productos",
         texto: `Solo ${mil(ventas.conProducto)} de ${mil(ventas.total)} ventas incluyeron productos (${pct(parte)}). Pedile al equipo que recomiende el producto adecuado a cada cliente.`,
+        corto: `Solo el ${pct(parte)} de las ventas incluye productos.`,
         destino: null,
       });
     }
@@ -128,23 +146,9 @@ export function accionesRecomendadas(datos: {
       prioridad: "oportunidad",
       titulo: "Incentivá la próxima reserva",
       texto: `Con turno agendado el ticket promedio es ${pct((con.ticket / sin.ticket - 1) * 100)} mayor que por orden de llegada (${pesos(con.ticket)} contra ${pesos(sin.ticket)}). Ofrecé dejar reservada la próxima visita.`,
+      corto: `Con turno, el ticket es ${pct((con.ticket / sin.ticket - 1) * 100)} mayor.`,
       destino: "agenda",
     });
-  }
-
-  const dias = (ocupacion?.porDia ?? []).filter((d) => !datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow));
-  const flojo = diaMasFlojo(ocupacion, datos.diasHabituales);
-  if (flojo && dias.length >= 2) {
-    const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
-    if (fuerte.atendida - flojo.atendida >= 10) {
-      acciones.push({
-        clave: "dias",
-        prioridad: "oportunidad",
-        titulo: "Redistribuí la demanda",
-        texto: `Los ${plural(flojo.nombre)} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}. Incentivá las reservas en los días más flojos.`,
-        destino: "ocupacion",
-      });
-    }
   }
 
   if (porPrecio >= 2) {
@@ -153,17 +157,8 @@ export function accionesRecomendadas(datos: {
       prioridad: "oportunidad",
       titulo: "Evaluá tus precios",
       texto: `${seFueron(porPrecio)} por el precio. Probá el efecto antes de cambiarlo.`,
+      corto: `${seFueron(porPrecio)} por el precio.`,
       destino: "precios",
-    });
-  }
-
-  if (!agendaLlena && usada != null && sinDisponibilidad >= 2) {
-    acciones.push({
-      clave: "lugar",
-      prioridad: "oportunidad",
-      titulo: "Llevá la demanda a los horarios libres",
-      texto: `${seFueron(sinDisponibilidad)} porque no había lugar en ese momento, aunque en el mes quedó libre el ${100 - usada}%. Ofreceles reservar en otro horario.`,
-      destino: "agenda",
     });
   }
 

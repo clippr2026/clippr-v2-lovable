@@ -186,6 +186,8 @@ type RendimientoMensualProps = {
   ocupacionAnterior?: OcupacionPeriodo | null;
   /** La ocupación necesita meses de turnos y cobros: llega después que el resto. */
   ocupacionCargando?: boolean;
+  /** Va entre la ganancia y el resto de los indicadores (las acciones recomendadas). */
+  resumen?: React.ReactNode;
 };
 
 export function RendimientoMensual({
@@ -193,6 +195,7 @@ export function RendimientoMensual({
   ocupacion: ocupacionNueva = null,
   ocupacionAnterior: anteriorNueva = null,
   ocupacionCargando = false,
+  resumen,
 }: RendimientoMensualProps = {}) {
   const { businessId, activeBranchId, profile } = useAuth();
   const todayKey = cajaDateKeyBA();
@@ -332,6 +335,8 @@ export function RendimientoMensual({
               </div>
             )}
           </div>
+
+          {resumen}
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             <Kpi

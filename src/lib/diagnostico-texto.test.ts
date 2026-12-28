@@ -23,12 +23,15 @@ describe("diagnóstico en palabras", () => {
 
   it("cruza los datos, ordena por prioridad y no pasa de cinco", () => {
     const r = accionesRecomendadas(base);
-    expect(r.map((a) => a.clave)).toEqual(["clientes", "capacidad", "productos", "reserva", "dias"]);
+    expect(r.map((a) => a.clave)).toEqual(["clientes", "capacidad", "productos", "reserva", "precios"]);
     expect(r[0].texto).toContain("De 514 clientes nuevos con 45 días cumplidos, 256 no volvieron");
     expect(r[1].texto).toContain("480 horas sin usar (48% de la capacidad)");
     expect(r[2].texto).toContain("Solo 32 de 600 ventas incluyeron productos (5,3%)");
     expect(r[3].texto).toContain("14,5% mayor");
-    expect(r[4].texto).toContain("Los martes tenés 43% de ocupación, contra 70% los sábados");
+    // Todo lo que es lugar libre va junto en una sola recomendación.
+    expect(r[1].texto).toContain("Los martes tenés 43% de ocupación, contra 70% los sábados");
+    expect(r[1].texto).toContain("3 clientes se fueron porque no había lugar en ese momento");
+    expect(r[1].corto).toBe("Tenés un 48% de capacidad sin aprovechar.");
   });
 
   it("sumar lugar solo con la agenda llena: no se contradice con la capacidad libre", () => {
