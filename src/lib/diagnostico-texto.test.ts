@@ -17,8 +17,30 @@ describe("diagnóstico en palabras", () => {
     expect(diaMasFlojo(conDomingo, [1, 2, 3, 4, 5, 6])).toEqual({ nombre: "martes", atendida: 43 });
   });
 
-  it("acciones solo con datos que las respalden", () => {
-    expect(accionesRecomendadas({ ocupacion, score, sinDisponibilidad: 3, porPrecio: 0 }).map((a) => a.clave)).toEqual(["ocupacion", "clientes", "lugar"]);
-    expect(accionesRecomendadas({ ocupacion: null, score: null, sinDisponibilidad: 0, porPrecio: 0 })).toEqual([]);
+  const completa = { ...ocupacion, disponible: 60_000, minutosAtendidos: 31_200 };
+  const ventas = { total: 600, conProducto: 32, conTurno: { ventas: 300, ticket: 27_480 }, sinTurno: { ventas: 300, ticket: 24_000 } };
+  const base = { ocupacion: completa, nuevos: { elegibles: 514, volvieron: 258 }, ventas, sinDisponibilidad: 3, porPrecio: 3 };
+
+  it("cruza los datos, ordena por prioridad y no pasa de cinco", () => {
+    const r = accionesRecomendadas(base);
+    expect(r.map((a) => a.clave)).toEqual(["clientes", "capacidad", "productos", "reserva", "dias"]);
+    expect(r[0].texto).toContain("De 514 clientes nuevos con 45 días cumplidos, 256 no volvieron");
+    expect(r[1].texto).toContain("480 horas sin usar (48% de la capacidad)");
+    expect(r[2].texto).toContain("Solo 32 de 600 ventas incluyeron productos (5,3%)");
+    expect(r[3].texto).toContain("14,5% mayor");
+    expect(r[4].texto).toContain("Los martes tenés 43% de ocupación, contra 70% los sábados");
+  });
+
+  it("sumar lugar solo con la agenda llena: no se contradice con la capacidad libre", () => {
+    const libre = accionesRecomendadas({ ...base, nuevos: null, ventas: null });
+    expect(libre.map((a) => a.titulo)).not.toContain("Te está faltando lugar");
+    expect(libre.map((a) => a.clave)).toContain("capacidad");
+    const llena = accionesRecomendadas({ ...base, ocupacion: { ...completa, atendida: 82 } as any });
+    expect(llena.map((a) => a.titulo)).toContain("Te está faltando lugar");
+    expect(llena.map((a) => a.clave)).not.toContain("capacidad");
+  });
+
+  it("sin evidencia suficiente no recomienda nada", () => {
+    expect(accionesRecomendadas({ ocupacion: null, nuevos: { elegibles: 7, volvieron: 1 }, ventas: { ...ventas, total: 10 , conTurno: { ventas: 5, ticket: 9 }, sinTurno: { ventas: 5, ticket: 1 } }, sinDisponibilidad: 1, porPrecio: 1 })).toEqual([]);
   });
 });

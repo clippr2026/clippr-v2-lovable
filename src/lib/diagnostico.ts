@@ -33,36 +33,139 @@ export function diaMasFlojo(ocupacion: OcupacionPeriodo | null, diasHabituales: 
   return { nombre: DIAS[d.dow], atendida: d.atendida };
 }
 
-export type Accion = { clave: "ocupacion" | "clientes" | "precios" | "lugar"; titulo: string; texto: string; boton: string };
+export type Accion = {
+  clave: "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "dias" | "precios";
+  prioridad: "alta" | "oportunidad";
+  titulo: string;
+  texto: string;
+  /** Pantalla a la que lleva; sin destino no hay botón. */
+  destino: "ocupacion" | "clientes" | "precios" | "agenda" | null;
+};
 
+export type VentasDelMes = {
+  total: number;
+  conProducto: number;
+  conTurno: { ventas: number; ticket: number };
+  sinTurno: { ventas: number; ticket: number };
+};
+
+export const MAXIMO_ACCIONES = 5;
+
+const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
+const pct = (n: number) => `${n.toFixed(1).replace(".", ",").replace(",0", "")}%`;
+const mil = (n: number) => Math.round(n).toLocaleString("es-AR");
+const plural = (dia: string) => (dia.endsWith("o") ? `${dia}s` : dia);
+
+/**
+ * Recomendaciones que salen de cruzar los datos de la sucursal en el mes. Cada una muestra los números que la
+ * justifican y solo aparece si hay base suficiente; sin evidencia no se recomienda nada. No se contradicen: sumar lugar
+ * solo se propone con la agenda llena.
+ */
 export function accionesRecomendadas(datos: {
   ocupacion: OcupacionPeriodo | null;
   diasHabituales?: number[];
-  score: HealthScore | null;
+  nuevos: { elegibles: number; volvieron: number } | null;
+  ventas: VentasDelMes | null;
   sinDisponibilidad: number;
   porPrecio: number;
 }): Accion[] {
+  const { ocupacion, nuevos, ventas, sinDisponibilidad, porPrecio } = datos;
   const acciones: Accion[] = [];
   const seFueron = (n: number) => `${n} ${n === 1 ? "cliente se fue" : "clientes se fueron"}`;
-  const usada = datos.ocupacion?.atendida;
-  if (usada != null && usada < 70) {
-    const dia = diaMasFlojo(datos.ocupacion, datos.diasHabituales);
+  const usada = ocupacion?.atendida ?? null;
+  const agendaLlena = usada != null && usada >= 70;
+
+  if (nuevos && nuevos.elegibles >= 10) {
+    const noVolvieron = nuevos.elegibles - nuevos.volvieron;
+    if (noVolvieron / nuevos.elegibles >= 0.35) {
+      acciones.push({
+        clave: "clientes",
+        prioridad: "alta",
+        titulo: "Convertí clientes nuevos en recurrentes",
+        texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
+        destino: "clientes",
+      });
+    }
+  }
+
+  if (agendaLlena && sinDisponibilidad >= 2) {
     acciones.push({
-      clave: "ocupacion",
-      titulo: "Aumentá la ocupación",
-      texto: `Identificá los días y horarios con menor demanda.${dia ? ` El ${dia.nombre} es el día con más lugar libre (${dia.atendida}% de ocupación).` : ""}`,
-      boton: "Ver ocupación",
+      clave: "lugar",
+      prioridad: "alta",
+      titulo: "Te está faltando lugar",
+      texto: `La ocupación es del ${usada}% y ${seFueron(sinDisponibilidad)} por falta de disponibilidad. Evaluá sumar horarios o profesionales.`,
+      destino: "agenda",
+    });
+  } else if (usada != null && usada < 70 && ocupacion && ocupacion.disponible > 0) {
+    const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
+    acciones.push({
+      clave: "capacidad",
+      prioridad: usada < 60 ? "alta" : "oportunidad",
+      titulo: "Aprovechá tu capacidad disponible",
+      texto: `Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad). Generá demanda antes de sumar profesionales u horarios.`,
+      destino: "ocupacion",
     });
   }
-  const retencion = datos.score?.indicators.find((i) => i.key === "retencion");
-  if (retencion?.pts != null && retencion.pts / retencion.evaluable < 1) {
-    acciones.push({ clave: "clientes", titulo: "Recuperá clientes", texto: "Contactá a los clientes en riesgo o perdidos.", boton: "Ver clientes" });
+
+  if (ventas && ventas.total >= 30 && ventas.conProducto > 0) {
+    const parte = (100 * ventas.conProducto) / ventas.total;
+    if (parte < 15) {
+      acciones.push({
+        clave: "productos",
+        prioridad: "oportunidad",
+        titulo: "Potenciá la venta de productos",
+        texto: `Solo ${mil(ventas.conProducto)} de ${mil(ventas.total)} ventas incluyeron productos (${pct(parte)}). Pedile al equipo que recomiende el producto adecuado a cada cliente.`,
+        destino: null,
+      });
+    }
   }
-  if (datos.porPrecio > 0) {
-    acciones.push({ clave: "precios", titulo: "Evaluá tus precios", texto: `${seFueron(datos.porPrecio)} por el precio.`, boton: "Simular precios" });
+
+  const con = ventas?.conTurno;
+  const sin = ventas?.sinTurno;
+  if (con && sin && con.ventas >= 20 && sin.ventas >= 20 && sin.ticket > 0 && con.ticket / sin.ticket >= 1.05) {
+    acciones.push({
+      clave: "reserva",
+      prioridad: "oportunidad",
+      titulo: "Incentivá la próxima reserva",
+      texto: `Con turno agendado el ticket promedio es ${pct((con.ticket / sin.ticket - 1) * 100)} mayor que por orden de llegada (${pesos(con.ticket)} contra ${pesos(sin.ticket)}). Ofrecé dejar reservada la próxima visita.`,
+      destino: "agenda",
+    });
   }
-  if (datos.sinDisponibilidad > 0) {
-    acciones.push({ clave: "lugar", titulo: "Sumá lugar", texto: `${seFueron(datos.sinDisponibilidad)} por falta de disponibilidad.`, boton: "Ver agenda" });
+
+  const dias = (ocupacion?.porDia ?? []).filter((d) => !datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow));
+  const flojo = diaMasFlojo(ocupacion, datos.diasHabituales);
+  if (flojo && dias.length >= 2) {
+    const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
+    if (fuerte.atendida - flojo.atendida >= 10) {
+      acciones.push({
+        clave: "dias",
+        prioridad: "oportunidad",
+        titulo: "Redistribuí la demanda",
+        texto: `Los ${plural(flojo.nombre)} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}. Incentivá las reservas en los días más flojos.`,
+        destino: "ocupacion",
+      });
+    }
   }
-  return acciones;
+
+  if (porPrecio >= 2) {
+    acciones.push({
+      clave: "precios",
+      prioridad: "oportunidad",
+      titulo: "Evaluá tus precios",
+      texto: `${seFueron(porPrecio)} por el precio. Probá el efecto antes de cambiarlo.`,
+      destino: "precios",
+    });
+  }
+
+  if (!agendaLlena && usada != null && sinDisponibilidad >= 2) {
+    acciones.push({
+      clave: "lugar",
+      prioridad: "oportunidad",
+      titulo: "Llevá la demanda a los horarios libres",
+      texto: `${seFueron(sinDisponibilidad)} porque no había lugar en ese momento, aunque en el mes quedó libre el ${100 - usada}%. Ofreceles reservar en otro horario.`,
+      destino: "agenda",
+    });
+  }
+
+  return acciones.sort((a, b) => Number(b.prioridad === "alta") - Number(a.prioridad === "alta")).slice(0, MAXIMO_ACCIONES);
 }

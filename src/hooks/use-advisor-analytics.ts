@@ -132,6 +132,8 @@ export type AdvisorAnalytics = {
   // Puntaje 0-100 (null si todavía no hay datos suficientes) y su detalle por indicador.
   health: number | null;
   healthScore: HealthScore | null;
+  /** Clientes nuevos con sus 45 días cumplidos y cuántos volvieron (los mismos que puntúa la salud). */
+  nuevos: { elegibles: number; volvieron: number } | null;
   // Clientes para recuperar con la definición única (la misma del módulo Clientes).
   recovery: RecoveryCounts;
   history: AdvisorMonthSnapshot[];
@@ -755,6 +757,7 @@ export function useAdvisorAnalytics(
         previous: null,
         health: null,
         healthScore: null,
+        nuevos: null,
         recovery: { inactivo: 0, recuperable: 0, no_volvio: 0, archivado: 0, paraRecuperar: 0 },
         history: [],
         radiografia: [],
@@ -987,6 +990,7 @@ export function useAdvisorAnalytics(
       previous,
       health,
       healthScore,
+      nuevos: { elegibles: nuevos.elegibles, volvieron: nuevos.volvieron },
       recovery,
       history,
       radiografia,

@@ -968,7 +968,7 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
       <AccionesRecomendadas
         businessId={businessId}
         monthKey={selectedMonthKey}
-        score={analytics.healthScore}
+        nuevos={analytics.nuevos}
         ocupacion={ocupacion}
         anterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
         diasHabituales={analytics.diasHabituales}
