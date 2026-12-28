@@ -20,6 +20,7 @@ import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detal
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { textoRegreso } from "@/lib/clientes-explicacion";
 import { DIAS_REGRESO } from "@/lib/estadisticas";
+import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
@@ -32,11 +33,19 @@ function useMonthlyPerformance(
   uptoDay?: number,
   enabled = true,
 ) {
+  const { profile } = useAuth();
+  const clave = `${profile?.id}|${businessId}|${branchId ?? "todas"}|${monthKey}|${uptoDay ?? "mes-completo"}`;
   return useQuery({
     queryKey: ["monthly-performance", businessId, branchId, monthKey, uptoDay ?? "mes-completo"],
     enabled: !!businessId && enabled,
     staleTime: 60_000,
-    queryFn: (): Promise<MonthlyPerformance> => loadMonthlyPerformance(businessId!, branchId, monthKey, uptoDay),
+    // Mientras se calcula se ve lo último que se vio en este dispositivo.
+    placeholderData: () => (profile?.id ? leerUltimo<MonthlyPerformance>(clave) : undefined),
+    queryFn: async (): Promise<MonthlyPerformance> => {
+      const calculo = await loadMonthlyPerformance(businessId!, branchId, monthKey, uptoDay);
+      if (profile?.id) guardarUltimo(clave, calculo);
+      return calculo;
+    },
   });
 }
 
@@ -244,6 +253,10 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
         <p className="cj-suave -mt-0.5 px-0.5 text-sm">
           {isCurrentMonth ? `Comparación del 1 al ${compDay ?? 0} de cada mes` : "Comparación con el mes anterior"}
         </p>
+      )}
+
+      {current.isPlaceholderData && (
+        <p role="status" className="cj-suave px-0.5 text-[13px]">Actualizando… se muestra lo último que viste.</p>
       )}
 
       {current.isLoading || !perf ? (
