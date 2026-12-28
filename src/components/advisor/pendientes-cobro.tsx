@@ -141,17 +141,23 @@ export function PendientesDeCobro() {
                   </div>
                 </div>
                 {clientes.map((c) => {
-                  const ver = desplegado === c.clave;
+                  // Con una sola deuda no hay nada que elegir: se va directo al cobro.
+                  const unica = c.deudas.length === 1 ? c.deudas[0] : null;
+                  const ver = !unica && desplegado === c.clave;
                   return (
                     <div key={c.clave} className="cj-tarjeta overflow-hidden">
-                      <button type="button" aria-expanded={ver} onClick={() => setDesplegado(ver ? null : c.clave)} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-3.5 py-3 text-left">
+                      <button type="button" aria-expanded={unica ? undefined : ver} onClick={() => (unica ? setCobrando([unica.id]) : setDesplegado(ver ? null : c.clave))} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-3.5 py-3 text-left">
                         <AvatarCliente className="size-9" />
                         <span className="min-w-0 flex-1">
                           <span className="cj-texto block truncate text-[15px] font-semibold">{c.nombre}</span>
                           <span className="cj-suave block text-[12.5px]">{cuantos(c.deudas.length, "pago pendiente", "pagos pendientes")}</span>
                         </span>
                         <span className="cj-amarillo shrink-0 text-base font-bold tabular-nums">{money(c.saldo)}</span>
-                        <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", ver && "rotate-180")} />
+                        {unica ? (
+                          <ChevronRight className="cj-suave size-5 shrink-0" />
+                        ) : (
+                          <ChevronDown className={cn("cj-suave size-5 shrink-0 transition-transform", ver && "rotate-180")} />
+                        )}
                       </button>
                       {ver && (
                         <div className="cj-linea border-t px-3.5 pb-3.5">
