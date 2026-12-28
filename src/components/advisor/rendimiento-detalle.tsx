@@ -767,52 +767,91 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
 
 const decimal = (n: number) => n.toFixed(1).replace(".", ",");
 
-function VentasView({ d, perf, prev, monthKey }: ViewProps) {
+/** «¿Cómo se calcula?» de una sección de barras: se ilumina la primera fila. */
+const explica = (rows: Fila[], titulo: string, texto: string, nota?: string): PasoRecorrido[] =>
+  rows.length === 0 ? [] : [{ clave: "fila", titulo, texto, nota }];
+
+function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
   const v = d.ventas;
   const porDia = v.porDiaSemana.filter((r) => r.dias > 0).map((r) => ({ label: r.label, value: r.ventas / r.dias, count: r.dias }));
   const registradas = v.total + v.anuladas.count;
   const servicios = v.porServicio.reduce((s, r) => s + r.value, 0);
+  const actual = perfCmp ?? perf;
+  const vs = perfCmp && perfCmp !== perf ? "vs. mismos días del mes anterior" : "vs. mes anterior";
+  const modalidad = [
+    { label: "Con turno agendado", value: v.conTurno },
+    { label: "Por orden de llegada", value: v.sinTurno },
+    ...(v.soloProductos > 0 ? [{ label: "Solo productos, sin turno", value: v.soloProductos }] : []),
+  ];
+  // Los días más fuertes: el primero, y el segundo si queda casi igual.
+  const fuertes = [...porDia].sort((a, b) => b.value - a.value);
+  const lideres = fuertes.slice(0, fuertes[1] && fuertes[1].value >= fuertes[0].value * 0.95 ? 2 : 1).map((r) => r.label);
   return (
     <div className="space-y-2.5">
       <StatGrid>
-        <Stat Icon={Receipt} label="Ventas realizadas" value={int(v.total)} sub={<Delta cur={perf.ventas} prev={prev?.ventas ?? null} />} />
-        <Stat Icon={BarChart3} label="Promedio diario" value={decimal(v.promedioPorDia)} sub={`${v.diasTrabajados} ${v.diasTrabajados === 1 ? "día trabajado" : "días trabajados"}`} />
-        <Stat Icon={XCircle} label="Ventas anuladas" value={int(v.anuladas.count)} sub={`${money(v.anuladas.monto)} · no cuentan`} />
+        <Stat
+          Icon={Receipt}
+          label="Ventas realizadas"
+          value={int(v.total)}
+          sub={
+            prev ? (
+              <>
+                <Delta cur={actual.ventas} prev={prev.ventas} />
+                <span className="block">{vs}</span>
+              </>
+            ) : undefined
+          }
+        />
+        <Stat Icon={BarChart3} label="Promedio diario" value={decimal(v.promedioPorDia)} sub={`ventas por día · ${v.diasTrabajados} ${v.diasTrabajados === 1 ? "día trabajado" : "días trabajados"}`} />
+        <Stat Icon={XCircle} label="Ventas anuladas" value={int(v.anuladas.count)} sub={`${money(v.anuladas.monto)} anulados`} />
         <Stat Icon={Percent} label="Tasa de anulación" value={registradas > 0 ? pct1((v.anuladas.count / registradas) * 100) : "—"} sub="Sobre ventas registradas" />
       </StatGrid>
 
       <Titulo>Detalle de ventas</Titulo>
       <Seccion titulo="Modalidad de atención" Icon={CalendarCheck}>
-        <Bars
-          rows={[
-            { label: "Con turno agendado", value: v.conTurno },
-            { label: "Por orden de llegada", value: v.sinTurno },
-          ]}
-          total={v.total}
-          format={int}
-        />
+        <ComoSeCalcula pasos={explica(modalidad, "Modalidad de atención", "Ventas del mes según si la atención tenía turno en la agenda o fue por orden de llegada.", "Las compras de productos sin servicio se cuentan aparte.")}>
+          <Bars rows={modalidad} total={v.total} format={int} />
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por servicio" Icon={Scissors}>
-        <div className="space-y-3">
-          <Bars rows={v.porServicio} total={servicios} format={int} sub={(r) => money(r.extra ?? 0)} />
-          <KV rows={[["Ventas con productos", int(v.conProducto)], ["Ventas con más de un servicio", int(v.combos)]]} />
-        </div>
+        <ComoSeCalcula
+          pasos={explica(
+            v.porServicio,
+            "Cantidad por servicio",
+            "Cuántas veces se vendió cada servicio y cuánto sumó. Un combo («Corte + Barba») cuenta como un solo servicio.",
+            "Las ventas de solo productos no suman acá, y una venta con dos servicios suma dos. Por eso el total puede no coincidir con las ventas.",
+          )}
+        >
+          <p className="cj-suave mb-3 text-[13px]">Participación en la cantidad de servicios</p>
+          <Bars suave rows={v.porServicio} total={servicios} format={int} sub={(r) => money(r.extra ?? 0)} />
+          <div className="cj-linea mt-4 border-t pt-3">
+            <KV rows={[["Ventas con productos", int(v.conProducto)], ["Ventas con más de un servicio", int(v.combos)]]} />
+          </div>
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por profesional" Icon={Users}>
-        <Bars rows={v.porProfesional} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+        <ComoSeCalcula pasos={explica(v.porProfesional, "Ventas por profesional", "Cuántas ventas atendió cada uno y cuánto sumaron.")}>
+          <p className="cj-suave mb-3 text-[13px]">Participación en la cantidad de ventas</p>
+          <Bars suave rows={v.porProfesional} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
-        <div className="space-y-3">
-          <Nota>Promedio de ventas por día con atención.</Nota>
-          <Bars rows={porDia} format={decimal} sub={(r) => `${r.count} ${r.count === 1 ? "día" : "días"}`} />
-          {v.mejorDia && <Nota>El día con más ventas por jornada es el {v.mejorDia.label.toLowerCase()}.</Nota>}
-        </div>
+        <ComoSeCalcula pasos={explica(porDia, "Promedio por jornada", "Las ventas de ese día de la semana divididas por las veces que hubo ventas ese día en el mes.")}>
+          <p className="cj-suave mb-3 text-[13px]">Promedio de ventas por jornada</p>
+          <Bars rows={porDia} format={decimal} sub={(r) => `${r.count} ${r.count === 1 ? "jornada" : "jornadas"}`} />
+          {lideres.length > 0 && (
+            <p className="cj-suave cj-linea mt-4 border-t pt-3 text-[13px]">
+              {lideres.length === 2
+                ? `${lideres[0]} y ${lideres[1].toLowerCase()} registran el mayor promedio de ventas.`
+                : `${lideres[0]} registra el mayor promedio de ventas.`}
+            </p>
+          )}
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por franja horaria" Icon={Clock}>
-        <div className="space-y-3">
-          <Nota>Según la hora de atención.</Nota>
+        <ComoSeCalcula pasos={explica(v.porFranja, "Por franja horaria", "Ventas según la hora del turno; sin turno, la hora de la venta.")}>
           <Bars rows={v.porFranja} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
-        </div>
+        </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por clima" Icon={CloudSun}>
         <PorClima foco="ventas" monthKey={monthKey} />

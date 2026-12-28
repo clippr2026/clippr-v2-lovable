@@ -123,6 +123,15 @@ describe("Detalle del mes", () => {
     expect(p.consumosPendientes).toBe(2000);
   });
 
+  it("una compra de solo productos sin turno no cuenta como atención por orden de llegada", () => {
+    const payments = [
+      pay({ id: "a" }),
+      pay({ id: "b", total: 5000, items: [{ name: "Monster", qty: 1, amount: 5000, is_catalog: true }] }),
+    ];
+    const v = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), []).ventas;
+    expect([v.total, v.conTurno, v.sinTurno, v.soloProductos]).toEqual([2, 0, 1, 1]);
+  });
+
   it("promo con distinta capitalización cuenta como una sola", () => {
     const payments = [
       pay({ id: "a", promotion_name: "Promo AMIGOS" }),

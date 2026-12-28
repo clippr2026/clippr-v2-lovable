@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Thermometer, ThermometerSnowflake, ThermometerSun } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ type Impacto = {
   calculado: string | null;
 };
 
-const CLIMA: Array<[string, string, string]> = [
+const CLIMA: Array<[string, React.ReactNode, string]> = [
   ["soleado", "☀️", "Soleado"],
   ["parcial", "⛅", "Parcialmente nublado"],
   ["nublado", "☁️", "Nublado"],
@@ -51,11 +52,12 @@ const CLIMA: Array<[string, string, string]> = [
   ["lluvia_fuerte", "🌧️", "Lluvia fuerte"],
   ["tormenta", "⛈️", "Tormenta"],
 ];
-const TEMP: Array<[string, string, string]> = [
-  ["menos_15", "🥶", "Menos de 15°"],
-  ["15_22", "🌤️", "De 15° a 22°"],
-  ["22_28", "😎", "De 22° a 28°"],
-  ["mas_28", "🥵", "Más de 28°"],
+const termometro = (Icono: typeof Thermometer) => <Icono className="cj-violeta inline size-4 align-[-2px]" />;
+const TEMP: Array<[string, React.ReactNode, string]> = [
+  ["menos_15", termometro(ThermometerSnowflake), "Menos de 15°"],
+  ["15_22", termometro(Thermometer), "De 15° a 22°"],
+  ["22_28", termometro(Thermometer), "De 22° a 28°"],
+  ["mas_28", termometro(ThermometerSun), "Más de 28°"],
 ];
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
@@ -75,7 +77,7 @@ function limitesMes(monthKey: string): [string, string] {
 function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
   if (foco === "facturacion")
     return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Facturación promedio por hora", var: g.var_facturacion, datos: [] };
-  if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Servicios por hora", var: g.var_servicios, datos: [] };
+  if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Promedio de servicios por hora", var: g.var_servicios, datos: [] };
   return {
     valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
     etiqueta: "Turnos cancelados",

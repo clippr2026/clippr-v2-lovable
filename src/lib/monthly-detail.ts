@@ -382,6 +382,8 @@ export type MonthlyDetail = {
     sinCobrar: { count: number; monto: number };
     conTurno: number;
     sinTurno: number;
+    /** Compras sin turno y sin ningún servicio: no son una atención por orden de llegada. */
+    soloProductos: number;
     combos: number;
     conProducto: number;
     porServicio: ShareRow[];
@@ -898,7 +900,10 @@ export function computeMonthlyDetail(
   const noAsistieron = countStatus("no_show");
 
   const mejor = pickBestWorst(dias);
-  const sinTurnoCount = sales.filter((p) => !p.appointment_id).length;
+  const soloProducto = (p: DetailPayment) => !p.appointment_id && linesOf(p).every((l) => l.isProduct);
+  const porLlegada = (p: DetailPayment) => !p.appointment_id && !soloProducto(p);
+  const soloProductosCount = sales.filter(soloProducto).length;
+  const sinTurnoCount = sales.filter(porLlegada).length;
   const conProducto = sales.filter((p) => linesOf(p).some((l) => l.isProduct)).length;
 
   return {
@@ -970,8 +975,9 @@ export function computeMonthlyDetail(
       total: sales.length,
       anuladas: { count: voided.length, monto: voided.reduce((s, p) => s + payTotal(p), 0) },
       sinCobrar: { count: pending.length, monto: perf.pendienteDeCobro },
-      conTurno: sales.length - sinTurnoCount,
+      conTurno: sales.length - sinTurnoCount - soloProductosCount,
       sinTurno: sinTurnoCount,
+      soloProductos: soloProductosCount,
       combos: sales.filter(comboOf).length,
       conProducto,
       porServicio: groupRows(svcVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
@@ -996,7 +1002,7 @@ export function computeMonthlyDetail(
       conPromo: tk(sales.filter((p) => (p.promotion_name ?? "").trim())),
       sinPromo: tk(sales.filter((p) => !(p.promotion_name ?? "").trim())),
       conTurno: tk(sales.filter((p) => p.appointment_id)),
-      sinTurno: tk(sales.filter((p) => !p.appointment_id)),
+      sinTurno: tk(sales.filter(porLlegada)),
       unServicio: tk(sales.filter((p) => !comboOf(p))),
       combo: tk(sales.filter(comboOf)),
     },
