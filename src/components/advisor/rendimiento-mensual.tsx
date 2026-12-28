@@ -97,7 +97,10 @@ function Kpi({
   Icono,
   sub,
   onDetail,
+  dosLineas,
 }: {
+  /** Reserva dos renglones de título para que el número quede a la altura del de la tarjeta de al lado. */
+  dosLineas?: boolean;
   label: string;
   value: string;
   Icono: React.ComponentType<{ className?: string }>;
@@ -112,7 +115,7 @@ function Kpi({
       className={cn("cj-tarjeta flex h-full min-w-0 flex-col items-start px-3.5 py-3 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
     >
       <Icono className="cj-violeta size-5" />
-      <span className="cj-suave mt-1.5 text-[13px] leading-tight">{label}</span>
+      <span className={cn("cj-suave mt-1.5 text-[13px] leading-tight", dosLineas && "min-h-[2.5em]")}>{label}</span>
       {/* El tamaño acompaña el ancho de la pantalla para que el importe entre entero. */}
       <span className="cj-texto mt-0.5 max-w-full whitespace-nowrap font-display text-[clamp(1rem,5.2vw,1.5rem)] font-semibold tabular-nums">{value}</span>
       {sub && <span className="cj-suave mt-0.5 block text-sm">{sub}</span>}
@@ -248,7 +251,8 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
   const indicador: IndicadorKind | null = detalle === "ocupacion" || detalle === "retorno" ? detalle : null;
 
   return (
-    <div ref={raiz} className="mx-auto w-full max-w-5xl space-y-2.5">
+    // adv-detalle: las mismas tarjetas lisas, sin degradado, que las ventanas de detalle.
+    <div ref={raiz} className="adv-detalle mx-auto w-full max-w-5xl space-y-2.5">
       {canCompare && (
         <p className="cj-suave -mt-0.5 px-0.5 text-sm">
           {isCurrentMonth ? `Comparación del 1 al ${compDay ?? 0} de cada mes` : "Comparación con el mes anterior"}
@@ -332,7 +336,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
               onDetail={() => abrirDetalle("gastos")}
             />
             <Kpi
-              label="Comisiones"
+              label="Comisiones netas"
               Icono={HandCoins}
               value={money(perf.pagoProfesionales)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.pagoProfesionales, comparable!.pagoProfesionales) : null} label="" partialStart={prevIsStart} neutro />}
@@ -362,6 +366,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
             {ocupacion?.atendida != null && (
               <Kpi
                 label="Ocupación real"
+                dosLineas={!!retorno}
                 Icono={CalendarCheck}
                 value={`${ocupacion.atendida}%`}
                 sub={difOcupacion != null && <Puntos dif={difOcupacion} />}
@@ -371,6 +376,7 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
             {retorno && (
               <Kpi
                 label="Retorno de clientes nuevos"
+                dosLineas
                 Icono={RefreshCw}
                 value={retorno.valor}
                 sub={<span className="block text-[13px] leading-tight">{retorno.valor === "—" ? retorno.detalle : `Últimos ${DIAS_REGRESO} días`}</span>}
