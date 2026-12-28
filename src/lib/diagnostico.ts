@@ -22,30 +22,47 @@ export function interpretarSalud(score: HealthScore | null): string | null {
   return bien ? `${bien} ${oportunidad}` : oportunidad;
 }
 
-/** El día de la semana con menos ocupación atendida (con al menos dos días medidos para poder comparar). */
-export function diaMasFlojo(ocupacion: OcupacionPeriodo | null): { nombre: string; atendida: number } | null {
-  const dias = ocupacion?.porDia ?? [];
+/**
+ * El día de la semana con menos ocupación atendida, solo entre los días del horario habitual de la sucursal: abrir un
+ * domingo de forma puntual no lo convierte en un día para recomendar. Con menos de dos días no hay con qué comparar.
+ */
+export function diaMasFlojo(ocupacion: OcupacionPeriodo | null, diasHabituales: number[] = []): { nombre: string; atendida: number } | null {
+  const dias = (ocupacion?.porDia ?? []).filter((d) => diasHabituales.length === 0 || diasHabituales.includes(d.dow));
   if (dias.length < 2) return null;
   const d = dias.reduce((a, b) => (b.atendida < a.atendida ? b : a));
   return { nombre: DIAS[d.dow], atendida: d.atendida };
 }
 
+export type Accion = { clave: "ocupacion" | "clientes" | "precios" | "lugar"; titulo: string; texto: string; boton: string };
+
 export function accionesRecomendadas(datos: {
   ocupacion: OcupacionPeriodo | null;
+  diasHabituales?: number[];
   score: HealthScore | null;
   sinDisponibilidad: number;
   porPrecio: number;
-}): string[] {
-  const acciones: string[] = [];
-  const dia = diaMasFlojo(datos.ocupacion);
-  if (dia && datos.ocupacion?.atendida != null && datos.ocupacion.atendida < 70) {
-    acciones.push(`Ofrecé una promoción los ${dia.nombre}${dia.nombre.endsWith("o") ? "s" : ""}: es el día con más lugar libre (${dia.atendida}% de ocupación).`);
+}): Accion[] {
+  const acciones: Accion[] = [];
+  const seFueron = (n: number) => `${n} ${n === 1 ? "cliente se fue" : "clientes se fueron"}`;
+  const usada = datos.ocupacion?.atendida;
+  if (usada != null && usada < 70) {
+    const dia = diaMasFlojo(datos.ocupacion, datos.diasHabituales);
+    acciones.push({
+      clave: "ocupacion",
+      titulo: "Aumentá la ocupación",
+      texto: `Identificá los días y horarios con menor demanda.${dia ? ` El ${dia.nombre} es el día con más lugar libre (${dia.atendida}% de ocupación).` : ""}`,
+      boton: "Ver ocupación",
+    });
   }
   const retencion = datos.score?.indicators.find((i) => i.key === "retencion");
   if (retencion?.pts != null && retencion.pts / retencion.evaluable < 1) {
-    acciones.push("Escribiles a los clientes en riesgo o perdidos para que vuelvan (están en Clientes).");
+    acciones.push({ clave: "clientes", titulo: "Recuperá clientes", texto: "Contactá a los clientes en riesgo o perdidos.", boton: "Ver clientes" });
   }
-  if (datos.sinDisponibilidad > 0) acciones.push(`Revisá horarios y personal: ${datos.sinDisponibilidad} ${datos.sinDisponibilidad === 1 ? "cliente se fue" : "clientes se fueron"} por falta de lugar.`);
-  if (datos.porPrecio > 0) acciones.push(`Probá precios en el Simulador antes de subirlos: ${datos.porPrecio} ${datos.porPrecio === 1 ? "cliente se fue" : "clientes se fueron"} por el precio.`);
+  if (datos.porPrecio > 0) {
+    acciones.push({ clave: "precios", titulo: "Evaluá tus precios", texto: `${seFueron(datos.porPrecio)} por el precio.`, boton: "Simular precios" });
+  }
+  if (datos.sinDisponibilidad > 0) {
+    acciones.push({ clave: "lugar", titulo: "Sumá lugar", texto: `${seFueron(datos.sinDisponibilidad)} por falta de disponibilidad.`, boton: "Ver agenda" });
+  }
   return acciones;
 }

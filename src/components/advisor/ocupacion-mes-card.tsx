@@ -11,7 +11,9 @@ export function OcupacionMesCard({
   monthKey,
   vsLabel,
   hoy,
+  diasHabituales,
 }: {
+  diasHabituales: number[];
   ocupacion: OcupacionPeriodo | null;
   anterior: OcupacionPeriodo | null;
   monthKey: string;
@@ -22,7 +24,7 @@ export function OcupacionMesCard({
   const usada = ocupacion?.atendida ?? null;
   if (usada == null) return null;
   const libre = Math.max(0, 100 - usada);
-  const flojo = diaMasFlojo(ocupacion);
+  const flojo = diaMasFlojo(ocupacion, diasHabituales);
   return (
     <section className="cj-tarjeta px-4 pt-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">

@@ -12,9 +12,13 @@ describe("diagnóstico en palabras", () => {
     expect(interpretarSalud({ indicators: [ind("ocupacion", null, 0)] } as any)).toBeNull();
   });
 
+  it("un día abierto de forma puntual no se recomienda", () => {
+    const conDomingo = { atendida: 52, porDia: [{ dow: 0, atendida: 10 }, ...ocupacion.porDia] } as any;
+    expect(diaMasFlojo(conDomingo, [1, 2, 3, 4, 5, 6])).toEqual({ nombre: "martes", atendida: 43 });
+  });
+
   it("acciones solo con datos que las respalden", () => {
-    expect(diaMasFlojo(ocupacion)).toEqual({ nombre: "martes", atendida: 43 });
-    expect(accionesRecomendadas({ ocupacion, score, sinDisponibilidad: 3, porPrecio: 0 })).toHaveLength(3);
+    expect(accionesRecomendadas({ ocupacion, score, sinDisponibilidad: 3, porPrecio: 0 }).map((a) => a.clave)).toEqual(["ocupacion", "clientes", "lugar"]);
     expect(accionesRecomendadas({ ocupacion: null, score: null, sinDisponibilidad: 0, porPrecio: 0 })).toEqual([]);
   });
 });

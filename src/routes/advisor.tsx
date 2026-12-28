@@ -942,13 +942,13 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
         monthKey={selectedMonthKey}
         vsLabel={analytics.vsLabel}
         hoy={cajaDateKeyBA()}
+        diasHabituales={analytics.diasHabituales}
       />
       <ClientesPerdidosCard
         businessId={businessId}
         monthKey={selectedMonthKey}
         ticket={analytics.current?.ticket ?? null}
       />
-      <AccionesRecomendadas businessId={businessId} monthKey={selectedMonthKey} score={analytics.healthScore} ocupacion={ocupacion} />
     </>
   );
 
@@ -965,6 +965,17 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
     <div className="mt-5 space-y-5 pb-12 lg:pb-0">
       {diagnostico}
       <DiagnosticoPersonalizado score={analytics.healthScore} />
+      <AccionesRecomendadas
+        businessId={businessId}
+        monthKey={selectedMonthKey}
+        score={analytics.healthScore}
+        ocupacion={ocupacion}
+        anterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
+        diasHabituales={analytics.diasHabituales}
+        vsLabel={analytics.vsLabel}
+        hoy={cajaDateKeyBA()}
+        onSimular={onOpenSimulador}
+      />
 
       {detalleFinal}
 
