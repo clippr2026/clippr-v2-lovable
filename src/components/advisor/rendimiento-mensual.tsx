@@ -378,15 +378,10 @@ export function RendimientoMensual({ monthKey: controlledMonthKey, ocupacion = n
           <DetalleIndicador
             kind={indicador}
             onClose={cerrarDetalle}
-            mes={monthLabel(monthKey)}
+            monthKey={monthKey}
             ocupacion={ocupacion}
-            comparacion={
-              difOcupacion != null && (
-                <p className="cj-suave text-sm">
-                  <Puntos dif={difOcupacion} largo /> {vsLabel}
-                </p>
-              )
-            }
+            diferencia={difOcupacion}
+            vsLabel={vsLabel}
             regreso={regreso ?? null}
             hoy={todayKey}
           />

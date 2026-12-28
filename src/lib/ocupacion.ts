@@ -51,12 +51,19 @@ export type OcupacionJornada = OcupacionProfesionalDia & {
   dateKey: string;
   /** El profesional trabajó ese día: fichó, atendió o tuvo turnos. Los días que no trabajó no cuentan como disponibles. */
   trabajado: boolean;
+  nombre?: string;
+  /** El mismo día repartido por hora. */
+  horas?: Array<{ hour: number; disponible: number; agendado: number; atendido: number }>;
 };
 
 export type OcupacionPeriodo = OcupacionLocal & {
   /** Promedio de cada día de la semana (0 = domingo), solo con jornadas trabajadas. */
   porDia: Array<{ dow: number; agendada: number; atendida: number }>;
   porProfesional: Record<string, number>;
+  profesionales: Array<OcupacionLocal & { id: string; nombre: string }>;
+  /** Semanas del mes: 1 = del 1 al 7, 2 = del 8 al 14, etc. */
+  porSemana: Array<OcupacionLocal & { semana: number }>;
+  porHora: Array<OcupacionLocal & { hour: number }>;
 };
 
 /**
@@ -74,7 +81,19 @@ export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeri
   for (const id of new Set(trabajadas.map((j) => j.employeeId))) {
     porProfesional[id] = ocupacionLocal(trabajadas.filter((j) => j.employeeId === id)).atendida ?? 0;
   }
-  return { ...ocupacionLocal(trabajadas), porDia, porProfesional };
+  const agrupar = <K, T extends OcupacionProfesionalDia>(filas: T[], clave: (f: T) => K) => {
+    const grupos = new Map<K, T[]>();
+    for (const f of filas) grupos.set(clave(f), [...(grupos.get(clave(f)) ?? []), f]);
+    return [...grupos.entries()];
+  };
+  const profesionales = agrupar(trabajadas, (j) => j.employeeId).map(([id, js]) => ({ id, nombre: js[0].nombre ?? "Profesional", ...ocupacionLocal(js) }));
+  const porSemana = agrupar(trabajadas, (j) => Math.ceil(Number(j.dateKey.slice(8, 10)) / 7))
+    .map(([semana, js]) => ({ semana, ...ocupacionLocal(js) }))
+    .sort((a, b) => a.semana - b.semana);
+  const porHora = agrupar(trabajadas.flatMap((j) => j.horas ?? []), (h) => h.hour)
+    .map(([hour, hs]) => ({ hour, ...ocupacionLocal(hs) }))
+    .sort((a, b) => a.hour - b.hour);
+  return { ...ocupacionLocal(trabajadas), porDia, porProfesional, profesionales, porSemana, porHora };
 }
 
 /** Diferencia de la ocupación atendida entre dos períodos, en puntos porcentuales. null si alguno no se puede medir. */

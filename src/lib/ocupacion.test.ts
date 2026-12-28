@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ocupacionLocal, variacionOcupacion } from "./ocupacion";
+import { ocupacionDelPeriodo, ocupacionLocal, variacionOcupacion } from "./ocupacion";
 
 describe("ocupación agendada y atendida", () => {
   it("8 h disponibles, 4 agendadas y 8 atendidas → 50% y 100%", () => {
@@ -32,4 +32,15 @@ it("variación de la ocupación en puntos, y sin dato si un período no se puede
   expect(variacionOcupacion(p(485, 1000), p(433, 1000))).toBeCloseTo(5.2);
   expect(variacionOcupacion(p(485, 1000), p(0, 0))).toBeNull();
   expect(variacionOcupacion(null, p(1, 2))).toBeNull();
+});
+
+it("desgloses por profesional, semana y hora, solo con jornadas trabajadas", () => {
+  const j = (employeeId: string, dateKey: string, atendido: number, trabajado = true) => ({
+    employeeId, nombre: employeeId, dateKey, trabajado, disponible: 120, agendado: 60, atendido,
+    horas: [{ hour: 11, disponible: 60, agendado: 60, atendido: Math.min(atendido, 60) }, { hour: 12, disponible: 60, agendado: 0, atendido: 0 }],
+  });
+  const r = ocupacionDelPeriodo([j("a", "2026-12-07", 60), j("a", "2026-12-08", 0, false), j("b", "2026-12-14", 0)]);
+  expect(r.profesionales.map((p) => [p.id, p.atendida])).toEqual([["a", 50], ["b", 0]]);
+  expect(r.porSemana.map((s) => [s.semana, s.atendida])).toEqual([[1, 50], [2, 0]]);
+  expect(r.porHora.map((h) => [h.hour, h.atendida, h.disponible])).toEqual([[11, 50, 120], [12, 0, 120]]);
 });

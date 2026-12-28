@@ -1,7 +1,8 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { OcupacionMesCard } from "@/components/advisor/ocupacion-mes-card";
+import { OcupacionDetalle } from "@/components/advisor/ocupacion-detalle";
+import { monthLabel } from "@/lib/monthly-performance";
 import type { RegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { textoRegreso } from "@/lib/clientes-explicacion";
 import { DIAS_RECIENTES, DIAS_REGRESO } from "@/lib/estadisticas";
@@ -15,27 +16,29 @@ const n = (v: number) => v.toLocaleString("es-AR");
 export function DetalleIndicador({
   kind,
   onClose,
-  mes,
+  monthKey,
   ocupacion,
-  comparacion,
+  diferencia,
+  vsLabel,
   regreso,
   hoy,
 }: {
   kind: IndicadorKind | null;
   onClose: () => void;
-  mes: string;
+  monthKey: string;
   ocupacion: OcupacionPeriodo | null;
-  comparacion: React.ReactNode;
+  diferencia: number | null;
+  vsLabel: string;
   regreso: RegresoNuevos | null;
   hoy: string;
 }) {
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" hideClose className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
+      <SheetContent side="right" hideClose className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">{kind === "retorno" ? "Retorno de clientes nuevos" : "Ocupación real"}</SheetTitle>
-            <SheetDescription className="cj-suave text-sm">{kind === "retorno" ? `Últimos ${DIAS_REGRESO} días` : mes}</SheetDescription>
+            <SheetDescription className="cj-suave text-sm">{kind === "retorno" ? `Últimos ${DIAS_REGRESO} días` : monthLabel(monthKey)}</SheetDescription>
           </SheetHeader>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
             <X className="h-5 w-5" />
@@ -43,13 +46,7 @@ export function DetalleIndicador({
         </div>
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
           {kind === "ocupacion" ? (
-            <>
-              <p className="cj-suave text-sm leading-snug">
-                La ocupación real es la <b className="cj-texto">atendida</b>: qué parte de los horarios disponibles se usó para atender clientes, con turno o por orden de llegada. Solo cuenta días terminados.
-              </p>
-              {comparacion}
-              <OcupacionMesCard ocupacion={ocupacion} />
-            </>
+            <OcupacionDetalle ocupacion={ocupacion} diferencia={diferencia} vsLabel={vsLabel} monthKey={monthKey} />
           ) : kind === "retorno" && regreso ? (
             <>
               <div className="cj-tarjeta px-4 py-3.5">

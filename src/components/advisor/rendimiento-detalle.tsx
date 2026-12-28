@@ -95,8 +95,8 @@ function Stat({
 
 const StatGrid = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-2.5">{children}</div>;
 
-function Seccion({ titulo, Icon, children }: { titulo: string; Icon: Icono; children: React.ReactNode }) {
-  const [abierta, setAbierta] = React.useState(false);
+export function Seccion({ titulo, Icon, inicial = false, children }: { titulo: string; Icon: Icono; inicial?: boolean; children: React.ReactNode }) {
+  const [abierta, setAbierta] = React.useState(inicial);
   return (
     <div className="cj-tarjeta overflow-hidden">
       <button type="button" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)} className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left">
@@ -109,7 +109,7 @@ function Seccion({ titulo, Icon, children }: { titulo: string; Icon: Icono; chil
   );
 }
 
-const Titulo = ({ children }: { children: React.ReactNode }) => <h3 className="cj-texto pt-2 text-base font-bold">{children}</h3>;
+export const Titulo = ({ children }: { children: React.ReactNode }) => <h3 className="cj-texto pt-2 text-base font-bold">{children}</h3>;
 const Nota = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-[12.5px] leading-snug">{children}</p>;
 const Vacio = ({ children }: { children: React.ReactNode }) => <p className="cj-suave text-sm">{children}</p>;
 

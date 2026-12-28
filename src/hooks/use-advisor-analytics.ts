@@ -182,7 +182,9 @@ type RawAppt = {
 
 type RawExpense = { amount: number | null; date: string | null };
 type RawFichaje = { employee_id: string | null; clock_in_at: string };
-type RawEmployee = { id: string; full_name: string; is_active?: boolean | null };
+type RawEmployee = { id: string; full_name: string; is_active?: boolean | null; branch_id?: string | null };
+/** Día o días en que el local cerró (feriado, mudanza…), cargado en la Agenda. */
+type RawCierre = { branch_id: string | null; start_date: string; end_date: string };
 type RawCatalogItem = { id: string; name: string; price: number | null; duration_min: number | null };
 
 // El mes de un movimiento se decide en hora de Argentina, nunca en la del dispositivo
@@ -215,6 +217,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   catalog: RawCatalogItem[];
   schedule: unknown;
   fichajes: RawFichaje[];
+  cierres?: RawCierre[];
 }> {
   const sinceDate = `${shiftMonth(cajaDateKeyBA().slice(0, 7), -MONTHS_OF_HISTORY)}-01`;
   const sinceIso = new Date(`${sinceDate}T00:00:00-03:00`).toISOString();
@@ -308,7 +311,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
     expensesPromise,
     // Solo los profesionales de la sucursal elegida (los sin sucursal asignada no se excluyen).
     (() => {
-      let q = supabase.from("employees").select("id,full_name,is_active").eq("business_id", businessId);
+      let q = supabase.from("employees").select("id,full_name,is_active,branch_id").eq("business_id", businessId);
       if (branchFilter) q = q.or(branchFilter);
       return q;
     })(),
@@ -322,7 +325,9 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   // Sin cobros o turnos no hay análisis: se informa el error en vez de mostrar "sin movimientos".
   if (payRes.error) throw new Error(payRes.error.message);
   if (apptRes.error) throw new Error(apptRes.error.message);
+  const cierresRes = await supabase.from("closures" as any).select("branch_id,start_date,end_date").eq("business_id", businessId);
   return {
+    cierres: cierresRes.error ? [] : ((cierresRes.data ?? []) as unknown as RawCierre[]),
     payments: (payRes.data ?? []) as RawPayment[],
     appts: (apptRes.data ?? []) as RawAppt[],
     expenses: expRes.error ? [] : ((expRes.data ?? []) as RawExpense[]),
@@ -333,7 +338,7 @@ async function loadAdvisorAnalytics(businessId: string, branchId: string | null)
   };
 }
 
-type CapacityData = { employees: RawEmployee[]; catalog: RawCatalogItem[]; ctx: CapacityContext; fichajes?: RawFichaje[] };
+type CapacityData = { cierres?: RawCierre[]; employees: RawEmployee[]; catalog: RawCatalogItem[]; ctx: CapacityContext; fichajes?: RawFichaje[] };
 
 function buildMonthSnapshot(
   monthKey: string,
@@ -402,6 +407,22 @@ function buildMonthSnapshot(
   // se restan de la capacidad.
   const activeEmployees = capacityData.employees.filter((e) => e.is_active !== false);
   const activeIds = new Set(activeEmployees.map((e) => e.id));
+  // Los días en que el local cerró no son horario disponible. Quien igual atendió ese día, sí lo tuvo.
+  if (capacityData.cierres?.length) {
+    const inicios = new Map(appts.map((a) => [a.id, a.starts_at]));
+    const atendieron = new Set(
+      payments.map((p) => `${p.employee_id}|${baParts((p.appointment_id ? inicios.get(p.appointment_id) : undefined) ?? p.created_at).dateKey}`),
+    );
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const dateKey = `${monthKey}-${String(d).padStart(2, "0")}`;
+      for (const e of activeEmployees) {
+        const cerrado = capacityData.cierres.some(
+          (c) => c.start_date <= dateKey && dateKey <= c.end_date && (c.branch_id == null || e.branch_id == null || c.branch_id === e.branch_id),
+        );
+        if (cerrado && !atendieron.has(`${e.id}|${dateKey}`)) blocks.push({ employeeId: e.id, dateKey, startMin: 0, endMin: 1440 });
+      }
+    }
+  }
   const soldByEmployee = new Map<string, Array<{ name: string; qty: number }>>();
   const usedByEmployee = new Map<string, number>();
   const soldLinesByEmployee = new Map<string, Array<{ name: string; qty: number }>>();
@@ -483,6 +504,7 @@ function buildMonthSnapshot(
   const franjasMapa = new Map<string, Franja>();
   const franjasDiaMapa = new Map<string, FranjaDia>();
   let usedCappedTotal = 0;
+  const horasPorJornada = new Map<string, Array<{ hour: number; disponible: number; agendado: number; atendido: number }>>();
   const employeeLoad = activeEmployees.map((e) => {
     const porDia = dailySlotsForEmployee(
       { ctx: capacityData.ctx, monthKey, cutoffDay, fromDay, blocks, slotMinutesByEmployee },
@@ -521,6 +543,11 @@ function buildMonthSnapshot(
       const dow = new Date(`${d.dateKey}T12:00:00`).getDay();
       for (let h = 0; h < 24; h += 1) {
         if (horaDisponible[h] <= 0) continue;
+        const jornada = `${e.id}|${d.dateKey}`;
+        horasPorJornada.set(jornada, [
+          ...(horasPorJornada.get(jornada) ?? []),
+          { hour: h, disponible: horaDisponible[h], agendado: horaReservado[h], atendido: horaAtendido[h] },
+        ]);
         const k = `${dow}|${h}`;
         const f = franjasMapa.get(k) ?? { dow, hour: h, disponible: 0, agendado: 0, atendido: 0 };
         f.disponible += horaDisponible[h];
@@ -585,7 +612,7 @@ function buildMonthSnapshot(
         const k = `${e.id}|${d.dateKey}`;
         const agendado = minutosUnidos(reservadoPorDia.get(k) ?? []);
         const atendido = atendidoPorDia.get(k) ?? 0;
-        return { employeeId: e.id, dateKey: d.dateKey, disponible: d.minutes, agendado, atendido, trabajado: fichados.has(k) || atendido > 0 || agendado > 0 };
+        return { nombre: e.full_name, horas: horasPorJornada.get(k), employeeId: e.id, dateKey: d.dateKey, disponible: d.minutes, agendado, atendido, trabajado: fichados.has(k) || atendido > 0 || agendado > 0 };
       }),
     ),
   );
