@@ -18,6 +18,7 @@ import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { monthBounds, monthLabel as monthLabelES, shiftMonth } from "@/lib/monthly-performance";
 import { MesSelector, RendimientoMensual } from "@/components/advisor/rendimiento-mensual";
 import { ClientesPerdidosCard } from "@/components/advisor/clientes-perdidos-card";
+import { AccionesRecomendadas, DiagnosticoPersonalizado } from "@/components/advisor/diagnostico-cards";
 import { RadiografiaSection } from "@/components/advisor/indicadores-destacados";
 import { SimuladorPrecios } from "@/components/advisor/simulador-precios-panel";
 import { SimuladorDestacado } from "@/components/advisor/simulador-destacado";
@@ -220,8 +221,8 @@ function AdvisorRoute() {
 
   return (
     <AppShell>
-      <div className="app-premium-shell">
-        <div className="pointer-events-none absolute left-1/2 top-[-120px] z-[-1] h-[620px] w-screen -translate-x-1/2 bg-[radial-gradient(circle_at_17%_4%,rgb(139_92_246_/_0.34),transparent_38%),radial-gradient(circle_at_76%_0%,rgb(79_125_255_/_0.30),transparent_36%),radial-gradient(circle_at_46%_96%,rgb(255_123_229_/_0.14),transparent_50%)] [-webkit-mask-image:linear-gradient(#000_55%,transparent)] [mask-image:linear-gradient(#000_55%,transparent)]" />
+      {/* adv-detalle: fondos sólidos y bordes suaves en todo el Asesor, sin resplandores ni degradados. */}
+      <div className="app-premium-shell adv-detalle">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <Topbar title="Asesor IA" subtitle="Estado y crecimiento de tu negocio" />
           {introDone && (
@@ -929,15 +930,23 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
       />
     </>
   );
+  const ocupacion = analytics.current?.hasData ? analytics.current.ocupacion : null;
   const detalleFinal = (
     <>
       <RadiografiaSection monthKey={selectedMonthKey} horarios={analytics.radiografia} diasHabituales={analytics.diasHabituales} />
-      <OcupacionMesCard ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null} />
+      <OcupacionMesCard
+        ocupacion={ocupacion}
+        anterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
+        monthKey={selectedMonthKey}
+        vsLabel={analytics.vsLabel}
+        hoy={cajaDateKeyBA()}
+      />
       <ClientesPerdidosCard
         businessId={businessId}
         monthKey={selectedMonthKey}
         ticket={analytics.current?.ticket ?? null}
       />
+      <AccionesRecomendadas businessId={businessId} monthKey={selectedMonthKey} score={analytics.healthScore} ocupacion={ocupacion} />
     </>
   );
 
@@ -953,10 +962,11 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
     // La barra inferior ya tiene su lugar en el marco de la app; este margen es solo para que Clippi no tape el final.
     <div className="mt-5 space-y-5 pb-12 lg:pb-0">
       {diagnostico}
-
-      <SimuladorDestacado onOpen={onOpenSimulador} />
+      <DiagnosticoPersonalizado score={analytics.healthScore} />
 
       {detalleFinal}
+
+      <SimuladorDestacado onOpen={onOpenSimulador} />
     </div>
   );
 }

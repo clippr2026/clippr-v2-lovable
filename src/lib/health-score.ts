@@ -156,7 +156,7 @@ export function computeHealthScore(i: HealthInput): HealthScore {
 
     const datos: string[] = [
       nuevosOk
-        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt(rateNuevos as number)}) → ${ptsNuevos} de 20 puntos`
+        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt(rateNuevos as number)}) → ${ptsNuevos} de 20 puntos. Acá cuentan las primeras visitas del ${i.nuevosDesde} al ${i.nuevosHasta}; la tarjeta de Análisis mira los últimos 90 días hasta hoy, por eso el porcentaje puede ser distinto`
         : `Nuevos: ${i.nuevosElegibles} clientes con 45 días para volver; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo`,
       habitualesOk
         ? `Habituales: ${i.habitualesAlDia} de ${i.habituales} siguen viniendo dentro de su frecuencia (${pctTxt(rateHab as number)}) → ${ptsHab} de 10 puntos`
