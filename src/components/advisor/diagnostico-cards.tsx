@@ -13,7 +13,7 @@ import { useClientsData } from "@/hooks/use-clients-data";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
 import { comparableUptoDay, loadMonthlyPerformance, monthLabel, shiftMonth, type MonthlyPerformance } from "@/lib/monthly-performance";
 import { useNoAtendidos } from "@/components/advisor/clientes-perdidos-card";
-import { accionesRecomendadas, type Accion, type Resultado } from "@/lib/diagnostico";
+import { accionesRecomendadas, UMBRALES, type Accion, type Resultado } from "@/lib/diagnostico";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { resumirNoAtendidos } from "@/lib/clientes-no-atendidos-resumen";
@@ -120,6 +120,21 @@ function CalculandoAcciones() {
   );
 }
 
+/** Sin recomendaciones: con pocos días trabajados se explica por qué; si no, no hay nada para avisar. */
+function SinAcciones({ ocupacion, cargando }: DatosAcciones) {
+  if (cargando || !ocupacion || ocupacion.diasTrabajados >= UMBRALES.diasMinimos) return null;
+  return (
+    <section className="cj-tarjeta px-4 py-4">
+      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
+        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+      </h2>
+      <p className="cj-suave mt-1 text-sm leading-relaxed">
+        Todavía hay pocos datos para recomendar algo confiable: hacen falta {UMBRALES.diasMinimos} días trabajados en el mes y hay {ocupacion.diasTrabajados}.
+      </p>
+    </section>
+  );
+}
+
 const ICONO = { rentabilidad: Wallet, margen: TrendingDown, clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
 
 const ETIQUETA = {
@@ -145,7 +160,7 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
     volver();
   };
   if (!acciones) return <CalculandoAcciones />;
-  if (acciones.length === 0) return null;
+  if (acciones.length === 0) return <SinAcciones {...datos} />;
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
     <>
@@ -247,7 +262,7 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
 export function AccionesRecomendadas({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
   const acciones = useAcciones(datos);
   if (!acciones) return <CalculandoAcciones />;
-  if (acciones.length === 0) return null;
+  if (acciones.length === 0) return <SinAcciones {...datos} />;
   return (
     <section className="cj-tarjeta px-4 pt-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">

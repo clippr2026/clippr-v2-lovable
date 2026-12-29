@@ -62,19 +62,27 @@ export const UMBRALES = {
   nuevosMinimos: 20,
   noVuelvenMedia: 0.35,
   noVuelvenAlta: 0.45,
+  /** Con menos casos, uno o dos clientes cambian mucho el porcentaje: no pasa de prioridad media. */
+  nuevosParaAlta: 50,
   ocupacionBaja: 70,
   ocupacionMedia: 60,
   ocupacionAlta: 40,
   margenBajo: 15,
   /** Puntos que tiene que caer el margen contra los mismos días del mes anterior. */
   caidaMargen: 3,
+  /** Si una parte creció más de esta cantidad de veces, lo más probable es que el mes anterior no se cargara. */
+  crecimientoCreible: 3,
+  /** Puntos entre lo agendado y lo cobrado a partir de los cuales faltan cobros: la plata y la ocupación no son confiables. */
+  agendadoSinCobrar: 20,
   rechazosMinimos: 5,
   /** Parte de las consultas (ventas + rechazos) perdidas por precio para considerarlo un problema. */
   partePorPrecio: 0.01,
   ventasMinimas: 30,
   productosBajo: 15,
   ventasPorModalidad: 20,
-  diferenciaTicket: 1.05,
+  /** Parte de las ventas por orden de llegada para sugerir que reserven, y de turnos para saber que el local los usa. */
+  parteSinTurno: 25,
+  parteConTurno: 25,
   diferenciaEntreDias: 10,
 };
 
@@ -95,6 +103,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
   const acciones: Accion[] = [];
   const seFueron = (n: number) => `${n} ${n === 1 ? "cliente se fue" : "clientes se fueron"}`;
   const usada = ocupacion?.atendida ?? null;
+  const cobrosCompletos = usada == null || (ocupacion?.agendada ?? usada) - usada < U.agendadoSinCobrar;
   const agendaLlena = usada != null && usada >= U.ocupacionBaja;
 
   // Clientes nuevos × tiempo que tuvieron para volver. No depende del mes: cada uno ya cumplió sus 45 días.
@@ -104,7 +113,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
     if (parte >= U.noVuelvenMedia) {
       acciones.push({
         clave: "clientes",
-        prioridad: parte >= U.noVuelvenAlta ? "alta" : "media",
+        prioridad: parte >= U.noVuelvenAlta && nuevos.elegibles >= U.nuevosParaAlta ? "alta" : "media",
         titulo: "Convertí clientes nuevos en recurrentes",
         texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
         corto: `${mil(noVolvieron)} no volvieron dentro de los primeros 45 días.`,
@@ -116,40 +125,41 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
   // Todo lo demás mira el mes: con pocos días trabajados todavía no se concluye nada.
   const conHistoria = (ocupacion?.diasTrabajados ?? 0) >= U.diasMinimos;
   if (conHistoria) {
-    const margen = resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
+    const margen = cobrosCompletos && resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
     const margenBajo = margen != null && margen < U.margenBajo;
 
     // Rentabilidad × ocupación: con la agenda llena el problema está en precios y costos; si no, en gastos y comisiones.
     if (resultado && margenBajo) {
       const perdida = margen! < 0;
-      const situacion = perdida ? `Este mes perdés ${pesos(-resultado.ganancia)}` : `El margen es del ${pct(margen!)}`;
+      const situacion = perdida ? `En el mes, los gastos y las comisiones superan lo cobrado por ${pesos(-resultado.ganancia)}` : `El margen es del ${pct(margen!)}`;
       const reparto = `Sobre ${pesos(resultado.facturacion)} cobrados, ${pesos(resultado.gastos)} son gastos y ${pesos(resultado.comisiones)} comisiones.`;
       acciones.push({
         clave: "rentabilidad",
         prioridad: perdida ? "alta" : "media",
         titulo: agendaLlena ? "Revisá precios y costos" : "Revisá gastos y comisiones",
         texto: agendaLlena
-          ? `${situacion} con la agenda al ${usada}%: hay demanda, así que el problema está en los precios o en los costos. ${reparto}`
+          ? `${situacion} con la agenda al ${usada}%: con esa demanda, conviene mirar primero los precios y los costos. ${reparto}`
           : `${situacion}. ${reparto}`,
-        corto: perdida ? `Este mes perdés ${pesos(-resultado.ganancia)}.` : `El margen es del ${pct(margen!)}.`,
+        corto: perdida ? `Se gastó ${pesos(-resultado.ganancia)} más de lo cobrado.` : `El margen es del ${pct(margen!)}.`,
         destino: agendaLlena ? "precios" : null,
       });
     }
 
     // Margen contra los mismos días del mes anterior × qué parte de lo cobrado creció más. Con margen bajo ya se avisó.
     const comp = datos.comparacion;
-    if (comp && !margenBajo && comp.actual.facturacion > 0 && comp.anterior.facturacion > 0) {
+    if (comp && cobrosCompletos && !margenBajo && comp.actual.facturacion > 0 && comp.anterior.facturacion > 0) {
       const parte = (x: Resultado, k: "ganancia" | "gastos" | "comisiones") => (100 * x[k]) / x.facturacion;
       const antes = parte(comp.anterior, "ganancia");
       const ahora = parte(comp.actual, "ganancia");
-      if (antes - ahora >= U.caidaMargen) {
-        const sube = (k: "gastos" | "comisiones") => parte(comp.actual, k) - parte(comp.anterior, k);
-        const causa = sube("comisiones") >= sube("gastos") ? "comisiones" : "gastos";
+      const sube = (k: "gastos" | "comisiones") => parte(comp.actual, k) - parte(comp.anterior, k);
+      const causa = sube("comisiones") >= sube("gastos") ? "comisiones" : "gastos";
+      const creible = parte(comp.actual, causa) <= U.crecimientoCreible * parte(comp.anterior, causa);
+      if (antes - ahora >= U.caidaMargen && creible) {
         acciones.push({
           clave: "margen",
           prioridad: "media",
           titulo: "Cuidá tu margen de ganancia",
-          texto: `En los mismos días, el margen pasó del ${pct(antes)} al ${pct(ahora)}. Lo que más pesó fueron ${causa === "comisiones" ? "las comisiones" : "los gastos"}: pasaron del ${pct(parte(comp.anterior, causa))} al ${pct(parte(comp.actual, causa))} de lo cobrado. ${causa === "comisiones" ? "Revisá si hubo días o servicios con una comisión más alta que la habitual." : "Revisá cuáles son nuevos o crecieron más que tus ventas."}`,
+          texto: `En los mismos días, el margen pasó del ${pct(antes)} al ${pct(ahora)}. Lo que más pesó fueron ${causa === "comisiones" ? "las comisiones" : "los gastos"}: pasaron del ${pct(parte(comp.anterior, causa))} al ${pct(parte(comp.actual, causa))} de lo cobrado. ${causa === "comisiones" ? "Revisá si hubo días o servicios con una comisión más alta que la habitual." : "Fijate si hay gastos nuevos o pagos que el mes anterior cayeron en otra fecha."}`,
           corto: `Bajó ${pct(antes - ahora).replace("%", "")} puntos, sobre todo por ${causa === "comisiones" ? "las comisiones" : "los gastos"}.`,
           destino: null,
         });
@@ -166,7 +176,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         corto: `${seFueron(sinDisponibilidad)} por falta de lugar.`,
         destino: "agenda",
       });
-    } else if (usada != null && usada < U.ocupacionBaja && ocupacion && ocupacion.disponible > 0) {
+    } else if (usada != null && cobrosCompletos && usada < U.ocupacionBaja && ocupacion && ocupacion.disponible > 0) {
       const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
       const partes = [`Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad).`];
       const dias = ocupacion.porDia.filter(
@@ -209,16 +219,18 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
       }
     }
 
-    // Ticket con turno × por orden de llegada: hacen falta ventas suficientes de las dos.
+    // Ventas con turno × por orden de llegada: solo si el local ya usa turnos y una parte importante llega sin reservar.
     const con = ventas?.conTurno;
     const sin = ventas?.sinTurno;
-    if (con && sin && con.ventas >= U.ventasPorModalidad && sin.ventas >= U.ventasPorModalidad && sin.ticket > 0 && con.ticket / sin.ticket >= U.diferenciaTicket) {
+    const atenciones = (con?.ventas ?? 0) + (sin?.ventas ?? 0);
+    if (con && sin && con.ventas >= U.ventasPorModalidad && sin.ventas >= U.ventasPorModalidad && 100 * sin.ventas >= U.parteSinTurno * atenciones && 100 * con.ventas >= U.parteConTurno * atenciones) {
+      const parte = pct((100 * sin.ventas) / atenciones);
       acciones.push({
         clave: "reserva",
         prioridad: "oportunidad",
         titulo: "Incentivá la próxima reserva",
-        texto: `Ofrecé dejar reservada la próxima visita, así el cliente ya se va con fecha para volver. El ticket con turno fue de ${pesos(con.ticket)} y por orden de llegada, de ${pesos(sin.ticket)}.`,
-        corto: "Que cada cliente se vaya con fecha para volver.",
+        texto: `${mil(sin.ventas)} de ${mil(atenciones)} atenciones (${parte}) fueron por orden de llegada. Ofreceles dejar reservada la próxima visita, así ya se van con fecha para volver.`,
+        corto: `El ${parte} de las atenciones fue sin turno.`,
         destino: "agenda",
       });
     }

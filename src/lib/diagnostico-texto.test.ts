@@ -27,7 +27,7 @@ const plata = (margen: number) => ({ facturacion: 10_000_000, ganancia: 100_000 
 const sana: DatosRecomendacion = {
   ocupacion: ocupacion(78),
   nuevos: { elegibles: 100, volvieron: 75 },
-  ventas: ventas(600),
+  ventas: ventas(600, { turno: 500 }),
   resultado: plata(40),
   hayStock: true,
   sinDisponibilidad: 0,
@@ -123,6 +123,79 @@ describe("recomendaciones: reglas", () => {
     expect(r!.texto).toContain("del 34,4% al 38,4% de lo cobrado");
     // Una variación chica no genera aviso.
     expect(con({ facturacion: 15_000_000, ganancia: 6_600_000, gastos: 3_000_000, comisiones: 5_400_000 })).toBeUndefined();
+  });
+
+  it("si faltan cobros no habla de plata ni de lugar libre", () => {
+    const sinCobrar = { ...ocupacion(20), agendada: 75 } as any;
+    const claves = accionesRecomendadas({ ...sana, ocupacion: sinCobrar, resultado: plata(-30) }).map((a) => a.clave);
+    expect(claves).toEqual([]);
+  });
+
+  it("no culpa a los gastos si el mes anterior no se cargaron", () => {
+    const anterior = { facturacion: 10_000_000, ganancia: 5_900_000, gastos: 100_000, comisiones: 4_000_000 };
+    const actual = { facturacion: 10_000_000, ganancia: 3_500_000, gastos: 2_500_000, comisiones: 4_000_000 };
+    expect(accionesRecomendadas({ ...sana, comparacion: { actual, anterior } })).toEqual([]);
+  });
+
+  it("con pocos clientes evaluados no pasa de prioridad media", () => {
+    const prioridad = (elegibles: number, volvieron: number) => accionesRecomendadas({ ...sana, nuevos: { elegibles, volvieron } })[0]?.prioridad;
+    expect([prioridad(19, 7), prioridad(20, 7), prioridad(60, 20)]).toEqual([undefined, "media", "alta"]);
+  });
+
+  it("sugiere reservar solo si el local usa turnos y muchos llegan sin reservar, sin importar el ticket", () => {
+    const hay = (turno: number, difTicket = 1) => accionesRecomendadas({ ...sana, ventas: ventas(600, { turno, difTicket }) }).some((a) => a.clave === "reserva");
+    expect([hay(410), hay(560, 2), hay(60), hay(0)]).toEqual([true, false, false, false]);
+  });
+
+  it("20.000 barberías inventadas: nada roto, nada sin respaldo y nada contradictorio", () => {
+    // Azar repetible: si algo falla, falla siempre igual.
+    let s = 7;
+    const azar = (max: number) => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * (max + 1));
+    };
+    const uno = <T,>(...o: T[]) => o[azar(o.length - 1)];
+    const vistas = new Set<string>();
+    for (let i = 0; i < 20_000; i += 1) {
+      const res = (): any => {
+        const facturacion = uno(0, 1, azar(500_000), azar(40_000_000));
+        const gastos = uno(0, azar(20_000_000)), comisiones = uno(0, azar(facturacion));
+        return { facturacion, gastos, comisiones, ganancia: facturacion - gastos - comisiones };
+      };
+      const total = uno(0, azar(40), azar(2_000)), turno = azar(total);
+      const elegibles = uno(0, azar(30), azar(800));
+      const pctOcupado = azar(100);
+      const d: DatosRecomendacion = {
+        ocupacion: uno(null, { ...ocupacion(pctOcupado, { dias: azar(27), disponible: uno(0, 480, azar(200_000)), porDia: [0, 1, 2, 3, 4, 5, 6].filter(() => azar(1)).map((x) => [x, azar(100)]) }), agendada: azar(100) } as any),
+        diasHabituales: uno([], [1, 2, 3, 4, 5, 6], [3]),
+        nuevos: uno(null, { elegibles, volvieron: azar(elegibles) }),
+        ventas: uno(null, { total, conProducto: azar(total), conTurno: { ventas: turno, ticket: azar(50_000) }, sinTurno: { ventas: total - turno, ticket: azar(50_000) } }),
+        resultado: uno(null, res()),
+        comparacion: uno(null, { actual: res(), anterior: res() }),
+        hayStock: uno(true, false),
+        sinDisponibilidad: azar(20),
+        porPrecio: azar(20),
+        rechazosPorHora: uno(undefined, [], [{ nombre: "18 a 19 h", n: azar(20) }]),
+      };
+      const r = accionesRecomendadas(d);
+      const claves = r.map((a) => a.clave);
+      const exigir = (ok: boolean) => {
+        if (!ok) throw new Error(JSON.stringify({ d, r }));
+      };
+      claves.forEach((c) => vistas.add(c));
+      exigir(r.length <= UMBRALES.maximo && new Set(claves).size === claves.length);
+      for (const a of r) {
+        const t = `${a.titulo} ${a.texto} ${a.corto}`;
+        exigir(!/NaN|Infinity|undefined|null|--|\$-/.test(t));
+        if (["capacidad", "productos", "reserva", "clientes"].includes(a.clave)) for (const m of t.matchAll(/([\d.]+)(,\d)?%/g)) exigir(Number(m[1]) <= 100);
+      }
+      exigir(!(claves.includes("lugar") && claves.includes("capacidad")));
+      exigir(!(claves.includes("rentabilidad") && claves.includes("margen")));
+      exigir((d.ocupacion?.diasTrabajados ?? 0) >= UMBRALES.diasMinimos || claves.every((c) => c === "clientes"));
+    }
+    expect([...vistas].sort()).toEqual(["capacidad", "clientes", "lugar", "margen", "precios", "productos", "rentabilidad", "reserva"]);
   });
 
   it("un día abierto de forma puntual no se compara", () => {
