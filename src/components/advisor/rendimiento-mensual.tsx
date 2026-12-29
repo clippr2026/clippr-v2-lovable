@@ -262,15 +262,11 @@ export function RendimientoMensual({
 
   return (
     // adv-detalle: las mismas tarjetas lisas, sin degradado, que las ventanas de detalle.
-    <div ref={raiz} className="adv-detalle mx-auto w-full max-w-5xl space-y-2.5">
+    <div ref={raiz} className={cn("adv-detalle mx-auto w-full max-w-5xl space-y-2.5", !canCompare && "pt-2")}>
       {canCompare && (
         <p className="cj-suave -mt-0.5 px-0.5 text-sm">
           {isCurrentMonth ? `Comparación del 1 al ${compDay ?? 0} de cada mes` : "Comparación con el mes anterior"}
         </p>
-      )}
-
-      {current.isPlaceholderData && (
-        <p role="status" className="cj-suave px-0.5 text-[13px]">Actualizando… se muestra lo último que viste.</p>
       )}
 
       {current.isLoading || !perf ? (
@@ -283,7 +279,11 @@ export function RendimientoMensual({
         <>
           {/* Ganancia — el número principal del mes */}
           <div className={cn("rounded-[20px] border p-4", perf.ganancia >= 0 ? "cj-ganancia" : "cj-perdida")}>
-            <div className="cj-suave text-sm">Ganancia del mes</div>
+            {/* El aviso va en el mismo renglón: aparece y desaparece sin mover la pantalla. */}
+            <div className="cj-suave flex items-center justify-between gap-3 text-sm">
+              <span className="whitespace-nowrap">Ganancia del mes</span>
+              {current.isPlaceholderData && <span role="status" className="whitespace-nowrap text-xs">Actualizando…</span>}
+            </div>
             <div className={cn("whitespace-nowrap font-display text-[clamp(1.75rem,9vw,2.5rem)] font-semibold tabular-nums", perf.ganancia >= 0 ? "cj-verde" : "cj-rojo")}>
               {money(perf.ganancia)}
             </div>
