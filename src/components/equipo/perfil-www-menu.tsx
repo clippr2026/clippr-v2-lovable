@@ -22,7 +22,8 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
         supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
         supabase.from("employees").select("branch_id,is_active").eq("id", employeeId).maybeSingle(),
         (supabase.from("clippr_enlaces" as never) as any).select("slug").eq("professional_id", employeeId).eq("principal", true).maybeSingle(),
-        (supabase.from("branches" as never) as any).select("id,name,slug,is_active").eq("business_id", businessId),
+        // La lista pública, la misma que ve quien reserva: por permisos, cada profesional lee solo su sucursal en `branches`.
+        (supabase.from("public_booking_branches" as never) as any).select("id,name,slug").eq("business_id", businessId),
       ]);
       if (!vigente) return;
       const f = ficha.data as { branch_id?: string | null; is_active?: boolean | null } | null;
@@ -31,7 +32,7 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
         sucursal: f?.branch_id ?? null,
         visible: f?.is_active !== false,
         nombre: (corto.data as { slug?: string } | null)?.slug ?? null,
-        sucursales: ((ramas.data ?? []) as Array<{ id: string; name: string; slug: string | null; is_active: boolean }>).filter((b) => b.is_active),
+        sucursales: ((ramas.data ?? []) as Array<{ id: string; name: string; slug: string | null }>).filter((b) => b.slug),
       });
     })();
     return () => {

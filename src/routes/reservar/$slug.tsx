@@ -1,6 +1,7 @@
 import { acentoPublico } from "@/lib/color-acento";
 import { buildServiceRestriction, EMPTY_SERVICE_SCHEDULE_CONFIG, normalizeServiceScheduleConfig, type ServiceScheduleConfig } from "@/lib/service-schedule";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
+import { canalDeLaVisita, useCanalReserva } from "@/lib/canal-reserva";
 import { esAndroid } from "@/lib/es-android";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConMantenimiento } from "@/components/public-mantenimiento";
@@ -100,6 +101,7 @@ function PublicBookingPageConMantenimiento() {
 type InicioReserva = { perfil: string; sucursal: string | null };
 
 export function PaginaReserva({ slug, inicio }: { slug: string; inicio?: InicioReserva }) {
+  useCanalReserva(slug);
   return (
     <ConMantenimiento slug={slug} sucursal={inicio?.sucursal ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sucursal") : null)}>
       <PublicBookingPage slug={slug} inicio={inicio} />
@@ -1711,7 +1713,18 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           console.error("Zona de la reserva", e);
         }
       };
-      const zonasAmigos: Promise<void>[] = [];
+      // Desde dónde llegó (Instagram, WhatsApp, anuncio…). Si no se puede guardar, la reserva queda igual.
+      const guardarCanal = async (id: string, token: unknown) => {
+        if (!token) return;
+        try {
+          const { error } = await (supabase.rpc as any)("reserva_canal_guardar_v1", { p_appointment_id: id, p_manage_token: token, p_canal: canalDeLaVisita(slug) });
+          if (error) console.error("Canal de la reserva", error);
+        } catch (e) {
+          console.error("Canal de la reserva", e);
+        }
+      };
+      const guardarDatosVisita = async (id: string, token: unknown) => void (await Promise.all([guardarZona(id, token), guardarCanal(id, token)]));
+      const datosAmigos: Promise<void>[] = [];
       const bookingResult = await supabase.rpc("create_public_booking_public_v6", {
         p_business_id: business.id,
         // Se envía como texto para evitar el 400 que PostgREST daba con arrays uuid[].
@@ -1806,11 +1819,11 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             const b = (Array.isArray(r.data) ? r.data[0] : r.data) as { id?: string; appointment_id?: string } | null;
             const amigoId = b?.id ?? b?.appointment_id;
             if (amigoId) {
-              zonasAmigos.push(
+              datosAmigos.push(
                 (async () => {
                   try {
                     const t = await (supabase.rpc as any)("public_booking_manage_token_v2", { p_appointment_id: amigoId, p_phone: g.friend.phone.trim(), p_email: null });
-                    await guardarZona(amigoId, t.data);
+                    await guardarDatosVisita(amigoId, t.data);
                   } catch (e) {
                     console.error("Zona de la reserva", e);
                   }
@@ -1853,12 +1866,12 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           }
           if (manageTok) {
             confirmationSnapshot.manageToken = manageTok as string;
-            const zonasGuardadas = Promise.all([guardarZona(confirmationSnapshot.appointmentId, manageTok), ...zonasAmigos]);
+            const visitaGuardada = Promise.all([guardarDatosVisita(confirmationSnapshot.appointmentId, manageTok), ...datosAmigos]);
             const { data: dep } = await (supabase.rpc as any)("ensure_public_deposit_v1", { p_token: manageTok });
             if (dep?.ok && dep?.required) {
               toast.success("Turno reservado. Falta pagar la seña.");
-              // Al cambiar de página se cortan los pedidos en curso: se espera la zona, como mucho 1,5 s.
-              await Promise.race([zonasGuardadas, new Promise((ok) => setTimeout(ok, 1500))]);
+              // Al cambiar de página se cortan los pedidos en curso: se esperan los datos de la visita, como mucho 1,5 s.
+              await Promise.race([visitaGuardada, new Promise((ok) => setTimeout(ok, 1500))]);
               window.location.assign(`/gestion?k=${manageTok}&a=pagar`);
               return;
             }

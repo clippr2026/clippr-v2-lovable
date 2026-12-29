@@ -29,6 +29,7 @@ import { activeAnnouncement } from "@/lib/announcement";
 import { normalizePublicNeon, type PublicNeonKey } from "@/lib/public-neon";
 import { normalizePublicBg, pageBackground, type PublicBgKey } from "@/lib/public-theme";
 import * as React from "react";
+import { useCanalReserva } from "@/lib/canal-reserva";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CalendarDays,
@@ -71,6 +72,7 @@ function PublicProfilePageConMantenimiento() {
 
 // `sucursal`: id de la sucursal del enlace myclippr.com/<negocio>/<sucursal> (sin él, la principal).
 export function PaginaNegocio({ slug, sucursal }: { slug: string; sucursal?: string | null }) {
+  useCanalReserva(slug);
   return (
     <ConMantenimiento slug={slug} sucursal={sucursal ?? null}>
       <PublicProfilePage key={sucursal ?? "principal"} slug={slug} sucursal={sucursal ?? null} />

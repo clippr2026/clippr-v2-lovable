@@ -2,6 +2,7 @@ import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useCanalReserva } from "@/lib/canal-reserva";
 import { PaginaReserva } from "@/routes/reservar/$slug";
 import { PaginaNegocio } from "@/routes/negocio/$slug";
 
@@ -22,6 +23,7 @@ function EnlaceProfesional() {
   const params = Route.useParams();
   const negocio = params.negocio.toLowerCase();
   const profesional = params.profesional.toLowerCase();
+  useCanalReserva(negocio);
   const [destino, setDestino] = React.useState<Destino | null | undefined>(undefined);
 
   React.useEffect(() => {

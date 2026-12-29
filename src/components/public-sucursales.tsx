@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Loader2, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useCanalReserva } from "@/lib/canal-reserva";
 import { identidadSucursal } from "@/lib/config-sucursal";
 
 type Rama = { id: string; name: string; address: string | null; slug: string | null; is_principal: boolean | null; mantenimiento: boolean; portada: string | null };
@@ -12,6 +13,7 @@ type Datos = { nombre: string; logo: string | null; ramas: Rama[] };
  * se muestra la página del negocio de siempre.
  */
 export function ConElegirSucursal({ slug, children }: { slug: string; children: React.ReactNode }) {
+  useCanalReserva(slug);
   const [datos, setDatos] = React.useState<Datos | null | undefined>(undefined);
   const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const saltar = params.get("preview") === "1" || params.has("sucursal");

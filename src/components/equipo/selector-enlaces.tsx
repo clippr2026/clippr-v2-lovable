@@ -1,11 +1,23 @@
 import * as React from "react";
-import { Check, ChevronDown, Copy, ExternalLink, Share2 } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Megaphone, Share2 } from "lucide-react";
+import { SiFacebook, SiGoogle, SiInstagram, SiTiktok, SiWhatsapp } from "react-icons/si";
 import { toast } from "sonner";
+import { enlaceConCanal, type CanalReserva } from "@/lib/canal-reserva";
 
 export type EnlaceReserva = { id: string; titulo: string; descripcion: string; url: string };
 
 const accion =
   "inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-white/[0.07] px-2 py-2.5 text-sm font-semibold text-white/90 ring-1 ring-white/12 transition hover:bg-white/[0.1] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45";
+
+/** Lugares donde se comparte: cada uno copia el enlace con su marca, para saber desde dónde llegó cada reserva. */
+const LUGARES: { canal: CanalReserva; nombre: string; icono: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; color?: string }[] = [
+  { canal: "whatsapp", nombre: "WhatsApp", icono: SiWhatsapp, color: "#25D366" },
+  { canal: "instagram", nombre: "Instagram", icono: SiInstagram, color: "#E4405F" },
+  { canal: "facebook", nombre: "Facebook", icono: SiFacebook, color: "#1877F2" },
+  { canal: "tiktok", nombre: "TikTok", icono: SiTiktok },
+  { canal: "google", nombre: "Google", icono: SiGoogle, color: "#4285F4" },
+  { canal: "anuncio", nombre: "Publicidad", icono: Megaphone },
+];
 
 /**
  * Cuerpo de la ventana del globo: un solo selector con los enlaces que le corresponden a la persona,
@@ -21,10 +33,10 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
   const actual = enlaces.find((e) => e.id === id) ?? enlaces[0];
   const url = actual?.url ?? "";
 
-  async function copiar() {
+  async function copiar(lugar?: (typeof LUGARES)[number]) {
     try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copiado");
+      await navigator.clipboard.writeText(lugar ? enlaceConCanal(url, lugar.canal) : url);
+      toast.success(lugar ? `Link para ${lugar.nombre} copiado` : "Link copiado");
     } catch {
       toast.error("No se pudo copiar el link");
     }
@@ -94,6 +106,17 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
         <button type="button" disabled={!url} onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className={accion}>
           <ExternalLink className="h-4 w-4 shrink-0" /> Abrir
         </button>
+      </div>
+      <div className="mt-4">
+        <p className="text-base font-semibold text-white">¿Dónde lo vas a compartir?</p>
+        <p className="mt-0.5 text-sm text-white/60">Tocá uno para copiar su link y saber de dónde llega cada reserva.</p>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {LUGARES.map((l) => (
+            <button key={l.canal} type="button" disabled={!url} aria-label={`Copiar link para ${l.nombre}`} onClick={() => void copiar(l)} className={accion + " flex-col"}>
+              <l.icono className="h-5 w-5 shrink-0" style={l.color ? { color: l.color } : undefined} /> {l.nombre}
+            </button>
+          ))}
+        </div>
       </div>
       {pie}
     </div>
