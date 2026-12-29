@@ -114,6 +114,17 @@ describe("recomendaciones: reglas", () => {
     expect(r.find((a) => a.clave === "capacidad")!.texto).toContain("7 clientes se fueron de 18 a 19 h por falta de lugar");
   });
 
+  it("avisa si cae el margen contra los mismos días y dice qué pesó más", () => {
+    const anterior = { facturacion: 12_000_000, ganancia: 5_460_000, gastos: 2_412_000, comisiones: 4_128_000 };
+    const con = (actual: typeof anterior) => accionesRecomendadas({ ...sana, comparacion: { actual, anterior } }).find((a) => a.clave === "margen");
+    const r = con({ facturacion: 15_000_000, ganancia: 6_180_000, gastos: 3_060_000, comisiones: 5_760_000 });
+    expect(r).toMatchObject({ prioridad: "media", corto: "Bajó 4,3 puntos, sobre todo por las comisiones." });
+    expect(r!.texto).toContain("del 45,5% al 41,2%");
+    expect(r!.texto).toContain("del 34,4% al 38,4% de lo cobrado");
+    // Una variación chica no genera aviso.
+    expect(con({ facturacion: 15_000_000, ganancia: 6_600_000, gastos: 3_000_000, comisiones: 5_400_000 })).toBeUndefined();
+  });
+
   it("un día abierto de forma puntual no se compara", () => {
     expect(diaMasFlojo(todo.ocupacion, todo.diasHabituales)).toEqual({ nombre: "martes", atendida: 43 });
   });

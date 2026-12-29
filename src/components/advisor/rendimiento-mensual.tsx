@@ -4,6 +4,7 @@ import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, HandCoins, Info, R
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
 import { cn } from "@/lib/utils";
 import {
   comparableUptoDay,
@@ -26,7 +27,7 @@ import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 const pctText = (n: number) => `${Math.abs(n).toFixed(1).replace(".", ",")}%`;
 
-function useMonthlyPerformance(
+export function useMonthlyPerformance(
   businessId: string | null,
   branchId: string | null,
   monthKey: string,
@@ -217,26 +218,14 @@ export function RendimientoMensual({
   const ocupacion = ocupacionNueva ?? guardada?.actual ?? null;
   const ocupacionAnterior = ocupacionNueva ? anteriorNueva : (guardada?.anterior ?? null);
   const margenGuia = useGuia();
-  // Al cerrar un detalle se vuelve al mismo lugar de la pantalla donde se estaba.
-  const raiz = React.useRef<HTMLDivElement | null>(null);
-  const scrollGuardado = React.useRef<{ el: HTMLElement; top: number } | null>(null);
+  const { raiz, recordar, volver } = useVolverAlLugar<HTMLDivElement>();
   function abrirDetalle(k: DetalleKind | IndicadorKind) {
-    let el: HTMLElement | null = raiz.current;
-    while (el && el !== document.body) {
-      const ov = getComputedStyle(el).overflowY;
-      if ((ov === "auto" || ov === "scroll") && el.scrollHeight > el.clientHeight) break;
-      el = el.parentElement;
-    }
-    const cont = (el && el !== document.body ? el : (document.scrollingElement as HTMLElement | null)) ?? null;
-    scrollGuardado.current = cont ? { el: cont, top: cont.scrollTop } : null;
+    recordar();
     setDetalle(k);
   }
   function cerrarDetalle() {
     setDetalle(null);
-    const g = scrollGuardado.current;
-    if (g) {
-      for (const ms of [0, 60, 250]) window.setTimeout(() => g.el.scrollTo({ top: g.top }), ms);
-    }
+    volver();
   }
 
   const current = useMonthlyPerformance(businessId, activeBranchId, monthKey);

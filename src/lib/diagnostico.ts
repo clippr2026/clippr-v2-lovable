@@ -17,7 +17,7 @@ export function diaMasFlojo(ocupacion: OcupacionPeriodo | null, diasHabituales: 
 export type Prioridad = "alta" | "media" | "oportunidad";
 
 export type Accion = {
-  clave: "rentabilidad" | "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
+  clave: "rentabilidad" | "margen" | "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
   prioridad: Prioridad;
   titulo: string;
   texto: string;
@@ -34,12 +34,16 @@ export type VentasDelMes = {
   sinTurno: { ventas: number; ticket: number };
 };
 
+export type Resultado = { facturacion: number; ganancia: number; gastos: number; comisiones: number };
+
 export type DatosRecomendacion = {
   ocupacion: OcupacionPeriodo | null;
   diasHabituales?: number[];
   nuevos: { elegibles: number; volvieron: number } | null;
   ventas: VentasDelMes | null;
-  resultado: { facturacion: number; ganancia: number; gastos: number; comisiones: number } | null;
+  resultado: Resultado | null;
+  /** Lo cobrado y lo que se llevó cada parte, en los mismos días de este mes y del anterior. */
+  comparacion?: { actual: Resultado; anterior: Resultado } | null;
   /** Hay algún producto activo con unidades para vender en la sucursal. */
   hayStock: boolean;
   sinDisponibilidad: number;
@@ -62,6 +66,8 @@ export const UMBRALES = {
   ocupacionMedia: 60,
   ocupacionAlta: 40,
   margenBajo: 15,
+  /** Puntos que tiene que caer el margen contra los mismos días del mes anterior. */
+  caidaMargen: 3,
   rechazosMinimos: 5,
   /** Parte de las consultas (ventas + rechazos) perdidas por precio para considerarlo un problema. */
   partePorPrecio: 0.01,
@@ -128,6 +134,26 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         corto: perdida ? `Este mes perdés ${pesos(-resultado.ganancia)}.` : `El margen es del ${pct(margen!)}.`,
         destino: agendaLlena ? "precios" : null,
       });
+    }
+
+    // Margen contra los mismos días del mes anterior × qué parte de lo cobrado creció más. Con margen bajo ya se avisó.
+    const comp = datos.comparacion;
+    if (comp && !margenBajo && comp.actual.facturacion > 0 && comp.anterior.facturacion > 0) {
+      const parte = (x: Resultado, k: "ganancia" | "gastos" | "comisiones") => (100 * x[k]) / x.facturacion;
+      const antes = parte(comp.anterior, "ganancia");
+      const ahora = parte(comp.actual, "ganancia");
+      if (antes - ahora >= U.caidaMargen) {
+        const sube = (k: "gastos" | "comisiones") => parte(comp.actual, k) - parte(comp.anterior, k);
+        const causa = sube("comisiones") >= sube("gastos") ? "comisiones" : "gastos";
+        acciones.push({
+          clave: "margen",
+          prioridad: "media",
+          titulo: "Cuidá tu margen de ganancia",
+          texto: `En los mismos días, el margen pasó del ${pct(antes)} al ${pct(ahora)}. Lo que más pesó fueron ${causa === "comisiones" ? "las comisiones" : "los gastos"}: pasaron del ${pct(parte(comp.anterior, causa))} al ${pct(parte(comp.actual, causa))} de lo cobrado. ${causa === "comisiones" ? "Revisá si hubo días o servicios con una comisión más alta que la habitual." : "Revisá cuáles son nuevos o crecieron más que tus ventas."}`,
+          corto: `Bajó ${pct(antes - ahora).replace("%", "")} puntos, sobre todo por ${causa === "comisiones" ? "las comisiones" : "los gastos"}.`,
+          destino: null,
+        });
+      }
     }
 
     // Ocupación × clientes que no encontraron lugar. Sumar capacidad solo con la agenda llena.

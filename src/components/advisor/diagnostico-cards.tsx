@@ -1,15 +1,19 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, Users, Wallet } from "lucide-react";
+import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, TrendingDown, Users, Wallet, X } from "lucide-react";
+import { useMonthlyPerformance } from "@/components/advisor/rendimiento-mensual";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
+import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
-import { loadMonthlyPerformance } from "@/lib/monthly-performance";
+import { comparableUptoDay, loadMonthlyPerformance, monthLabel, shiftMonth, type MonthlyPerformance } from "@/lib/monthly-performance";
 import { useNoAtendidos } from "@/components/advisor/clientes-perdidos-card";
-import { accionesRecomendadas, type Accion } from "@/lib/diagnostico";
+import { accionesRecomendadas, type Accion, type Resultado } from "@/lib/diagnostico";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { resumirNoAtendidos } from "@/lib/clientes-no-atendidos-resumen";
@@ -24,6 +28,13 @@ type DatosAcciones = {
   /** El análisis del mes (ocupación y clientes nuevos) todavía no terminó. */
   cargando: boolean;
 };
+
+const aResultado = (p: MonthlyPerformance): Resultado => ({
+  facturacion: p.facturacion,
+  ganancia: p.ganancia,
+  gastos: p.gastosTotal + p.comisionesMedios,
+  comisiones: p.pagoProfesionales,
+});
 
 /**
  * Las recomendaciones del mes: las mismas en el resumen de Análisis y en Diagnóstico. Salen todas juntas: hasta tener
@@ -66,16 +77,24 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
       return (data ?? []).length > 0;
     },
   });
-  const resultado = perf.data
-    ? { facturacion: perf.data.facturacion, ganancia: perf.data.ganancia, gastos: perf.data.gastosTotal + perf.data.comisionesMedios, comisiones: perf.data.pagoProfesionales }
-    : null;
+  // El margen se compara igual que en Evolución del negocio: días completos contra los mismos del mes anterior.
+  const hoy = cajaDateKeyBA();
+  const enCurso = monthKey >= hoy.slice(0, 7);
+  const hasta = enCurso ? comparableUptoDay(Number(hoy.slice(8, 10))) : null;
+  const comparar = !enCurso || hasta != null;
+  const actual = useMonthlyPerformance(businessId ?? null, activeBranchId, monthKey, hasta ?? undefined, enCurso && comparar);
+  const previo = useMonthlyPerformance(businessId ?? null, activeBranchId, shiftMonth(monthKey, -1), hasta ?? undefined, comparar);
+  const mesActual = enCurso ? actual.data : perf.data;
+  const mesPrevio = previo.data?.hasData && previo.data.representative ? previo.data : null;
+  const comparacion = comparar && mesActual && mesPrevio ? { actual: aResultado(mesActual), anterior: aResultado(mesPrevio) } : null;
+  const resultado = perf.data ? aResultado(perf.data) : null;
   const r = resumirNoAtendidos(consulta.data?.filas ?? [], null);
   const acciones = accionesRecomendadas({
-    nuevos, ventas, resultado, ocupacion, diasHabituales, hayStock: stock.data === true,
+    nuevos, ventas, resultado, comparacion, ocupacion, diasHabituales, hayStock: stock.data === true,
     sinDisponibilidad: r.sinDisponibilidad, porPrecio: r.porPrecio, rechazosPorHora: r.porHora,
   });
-  const consultas = [consulta, clientes, perf, raw, stock, regreso];
-  const listo = !cargando && !!businessId && consultas.every((q) => !q.isLoading);
+  const consultas = [consulta, clientes, perf, raw, stock, regreso, actual, previo];
+  const listo = !cargando && !!businessId && consultas.every((q) => !q.isLoading && !q.isPlaceholderData);
   // Con una consulta fallida se muestra lo que se pudo calcular, pero no se guarda.
   const completo = listo && !!ocupacion && consultas.every((q) => !q.isError);
   const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones`;
@@ -101,7 +120,7 @@ function CalculandoAcciones() {
   );
 }
 
-const ICONO = { rentabilidad: Wallet, clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
+const ICONO = { rentabilidad: Wallet, margen: TrendingDown, clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
 
 const ETIQUETA = {
   alta: { texto: "Prioridad alta", clase: "cj-rojo bg-rose-500/15" },
@@ -109,14 +128,28 @@ const ETIQUETA = {
   oportunidad: { texto: "Oportunidad", clase: "cj-violeta bg-violet-500/15" },
 } as const;
 
-/** Resumen en Análisis: las dos recomendaciones principales. Toda la tarjeta lleva a Diagnóstico. */
-export function ResumenAcciones({ onVerTodas, ...datos }: DatosAcciones & { onVerTodas: () => void }) {
+type AccesosAcciones = {
+  anterior: OcupacionPeriodo | null;
+  vsLabel: string;
+  hoy: string;
+  onSimular: () => void;
+};
+
+/** Resumen en Análisis: las dos recomendaciones principales. Al tocarla se abre la pantalla con todas. */
+export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
   const acciones = useAcciones(datos);
+  const [abierta, setAbierta] = React.useState(false);
+  const { raiz, recordar, volver } = useVolverAlLugar<HTMLButtonElement>();
+  const cerrar = () => {
+    setAbierta(false);
+    volver();
+  };
   if (!acciones) return <CalculandoAcciones />;
   if (acciones.length === 0) return null;
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
-    <button type="button" onClick={onVerTodas} className="cj-tarjeta w-full touch-manipulation px-4 pt-4 text-left transition active:scale-[0.99]">
+    <>
+    <button ref={raiz} type="button" aria-haspopup="dialog" onClick={() => { recordar(); setAbierta(true); }} className="cj-tarjeta w-full touch-manipulation px-4 pt-4 text-left transition active:scale-[0.99]">
       <span className="cj-texto flex items-center gap-2 text-lg font-bold">
         <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
       </span>
@@ -139,42 +172,35 @@ export function ResumenAcciones({ onVerTodas, ...datos }: DatosAcciones & { onVe
         Ver todas las recomendaciones <ChevronRight className="size-4" />
       </span>
     </button>
+    <Sheet open={abierta} onOpenChange={(open) => !open && cerrar()}>
+      <SheetContent side="right" hideClose className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
+        <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
+          <SheetHeader className="min-w-0 space-y-0 text-left">
+            <SheetTitle className="cj-texto text-2xl font-bold">Acciones recomendadas</SheetTitle>
+            <SheetDescription className="cj-suave text-sm">{monthLabel(datos.monthKey)}</SheetDescription>
+          </SheetHeader>
+          <button type="button" aria-label="Cerrar" onClick={cerrar} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+          <div className="cj-tarjeta px-4 pt-1">
+            <ListaAcciones acciones={acciones} datos={datos} anterior={anterior} vsLabel={vsLabel} hoy={hoy} onSimular={onSimular} />
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+    </>
   );
 }
 
-/** Qué hacer, cruzando ocupación, clientes nuevos, ventas y quienes se fueron sin atender. Cada acción con sus datos. */
-export function AccionesRecomendadas({
-  anterior,
-  vsLabel,
-  hoy,
-  onSimular,
-  enfocar,
-  onEnfocado,
-  ...datos
-}: DatosAcciones & {
-  anterior: OcupacionPeriodo | null;
-  vsLabel: string;
-  hoy: string;
-  onSimular: () => void;
-  /** Se llegó desde el resumen de Análisis: hay que dejar la tarjeta a la vista. */
-  enfocar: boolean;
-  onEnfocado: () => void;
-}) {
+/** Cada acción con los datos que la justifican y el acceso a su pantalla. */
+function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: AccesosAcciones & { acciones: Accion[]; datos: DatosAcciones }) {
   const { monthKey, ocupacion } = datos;
   const navigate = useNavigate();
   const { profile, permissions } = useAuth();
   const esDueno = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   const [verOcupacion, setVerOcupacion] = React.useState(false);
-  const acciones = useAcciones(datos);
-  const seccion = React.useRef<HTMLElement | null>(null);
-  const hay = !!acciones && acciones.length > 0;
-  React.useEffect(() => {
-    if (!enfocar || !hay) return;
-    seccion.current?.scrollIntoView({ block: "start" });
-    onEnfocado();
-  }, [enfocar, hay, onEnfocado]);
-  if (!acciones) return <CalculandoAcciones />;
-  if (acciones.length === 0) return null;
   // Sin permiso para la pantalla de destino, la recomendación se muestra igual, sin el acceso.
   const ir: Record<NonNullable<Accion["destino"]>, { boton: string; abrir: () => void } | null> = {
     ocupacion: { boton: "Ver ocupación", abrir: () => setVerOcupacion(true) },
@@ -183,10 +209,7 @@ export function AccionesRecomendadas({
     agenda: esDueno || permissions.agenda ? { boton: "Ver agenda", abrir: () => void navigate({ to: "/agenda" }) } : null,
   };
   return (
-    <section ref={seccion} className="cj-tarjeta scroll-mt-4 px-4 pt-4">
-      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
-      </h2>
+    <>
       <ul className="mt-1">
         {acciones.map((a) => {
           const acceso = a.destino ? ir[a.destino] : null;
@@ -216,6 +239,21 @@ export function AccionesRecomendadas({
         regreso={null}
         hoy={hoy}
       />
+    </>
+  );
+}
+
+/** Qué hacer, cruzando ocupación, clientes nuevos, ventas y quienes se fueron sin atender. */
+export function AccionesRecomendadas({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
+  const acciones = useAcciones(datos);
+  if (!acciones) return <CalculandoAcciones />;
+  if (acciones.length === 0) return null;
+  return (
+    <section className="cj-tarjeta px-4 pt-4">
+      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
+        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+      </h2>
+      <ListaAcciones acciones={acciones} datos={datos} anterior={anterior} vsLabel={vsLabel} hoy={hoy} onSimular={onSimular} />
     </section>
   );
 }

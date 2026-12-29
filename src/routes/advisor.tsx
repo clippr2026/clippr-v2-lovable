@@ -302,8 +302,8 @@ function AdvisorContent({
 }) {
   const { businessId, activeBranchId } = useAuth();
   const [iniciado, setIniciado] = React.useState(false);
-  const [enfocarAcciones, setEnfocarAcciones] = React.useState(false);
-  const accionesEnfocadas = React.useCallback(() => setEnfocarAcciones(false), []);
+  // El simulador abierto desde las recomendaciones de Análisis vuelve a Análisis al cerrarlo.
+  const [volverAAnalisis, setVolverAAnalisis] = React.useState(false);
   const finishIntro = React.useCallback(() => {
     guardarAnalisisHoy();
     setIntroDone(true);
@@ -363,15 +363,20 @@ function AdvisorContent({
         <SimuladorPrecios
           businessId={businessId}
           branchId={activeBranchId}
-          onBack={() => setVerSimulador(false)}
+          onBack={() => {
+            setVerSimulador(false);
+            if (volverAAnalisis) setAdvisorTab("analisis");
+            setVolverAAnalisis(false);
+          }}
         />
       )}
 
       {advisorTab === "acciones" && !verSimulador && (
         <GrowthManagerTab
-          onOpenSimulador={() => setVerSimulador(true)}
-          enfocarAcciones={enfocarAcciones}
-          onAccionesEnfocadas={accionesEnfocadas}
+          onOpenSimulador={() => {
+            setVolverAAnalisis(false);
+            setVerSimulador(true);
+          }}
           analytics={analytics}
           businessId={businessId}
           selectedMonthKey={selectedMonthKey}
@@ -406,10 +411,13 @@ function AdvisorContent({
                     nuevos={analytics.nuevos}
                     ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null}
                     diasHabituales={analytics.diasHabituales}
-                    onVerTodas={() => {
-                      setEnfocarAcciones(true);
+                    anterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
+                    vsLabel={analytics.vsLabel}
+                    hoy={cajaDateKeyBA()}
+                    onSimular={() => {
+                      setVolverAAnalisis(true);
                       setAdvisorTab("acciones");
-                      setVerSimulador(false);
+                      setVerSimulador(true);
                     }}
                   />
                 )
@@ -932,8 +940,6 @@ function SaludSection({
 }
 
 type GrowthManagerTabProps = {
-  enfocarAcciones: boolean;
-  onAccionesEnfocadas: () => void;
   onOpenSimulador: () => void;
   analytics: AdvisorAnalytics;
   businessId: string | null | undefined;
@@ -944,7 +950,7 @@ type GrowthManagerTabProps = {
   healthHeadline: string;
 };
 
-function GrowthManagerTab({ enfocarAcciones, onAccionesEnfocadas, onOpenSimulador, analytics, businessId, selectedMonthKey, onMonthKeyChange, minMonthKey, animatedHealth, healthHeadline }: GrowthManagerTabProps) {
+function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMonthKey, onMonthKeyChange, minMonthKey, animatedHealth, healthHeadline }: GrowthManagerTabProps) {
   // Diagnóstico: salud + radar arriba; clientes para recuperar y radiografía del equipo al final. Nada se repite con Análisis.
   const diagnostico = (
     <>
@@ -998,8 +1004,6 @@ function GrowthManagerTab({ enfocarAcciones, onAccionesEnfocadas, onOpenSimulado
         vsLabel={analytics.vsLabel}
         hoy={cajaDateKeyBA()}
         onSimular={onOpenSimulador}
-        enfocar={enfocarAcciones}
-        onEnfocado={onAccionesEnfocadas}
       />
 
       {detalleFinal}
