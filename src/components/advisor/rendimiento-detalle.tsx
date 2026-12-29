@@ -7,7 +7,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { monthLabel, variationPct, type MonthlyPerformance } from "@/lib/monthly-performance";
 import {
@@ -1228,10 +1228,10 @@ export function DetalleSheet({
 
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
+      <SheetContent onOpenAutoFocus={enfocarPantalla}
         side="right"
         hideClose
-        className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl"
+        className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl"
       >
         {/* Encabezado fijo: título, mes y cerrar siempre a la vista. */}
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">

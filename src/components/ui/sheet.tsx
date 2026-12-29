@@ -54,6 +54,15 @@ const sheetVariants = cva(
   },
 );
 
+/**
+ * Para onOpenAutoFocus (con outline-none): al abrir se enfoca la pantalla y no su primer botón, que en el iPhone quedaba
+ * marcado con un círculo. Con el teclado, el primer Tab llega igual a ese botón.
+ */
+export function enfocarPantalla(e: Event) {
+  e.preventDefault();
+  (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,

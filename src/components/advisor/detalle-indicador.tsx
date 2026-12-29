@@ -1,6 +1,6 @@
 import * as React from "react";
 import { X } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OcupacionDetalle } from "@/components/advisor/ocupacion-detalle";
 import { monthLabel } from "@/lib/monthly-performance";
 import type { RegresoNuevos } from "@/components/clientes/grupo-cliente";
@@ -32,7 +32,7 @@ export function DetalleIndicador({
 }) {
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" hideClose className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
+      <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">{kind === "retorno" ? "Retorno de clientes nuevos" : "Ocupación real"}</SheetTitle>

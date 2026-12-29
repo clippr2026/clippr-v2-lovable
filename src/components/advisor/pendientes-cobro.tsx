@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, Clock, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CollectForm, CollectManyForm } from "@/components/cash-register/cobrar-pendiente";
 import { deudasPorCliente } from "@/lib/cobro-deudas";
 import { cn } from "@/lib/utils";
@@ -109,7 +109,7 @@ export function PendientesDeCobro() {
         </span>
       </button>
       <Sheet open={abierto} onOpenChange={(v) => !v && cerrar()}>
-        <SheetContent side="right" hideClose className="cj-hoja flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
+        <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
           <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
             <SheetHeader className="min-w-0 space-y-0 text-left">
               <SheetTitle className="cj-texto text-2xl font-bold">{elegidas.length > 0 ? "Registrar cobro" : "Pendiente de cobro"}</SheetTitle>

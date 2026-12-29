@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, TrendingDown, Users, Wallet, X } from "lucide-react";
 import { useMonthlyPerformance } from "@/components/advisor/rendimiento-mensual";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
@@ -173,7 +173,7 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
       </span>
     </button>
     <Sheet open={abierta} onOpenChange={(open) => !open && cerrar()}>
-      <SheetContent side="right" hideClose className="cj-hoja adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
+      <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">Acciones recomendadas</SheetTitle>
