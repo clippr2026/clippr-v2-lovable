@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, HandCoins, Info, Receipt, RefreshCw, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, HandCoins, Receipt, RefreshCw, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
@@ -14,12 +14,12 @@ import {
   variationPct,
   type MonthlyPerformance,
 } from "@/lib/monthly-performance";
-import { TarjetaConInfo, useGuia } from "@/components/advisor/como-se-calcula";
+import { TarjetaConInfo } from "@/components/advisor/como-se-calcula";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
 import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
 import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detalle-indicador";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
-import { pasoTarjeta, type TarjetaAnalisis } from "@/lib/analisis-explicacion";
+import { pasoMargen, pasoTarjeta, type TarjetaAnalisis } from "@/lib/analisis-explicacion";
 import { textoRegreso } from "@/lib/clientes-explicacion";
 import { DIAS_REGRESO } from "@/lib/estadisticas";
 import type { PasoRecorrido } from "@/components/ui/recorrido";
@@ -137,13 +137,6 @@ function Kpi({
   );
 }
 
-// Explicación corta del margen, con la fila iluminada.
-function textoMargen(margen: number) {
-  const pesos = `$${Math.abs(margen).toFixed(2).replace(".", ",")}`;
-  return `Por cada $100 que cobrás, ${margen >= 0 ? `te quedan ${pesos} de ganancia` : `perdés ${pesos}`} después de descontar los gastos y las comisiones.`;
-}
-
-
 // Selector de mes: va arriba del título "Evolución del negocio" y manda sobre toda la pantalla.
 export function MesSelector({
   monthKey,
@@ -224,7 +217,6 @@ export function RendimientoMensual({
   }, [ocupacionCargando, ocupacionNueva, anteriorNueva, profile?.id, claveOcupacion]);
   const ocupacion = ocupacionNueva ?? guardada?.actual ?? null;
   const ocupacionAnterior = ocupacionNueva ? anteriorNueva : (guardada?.anterior ?? null);
-  const margenGuia = useGuia();
   const { raiz, recordar, volver } = useVolverAlLugar<HTMLDivElement>();
   function abrirDetalle(k: DetalleKind | IndicadorKind) {
     recordar();
@@ -265,13 +257,8 @@ export function RendimientoMensual({
   // Mismos días en los dos meses: la ocupación solo cuenta días terminados.
   const difOcupacion = canCompare ? variacionOcupacion(ocupacion, ocupacionAnterior) : null;
   const retorno = regreso ? textoRegreso(regreso, todayKey) : null;
-  const info = (tarjeta: TarjetaAnalisis) =>
-    pasoTarjeta(tarjeta, {
-      perf: perf!,
-      ocupacion,
-      regreso,
-      comparado: !canCompare ? null : isCurrentMonth ? `los mismos días del mes anterior (del 1 al ${compDay ?? 0})` : "el mes anterior",
-    });
+  const comparado = !canCompare ? null : isCurrentMonth ? `los mismos días del mes anterior (del 1 al ${compDay ?? 0})` : "el mes anterior";
+  const info = (tarjeta: TarjetaAnalisis) => pasoTarjeta(tarjeta, { perf: perf!, ocupacion, regreso, comparado });
   const indicador: IndicadorKind | null = detalle === "ocupacion" || detalle === "retorno" ? detalle : null;
 
   return (
@@ -292,7 +279,7 @@ export function RendimientoMensual({
       ) : (
         <>
           {/* Ganancia — el número principal del mes */}
-          <TarjetaConInfo paso={info("ganancia")}>
+          <TarjetaConInfo paso={info("ganancia")} siguientes={perf.margen != null ? [pasoMargen(perf.margen, difMargen != null ? comparado : null)] : []}>
           <div className={cn("rounded-[20px] border p-4", perf.ganancia >= 0 ? "cj-ganancia" : "cj-perdida")}>
             {/* El aviso va en el mismo renglón: aparece y desaparece sin mover la pantalla. */}
             <div className="cj-suave flex items-center justify-between gap-3 pr-6 text-sm">
@@ -313,21 +300,9 @@ export function RendimientoMensual({
               </div>
             )}
             {perf.margen != null && (
-              <div ref={margenGuia.raiz} className="cj-linea mt-3 border-t pt-3">
-                {margenGuia.guia}
-                <div data-guia="margen" className="flex items-center justify-between gap-3">
-                  <span className="cj-suave flex items-center gap-2 text-sm">
-                    Margen de ganancia
-                    <button
-                      type="button"
-                      aria-label="Qué es el margen de ganancia"
-                      aria-haspopup="dialog"
-                      onClick={() => margenGuia.abrir([{ clave: "margen", titulo: "Margen de ganancia", texto: textoMargen(perf.margen!) }])}
-                      className="cj-suave grid size-5 place-items-center rounded-full border border-current"
-                    >
-                      <Info className="size-3" />
-                    </button>
-                  </span>
+              <div data-guia="margen" className="cj-linea mt-3 border-t pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="cj-suave text-sm">Margen de ganancia</span>
                   <b className="cj-texto text-xl tabular-nums">{perf.margen < 0 ? "−" : ""}{pctText(perf.margen)}</b>
                 </div>
                 {difMargen != null && (

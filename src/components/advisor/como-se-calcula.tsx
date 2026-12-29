@@ -17,7 +17,7 @@ export function useGuia<T extends HTMLElement = HTMLDivElement>() {
 
 /** Tarjeta con su ícono de información arriba a la derecha: al tocarlo se ilumina la tarjeta y se explica. El ícono va
  * al lado del contenido, no adentro, porque la tarjeta entera suele ser un botón. */
-export function TarjetaConInfo({ paso, children, className }: { paso: PasoRecorrido; children: React.ReactNode; className?: string }) {
+export function TarjetaConInfo({ paso, siguientes = [], children, className }: { paso: PasoRecorrido; /** Más pasos, sobre partes de la misma tarjeta marcadas con `data-guia`. */ siguientes?: PasoRecorrido[]; children: React.ReactNode; className?: string }) {
   const { raiz, abrir, guia } = useGuia();
   return (
     <div ref={raiz} className={cn("min-w-0", className)}>
@@ -27,7 +27,7 @@ export function TarjetaConInfo({ paso, children, className }: { paso: PasoRecorr
           type="button"
           aria-label={`Qué es ${paso.titulo}`}
           aria-haspopup="dialog"
-          onClick={() => abrir([paso])}
+          onClick={() => abrir([paso, ...siguientes])}
           className="cj-suave absolute right-0.5 top-0.5 grid size-11 touch-manipulation place-items-center rounded-full active:scale-95"
         >
           <Info className="size-[18px]" />

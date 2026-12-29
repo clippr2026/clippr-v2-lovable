@@ -100,6 +100,17 @@ export function pasoTarjeta(
   }
 }
 
+/** Segundo paso de la tarjeta de ganancia. */
+export function pasoMargen(margen: number, comparado: string | null): PasoRecorrido {
+  const importe = `$${Math.abs(margen).toFixed(2).replace(".", ",")}`;
+  return {
+    clave: "margen",
+    titulo: "Margen de ganancia",
+    texto: `Por cada $100 que cobrás, ${margen >= 0 ? `te quedan ${importe} de ganancia` : `perdés ${importe}`} después de descontar los gastos y las comisiones.`,
+    nota: comparado ? `Los puntos muestran cuánto cambió contra ${comparado}.` : undefined,
+  };
+}
+
 export const PASO_RECOMENDACIONES: PasoRecorrido = {
   clave: "tarjeta",
   titulo: "Recomendaciones destacadas",
