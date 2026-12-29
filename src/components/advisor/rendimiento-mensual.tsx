@@ -14,13 +14,15 @@ import {
   variationPct,
   type MonthlyPerformance,
 } from "@/lib/monthly-performance";
-import { useGuia } from "@/components/advisor/como-se-calcula";
+import { TarjetaConInfo, useGuia } from "@/components/advisor/como-se-calcula";
 import { DetalleSheet, type DetalleKind } from "@/components/advisor/rendimiento-detalle";
 import { PendientesDeCobro } from "@/components/advisor/pendientes-cobro";
 import { DetalleIndicador, type IndicadorKind } from "@/components/advisor/detalle-indicador";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { pasoTarjeta, type TarjetaAnalisis } from "@/lib/analisis-explicacion";
 import { textoRegreso } from "@/lib/clientes-explicacion";
 import { DIAS_REGRESO } from "@/lib/estadisticas";
+import type { PasoRecorrido } from "@/components/ui/recorrido";
 import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
 
@@ -99,7 +101,10 @@ function Kpi({
   sub,
   onDetail,
   dosLineas,
+  info,
 }: {
+  /** Explicación del ícono de arriba a la derecha. */
+  info: PasoRecorrido;
   /** Reserva dos renglones de título para que el número quede a la altura del de la tarjeta de al lado. */
   dosLineas?: boolean;
   label: string;
@@ -110,10 +115,11 @@ function Kpi({
 }) {
   const Tag = onDetail ? "button" : "div";
   return (
+    <TarjetaConInfo paso={info}>
     <Tag
       type={onDetail ? "button" : undefined}
       onClick={onDetail}
-      className={cn("cj-tarjeta flex h-full min-w-0 flex-col items-start px-3.5 py-3 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
+      className={cn("cj-tarjeta flex h-full w-full min-w-0 flex-col items-start px-3.5 py-3 text-left", onDetail && "touch-manipulation transition active:scale-[0.98]")}
     >
       <Icono className="cj-violeta size-5" />
       <span className={cn("cj-suave mt-1.5 text-[13px] leading-tight", dosLineas && "min-h-[2.5em]")}>{label}</span>
@@ -127,6 +133,7 @@ function Kpi({
         </span>
       )}
     </Tag>
+    </TarjetaConInfo>
   );
 }
 
@@ -258,6 +265,13 @@ export function RendimientoMensual({
   // Mismos días en los dos meses: la ocupación solo cuenta días terminados.
   const difOcupacion = canCompare ? variacionOcupacion(ocupacion, ocupacionAnterior) : null;
   const retorno = regreso ? textoRegreso(regreso, todayKey) : null;
+  const info = (tarjeta: TarjetaAnalisis) =>
+    pasoTarjeta(tarjeta, {
+      perf: perf!,
+      ocupacion,
+      regreso,
+      comparado: !canCompare ? null : isCurrentMonth ? `los mismos días del mes anterior (del 1 al ${compDay ?? 0})` : "el mes anterior",
+    });
   const indicador: IndicadorKind | null = detalle === "ocupacion" || detalle === "retorno" ? detalle : null;
 
   return (
@@ -278,9 +292,10 @@ export function RendimientoMensual({
       ) : (
         <>
           {/* Ganancia — el número principal del mes */}
+          <TarjetaConInfo paso={info("ganancia")}>
           <div className={cn("rounded-[20px] border p-4", perf.ganancia >= 0 ? "cj-ganancia" : "cj-perdida")}>
             {/* El aviso va en el mismo renglón: aparece y desaparece sin mover la pantalla. */}
-            <div className="cj-suave flex items-center justify-between gap-3 text-sm">
+            <div className="cj-suave flex items-center justify-between gap-3 pr-6 text-sm">
               <span className="whitespace-nowrap">Ganancia del mes</span>
               {current.isPlaceholderData && <span role="status" className="whitespace-nowrap text-xs">Actualizando…</span>}
             </div>
@@ -324,12 +339,14 @@ export function RendimientoMensual({
               </div>
             )}
           </div>
+          </TarjetaConInfo>
 
           {resumen}
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             <Kpi
               label="Facturación cobrada"
+              info={info("facturacion")}
               Icono={Wallet}
               value={money(perf.facturacion)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.facturacion, comparable!.facturacion) : null} label="" partialStart={prevIsStart} />}
@@ -337,6 +354,7 @@ export function RendimientoMensual({
             />
             <Kpi
               label="Gastos"
+              info={info("gastos")}
               Icono={TrendingDown}
               value={money(perf.gastosTotal)}
               sub={
@@ -349,6 +367,7 @@ export function RendimientoMensual({
             />
             <Kpi
               label="Comisiones netas"
+              info={info("comisiones")}
               Icono={HandCoins}
               value={money(perf.pagoProfesionales)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.pagoProfesionales, comparable!.pagoProfesionales) : null} label="" partialStart={prevIsStart} neutro />}
@@ -356,6 +375,7 @@ export function RendimientoMensual({
             />
             <Kpi
               label="Ventas"
+              info={info("ventas")}
               Icono={Receipt}
               value={perf.ventas.toLocaleString("es-AR")}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.ventas, comparable!.ventas) : null} label="" partialStart={prevIsStart} />}
@@ -363,6 +383,7 @@ export function RendimientoMensual({
             />
             <Kpi
               label="Ticket promedio"
+              info={info("ticket")}
               Icono={BarChart3}
               value={money(perf.ticket)}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.ticket, comparable!.ticket) : null} label="" partialStart={prevIsStart} />}
@@ -370,6 +391,7 @@ export function RendimientoMensual({
             />
             <Kpi
               label="Clientes atendidos"
+              info={info("clientes")}
               Icono={Users}
               value={perf.clientes.toLocaleString("es-AR")}
               sub={<DeltaValue pct={canCompare ? variationPct(perfCmp!.clientes, comparable!.clientes) : null} label="" partialStart={prevIsStart} />}
@@ -378,6 +400,7 @@ export function RendimientoMensual({
             {(ocupacion?.atendida != null || ocupacionCargando) && (
               <Kpi
                 label="Ocupación real"
+                info={info("ocupacion")}
                 dosLineas={!!retorno}
                 Icono={CalendarCheck}
                 value={ocupacion?.atendida != null ? `${ocupacion.atendida}%` : "…"}
@@ -388,6 +411,7 @@ export function RendimientoMensual({
             {retorno && (
               <Kpi
                 label="Retorno de clientes nuevos"
+                info={info("retorno")}
                 dosLineas
                 Icono={RefreshCw}
                 value={retorno.valor}

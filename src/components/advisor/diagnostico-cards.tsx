@@ -6,6 +6,7 @@ import { useMonthlyPerformance } from "@/components/advisor/rendimiento-mensual"
 import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
+import { TarjetaConInfo } from "@/components/advisor/como-se-calcula";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,7 @@ import { comparableUptoDay, loadMonthlyPerformance, monthLabel, shiftMonth, type
 import { useNoAtendidos } from "@/components/advisor/clientes-perdidos-card";
 import { accionesRecomendadas, UMBRALES, type Accion, type Resultado } from "@/lib/diagnostico";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { PASO_RECOMENDACIONES } from "@/lib/analisis-explicacion";
 import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { resumirNoAtendidos } from "@/lib/clientes-no-atendidos-resumen";
 import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
@@ -129,7 +131,7 @@ function Encabezado() {
 function CalculandoAcciones() {
   return (
     <section className="adv-consejo rounded-[20px] border px-4 py-4" role="status">
-      <h2 className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+      <h2 className="adv-consejo-titulo flex items-center gap-2 text-[clamp(0.95rem,4.3vw,1.125rem)] font-bold">
         <Encabezado />
       </h2>
       <p className="cj-suave grid min-h-40 place-items-center text-sm">Calculando…</p>
@@ -142,7 +144,7 @@ function SinAcciones({ dias }: { dias: number | null }) {
   if (dias == null || dias >= UMBRALES.diasMinimos) return null;
   return (
     <section className="adv-consejo rounded-[20px] border px-4 py-4">
-      <h2 className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+      <h2 className="adv-consejo-titulo flex items-center gap-2 text-[clamp(0.95rem,4.3vw,1.125rem)] font-bold">
         <Encabezado />
       </h2>
       <p className="cj-suave mt-1 text-sm leading-relaxed">
@@ -182,8 +184,9 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
     <>
+    <TarjetaConInfo paso={PASO_RECOMENDACIONES}>
     <button ref={raiz} type="button" aria-haspopup="dialog" onClick={() => { recordar(); setAbierta(true); }} className="adv-consejo w-full touch-manipulation rounded-[20px] border px-4 pt-4 text-left transition active:scale-[0.99]">
-      <span className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+      <span className="adv-consejo-titulo flex items-center gap-2 text-[clamp(0.95rem,4.3vw,1.125rem)] font-bold">
         <Encabezado />
       </span>
       {altas > 0 && <span className="cj-rojo mt-2 inline-block rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-bold">{altas} de prioridad alta</span>}
@@ -205,6 +208,7 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
         Ver todas las recomendaciones ({acciones.length}) <ChevronRight className="size-4" />
       </span>
     </button>
+    </TarjetaConInfo>
     <Sheet open={abierta} onOpenChange={(open) => !open && cerrar()}>
       <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">

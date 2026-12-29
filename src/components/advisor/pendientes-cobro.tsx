@@ -2,6 +2,8 @@ import { AvatarCliente } from "@/components/clientes/avatar-cliente";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, ChevronRight, Clock, X } from "lucide-react";
+import { TarjetaConInfo } from "@/components/advisor/como-se-calcula";
+import { pasoPendiente } from "@/lib/analisis-explicacion";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
@@ -97,8 +99,9 @@ export function PendientesDeCobro() {
   };
   return (
     <>
+      <TarjetaConInfo paso={pasoPendiente(total)}>
       <button type="button" onClick={() => setAbierto(true)} className="cj-tarjeta block w-full touch-manipulation px-4 py-3 text-left transition active:scale-[0.99]">
-        <span className="flex items-center gap-2.5">
+        <span className="flex items-center gap-2.5 pr-7">
           <Clock className="cj-amarillo size-5 shrink-0" />
           <span className="cj-texto flex-1 text-[15px] font-semibold">Pendiente de cobro</span>
           <span className="cj-amarillo whitespace-nowrap text-lg font-bold tabular-nums">{money(total)}</span>
@@ -108,6 +111,7 @@ export function PendientesDeCobro() {
           <ChevronRight className="cj-violeta size-4" />
         </span>
       </button>
+      </TarjetaConInfo>
       <Sheet open={abierto} onOpenChange={(v) => !v && cerrar()}>
         <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
           <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">

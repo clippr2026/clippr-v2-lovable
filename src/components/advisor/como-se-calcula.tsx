@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Info } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Recorrido, pasosVisibles, type PasoRecorrido } from "@/components/ui/recorrido";
 
 /** Explicación con el mismo recorrido que Clientes: la pantalla se oscurece y queda iluminado lo que se explica
@@ -12,6 +13,29 @@ export function useGuia<T extends HTMLElement = HTMLDivElement>() {
     if (visibles.length) setPasos(visibles);
   };
   return { raiz, abrir, guia: pasos ? <Recorrido raiz={raiz} pasos={pasos} onCerrar={() => setPasos(null)} /> : null };
+}
+
+/** Tarjeta con su ícono de información arriba a la derecha: al tocarlo se ilumina la tarjeta y se explica. El ícono va
+ * al lado del contenido, no adentro, porque la tarjeta entera suele ser un botón. */
+export function TarjetaConInfo({ paso, children, className }: { paso: PasoRecorrido; children: React.ReactNode; className?: string }) {
+  const { raiz, abrir, guia } = useGuia();
+  return (
+    <div ref={raiz} className={cn("min-w-0", className)}>
+      <div data-guia="tarjeta" className="relative h-full">
+        {children}
+        <button
+          type="button"
+          aria-label={`Qué es ${paso.titulo}`}
+          aria-haspopup="dialog"
+          onClick={() => abrir([paso])}
+          className="cj-suave absolute right-0.5 top-0.5 grid size-11 touch-manipulation place-items-center rounded-full active:scale-95"
+        >
+          <Info className="size-[18px]" />
+        </button>
+      </div>
+      {guia}
+    </div>
+  );
 }
 
 /** Bloque de un detalle con su «¿Cómo se calcula?» al pie: la pantalla muestra los números y acá se aclara de dónde salen. */
