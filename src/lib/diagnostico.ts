@@ -187,13 +187,12 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
     const con = ventas?.conTurno;
     const sin = ventas?.sinTurno;
     if (con && sin && con.ventas >= U.ventasPorModalidad && sin.ventas >= U.ventasPorModalidad && sin.ticket > 0 && con.ticket / sin.ticket >= U.diferenciaTicket) {
-      const dif = pct((con.ticket / sin.ticket - 1) * 100);
       acciones.push({
         clave: "reserva",
         prioridad: "oportunidad",
         titulo: "Incentivá la próxima reserva",
-        texto: `Con turno agendado el ticket promedio es ${dif} mayor que por orden de llegada (${pesos(con.ticket)} contra ${pesos(sin.ticket)}). Ofrecé dejar reservada la próxima visita.`,
-        corto: `Con turno, el ticket es ${dif} mayor.`,
+        texto: `Ofrecé dejar reservada la próxima visita, así el cliente ya se va con fecha para volver. El ticket con turno fue de ${pesos(con.ticket)} y por orden de llegada, de ${pesos(sin.ticket)}.`,
+        corto: "Que cada cliente se vaya con fecha para volver.",
         destino: "agenda",
       });
     }
