@@ -36,11 +36,14 @@ const aResultado = (p: MonthlyPerformance): Resultado => ({
   comisiones: p.pagoProfesionales,
 });
 
+/** `dias`: días trabajados del mes con que se calcularon; null si no se pudieron contar. */
+type AccionesDelMes = { acciones: Accion[]; dias: number | null };
+
 /**
  * Las recomendaciones del mes: las mismas en el resumen de Análisis y en Diagnóstico. Salen todas juntas: hasta tener
  * todos los datos se muestran las últimas vistas en el dispositivo, o null si nunca se calcularon.
  */
-function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, cargando }: DatosAcciones): Accion[] | null {
+function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, cargando }: DatosAcciones): AccionesDelMes | null {
   const { activeBranchId, profile } = useAuth();
   const regreso = useRegresoNuevos(businessId ?? null);
   const consulta = useNoAtendidos(businessId, monthKey);
@@ -98,16 +101,17 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   const listo = !cargando && !!businessId && consultas.every((q) => !q.isLoading && !q.isPlaceholderData);
   // Con una consulta fallida se muestra lo que se pudo calcular, pero no se guarda.
   const completo = listo && !!ocupacion && consultas.every((q) => !q.isError);
-  const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones`;
+  const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones-dias`;
   const guardadas = React.useMemo(
-    () => (!listo && profile?.id ? leerUltimo<Accion[]>(clave) : undefined),
+    () => (!listo && profile?.id ? leerUltimo<AccionesDelMes>(clave) : undefined),
     [listo, profile?.id, clave],
   );
-  const texto = completo ? JSON.stringify(acciones) : null;
+  const delMes: AccionesDelMes = { acciones, dias: ocupacion?.diasTrabajados ?? null };
+  const texto = completo ? JSON.stringify(delMes) : null;
   React.useEffect(() => {
     if (texto && profile?.id) guardarUltimo(clave, JSON.parse(texto));
   }, [texto, profile?.id, clave]);
-  return listo ? acciones : (guardadas ?? null);
+  return listo ? delMes : (guardadas ?? null);
 }
 
 function CalculandoAcciones() {
@@ -122,15 +126,15 @@ function CalculandoAcciones() {
 }
 
 /** Sin recomendaciones: con pocos días trabajados se explica por qué; si no, no hay nada para avisar. */
-function SinAcciones({ ocupacion, cargando }: DatosAcciones) {
-  if (cargando || !ocupacion || ocupacion.diasTrabajados >= UMBRALES.diasMinimos) return null;
+function SinAcciones({ dias }: { dias: number | null }) {
+  if (dias == null || dias >= UMBRALES.diasMinimos) return null;
   return (
     <section className="cj-tarjeta px-4 py-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
         <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
       </h2>
       <p className="cj-suave mt-1 text-sm leading-relaxed">
-        Todavía hay pocos datos para recomendar algo confiable: hacen falta {UMBRALES.diasMinimos} días trabajados en el mes y hay {ocupacion.diasTrabajados}.
+        Todavía hay pocos datos para recomendar algo confiable: hacen falta {UMBRALES.diasMinimos} días trabajados en el mes y hay {dias}.
       </p>
     </section>
   );
@@ -153,15 +157,16 @@ type AccesosAcciones = {
 
 /** Resumen en Análisis: las dos recomendaciones principales. Al tocarla se abre la pantalla con todas. */
 export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
-  const acciones = useAcciones(datos);
+  const delMes = useAcciones(datos);
   const [abierta, setAbierta] = React.useState(false);
   const { raiz, recordar, volver } = useVolverAlLugar<HTMLButtonElement>();
   const cerrar = () => {
     setAbierta(false);
     volver();
   };
-  if (!acciones) return <CalculandoAcciones />;
-  if (acciones.length === 0) return <SinAcciones {...datos} />;
+  if (!delMes) return <CalculandoAcciones />;
+  const { acciones, dias } = delMes;
+  if (acciones.length === 0) return <SinAcciones dias={dias} />;
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
     <>
@@ -261,9 +266,10 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
 
 /** Qué hacer, cruzando ocupación, clientes nuevos, ventas y quienes se fueron sin atender. */
 export function AccionesRecomendadas({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
-  const acciones = useAcciones(datos);
-  if (!acciones) return <CalculandoAcciones />;
-  if (acciones.length === 0) return <SinAcciones {...datos} />;
+  const delMes = useAcciones(datos);
+  if (!delMes) return <CalculandoAcciones />;
+  const { acciones, dias } = delMes;
+  if (acciones.length === 0) return <SinAcciones dias={dias} />;
   return (
     <section className="cj-tarjeta px-4 pt-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
