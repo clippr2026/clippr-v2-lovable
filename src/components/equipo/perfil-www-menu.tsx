@@ -2,8 +2,7 @@ import * as React from "react";
 import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SelectorEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
+import { SelectorEnlaces, VentanaEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
 import { enlacePerfil } from "@/lib/enlace-perfil";
 import { enlaceCortoProfesional, enlaceNegocio, puedeEnlaceCorto } from "@/lib/enlaces-publicos";
 
@@ -50,14 +49,15 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
   const urlSucursal = urlNegocio && miSucursal?.slug ? `${urlNegocio}/${miSucursal.slug}` : "";
   const variasSucursales = (datos?.sucursales.length ?? 0) > 1;
   const enlaces: EnlaceReserva[] = [
-    { id: "personal", titulo: "Mi enlace personal", descripcion: "Quien reserve te elige a vos directamente.", url },
-    ...(variasSucursales && urlNegocio ? [{ id: "todas", titulo: "Todas las sucursales", descripcion: "Quien reserve elige la sucursal.", url: urlNegocio }] : []),
-    ...(urlSucursal ? [{ id: "sucursal", titulo: `Sucursal ${miSucursal!.name.replace(/^sucursal\s+/i, "")}`, descripcion: "Página de tu sucursal, con todos sus servicios.", url: urlSucursal }] : []),
+    { id: "personal", titulo: "Mi enlace personal", descripcion: "El cliente reserva directamente con vos.", url },
+    ...(variasSucursales && urlNegocio ? [{ id: "todas", titulo: "Todas las sucursales", descripcion: "El cliente elige la sucursal al reservar.", url: urlNegocio }] : []),
+    ...(!variasSucursales && urlNegocio ? [{ id: "local", titulo: "Página del local", descripcion: "Con todos sus servicios y profesionales.", url: urlNegocio }] : []),
+    ...(variasSucursales && urlSucursal ? [{ id: "sucursal", titulo: `Sucursal ${miSucursal!.name.replace(/^sucursal\s+/i, "")}`, descripcion: "Página de tu sucursal, con todos sus servicios.", url: urlSucursal }] : []),
   ];
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <VentanaEnlaces
+      boton={
         <button
           aria-label="Mi enlace de reservas"
           title="Mi enlace de reservas"
@@ -66,23 +66,16 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
           <Globe className="h-4 w-4" />
           {datos && !datos.visible ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        collisionPadding={16}
-        className="menu-tema w-[calc(100vw-2rem)] rounded-3xl border-white/10 bg-[oklch(0.10_0.025_265/0.98)] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl sm:w-[430px]"
-      >
-        <div className="flex items-center gap-2">
-          <Globe className="h-6 w-6 shrink-0 text-white/65" />
-          <div className="text-lg font-semibold leading-tight text-white">Enlaces de reservas</div>
-        </div>
-        {datos && !datos.visible ? (
+      }
+      aviso={
+        datos && !datos.visible ? (
           <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-200 ring-1 ring-amber-400/30">
             Tu perfil todavía no aparece en la reserva online. Pedile al negocio que lo active.
           </p>
-        ) : null}
-        <SelectorEnlaces enlaces={enlaces} inicial="personal" />
-      </DropdownMenuContent>
-    </DropdownMenu>
+        ) : null
+      }
+    >
+      <SelectorEnlaces enlaces={enlaces} inicial="personal" />
+    </VentanaEnlaces>
   );
 }

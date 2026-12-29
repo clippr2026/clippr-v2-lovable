@@ -1,13 +1,14 @@
 import * as React from "react";
-import { Check, ChevronDown, Copy, ExternalLink, Megaphone, Share2 } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Globe, Megaphone, Share2, X } from "lucide-react";
 import { SiFacebook, SiGoogle, SiInstagram, SiTiktok, SiWhatsapp } from "react-icons/si";
 import { toast } from "sonner";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { enlaceConCanal, type CanalReserva } from "@/lib/canal-reserva";
 
 export type EnlaceReserva = { id: string; titulo: string; descripcion: string; url: string };
 
 const accion =
-  "inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-white/[0.07] px-2 py-2.5 text-sm font-semibold text-white/90 ring-1 ring-white/12 transition hover:bg-white/[0.1] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-white/[0.07] px-1 py-2.5 max-[360px]:gap-1 max-[360px]:text-xs text-sm font-semibold text-white/90 ring-1 ring-white/12 transition hover:bg-white/[0.1] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45";
 
 /** Lugares donde se comparte: cada uno copia el enlace con su marca, para saber desde dónde llegó cada reserva. */
 const LUGARES: { canal: CanalReserva; nombre: string; icono: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; color?: string }[] = [
@@ -16,8 +17,62 @@ const LUGARES: { canal: CanalReserva; nombre: string; icono: React.ComponentType
   { canal: "facebook", nombre: "Facebook", icono: SiFacebook, color: "#1877F2" },
   { canal: "tiktok", nombre: "TikTok", icono: SiTiktok },
   { canal: "google", nombre: "Google", icono: SiGoogle, color: "#4285F4" },
-  { canal: "anuncio", nombre: "Publicidad", icono: Megaphone },
+  { canal: "anuncio", nombre: "Publicidad", icono: Megaphone, color: "#8B5CF6" },
 ];
+
+/** Globo de la cabecera y su ventana de enlaces: el mismo para quien administra y para cada profesional. */
+export function VentanaEnlaces({ boton, aviso, children }: { boton: React.ReactElement; aviso?: React.ReactNode; children: React.ReactNode }) {
+  const [abierta, setAbierta] = React.useState(false);
+  return (
+    <DropdownMenu open={abierta} onOpenChange={setAbierta}>
+      <DropdownMenuTrigger asChild>{boton}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        collisionPadding={16}
+        className="menu-tema w-[calc(100vw-2rem)] rounded-3xl border-violet-300/20 bg-[oklch(0.2_0.045_280/0.98)] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl sm:w-[430px]"
+      >
+        <div className="flex items-center gap-2">
+          <Globe className="h-6 w-6 shrink-0 text-white/80" />
+          <div className="min-w-0 flex-1 truncate text-lg font-semibold leading-tight text-white">Enlaces de reserva</div>
+          <button type="button" aria-label="Cerrar" onClick={() => setAbierta(false)} className="-my-2 -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 transition hover:bg-white/[0.08]">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {aviso}
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Interruptor de las reservas online, separado de los enlaces. Apagado, la página pública muestra el aviso de mantenimiento. */
+export function EstadoReservas({ nombre, activas, disabled, onCambiar }: { nombre: string; activas: boolean; disabled: boolean; onCambiar: () => void }) {
+  return (
+    <div className="mt-5 border-t border-white/10 pt-4">
+      <p className="text-base font-semibold text-white">Reservas online</p>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={activas}
+        aria-label={`Reservas online de ${nombre}`}
+        disabled={disabled}
+        onClick={onCambiar}
+        className={[
+          "mt-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",
+          activas ? "bg-emerald-500/15 text-emerald-300 ring-emerald-400/40" : "bg-yellow-400/12 text-yellow-300 ring-yellow-400/40",
+        ].join(" ")}
+      >
+        <span className="min-w-0 truncate text-left">{nombre}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap">{activas ? "Activas" : "Desactivadas"}</span>
+          <span className={["relative h-6 w-11 shrink-0 rounded-full ring-1 transition", activas ? "bg-emerald-500/30 ring-emerald-400/40" : "bg-yellow-400/25 ring-yellow-300/40"].join(" ")}>
+            <span className={["absolute top-0.5 h-5 w-5 rounded-full shadow-lg transition-all", activas ? "left-[22px] bg-emerald-400" : "left-0.5 bg-yellow-300"].join(" ")} />
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
 
 /**
  * Cuerpo de la ventana del globo: un solo selector con los enlaces que le corresponden a la persona,
@@ -53,7 +108,6 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
 
   return (
     <div>
-      <p className="mt-1 pl-8 text-sm text-white/60">Elegí qué enlace querés compartir.</p>
       {enlaces.length > 1 ? (
         <div className="mt-3 rounded-2xl bg-gradient-to-br from-violet-500/20 via-violet-400/10 to-sky-400/10 p-1.5 ring-1 ring-white/10">
           {/* Lista dentro de la misma ventana: un desplegable flotante cerraría el menú al tocarlo. */}
@@ -90,10 +144,9 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
         </div>
       ) : null}
       {actual ? (
-        <div className="mt-3 rounded-2xl bg-gradient-to-br from-violet-500/15 via-white/[0.03] to-sky-400/10 p-3.5 ring-1 ring-white/10">
-          <div className="text-base font-semibold text-white">{actual.titulo}</div>
-          <p className="mt-0.5 text-sm text-white/60">{actual.descripcion}</p>
-          <div className="mt-1.5 break-all text-base font-semibold text-violet-200">{url ? url.replace(/^https?:\/\//, "") : "Todavía no hay enlace disponible."}</div>
+        <div className="mt-3 rounded-2xl p-3.5 ring-1 ring-white/15">
+          <div className="break-all text-base font-semibold text-white">{url ? url.replace(/^https?:\/\//, "") : "Todavía no hay enlace disponible."}</div>
+          <p className="mt-1 text-sm text-white/60">{actual.descripcion}</p>
         </div>
       ) : null}
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -107,9 +160,9 @@ export function SelectorEnlaces({ enlaces, inicial, pie }: { enlaces: EnlaceRese
           <ExternalLink className="h-4 w-4 shrink-0" /> Abrir
         </button>
       </div>
-      <div className="mt-4">
-        <p className="text-base font-semibold text-white">¿Dónde lo vas a compartir?</p>
-        <p className="mt-0.5 text-sm text-white/60">Tocá uno para copiar su link y saber de dónde llega cada reserva.</p>
+      <div className="mt-5 border-t border-white/10 pt-4">
+        <p className="text-base font-semibold text-white">¿Dónde vas a compartirlo?</p>
+        <p className="mt-0.5 text-sm text-white/60">Copiá un enlace específico para identificar de dónde llegan tus reservas.</p>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {LUGARES.map((l) => (
             <button key={l.canal} type="button" disabled={!url} aria-label={`Copiar link para ${l.nombre}`} onClick={() => void copiar(l)} className={accion + " flex-col"}>

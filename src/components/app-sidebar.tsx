@@ -22,7 +22,7 @@ import {
 import { CampanitaNotificaciones } from "@/components/notificaciones-centro";
 import { ConfirmarDesvinculacion, TarjetaNegocio, useMiNegocio } from "@/components/equipo/mi-negocio";
 import { PerfilWwwMenu } from "@/components/equipo/perfil-www-menu";
-import { SelectorEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
+import { EstadoReservas, SelectorEnlaces, VentanaEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
 import { cn } from "@/lib/utils";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { leerConfigActual } from "@/lib/config-sucursal";
@@ -371,7 +371,7 @@ function PublicSiteMenu() {
   const urlDe = (id: string) => (slugNegocio && slugsSucursal[id] ? `${enlaceNegocio(publicSiteOrigin, slugNegocio)}/${slugsSucursal[id]}` : "");
   const enlaces: EnlaceReserva[] = variasSucursales
     ? [
-        ...(sucursalFija ? [] : [{ id: "todas", titulo: "Todas las sucursales", descripcion: "Quien reserve elige la sucursal.", url: urlTodas }]),
+        ...(sucursalFija ? [] : [{ id: "todas", titulo: "Todas las sucursales", descripcion: "El cliente elige la sucursal al reservar.", url: urlTodas }]),
         ...sucursalesActivas
           .filter((b) => !sucursalFija || b.id === sucursalFija)
           .map((b) => ({ id: b.id, titulo: `Sucursal ${b.name.replace(/^sucursal\s+/i, "")}`, descripcion: "Página de la sucursal, con sus servicios.", url: urlDe(b.id) })),
@@ -422,7 +422,7 @@ function PublicSiteMenu() {
       }),
     );
 
-    toast.success(nextMaintenance ? "Sitio en mantenimiento" : "Sitio online");
+    toast.success(nextMaintenance ? "Reservas online desactivadas" : "Reservas online activadas");
   }
 
   async function copyLink() {
@@ -468,58 +468,24 @@ function PublicSiteMenu() {
     "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.09] px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45";
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <VentanaEnlaces
+      boton={
         <button
-          aria-label={maintenance ? "Reservas online: en mantenimiento" : "Reservas online"}
+          aria-label={maintenance ? "Reservas online: desactivadas" : "Reservas online"}
           className="boton-cabecera relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/85 transition hover:bg-white/[0.1] active:scale-95"
-          title={maintenance ? "Página pública en mantenimiento" : "Página pública activa"}
+          title={maintenance ? "Reservas online desactivadas" : "Reservas online activas"}
         >
           <Globe className="h-4 w-4" />
           {maintenance ? <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-black" aria-hidden /> : null}
         </button>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent
-        align="end"
-        collisionPadding={16}
-        className="menu-tema w-[calc(100vw-2rem)] sm:w-[430px] rounded-3xl border-violet-300/20 bg-[oklch(0.2_0.045_280/0.98)] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl"
-      >
-        {/* Fila 1: ícono + título (se trunca si hace falta) a la izquierda,
-            badge de estado siempre a la derecha, sin superponerse — mismo
-            patrón que Stripe/Linear/Vercel. Fila 2: subtítulo, alineado bajo
-            el título (no bajo el ícono). Sin posiciones absolutas acá, todo
-            resuelto con flex para que nunca puedan invadirse. */}
-        <div className="flex items-center gap-2">
-          <Globe className="h-6 w-6 shrink-0 text-white/80" />
-          <div className="min-w-0 truncate text-lg font-semibold leading-tight text-white">Enlaces de reservas</div>
-        </div>
-        <SelectorEnlaces
-          enlaces={enlaces}
-          inicial={enlaces[0]?.id}
-          pie={
-            <button
-              type="button"
-              disabled={savingMaintenance || !slug || !puedeCambiarEstado}
-              onClick={() => updateMaintenance(!maintenance)}
-              className={[
-                "mt-3 flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-sm font-semibold ring-1 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45",
-                maintenance ? "bg-yellow-400/12 text-yellow-300 ring-yellow-400/40" : "bg-emerald-500/15 text-emerald-300 ring-emerald-400/40",
-              ].join(" ")}
-              title={maintenance ? "Pasar sitio a online" : "Poner sitio en mantenimiento"}
-            >
-              <span className="min-w-0 truncate text-left">{variasSucursales ? `Sucursal ${nombreSucursalActiva}` : "Reservas online"}</span>
-              <span className="flex shrink-0 items-center gap-2">
-                <span className="whitespace-nowrap">{maintenance ? "Mantenimiento" : "Online"}</span>
-                <span className={["relative h-6 w-11 shrink-0 rounded-full ring-1 transition", maintenance ? "bg-yellow-400/25 ring-yellow-300/40" : "bg-emerald-500/30 ring-emerald-400/40"].join(" ")}>
-                  <span className={["absolute top-0.5 h-5 w-5 rounded-full shadow-lg transition-all", maintenance ? "left-0.5 bg-yellow-300" : "left-[22px] bg-emerald-400"].join(" ")} />
-                </span>
-              </span>
-            </button>
-          }
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      <SelectorEnlaces
+        enlaces={enlaces}
+        inicial={enlaces[0]?.id}
+        pie={<EstadoReservas nombre={(variasSucursales && nombreSucursalActiva) || "Tu local"} activas={!maintenance} disabled={savingMaintenance || !slug || !puedeCambiarEstado} onCambiar={() => updateMaintenance(!maintenance)} />}
+      />
+    </VentanaEnlaces>
   );
 }
 
