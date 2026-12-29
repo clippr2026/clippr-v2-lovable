@@ -148,3 +148,20 @@ describe("habituales al día", () => {
     expect(computeHabitualRetention([c("semanal"), c("mensual"), c("en_riesgo"), c("perdido"), c("semanal", 2)])).toEqual({ habituales: 4, alDia: 2 });
   });
 });
+
+describe("puntaje de salud — la explicación coincide con el puntaje", () => {
+  const datos = (x: Partial<HealthInput>) => get(computeHealthScore({ ...base, ...x }), "retencion");
+  it("con 84% de habituales no dice que alcanzó el máximo", () => {
+    const r = datos({ habitualesAlDia: 84 });
+    expect(r.datos[1]).toContain("(84%) → 9,8 de 10 puntos");
+    expect(datos({}).datos[1]).toContain("(85%) → 10 de 10 puntos");
+  });
+  it("suma las dos partes sin redondear y redondea una sola vez", () => {
+    // 7 de 19 = 6,74 puntos; 84% = 9,78 puntos; juntos, 16,52.
+    expect(datos({ nuevosElegibles: 19, nuevosVolvieron: 7, habitualesAlDia: 84 }).pts).toBe(17);
+  });
+  it("avisa cuando todavía hay pocos clientes nuevos evaluados", () => {
+    expect(datos({ nuevosElegibles: 19, nuevosVolvieron: 7 }).datos[0]).toContain("Todavía son pocos");
+    expect(datos({}).datos[0]).not.toContain("Todavía son pocos");
+  });
+});

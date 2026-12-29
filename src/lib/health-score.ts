@@ -52,12 +52,15 @@ export type HealthScore = {
 export const HEALTH_MIN_AVAILABLE = 25;
 /** Mínimo de clientes para medir cada parte de la retención. */
 export const RETENTION_MIN_COHORT = 10;
+/** Con menos clientes nuevos evaluados se mide igual, pero se avisa que el porcentaje todavía puede moverse mucho. */
+export const RETENTION_MUESTRA_CHICA = 50;
 
 const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 /** 0 en x0, 1 en x1, lineal entre medio. */
 const lin = (x: number, x0: number, x1: number) => clamp((x - x0) / (x1 - x0));
 const pctTxt = (n: number) => `${Math.round(n)}%`;
 const pctTxt1 = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")}%`;
+const ptsTxt = (n: number) => (Math.round(n * 10) / 10).toString().replace(".", ",");
 const horas = (min: number) => Math.round(min / 60).toLocaleString("es-AR");
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("es-AR")}`;
 
@@ -150,20 +153,20 @@ export function computeHealthScore(i: HealthInput): HealthScore {
     const habitualesOk = i.habituales >= RETENTION_MIN_COHORT;
     const rateNuevos = nuevosOk ? (i.nuevosVolvieron / i.nuevosElegibles) * 100 : null;
     const rateHab = habitualesOk ? (i.habitualesAlDia / i.habituales) * 100 : null;
-    const ptsNuevos = rateNuevos != null ? Math.round(pointsNuevos(rateNuevos)) : null;
-    const ptsHab = rateHab != null ? Math.round(pointsHabituales(rateHab)) : null;
+    const ptsNuevos = rateNuevos != null ? pointsNuevos(rateNuevos) : null;
+    const ptsHab = rateHab != null ? pointsHabituales(rateHab) : null;
     const evaluable = (ptsNuevos != null ? 20 : 0) + (ptsHab != null ? 10 : 0);
-    const pts = evaluable > 0 ? (ptsNuevos ?? 0) + (ptsHab ?? 0) : null;
+    const pts = evaluable > 0 ? Math.round((ptsNuevos ?? 0) + (ptsHab ?? 0)) : null;
 
     const desde = i.nuevosDesde ? `${i.nuevosDesde.slice(8, 10)}/${i.nuevosDesde.slice(5, 7)}/${i.nuevosDesde.slice(0, 4)}` : null;
     const datos: string[] = [
       nuevosOk
-        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt(rateNuevos as number)}) → ${ptsNuevos} de 20 puntos`
+        ? `Nuevos: ${i.nuevosVolvieron} de ${i.nuevosElegibles} volvieron dentro de 45 días (${pctTxt1(rateNuevos as number)}) → ${ptsTxt(ptsNuevos as number)} de 20 puntos${i.nuevosElegibles < RETENTION_MUESTRA_CHICA ? ". Todavía son pocos: el porcentaje puede cambiar bastante" : ""}`
         : desde
           ? `Nuevos: ${i.nuevosElegibles} clientes con 45 días para volver; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo. Se cuentan desde el ${desde}, a los 60 días de usar Clippr: antes no se sabe quién ya era cliente`
           : "Nuevos: todavía no se pueden medir",
       habitualesOk
-        ? `Habituales: ${i.habitualesAlDia} de ${i.habituales} siguen viniendo dentro de su frecuencia (${pctTxt(rateHab as number)}) → ${ptsHab} de 10 puntos`
+        ? `Habituales: ${i.habitualesAlDia} de ${i.habituales} siguen viniendo dentro de su frecuencia (${pctTxt1(rateHab as number)}) → ${ptsTxt(ptsHab as number)} de 10 puntos`
         : `Habituales: ${i.habituales} clientes con 3 visitas o más; hacen falta al menos ${RETENTION_MIN_COHORT} para medirlo`,
     ];
     indicators.push({

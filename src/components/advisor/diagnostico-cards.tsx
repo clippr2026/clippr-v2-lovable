@@ -114,11 +114,15 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   return listo ? delMes : (guardadas ?? null);
 }
 
-function CalculandoAcciones() {
+/** En Análisis va el resumen; en Diagnóstico, la lista completa. Las dos salen del mismo cálculo. */
+const TITULO_RESUMEN = "Recomendaciones destacadas";
+const TITULO_LISTA = "Acciones recomendadas";
+
+function CalculandoAcciones({ titulo }: { titulo: string }) {
   return (
     <section className="cj-tarjeta px-4 py-4" role="status">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+        <ListChecks className="cj-violeta size-5 shrink-0" /> {titulo}
       </h2>
       <p className="cj-suave grid min-h-40 place-items-center text-sm">Calculando…</p>
     </section>
@@ -126,12 +130,12 @@ function CalculandoAcciones() {
 }
 
 /** Sin recomendaciones: con pocos días trabajados se explica por qué; si no, no hay nada para avisar. */
-function SinAcciones({ dias }: { dias: number | null }) {
+function SinAcciones({ titulo, dias }: { titulo: string; dias: number | null }) {
   if (dias == null || dias >= UMBRALES.diasMinimos) return null;
   return (
     <section className="cj-tarjeta px-4 py-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+        <ListChecks className="cj-violeta size-5 shrink-0" /> {titulo}
       </h2>
       <p className="cj-suave mt-1 text-sm leading-relaxed">
         Todavía hay pocos datos para recomendar algo confiable: hacen falta {UMBRALES.diasMinimos} días trabajados en el mes y hay {dias}.
@@ -164,15 +168,15 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
     setAbierta(false);
     volver();
   };
-  if (!delMes) return <CalculandoAcciones />;
+  if (!delMes) return <CalculandoAcciones titulo={TITULO_RESUMEN} />;
   const { acciones, dias } = delMes;
-  if (acciones.length === 0) return <SinAcciones dias={dias} />;
+  if (acciones.length === 0) return <SinAcciones titulo={TITULO_RESUMEN} dias={dias} />;
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
     <>
     <button ref={raiz} type="button" aria-haspopup="dialog" onClick={() => { recordar(); setAbierta(true); }} className="cj-tarjeta w-full touch-manipulation px-4 pt-4 text-left transition active:scale-[0.99]">
       <span className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+        <ListChecks className="cj-violeta size-5 shrink-0" /> {TITULO_RESUMEN}
       </span>
       {altas > 0 && <span className="cj-rojo mt-2 inline-block rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-bold">{altas} de prioridad alta</span>}
       <span className="mt-1 block">
@@ -190,14 +194,14 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
         })}
       </span>
       <span className="cj-violeta flex min-h-12 items-center justify-between text-sm font-bold">
-        Ver todas las recomendaciones <ChevronRight className="size-4" />
+        Ver todas las recomendaciones ({acciones.length}) <ChevronRight className="size-4" />
       </span>
     </button>
     <Sheet open={abierta} onOpenChange={(open) => !open && cerrar()}>
       <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-2xl">
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
-            <SheetTitle className="cj-texto text-2xl font-bold">Acciones recomendadas</SheetTitle>
+            <SheetTitle className="cj-texto text-2xl font-bold">{TITULO_LISTA}</SheetTitle>
             <SheetDescription className="cj-suave text-sm">{monthLabel(datos.monthKey)}</SheetDescription>
           </SheetHeader>
           <button type="button" aria-label="Cerrar" onClick={cerrar} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
@@ -267,13 +271,13 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
 /** Qué hacer, cruzando ocupación, clientes nuevos, ventas y quienes se fueron sin atender. */
 export function AccionesRecomendadas({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
   const delMes = useAcciones(datos);
-  if (!delMes) return <CalculandoAcciones />;
+  if (!delMes) return <CalculandoAcciones titulo={TITULO_LISTA} />;
   const { acciones, dias } = delMes;
-  if (acciones.length === 0) return <SinAcciones dias={dias} />;
+  if (acciones.length === 0) return <SinAcciones titulo={TITULO_LISTA} dias={dias} />;
   return (
     <section className="cj-tarjeta px-4 pt-4">
       <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+        <ListChecks className="cj-violeta size-5 shrink-0" /> {TITULO_LISTA}
       </h2>
       <ListaAcciones acciones={acciones} datos={datos} anterior={anterior} vsLabel={vsLabel} hoy={hoy} onSimular={onSimular} />
     </section>
