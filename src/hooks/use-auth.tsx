@@ -521,6 +521,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Usuario cuyo perfil ya se resolvió.
   const perfilDeRef = React.useRef<string | null>(null);
+  // Cambia al cerrar sesión: una carga que quedó a mitad de camino ya no se aplica.
+  const salidasRef = React.useRef(0);
 
   const hydrate = React.useCallback(async (s: Session | null) => {
     // Al entrar con otra cuenta se vuelve a "cargando" hasta conocer su perfil: si no, el ingreso
@@ -528,8 +530,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (s?.user && s.user.id !== perfilDeRef.current) setLoading(true);
     setSession(s);
     if (s?.user) {
+      const salidas = salidasRef.current;
       try {
         const { businessId: biz, profile: prof, teamPermissions: tp, jobTitle: puesto } = await resolveBusinessId(s.user);
+        // El negocio se da a conocer recién con su sucursal ya elegida. Si no, en ese intervalo las pantallas consultan
+        // sin sucursal y muestran la suma de todas (o la principal) antes de pasar a la que la persona eligió.
+        if (biz) await loadBranches(biz);
+        if (salidas !== salidasRef.current) return;
         setJobTitle(puesto ?? null);
         setBusinessId(biz);
         setProfile(prof);
@@ -539,7 +546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           supabase.from("business_settings").select("role_permissions").eq("business_id", biz).maybeSingle()
             .then(({ data }) => { if (data?.role_permissions) setRolePermissions(data.role_permissions as Record<string,Record<string,boolean>>); });
         }
-        void loadBranches(biz);
+        if (!biz) void loadBranches(null);
         perfilDeRef.current = s.user.id;
       } catch (e) {
         console.error("[AUTH] hydrate:", (e as Error).message);
@@ -615,6 +622,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       if (event === "SIGNED_OUT") {
         borrarUltimos();
+        salidasRef.current += 1;
         perfilDeRef.current = null;
         setRolePermissions(null);
         setSession(null);
