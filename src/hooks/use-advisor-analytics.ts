@@ -815,7 +815,7 @@ export function useAdvisorAnalytics(
     const arranque = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "mitad de mes");
     if (current && current.hasData && current.partialStart) {
       notes.push(
-        `Primer mes de uso: el negocio arrancó el ${arranque(current.startDate)}, así que ${monthLabelOf(analysisKey)} está incompleto.`,
+        `Primer mes de uso: arrancó el ${arranque(current.startDate)}, así que ${monthLabelOf(analysisKey)} está incompleto.`,
       );
     }
     if (comparisonSparse && comparisonPerf) {

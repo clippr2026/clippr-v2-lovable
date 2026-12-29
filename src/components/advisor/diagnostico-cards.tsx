@@ -88,9 +88,10 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   const mesPrevio = previo.data?.hasData && previo.data.representative ? previo.data : null;
   const comparacion = comparar && mesActual && mesPrevio ? { actual: aResultado(mesActual), anterior: aResultado(mesPrevio) } : null;
   const resultado = perf.data ? aResultado(perf.data) : null;
+  const margenRepresentativo = !!perf.data?.representative && (!enCurso || Number(hoy.slice(8, 10)) >= UMBRALES.diaParaMargen);
   const r = resumirNoAtendidos(consulta.data?.filas ?? [], null);
   const acciones = accionesRecomendadas({
-    nuevos, ventas, resultado, comparacion, ocupacion, diasHabituales, hayStock: stock.data === true,
+    nuevos, ventas, resultado, margenRepresentativo, comparacion, ocupacion, diasHabituales, hayStock: stock.data === true,
     sinDisponibilidad: r.sinDisponibilidad, porPrecio: r.porPrecio, rechazosPorHora: r.porHora,
   });
   const consultas = [consulta, clientes, perf, raw, stock, regreso, actual, previo];

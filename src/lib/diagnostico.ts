@@ -42,6 +42,11 @@ export type DatosRecomendacion = {
   nuevos: { elegibles: number; volvieron: number } | null;
   ventas: VentasDelMes | null;
   resultado: Resultado | null;
+  /**
+   * El margen del mes representa al negocio: no es el mes de apertura ni recién empieza. El alquiler y los demás gastos
+   * fijos son de un mes entero; contra pocos días de ventas, cualquier local parece poco rentable.
+   */
+  margenRepresentativo: boolean;
   /** Lo cobrado y lo que se llevó cada parte, en los mismos días de este mes y del anterior. */
   comparacion?: { actual: Resultado; anterior: Resultado } | null;
   /** Hay algún producto activo con unidades para vender en la sucursal. */
@@ -68,6 +73,8 @@ export const UMBRALES = {
   ocupacionMedia: 60,
   ocupacionAlta: 40,
   margenBajo: 15,
+  /** Día del mes en curso desde el que el margen se puede mirar solo. */
+  diaParaMargen: 25,
   /** Puntos que tiene que caer el margen contra los mismos días del mes anterior. */
   caidaMargen: 3,
   /** Si una parte creció más de esta cantidad de veces, lo más probable es que el mes anterior no se cargara. */
@@ -125,7 +132,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
   // Todo lo demás mira el mes: con pocos días trabajados todavía no se concluye nada.
   const conHistoria = (ocupacion?.diasTrabajados ?? 0) >= U.diasMinimos;
   if (conHistoria) {
-    const margen = cobrosCompletos && resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
+    const margen = datos.margenRepresentativo && cobrosCompletos && resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
     const margenBajo = margen != null && margen < U.margenBajo;
 
     // Rentabilidad × ocupación: con la agenda llena el problema está en precios y costos; si no, en gastos y comisiones.

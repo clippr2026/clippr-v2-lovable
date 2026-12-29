@@ -29,6 +29,7 @@ const sana: DatosRecomendacion = {
   nuevos: { elegibles: 100, volvieron: 75 },
   ventas: ventas(600, { turno: 500 }),
   resultado: plata(40),
+  margenRepresentativo: true,
   hayStock: true,
   sinDisponibilidad: 0,
   porPrecio: 0,
@@ -125,6 +126,13 @@ describe("recomendaciones: reglas", () => {
     expect(con({ facturacion: 15_000_000, ganancia: 6_600_000, gastos: 3_000_000, comisiones: 5_400_000 })).toBeUndefined();
   });
 
+  it("en el mes de apertura no juzga la rentabilidad con gastos de un mes entero", () => {
+    const apertura = { ...sana, ocupacion: ocupacion(45), resultado: plata(14.1) };
+    const claves = (margenRepresentativo: boolean) => accionesRecomendadas({ ...apertura, margenRepresentativo }).map((a) => a.clave);
+    expect(claves(false)).toEqual(["capacidad"]);
+    expect(claves(true)).toEqual(["rentabilidad", "capacidad"]);
+  });
+
   it("si faltan cobros no habla de plata ni de lugar libre", () => {
     const sinCobrar = { ...ocupacion(20), agendada: 75 } as any;
     const claves = accionesRecomendadas({ ...sana, ocupacion: sinCobrar, resultado: plata(-30) }).map((a) => a.clave);
@@ -173,6 +181,7 @@ describe("recomendaciones: reglas", () => {
         nuevos: uno(null, { elegibles, volvieron: azar(elegibles) }),
         ventas: uno(null, { total, conProducto: azar(total), conTurno: { ventas: turno, ticket: azar(50_000) }, sinTurno: { ventas: total - turno, ticket: azar(50_000) } }),
         resultado: uno(null, res()),
+        margenRepresentativo: uno(true, false),
         comparacion: uno(null, { actual: res(), anterior: res() }),
         hayStock: uno(true, false),
         sinDisponibilidad: azar(20),

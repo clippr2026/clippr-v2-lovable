@@ -219,27 +219,29 @@ export function truncateRawToDay(raw: MonthlyRawData, day: number): MonthlyRawDa
   };
 }
 
-// Fecha de la primera venta del negocio (hora de Argentina). Se pide una sola vez por un rato.
+// Fecha de la primera venta de la sucursal (o del negocio, sin sucursal elegida), hora de Argentina. Una sucursal nueva
+// tiene su propio mes de arranque aunque el negocio lleve años. Se pide una sola vez por un rato.
 const startCache = new Map<string, { at: number; promise: Promise<string | null> }>();
-function fetchBusinessStartDateCached(businessId: string): Promise<string | null> {
-  const hit = startCache.get(businessId);
+function fetchStartDateCached(businessId: string, branchId: string | null): Promise<string | null> {
+  const clave = `${businessId}|${branchId ?? ""}`;
+  const hit = startCache.get(clave);
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.promise;
   const promise = (async () => {
     try {
-      const { data } = await supabase
+      let q = supabase
         .from("payments")
         .select("created_at")
         .eq("business_id", businessId)
-        .not("status", "in", "(anulado,reembolsado)")
-        .order("created_at", { ascending: true })
-        .limit(1);
+        .not("status", "in", "(anulado,reembolsado)");
+      if (branchId) q = q.eq("branch_id", branchId);
+      const { data } = await q.order("created_at", { ascending: true }).limit(1);
       const iso = (data as any[] | null)?.[0]?.created_at as string | undefined;
       return iso ? arDay(iso) : null;
     } catch {
       return null;
     }
   })();
-  startCache.set(businessId, { at: Date.now(), promise });
+  startCache.set(clave, { at: Date.now(), promise });
   return promise;
 }
 
@@ -628,7 +630,7 @@ export async function fetchMonthlyRawData(
         .range(from, to) as any,
     ).catch(() => [] as MonthlyConsumoRow[]),
     supabase.from("employees").select("id,full_name,branch_id").eq("business_id", businessId),
-    fetchBusinessStartDateCached(businessId),
+    fetchStartDateCached(businessId, branchId),
   ]);
   const employees = employeesRes.data;
   const { collectionsMes, commissionEvents: eventosCobro, senas } = await delMes;
