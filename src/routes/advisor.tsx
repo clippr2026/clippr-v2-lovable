@@ -398,8 +398,9 @@ function AdvisorContent({
               ocupacionAnterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
               ocupacionCargando={analytics.loading}
               resumen={
-                analytics.loading ? null : (
+                analytics.entry.error ? null : (
                   <ResumenAcciones
+                    cargando={analytics.loading}
                     businessId={businessId}
                     monthKey={selectedMonthKey}
                     nuevos={analytics.nuevos}
@@ -987,6 +988,7 @@ function GrowthManagerTab({ enfocarAcciones, onAccionesEnfocadas, onOpenSimulado
     <div className="mt-5 space-y-5 pb-12 lg:pb-0">
       {diagnostico}
       <AccionesRecomendadas
+        cargando={analytics.loading}
         businessId={businessId}
         monthKey={selectedMonthKey}
         nuevos={analytics.nuevos}

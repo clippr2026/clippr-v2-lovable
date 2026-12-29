@@ -10,6 +10,8 @@ import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detai
 import { loadMonthlyPerformance } from "@/lib/monthly-performance";
 import { useNoAtendidos } from "@/components/advisor/clientes-perdidos-card";
 import { accionesRecomendadas, type Accion } from "@/lib/diagnostico";
+import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
+import { guardarUltimo, leerUltimo } from "@/lib/ultimo-calculo";
 import { resumirNoAtendidos } from "@/lib/clientes-no-atendidos-resumen";
 import { variacionOcupacion, type OcupacionPeriodo } from "@/lib/ocupacion";
 
@@ -19,11 +21,17 @@ type DatosAcciones = {
   nuevos: { elegibles: number; volvieron: number } | null;
   ocupacion: OcupacionPeriodo | null;
   diasHabituales: number[];
+  /** El análisis del mes (ocupación y clientes nuevos) todavía no terminó. */
+  cargando: boolean;
 };
 
-/** Las recomendaciones del mes: las mismas en el resumen de Análisis y en Diagnóstico. */
-function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales }: DatosAcciones): Accion[] {
-  const { activeBranchId } = useAuth();
+/**
+ * Las recomendaciones del mes: las mismas en el resumen de Análisis y en Diagnóstico. Salen todas juntas: hasta tener
+ * todos los datos se muestran las últimas vistas en el dispositivo, o null si nunca se calcularon.
+ */
+function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, cargando }: DatosAcciones): Accion[] | null {
+  const { activeBranchId, profile } = useAuth();
+  const regreso = useRegresoNuevos(businessId ?? null);
   const consulta = useNoAtendidos(businessId, monthKey);
   // Las mismas consultas que Indicadores destacados (y que el detalle de Análisis): no se piden dos veces.
   const clientes = useClientsData(businessId ?? null, { staleTime: 60_000 });
@@ -66,7 +74,31 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales }
     nuevos, ventas, resultado, ocupacion, diasHabituales, hayStock: stock.data === true,
     sinDisponibilidad: r.sinDisponibilidad, porPrecio: r.porPrecio, rechazosPorHora: r.porHora,
   });
-  return acciones;
+  const consultas = [consulta, clientes, perf, raw, stock, regreso];
+  const listo = !cargando && !!businessId && consultas.every((q) => !q.isLoading);
+  // Con una consulta fallida se muestra lo que se pudo calcular, pero no se guarda.
+  const completo = listo && !!ocupacion && consultas.every((q) => !q.isError);
+  const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones`;
+  const guardadas = React.useMemo(
+    () => (!listo && profile?.id ? leerUltimo<Accion[]>(clave) : undefined),
+    [listo, profile?.id, clave],
+  );
+  const texto = completo ? JSON.stringify(acciones) : null;
+  React.useEffect(() => {
+    if (texto && profile?.id) guardarUltimo(clave, JSON.parse(texto));
+  }, [texto, profile?.id, clave]);
+  return listo ? acciones : (guardadas ?? null);
+}
+
+function CalculandoAcciones() {
+  return (
+    <section className="cj-tarjeta px-4 py-4" role="status">
+      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
+        <ListChecks className="cj-violeta size-5 shrink-0" /> Acciones recomendadas
+      </h2>
+      <p className="cj-suave grid min-h-40 place-items-center text-sm">Calculando…</p>
+    </section>
+  );
 }
 
 const ICONO = { rentabilidad: Wallet, clientes: Users, capacidad: CalendarDays, lugar: CalendarDays, productos: Package, reserva: CalendarPlus, precios: Calculator } as const;
@@ -80,6 +112,7 @@ const ETIQUETA = {
 /** Resumen en Análisis: las dos recomendaciones principales. Toda la tarjeta lleva a Diagnóstico. */
 export function ResumenAcciones({ onVerTodas, ...datos }: DatosAcciones & { onVerTodas: () => void }) {
   const acciones = useAcciones(datos);
+  if (!acciones) return <CalculandoAcciones />;
   if (acciones.length === 0) return null;
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
@@ -134,12 +167,13 @@ export function AccionesRecomendadas({
   const [verOcupacion, setVerOcupacion] = React.useState(false);
   const acciones = useAcciones(datos);
   const seccion = React.useRef<HTMLElement | null>(null);
-  const hay = acciones.length > 0;
+  const hay = !!acciones && acciones.length > 0;
   React.useEffect(() => {
     if (!enfocar || !hay) return;
     seccion.current?.scrollIntoView({ block: "start" });
     onEnfocado();
   }, [enfocar, hay, onEnfocado]);
+  if (!acciones) return <CalculandoAcciones />;
   if (acciones.length === 0) return null;
   // Sin permiso para la pantalla de destino, la recomendación se muestra igual, sin el acceso.
   const ir: Record<NonNullable<Accion["destino"]>, { boton: string; abrir: () => void } | null> = {
