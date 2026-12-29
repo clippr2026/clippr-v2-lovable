@@ -22,3 +22,14 @@ export function guardarUltimo(clave: string, dato: unknown): void {
     // Sin lugar o sin almacenamiento: se calcula como siempre.
   }
 }
+
+/** Al cerrar sesión no quedan importes en el dispositivo (puede ser una computadora compartida del local). */
+export function borrarUltimos(): void {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(PREFIJO))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Sin almacenamiento no hay nada que borrar.
+  }
+}

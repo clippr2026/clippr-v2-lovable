@@ -1,4 +1,5 @@
 import * as React from "react";
+import { borrarUltimos } from "@/lib/ultimo-calculo";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase, type Profile } from "@/integrations/supabase/client";
 import { puestoDe, type Puesto } from "@/lib/puestos";
@@ -613,6 +614,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (!mounted) return;
       if (event === "SIGNED_OUT") {
+        borrarUltimos();
         perfilDeRef.current = null;
         setRolePermissions(null);
         setSession(null);
@@ -729,6 +731,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("clippr_remember_login");
     localStorage.removeItem("clippr_remember_email");
     localStorage.removeItem("clippr_refresh_token");
+    borrarUltimos();
     await supabase.auth.signOut();
   }, []);
 
