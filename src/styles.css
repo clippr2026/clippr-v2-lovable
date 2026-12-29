@@ -2618,6 +2618,23 @@ html.modo-claro .adv-detalle .cj-chip[aria-pressed="true"] { background: #ece7fb
 html:not(.modo-claro) .adv-detalle .cj-simulador { background: #16141f; border-color: rgba(255, 255, 255, 0.07); }
 html:not(.modo-claro) .adv-detalle .fact-principal { background: linear-gradient(135deg, #241c3d, #1b1730); border-color: rgba(167, 139, 250, 0.22); }
 html.modo-claro .adv-detalle .fact-principal { background: linear-gradient(135deg, #ece7fb, #e6e3f6); border-color: #ddd6f3; }
+/* Recomendaciones del Asesor IA: violeta propio, para que se note que es un consejo y no otra estadística. */
+.adv-consejo { background: #1d1636; border-color: rgba(167, 139, 250, 0.42); }
+.adv-consejo-titulo { color: #e4dcff; }
+.adv-consejo-linea { border-color: rgba(167, 139, 250, 0.2); }
+.adv-consejo-icono { position: relative; overflow: hidden; background: #35275f; color: #d3c6ff; }
+.adv-consejo-icono::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.38) 50%, transparent 75%);
+  animation: adv-consejo-brillo 6s ease-in-out infinite;
+}
+@keyframes adv-consejo-brillo { 0%, 70% { transform: translateX(-120%); } 90%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .adv-consejo-icono::after { animation: none; } }
+html.modo-claro .adv-consejo { background: #f1ecfd; border-color: #c9b8f4; }
+html.modo-claro .adv-consejo-titulo { color: #3f1f86; }
+html.modo-claro .adv-consejo-linea { border-color: #ddd2f7; }
+html.modo-claro .adv-consejo-icono { background: #dfd4fa; color: #5b21b6; }
+html.modo-claro .adv-consejo-icono::after { background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.85) 50%, transparent 75%); }
 .cli-cuadro { background: rgba(255, 255, 255, 0.05); }
 .cli-cuadro[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.6); }
 html.modo-claro .cli-cuadro { background: #f4f4f9; }

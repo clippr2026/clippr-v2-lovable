@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Calculator, CalendarDays, CalendarPlus, ChevronRight, ListChecks, Package, TrendingDown, Users, Wallet, X } from "lucide-react";
+import { ArrowRight, Brain, Calculator, CalendarDays, CalendarPlus, ChevronRight, Package, TrendingDown, Users, Wallet, X } from "lucide-react";
 import { useMonthlyPerformance } from "@/components/advisor/rendimiento-mensual";
 import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
@@ -114,13 +114,23 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   return listo ? delMes : (guardadas ?? null);
 }
 
-const TITULO = "Recomendaciones destacadas";
+/** Encabezado de los consejos del Asesor IA: el cerebro, con un brillo que lo cruza cada tanto. */
+function Encabezado() {
+  return (
+    <>
+      <span className="adv-consejo-icono grid size-7 shrink-0 place-items-center rounded-[9px]" aria-hidden>
+        <Brain className="size-[18px]" />
+      </span>
+      Recomendaciones destacadas
+    </>
+  );
+}
 
 function CalculandoAcciones() {
   return (
-    <section className="cj-tarjeta px-4 py-4" role="status">
-      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> {TITULO}
+    <section className="adv-consejo rounded-[20px] border px-4 py-4" role="status">
+      <h2 className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+        <Encabezado />
       </h2>
       <p className="cj-suave grid min-h-40 place-items-center text-sm">Calculando…</p>
     </section>
@@ -131,9 +141,9 @@ function CalculandoAcciones() {
 function SinAcciones({ dias }: { dias: number | null }) {
   if (dias == null || dias >= UMBRALES.diasMinimos) return null;
   return (
-    <section className="cj-tarjeta px-4 py-4">
-      <h2 className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> {TITULO}
+    <section className="adv-consejo rounded-[20px] border px-4 py-4">
+      <h2 className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+        <Encabezado />
       </h2>
       <p className="cj-suave mt-1 text-sm leading-relaxed">
         Todavía hay pocos datos para recomendar algo confiable: hacen falta {UMBRALES.diasMinimos} días trabajados en el mes y hay {dias}.
@@ -172,16 +182,16 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
   const altas = acciones.filter((a) => a.prioridad === "alta").length;
   return (
     <>
-    <button ref={raiz} type="button" aria-haspopup="dialog" onClick={() => { recordar(); setAbierta(true); }} className="cj-tarjeta w-full touch-manipulation px-4 pt-4 text-left transition active:scale-[0.99]">
-      <span className="cj-texto flex items-center gap-2 text-lg font-bold">
-        <ListChecks className="cj-violeta size-5 shrink-0" /> {TITULO}
+    <button ref={raiz} type="button" aria-haspopup="dialog" onClick={() => { recordar(); setAbierta(true); }} className="adv-consejo w-full touch-manipulation rounded-[20px] border px-4 pt-4 text-left transition active:scale-[0.99]">
+      <span className="adv-consejo-titulo flex items-center gap-2 text-lg font-bold">
+        <Encabezado />
       </span>
       {altas > 0 && <span className="cj-rojo mt-2 inline-block rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-bold">{altas} de prioridad alta</span>}
       <span className="mt-1 block">
         {acciones.slice(0, 2).map((a) => {
           const Icono = ICONO[a.clave];
           return (
-            <span key={a.clave} className="cj-linea flex gap-3 border-b py-2.5">
+            <span key={a.clave} className="adv-consejo-linea flex gap-3 border-b py-2.5">
               <Icono className="cj-violeta mt-0.5 size-5 shrink-0" />
               <span className="min-w-0">
                 <span className="cj-texto block text-[15px] font-bold leading-snug">{a.titulo}</span>
