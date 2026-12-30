@@ -204,6 +204,24 @@ describe("Detalle del mes", () => {
     expect(Math.round(lun.facturaPorBarbero)).toBe(20000);
   });
 
+  it("un día que el local no abre se marca como apertura puntual y no compite; la franja da ventas por hora abierta", () => {
+    const week = Object.fromEntries(["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map((k) => [k, { enabled: k !== "sun", start: "11:00", end: "20:00" }]));
+    const schedule = { ...week, _specialDates: { "2026-10-04": { enabled: true, start: "11:00", end: "20:00" } } };
+    const payments = [
+      pay({ id: "dom", created_at: "2026-10-04T15:00:00Z" }), // domingo 12 h
+      pay({ id: "l1", created_at: "2026-10-05T15:00:00Z" }), // lunes 12 h
+      pay({ id: "l2", created_at: "2026-10-05T15:30:00Z" }),
+      pay({ id: "l3", created_at: "2026-10-05T12:00:00Z" }), // lunes 9 h, antes de abrir
+      pay({ id: "m1", created_at: "2026-10-06T17:00:00Z" }),
+      pay({ id: "m2", created_at: "2026-10-06T18:00:00Z" }),
+    ];
+    const d = computeMonthlyDetail("2026-10", detailRaw(payments, { schedule, employees: [{ id: "emp-a" }] }), perfOf(payments), []);
+    expect(d.ventas.porDiaSemana.filter((r) => r.excepcional).map((r) => r.label)).toEqual(["Domingo"]);
+    expect(d.facturacion.peorDia?.label).not.toBe("Domingo");
+    // Mañana: 3 días de 11 a 13 = 6 horas, y 3 ventas dentro del horario.
+    expect(d.ventas.porFranja.map((r) => [r.value, r.porHora])).toEqual([[4, 0.5], [2, 2 / 15]]);
+  });
+
   it("el promedio diario cuenta también los días en que se fichó sin ventas, y la franja usa la hora del turno", () => {
     const payments = [pay({ id: "a", appointment_id: "t", created_at: "2026-10-05T23:30:00Z" })];
     const d = computeMonthlyDetail(
@@ -227,10 +245,10 @@ describe("Detalle del mes", () => {
     expect(d.ventas.total).toBe(2);
     expect(d.ventas.conTurno).toBe(1);
     expect(d.ventas.sinTurno).toBe(1);
-    expect(d.ventas.combos).toBe(1);
-    // un servicio armado como combo ("Corte + Barba") también cuenta
+    expect([d.ventas.conCombo, d.ventas.variosServicios]).toEqual([0, 1]);
+    // un servicio armado como combo ("Corte + Barba") se cuenta aparte
     const combo = [pay({ id: "d", items: [{ name: "Corte + Barba", qty: 1, amount: 24000 }] })];
-    expect(computeMonthlyDetail("2026-10", detailRaw(combo), perfOf(combo), []).ventas.combos).toBe(1);
+    expect(computeMonthlyDetail("2026-10", detailRaw(combo), perfOf(combo), []).ventas.conCombo).toBe(1);
     expect(d.ventas.anuladas).toEqual({ count: 1, monto: 9000 });
   });
 

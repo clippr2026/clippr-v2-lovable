@@ -125,7 +125,7 @@ function Barra({ parte }: { parte: number }) {
   );
 }
 
-type Fila = { label: string; value: number; count?: number; extra?: number };
+type Fila = { label: string; value: number; count?: number; extra?: number; puntual?: boolean };
 
 // Con `total`, la barra es la participación real sobre ese total. Sin `total` (comparar promedios), es relativa al
 // valor más alto.
@@ -140,6 +140,7 @@ function Bars({
   suave,
   nota,
   enCurso,
+  puntual,
 }: {
   rows: Fila[];
   total?: number;
@@ -155,6 +156,8 @@ function Bars({
   nota?: (r: Fila) => string | null;
   /** Marca la fila del período que todavía no terminó. */
   enCurso?: (r: Fila) => boolean;
+  /** Marca el día en que se atendió sin ser un día habitual. */
+  puntual?: (r: Fila) => boolean;
 }) {
   if (rows.length === 0) return <Vacio>{empty}</Vacio>;
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -169,6 +172,7 @@ function Bars({
               <span className="cj-texto min-w-0 text-sm font-semibold">
                 {r.label}
                 {enCurso?.(r) && <EnCurso />}
+                {puntual?.(r) && <Marca>Apertura puntual</Marca>}
               </span>
               <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", tono === "rojo" && r.value > 0 ? "cj-rojo" : "cj-texto")}>{format(enPesos && dinero ? enPesos[i] : r.value)}</span>
             </div>
@@ -189,9 +193,10 @@ function Bars({
   );
 }
 
-const EnCurso = () => (
-  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">En curso</span>
+const Marca = ({ children }: { children: React.ReactNode }) => (
+  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">{children}</span>
 );
+const EnCurso = () => <Marca>En curso</Marca>;
 
 function KV({ rows }: { rows: Array<[string, React.ReactNode]> }) {
   return (
@@ -820,7 +825,7 @@ const explica = (rows: Fila[], titulo: string, texto: string, nota?: string): Pa
 
 function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
   const v = d.ventas;
-  const porDia = v.porDiaSemana.filter((r) => r.dias > 0).map((r) => ({ label: r.label, value: r.ventas / r.dias, count: r.dias }));
+  const porDia = v.porDiaSemana.filter((r) => r.dias > 0).map((r) => ({ label: r.label, value: r.ventas / r.dias, count: r.dias, puntual: r.excepcional }));
   const registradas = v.total + v.anuladas.count;
   const servicios = v.porServicio.reduce((s, r) => s + r.value, 0);
   const actual = perfCmp ?? perf;
@@ -831,7 +836,7 @@ function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
     ...(v.soloProductos > 0 ? [{ label: "Solo productos, sin turno", value: v.soloProductos }] : []),
   ];
   // Los días más fuertes: el primero, y el segundo si queda casi igual.
-  const fuertes = [...porDia].sort((a, b) => b.value - a.value);
+  const fuertes = porDia.filter((r) => !r.puntual).sort((a, b) => b.value - a.value);
   const lideres = fuertes.slice(0, fuertes[1] && fuertes[1].value >= fuertes[0].value * 0.95 ? 2 : 1).map((r) => r.label);
   return (
     <div className="space-y-2.5">
@@ -855,8 +860,8 @@ function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
       </StatGrid>
 
       <Titulo>Detalle de ventas</Titulo>
-      <Seccion titulo="Modalidad de atención" Icon={CalendarCheck}>
-        <ComoSeCalcula pasos={explica(modalidad, "Modalidad de atención", "Ventas del mes según si la atención tenía turno en la agenda o fue por orden de llegada.", "Las compras de productos sin servicio se cuentan aparte.")}>
+      <Seccion titulo="Tipo de venta" Icon={CalendarCheck}>
+        <ComoSeCalcula pasos={explica(modalidad, "Tipo de venta", "Ventas del mes según si la atención tenía turno en la agenda o fue por orden de llegada.", "Las compras de productos sin servicio se cuentan aparte.")}>
           <Bars rows={modalidad} total={v.total} format={int} />
         </ComoSeCalcula>
       </Seccion>
@@ -872,7 +877,15 @@ function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
           <p className="cj-suave mb-3 text-[13px]">Participación en la cantidad de servicios</p>
           <Bars suave rows={v.porServicio} total={servicios} format={int} sub={(r) => money(r.extra ?? 0)} />
           <div className="cj-linea mt-4 border-t pt-3">
-            <KV rows={[["Ventas con productos", int(v.conProducto)], ["Ventas con más de un servicio", int(v.combos)]]} />
+            <KV
+              rows={[
+                ["Servicios realizados", int(servicios)],
+                ["Ventas con servicio", int(v.conTurno + v.sinTurno)],
+                ["Ventas con un combo", int(v.conCombo)],
+                ["Ventas con más de un servicio", int(v.variosServicios)],
+                ["Ventas con productos", int(v.conProducto)],
+              ]}
+            />
           </div>
         </ComoSeCalcula>
       </Seccion>
@@ -880,12 +893,18 @@ function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
         <ComoSeCalcula pasos={explica(v.porProfesional, "Ventas por profesional", "Cuántas ventas atendió cada uno y cuánto sumaron.")}>
           <p className="cj-suave mb-3 text-[13px]">Participación en la cantidad de ventas</p>
           <Bars suave rows={v.porProfesional} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+          <div className="cj-linea mt-4 border-t pt-3">
+            <KV rows={[["Importe de las ventas", money(v.porProfesional.reduce((s, r) => s + (r.extra ?? 0), 0))], ["Ingresos cobrados", money(perf.facturacion)]]} />
+            <p className="cj-suave mt-2 text-[13px] leading-snug">
+              Pueden no coincidir: las ventas cuentan lo vendido en el mes, aunque falte cobrar. Los ingresos cuentan lo que entró en el mes, con señas y deudas de antes.
+            </p>
+          </div>
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
-        <ComoSeCalcula pasos={explica(porDia, "Promedio por jornada", "Las ventas de ese día de la semana divididas por las veces que hubo ventas ese día en el mes.")}>
+        <ComoSeCalcula pasos={explica(porDia, "Promedio por jornada", "Las ventas de ese día de la semana divididas por las veces que hubo ventas ese día en el mes.", "«Apertura puntual»: se atendió un día que el local no abre habitualmente. No se compara con los demás.")}>
           <p className="cj-suave mb-3 text-[13px]">Promedio de ventas por jornada</p>
-          <Bars rows={porDia} format={decimal} sub={(r) => `${r.count} ${r.count === 1 ? "jornada" : "jornadas"}`} />
+          <Bars rows={porDia} format={decimal} sub={(r) => `${r.count} ${r.count === 1 ? "jornada" : "jornadas"}`} puntual={(r) => !!r.puntual} />
           {lideres.length > 0 && (
             <p className="cj-suave cj-linea mt-4 border-t pt-3 text-[13px]">
               {lideres.length === 2
@@ -896,8 +915,17 @@ function VentasView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por franja horaria" Icon={Clock}>
-        <ComoSeCalcula pasos={explica(v.porFranja, "Por franja horaria", "Ventas según la hora del turno; sin turno, la hora de la venta.")}>
-          <Bars rows={v.porFranja} total={v.total} format={int} sub={(r) => money(r.extra ?? 0)} />
+        <ComoSeCalcula pasos={explica(v.porFranja, "Por franja horaria", "Ventas según la hora del turno; sin turno, la hora de la venta.", "Como las franjas no duran lo mismo, compará las ventas por hora: las del horario de atención divididas por las horas abiertas.")}>
+          <Bars
+            rows={v.porFranja}
+            total={v.total}
+            format={int}
+            sub={(r) => money(r.extra ?? 0)}
+            nota={(r) => {
+              const h = v.porFranja.find((x) => x.label === r.label)?.porHora;
+              return h != null ? `${decimal(h)} ventas por hora de atención` : null;
+            }}
+          />
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por clima" Icon={CloudSun}>

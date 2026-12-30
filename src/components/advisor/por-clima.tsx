@@ -77,7 +77,7 @@ function limitesMes(monthKey: string): [string, string] {
 function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
   if (foco === "facturacion")
     return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Ingreso promedio por hora", var: g.var_facturacion, datos: [] };
-  if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Promedio de servicios por hora", var: g.var_servicios, datos: [] };
+  if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Turnos atendidos por hora", var: g.var_servicios, datos: [] };
   return {
     valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",
     etiqueta: "Turnos cancelados",
@@ -186,14 +186,14 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
           texto:
             foco === "clientes"
               ? `De los turnos en las horas con ${este}, se canceló el ${medida(foco, ejemplo.g!).valor}. Fueron ${enDias(ejemplo.g!)}.`
-              : `En las horas con ${este} ${foco === "facturacion" ? "se cobraron" : "se hicieron"}, en promedio, ${medida(foco, ejemplo.g!).valor} ${foco === "facturacion" ? "" : "servicios "}por hora. Fueron ${enDias(ejemplo.g!)}.`,
+              : `En las horas con ${este} ${foco === "facturacion" ? "se cobraron" : "se atendieron"}, en promedio, ${medida(foco, ejemplo.g!).valor} ${foco === "facturacion" ? "" : "turnos "}por hora. Fueron ${enDias(ejemplo.g!)}.`,
         },
         {
           clave: "siempre",
           titulo: "¿Qué es «lo habitual»?",
           texto: `Lo que ${foco === "facturacion" ? "cobrás" : "atendés"} normalmente ese mismo día y a esa misma hora, en las 4 semanas anteriores y posteriores.`,
           ejemplo: `un martes a las 15 con ${este} se compara con otros martes a las 15.`,
-          nota: `Que dé más o menos no quiere decir que sea por ${eje === "clima" ? "el clima" : "la temperatura"}.`,
+          nota: `Que dé más o menos no quiere decir que sea por ${eje === "clima" ? "el clima" : "la temperatura"}: también influyen los feriados y cuántos profesionales había.`,
         },
         ...(conAviso
           ? [
@@ -220,6 +220,12 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
         <>
           {cal?.desde && cal.hasta && (
             <p className="cj-suave text-[13px]">{rangoDelMes(cal.desde, cal.hasta)}</p>
+          )}
+          {foco !== "clientes" && (
+            <p className="cj-suave text-[13px] leading-snug">
+              El porcentaje compara con el mismo día y hora de las 4 semanas anteriores y posteriores.
+              {foco === "ventas" && " Cuenta los turnos atendidos dentro del horario del local, no los de orden de llegada."}
+            </p>
           )}
           <ComoSeCalcula pasos={pasos}>
           <div className="space-y-2">

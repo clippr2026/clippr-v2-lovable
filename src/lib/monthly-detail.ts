@@ -8,7 +8,7 @@ import { leerConfigActual } from "@/lib/config-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase-paginate";
 import { monthBounds, type MonthlyPerformance } from "@/lib/monthly-performance";
-import { resolveDaySchedule } from "@/lib/availability";
+import { DAY_KEYS, parseTimeStrict, resolveDaySchedule } from "@/lib/availability";
 import { parseCapacityContext } from "@/lib/agenda-capacity";
 
 import { NOMBRE_CLIENTE_GENERICO } from "@/lib/cliente-generico";
@@ -284,6 +284,8 @@ export type DayRow = {
   barberosHabitual: number;
   // El local no abre ese día de la semana según los horarios (una venta suelta, como una seña, no lo hace día de trabajo).
   cerrado: boolean;
+  /** Se atendió, pero el horario semanal del local no abre ese día: fue una apertura puntual. */
+  excepcional: boolean;
   facturaPorBarbero: number;
   ganaPorBarbero: number;
 };
@@ -443,12 +445,15 @@ export type MonthlyDetail = {
     sinTurno: number;
     /** Compras sin turno y sin ningún servicio: no son una atención por orden de llegada. */
     soloProductos: number;
-    combos: number;
+    /** Ventas con un servicio que es un combo del catálogo («Corte + Barba»). */
+    conCombo: number;
+    /** Ventas con dos o más servicios cobrados. */
+    variosServicios: number;
     conProducto: number;
     porServicio: ShareRow[];
     porProfesional: ShareRow[];
     porDiaSemana: DayRow[];
-    porFranja: ShareRow[];
+    porFranja: Array<ShareRow & { porHora: number | null }>;
     promedioPorDia: number;
     diasConVentas: number;
     diasTrabajados: number;
@@ -536,10 +541,37 @@ function habitualBarbers(payments: DetailPayment[], raw: MonthlyDetailRaw): Map<
   return out;
 }
 
+/** Días de la semana (0 = domingo) en que el local no abre según su horario semanal, sin contar fechas especiales. */
+function diasSinAbrir(raw: MonthlyDetailRaw): Set<number> {
+  const semana = raw.schedule ? parseCapacityContext(raw.schedule).businessSchedule : null;
+  return new Set(semana ? [0, 1, 2, 3, 4, 5, 6].filter((d) => semana[DAY_KEYS[d]]?.enabled === false) : []);
+}
+
+/** Desde y hasta qué hora hubo atención programada cada día: el horario del local y el de sus profesionales. */
+function ventanasDeAtencion(fechas: Iterable<string>, raw: MonthlyDetailRaw): Map<string, [number, number]> {
+  const out = new Map<string, [number, number]>();
+  if (!raw.schedule) return out;
+  const ctx = parseCapacityContext(raw.schedule);
+  const quienes: Array<string | null> = [null, ...(raw.employees ?? []).filter((e) => e.is_active !== false).map((e) => e.id)];
+  for (const key of fechas) {
+    const [y, m, d] = key.split("-").map(Number);
+    const fecha = new Date(y, m - 1, d, 12, 0, 0);
+    for (const id of quienes) {
+      const dia = resolveDaySchedule(ctx.businessSchedule, ctx.employeeSchedules, ctx.businessSpecial, ctx.employeeSpecial, id, fecha);
+      const [a, b] = dia && dia.enabled !== false ? [parseTimeStrict(dia.start), parseTimeStrict(dia.end)] : [null, null];
+      if (a == null || b == null || b <= a) continue;
+      const cur = out.get(key);
+      out.set(key, cur ? [Math.min(cur[0], a), Math.max(cur[1], b)] : [a, b]);
+    }
+  }
+  return out;
+}
+
 function byWeekday(
   payments: DetailPayment[],
   comBySale: Map<string, number> = new Map(),
   habitual: Map<number, number> = new Map(),
+  noAbre: Set<number> = new Set(),
 ): DayRow[] {
   const acc = WEEKDAYS.map((label) => ({
     label,
@@ -579,6 +611,7 @@ function byWeekday(
         barberosMin: sizes.length ? Math.min(...sizes) : 0,
         barberosMax: sizes.length ? Math.max(...sizes) : 0,
         cerrado: habitual.size > 0 && !habitual.has(a.dow),
+        excepcional: a.fechas.size > 0 && noAbre.has(a.dow),
         barberosHabitual: habitual.get(a.dow) ?? (() => {
           const freq = new Map<number, number>();
           for (const n of sizes) freq.set(n, (freq.get(n) ?? 0) + 1);
@@ -596,7 +629,8 @@ function byWeekday(
 }
 
 function pickBestWorst(rows: DayRow[]): { best: DayRow | null; worst: DayRow | null } {
-  const active = rows.filter((r) => r.dias > 0);
+  // Una apertura puntual no compite como mejor ni peor día.
+  const active = rows.filter((r) => r.dias > 0 && !r.excepcional);
   if (active.length === 0) return { best: null, worst: null };
   const sorted = [...active].sort((a, b) => b.promedio - a.promedio);
   return { best: sorted[0], worst: sorted.length > 1 ? sorted[sorted.length - 1] : null };
@@ -732,9 +766,10 @@ export function computeMonthlyDetail(
     const inicio = p.appointment_id ? inicioTurno.get(p.appointment_id) : undefined;
     return inicio ? { ...p, created_at: inicio } : p;
   });
-  const dias = byWeekday(atendidas, comBySale, habitualBarbers(atendidas, raw));
+  const noAbre = diasSinAbrir(raw);
+  const dias = byWeekday(atendidas, comBySale, habitualBarbers(atendidas, raw), noAbre);
   // Promedio por profesional: lo cobrado ese día de la semana ÷ jornadas en que cada profesional atendió.
-  const diasCobrados = byWeekday(cobradas, comBySale, habitualBarbers(cobradas, raw)).map((r) => {
+  const diasCobrados = byWeekday(cobradas, comBySale, habitualBarbers(cobradas, raw), noAbre).map((r) => {
     const atencion = dias.find((d) => d.label === r.label);
     const jornadas = atencion ? atencion.barberos * atencion.dias : 0;
     return { ...r, facturaPorBarbero: jornadas > 0 ? r.total / jornadas : 0 };
@@ -789,6 +824,21 @@ export function computeMonthlyDetail(
   };
   const porFranja = enFranjas(cobradas);
   const franjaVentas = enFranjas(atendidas);
+  // Ventas por hora de atención: las franjas no duran lo mismo. Solo días terminados y ventas dentro del horario.
+  const ventanas = ventanasDeAtencion([...fechasTrabajadas].filter((f) => f < hoy), raw);
+  const LIMITES = [[0, 13 * 60], [13 * 60, 18 * 60], [18 * 60, 24 * 60]];
+  const ritmo = LIMITES.map(([a, b]) => {
+    let minutos = 0;
+    for (const [x, y] of ventanas.values()) minutos += Math.max(0, Math.min(b, y) - Math.max(a, x));
+    return { minutos, ventas: 0 };
+  });
+  for (const p of atendidas) {
+    const v = ventanas.get(arDateKey(p.created_at));
+    const [h, m] = fechaHoraAR(p.created_at).slice(11, 16).split(":").map(Number);
+    const min = h * 60 + m;
+    if (v && min >= v[0] && min < v[1]) ritmo[FRANJAS.indexOf(franjaOf(p))].ventas += cuentaVenta(p);
+  }
+  const porHora = Object.fromEntries(FRANJAS.map((f, i) => [f, ritmo[i].minutos >= 60 ? (ritmo[i].ventas * 60) / ritmo[i].minutos : null]));
   const propinas = sales.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
 
   // ── Gastos ──
@@ -1041,12 +1091,13 @@ export function computeMonthlyDetail(
       conTurno: sales.length - sinTurnoCount - soloProductosCount,
       sinTurno: sinTurnoCount,
       soloProductos: soloProductosCount,
-      combos: sales.filter(comboOf).length,
+      conCombo: sales.filter((p) => linesOf(p).some((l) => !l.isProduct && l.name.includes("+"))).length,
+      variosServicios: sales.filter((p) => linesOf(p).reduce((s, l) => s + (l.isProduct ? 0 : l.qty), 0) > 1).length,
       conProducto,
       porServicio: groupRows(svcVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
       porProfesional: groupRows(porProfVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })).sort((a, b) => b.value - a.value),
       porDiaSemana: dias,
-      porFranja: franjaVentas.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
+      porFranja: franjaVentas.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value, porHora: porHora[r.label] ?? null })),
       promedioPorDia: avg(sales.length, fechasTrabajadas.size || fechasVentas.size),
       diasConVentas: fechasVentas.size,
       diasTrabajados: fechasTrabajadas.size || fechasVentas.size,
