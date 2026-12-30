@@ -106,6 +106,24 @@ async function conNombreReal(expenses: DetailExpense[]): Promise<DetailExpense[]
 }
 
 const TIPO_DE_GASTO: Record<string, string> = { fijo: "Fijo", variable: "Variable", ocasional: "Ocasional" };
+/**
+ * Redondea cada parte a pesos enteros de modo que sumen exactamente el total redondeado: con centavos, redondear cada
+ * una por su lado podía dejar $1 de diferencia. Si las partes no son todo el total, solo las redondea.
+ */
+export function redondearPartes(valores: number[], total: number): number[] {
+  const suma = valores.reduce((s, v) => s + v, 0);
+  if (Math.abs(suma - total) > 0.5) return valores.map(Math.round);
+  const base = valores.map(Math.floor);
+  let faltan = Math.round(total) - base.reduce((s, v) => s + v, 0);
+  const orden = valores.map((v, i) => [v - base[i], i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of orden) {
+    if (faltan <= 0) break;
+    base[i] += 1;
+    faltan -= 1;
+  }
+  return base;
+}
+
 export type GastoAgrupado = { clave: string; name: string; amount: number; cantidad: number; date: string; type: string };
 /** Los gastos con el mismo nombre se suman, de mayor a menor. */
 export function gastosPorNombre(expenses: DetailExpense[]): GastoAgrupado[] {
@@ -211,11 +229,13 @@ export async function fetchMonthlyDetailRaw(
 
   let schedule: unknown = null;
   let employees: Array<{ id: string; is_active?: boolean | null }> = [];
+  let deOtraSucursal = new Set<string>();
   try {
     const { data } = await leerConfigActual(businessId);
     schedule = (data as any)?.schedule ?? null;
-    const emp = await supabase.from("employees").select("id,is_active").eq("business_id", businessId);
-    employees = ((emp.data ?? []) as any[]).map((e) => ({ id: e.id, is_active: e.is_active }));
+    const emp = await supabase.from("employees").select("id,is_active,branch_id").eq("business_id", businessId);
+    deOtraSucursal = new Set(((emp.data ?? []) as any[]).filter((e) => branchId && e.branch_id !== branchId).map((e) => e.id as string));
+    employees = ((emp.data ?? []) as any[]).filter((e) => !deOtraSucursal.has(e.id)).map((e) => ({ id: e.id, is_active: e.is_active }));
   } catch {
     schedule = null;
     employees = [];
@@ -238,6 +258,9 @@ export async function fetchMonthlyDetailRaw(
   } catch {
     jornadas = [];
   }
+
+  // Un retiro o adelanto es de la sucursal de su profesional (mismo criterio que el resultado del mes).
+  advances = advances.filter((a) => !a.professional_id || !deOtraSucursal.has(a.professional_id));
 
   return { schedule, employees, payments, expenses, commissions, advances, appts, jornadas };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeMonthlyPerformance, type MonthlyRawData } from "@/lib/monthly-performance";
-import { computeMonthlyDetail, gastosPorNombre, type DetailPayment, type MonthlyDetailRaw } from "@/lib/monthly-detail";
+import { computeMonthlyDetail, gastosPorNombre, redondearPartes, type DetailPayment, type MonthlyDetailRaw } from "@/lib/monthly-detail";
 
 const pay = (over: Partial<DetailPayment> = {}): DetailPayment => ({
   id: "p",
@@ -285,6 +285,14 @@ describe("Detalle del mes", () => {
     expect(d.gastos.porOrigen.find((r) => r.label === "No descontado de caja")?.value).toBe(500000);
     expect(d.gastos.mayores[0].name).toBe("Alquiler");
     expect(d.gastos.porCategoria).toHaveLength(1);
+  });
+
+  it("las partes redondeadas suman el total, sin $1 de diferencia", () => {
+    expect(redondearPartes([10.5, 20.5, 30.4], 61.4)).toEqual([11, 20, 30]);
+    expect(redondearPartes([10.4, 20.4, 30.4], 61.2).reduce((a, b) => a + b)).toBe(61);
+    expect(redondearPartes([100, -40.5], 59.5).reduce((a, b) => a + b)).toBe(60);
+    // Si no son todas las partes del total, no se fuerzan.
+    expect(redondearPartes([10.4, 20.6], 500)).toEqual([10, 21]);
   });
 
   it("gastos con el mismo nombre se suman; si son de distinto tipo, no se dice uno solo", () => {

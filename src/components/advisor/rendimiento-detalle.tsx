@@ -16,6 +16,7 @@ import {
   computeMonthlyDetail,
   fetchMonthlyDetailRaw,
   gastosPorNombre,
+  redondearPartes,
   type MonthlyDetail,
 } from "@/lib/monthly-detail";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
@@ -135,6 +136,7 @@ function Bars({
   sub,
   empty = "Sin datos en el mes.",
   tono,
+  dinero = format === money,
   suave,
   nota,
   enCurso,
@@ -145,6 +147,8 @@ function Bars({
   sub?: (r: Fila) => string;
   empty?: string;
   tono?: "rojo";
+  /** Los valores son importes: se redondean para que sumen el total. */
+  dinero?: boolean;
   /** La cantidad a la izquierda y la participación a la derecha, en lugar de juntas. */
   suave?: boolean;
   /** Dato aparte, en su propio renglón (ej. el descuento). */
@@ -154,6 +158,7 @@ function Bars({
 }) {
   if (rows.length === 0) return <Vacio>{empty}</Vacio>;
   const max = Math.max(1, ...rows.map((r) => r.value));
+  const enPesos = total != null ? redondearPartes(rows.map((r) => r.value), total) : null;
   return (
     <div className="space-y-3.5">
       {rows.map((r, i) => {
@@ -165,7 +170,7 @@ function Bars({
                 {r.label}
                 {enCurso?.(r) && <EnCurso />}
               </span>
-              <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", tono === "rojo" ? "cj-rojo" : "cj-texto")}>{format(r.value)}</span>
+              <span className={cn("shrink-0 whitespace-nowrap text-sm font-bold tabular-nums", tono === "rojo" && r.value > 0 ? "cj-rojo" : "cj-texto")}>{format(enPesos && dinero ? enPesos[i] : r.value)}</span>
             </div>
             {suave ? (
               <div className="cj-suave flex justify-between gap-3 text-[12.5px]">
@@ -619,7 +624,7 @@ function Integrante({ f, totalComisiones, guia }: { f: MonthlyDetail["profesiona
         <span className="cj-texto text-[15px] font-bold tabular-nums">{money(f.comision)}</span>
         <ChevronDown className={cn("cj-suave size-4 shrink-0 transition-transform", abierto && "rotate-180")} />
       </button>
-      <div className="cj-suave text-[12.5px]">{pctParte(parte * 100)} de las comisiones</div>
+      <div className="cj-suave text-[12.5px]">{pctParte(parte * 100)} del total de comisiones</div>
       <Barra parte={parte} />
       {abierto && (
         <div className="mt-2.5">
@@ -645,12 +650,19 @@ function Retiros({ p }: { p: MonthlyDetail["profesionales"] }) {
   if (p.consumosTotal === 0) return <Vacio>Sin retiros en el mes.</Vacio>;
   return (
     <div className="space-y-3">
-      <KV
-        rows={[
-          ["Ya descontados en liquidaciones", money(p.consumosTotal - p.consumosPendientes)],
-          ["Pendientes de descontar", money(p.consumosPendientes)],
-        ]}
-      />
+      <div>
+        <div className="cj-suave text-[13px]">Total de productos retirados</div>
+        <div className="cj-texto font-display text-xl font-bold tabular-nums">{money(p.consumosTotal)}</div>
+        <div className="my-2 flex h-1.5 overflow-hidden rounded-full bg-amber-500" aria-hidden>
+          <div className="h-full bg-emerald-500" style={{ width: `${(100 * (p.consumosTotal - p.consumosPendientes)) / p.consumosTotal}%` }} />
+        </div>
+        <KV
+          rows={[
+            ["Ya descontados", <span className="cj-verde">{money(p.consumosTotal - p.consumosPendientes)}</span>],
+            ["Pendientes de descontar", <span className={p.consumosPendientes > 0 ? "cj-amarillo" : undefined}>{money(p.consumosPendientes)}</span>],
+          ]}
+        />
+      </div>
       <div className="flex gap-1.5">
         {(["producto", "profesional"] as const).map((k) => (
           <button
@@ -675,7 +687,10 @@ function Retiros({ p }: { p: MonthlyDetail["profesionales"] }) {
 
 function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
   const p = d.profesionales;
-  const porComision = [...p.filas].sort((a, b) => b.comision - a.comision);
+  const ordenadas = [...p.filas].sort((a, b) => b.comision - a.comision);
+  const enPesos = redondearPartes(ordenadas.map((f) => f.comision), p.comisionTotal);
+  const porComision = ordenadas.map((f, i) => ({ ...f, comision: enPesos[i], pagoNeto: enPesos[i] - f.puntualidad }));
+  const sobreIngresos = (n: number) => (perf.facturacion > 0 ? pct1((100 * n) / perf.facturacion) : "—");
   const conFaltas = porComision.filter((f) => f.tardes || f.ausencias || f.puntualidad !== 0).sort((a, b) => b.puntualidad - a.puntualidad);
   // Las dos comparaciones usan los mismos días y el mismo criterio (todo lo retirado, descontado o no).
   const actual = perfCmp ?? perf;
@@ -698,7 +713,7 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="cj-suave">
-              Descuentos por puntualidad
+              Descuentos por tardanzas y ausencias
               <span className="block text-[12.5px]">{`${tardanzas(p.tardes)} · ${ausencias(p.ausencias)}`}</span>
             </dt>
             <dd className={cn("whitespace-nowrap font-bold tabular-nums", p.puntualidadTotal > 0 ? "cj-rojo" : "cj-texto")}>
@@ -711,14 +726,15 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
           <div className="cj-violeta whitespace-nowrap font-display text-[1.6rem] font-bold tabular-nums">{money(perf.pagoProfesionales)}</div>
           {prev && (
             <div className="cj-suave text-[12.5px]">
-              Generadas: <Delta cur={actual.comisiones} prev={prev.comisiones} neutro flecha /> {vs}
+              <Delta cur={actual.pagoProfesionales} prev={prev.pagoProfesionales} neutro flecha /> {vs}
             </div>
           )}
         </div>
       </div>
       <StatGrid>
         <Stat Icon={Package} label="Productos retirados" value={money(p.consumosTotal)} sub={comparacion(retirado(actual), prev ? retirado(prev) : null)} />
-        <Stat Icon={Percent} label="Comisiones sobre ingresos" value={p.comisionSobreFacturacion != null ? pct1(p.comisionSobreFacturacion) : "—"} sub="Generadas, antes de descuentos" />
+        <Stat Icon={Percent} label="Comisiones sobre ingresos" value={sobreIngresos(perf.pagoProfesionales)} sub="Netas, después de los descuentos"
+          info={`De cada $100 cobrados, cuánto se lleva el equipo: las comisiones netas divididas por los ingresos cobrados del mes. Es la que se usa para calcular tu ganancia. Antes de los descuentos por tardanzas y ausencias sería ${sobreIngresos(p.comisionTotal)}.`} />
       </StatGrid>
 
       <Titulo>Detalle de comisiones</Titulo>
@@ -736,6 +752,7 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
               },
             ]}
           >
+            <p className="cj-suave mb-3 text-[13px] leading-snug">Participación en el total de comisiones generadas. No es el porcentaje de comisión de cada uno.</p>
             <div className="space-y-3">
               {porComision.map((f, i) => (
                 <Integrante key={f.id} f={f} totalComisiones={p.comisionTotal} guia={i === 0 ? "fila" : undefined} />
@@ -744,7 +761,7 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
           </ComoSeCalcula>
         )}
       </Seccion>
-      <Seccion titulo="Descuentos por puntualidad" Icon={Clock}>
+      <Seccion titulo="Descuentos por tardanzas y ausencias" Icon={Clock}>
         <ComoSeCalcula
           pasos={
             conFaltas.length === 0
@@ -764,6 +781,7 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
             rows={conFaltas.map((f) => ({ label: f.name, value: f.puntualidad, count: f.tardes, extra: f.ausencias }))}
             total={p.puntualidadTotal}
             tono="rojo"
+            dinero
             format={(n) => money(-n)}
             sub={(r) => `${tardanzas(r.count ?? 0)} · ${ausencias(r.extra ?? 0)}`}
             empty="Sin tardanzas ni ausencias en el mes."
