@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { useNombreSucursal } from "@/hooks/use-nombre-sucursal";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ const int = (n: number) => Math.round(n).toLocaleString("es-AR");
 const dateLabel = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 
 const TITLES: Record<DetalleKind, string> = {
-  facturacion: "Facturación",
+  facturacion: "Ingresos cobrados",
   gastos: "Gastos",
   profesionales: "Comisiones",
   ventas: "Ventas",
@@ -258,7 +259,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       <div className="cj-tarjeta fact-principal p-4">
         <div className="flex items-center gap-2.5">
           <Wallet className="cj-violeta size-5" />
-          <span className="cj-suave text-sm font-medium">Ingresos cobrados</span>
+          <span className="cj-suave text-sm font-medium">Total del mes</span>
         </div>
         <div className="cj-texto mt-1.5 whitespace-nowrap font-display text-[clamp(1.9rem,10vw,2.75rem)] font-bold leading-tight tabular-nums">{money(f.total)}</div>
         {variacion != null && (
@@ -290,27 +291,28 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       </div>
       {f.consumosSinDescontar > 0 && (
         <div className="cj-tarjeta px-3.5 py-3">
-          <KV rows={[["Productos a cuenta sin descontar (no suman)", <span className="cj-amarillo">{money(f.consumosSinDescontar)}</span>]]} />
+          <KV rows={[["Productos pendientes de descontar", <span className="cj-amarillo">{money(f.consumosSinDescontar)}</span>]]} />
+          <p className="cj-suave mt-1 text-[13px] leading-snug">Los retiró el equipo. No están incluidos en los ingresos cobrados: se suman cuando se les descuentan.</p>
         </div>
       )}
 
-      <Titulo>Detalle de facturación</Titulo>
+      <Titulo>Detalle de ingresos</Titulo>
       <Seccion titulo="Por servicio" Icon={Scissors}>
         <ComoSeCalcula
           pasos={[
             ...fila(
               f.porServicio,
-              "Lo cobrado por este servicio en el mes, con los descuentos ya aplicados. El porcentaje es su parte de la facturación.",
+              "Lo cobrado por este servicio en el mes, con los descuentos ya aplicados. El porcentaje es su parte de los ingresos.",
               "La seña suma en el servicio que se señó, el día en que se acreditó, y no se vuelve a contar cuando se paga el resto.",
             ),
             {
               clave: "aparte",
               titulo: "Lo que va aparte",
-              texto: f.senasAparte.length > 0 ? "Las señas retenidas o devueltas van aparte porque no hubo servicio." : "Los productos vendidos completan la facturación y se ven en «Por producto».",
+              texto: f.senasAparte.length > 0 ? "Las señas retenidas o devueltas van aparte porque no hubo servicio." : "Los productos vendidos completan los ingresos y se ven en «Por producto».",
             },
           ]}
         >
-        <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+        <p className="cj-suave mb-3 text-[13px]">Participación en el total de ingresos</p>
         <Bars suave rows={f.porServicio} total={f.total} sub={(r) => (r.count ? `${r.count} ${r.count === 1 ? "servicio" : "servicios"}` : "")} />
         {f.senasAparte.length > 0 && (
           <div data-guia="aparte" className="cj-linea mt-4 border-t pt-3">
@@ -338,7 +340,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       )}
       <Seccion titulo="Por profesional" Icon={Users}>
         <ComoSeCalcula
-          pasos={fila(f.porProfesional, "Lo cobrado por lo que hizo este profesional en el mes. El porcentaje es su parte de la facturación.", notaCuenta)}
+          pasos={fila(f.porProfesional, "Lo cobrado por lo que hizo este profesional en el mes. El porcentaje es su parte de los ingresos.", notaCuenta)}
         >
         <Bars rows={f.porProfesional} total={f.total} sub={(r) => cobros(r.count)} />
         {f.devueltasSinProfesional !== 0 && (
@@ -356,7 +358,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
             notaCuenta,
           )}
         >
-        <p className="cj-suave mb-3 text-[13px]">Participación en la facturación total</p>
+        <p className="cj-suave mb-3 text-[13px]">Participación en el total de ingresos</p>
         <Bars suave rows={promos} total={f.total} sub={(r) => cobros(r.count)} nota={(r) => (r.extra ? `Descuento otorgado: ${money(r.extra)}` : null)} />
         </ComoSeCalcula>
       </Seccion>
@@ -368,7 +370,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
                   {
                     clave: "promedios",
                     titulo: "Los promedios",
-                    texto: "«Facturación promedio por día» divide el total acumulado por las jornadas trabajadas. «Por profesional y jornada» lo divide por las jornadas en que cada profesional atendió.",
+                    texto: "«Ingreso promedio por día» divide el total acumulado por las jornadas trabajadas. «Por profesional y jornada» lo divide por las jornadas en que cada profesional atendió.",
                   },
                 ]
               : []}
@@ -388,7 +390,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
                   </div>
                   <div data-guia={i === 0 ? "promedios" : undefined}>
                     <p className="cj-texto mt-1 text-[22px] font-bold leading-tight tabular-nums">{money(r.promedio)}</p>
-                    <p className="cj-suave text-[12.5px]">Facturación promedio por día</p>
+                    <p className="cj-suave text-[12.5px]">Ingreso promedio por día</p>
                     <dl className="mt-2 space-y-0.5 text-[13px]">
                       {[
                         ["Total acumulado", money(r.total)],
@@ -471,13 +473,10 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
         <Bars rows={f.porFranja} total={f.total} sub={(r) => cobros(r.count)} />
         </ComoSeCalcula>
       </Seccion>
-      <Seccion titulo="Por clima" Icon={CloudSun}>
-        <PorClima foco="facturacion" monthKey={monthKey} />
-      </Seccion>
       <Seccion titulo="Por medio de pago" Icon={CreditCard}>
         <ComoSeCalcula
           pasos={[
-            ...fila(medios, "Lo que entró por este medio de pago en el mes. El porcentaje es su parte de la facturación."),
+            ...fila(medios, "Lo que entró por este medio de pago en el mes. El porcentaje es su parte de los ingresos."),
             {
               clave: "cuenta",
               titulo: "Productos descontados al liquidar",
@@ -488,6 +487,9 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
         <Bars rows={medios} total={f.total} />
         {aCuenta}
         </ComoSeCalcula>
+      </Seccion>
+      <Seccion titulo="Por clima" Icon={CloudSun}>
+        <PorClima foco="facturacion" monthKey={monthKey} />
       </Seccion>
     </div>
   );
@@ -706,7 +708,7 @@ function ProfesionalesView({ d, perf, prev, perfCmp }: ViewProps) {
                 clave: "fila",
                 titulo: porComision[0].name,
                 texto: "La comisión que generó con lo cobrado en el mes, antes de descuentos. El porcentaje es su parte del total de comisiones.",
-                nota: "Tocando el nombre se ve el detalle: facturación, puntualidad y comisión neta.",
+                nota: "Tocando el nombre se ve el detalle: ingresos, puntualidad y comisión neta.",
               },
             ]}
           >
@@ -1158,6 +1160,13 @@ const diaAR = (iso: string) => Number(new Date(iso).toLocaleDateString("en-CA", 
 const hastaDia = <T extends { payments: Array<{ created_at: string }> }>(raw: T, dia: number | null | undefined): T =>
   dia ? { ...raw, payments: raw.payments.filter((p) => diaAR(p.created_at) <= dia) } : raw;
 
+/** Con qué se compara: «Del 1 al 29, contra el 1 al 29 de noviembre» o, con el mes cerrado, el mes anterior entero. */
+const periodoComparado = (mesAnterior: string, dia?: number | null) => {
+  const mes = monthLabel(mesAnterior).toLowerCase().replace(/ \d+$/, "");
+  if (!dia) return `Comparado con ${mes}`;
+  return dia === 1 ? `El día 1, contra el 1 de ${mes}` : `Del 1 al ${dia}, contra el 1 al ${dia} de ${mes}`;
+};
+
 export function DetalleSheet({
   kind,
   onClose,
@@ -1179,6 +1188,7 @@ export function DetalleSheet({
   vsLabel: string;
 }) {
   const { businessId, activeBranchId } = useAuth();
+  const sucursal = useNombreSucursal();
   const clientsQuery = useClientsData(businessId ?? null, { staleTime: 60_000 });
   const raw = useQuery({
     queryKey: ["monthly-detail", businessId, activeBranchId, monthKey],
@@ -1237,7 +1247,10 @@ export function DetalleSheet({
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">{kind ? TITLES[kind] : ""}</SheetTitle>
-            <SheetDescription className="cj-suave text-sm">{monthLabel(monthKey)}</SheetDescription>
+            <SheetDescription className="cj-suave text-sm">
+              {[sucursal, monthLabel(monthKey)].filter(Boolean).join(" · ")}
+              {prev && <span className="block text-[13px]">{periodoComparado(prev.monthKey, compDay)}</span>}
+            </SheetDescription>
           </SheetHeader>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
             <X className="h-5 w-5" />

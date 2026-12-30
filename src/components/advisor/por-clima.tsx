@@ -76,7 +76,7 @@ function limitesMes(monthKey: string): [string, string] {
  * hora y, como comparación, cuánto varía contra lo habitual. */
 function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; var: number | null; datos: Dato[] } {
   if (foco === "facturacion")
-    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Facturación promedio por hora", var: g.var_facturacion, datos: [] };
+    return { valor: g.facturacion_hora != null ? money(g.facturacion_hora) : "—", etiqueta: "Ingreso promedio por hora", var: g.var_facturacion, datos: [] };
   if (foco === "ventas") return { valor: g.servicios_hora != null ? dec(g.servicios_hora) : "—", etiqueta: "Promedio de servicios por hora", var: g.var_servicios, datos: [] };
   return {
     valor: g.tasa_cancelacion != null ? pct(g.tasa_cancelacion) : "—",

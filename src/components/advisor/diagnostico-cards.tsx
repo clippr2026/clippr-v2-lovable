@@ -10,6 +10,7 @@ import { TarjetaConInfo } from "@/components/advisor/como-se-calcula";
 import { DetalleSheet } from "@/components/advisor/rendimiento-detalle";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
+import { useNombreSucursal } from "@/hooks/use-nombre-sucursal";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { computeMonthlyDetail, fetchMonthlyDetailRaw } from "@/lib/monthly-detail";
@@ -174,8 +175,7 @@ type AccesosAcciones = {
 /** Resumen en Análisis: las dos recomendaciones principales. Al tocarla se abre la pantalla con todas. */
 export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
   const delMes = useAcciones(datos);
-  const { branches, activeBranchId } = useAuth();
-  const sucursal = branches.find((b) => b.id === activeBranchId)?.name ?? (branches.length > 1 ? "Todas las sucursales" : null);
+  const sucursal = useNombreSucursal();
   const [abierta, setAbierta] = React.useState(false);
   const { raiz, recordar, volver } = useVolverAlLugar<HTMLButtonElement>();
   const cerrar = () => {
