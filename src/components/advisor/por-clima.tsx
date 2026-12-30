@@ -101,20 +101,6 @@ const conMuestra = (foco: FocoClima, g: Grupo): Grupo => ({ ...g, suficiente: g.
 const avisoMuestra = (foco: FocoClima, g: Grupo): string | null =>
   !g.suficiente ? "Datos insuficientes" : horasDeMuestra(foco, g) < 30 || g.dias < 7 ? "Datos limitados" : null;
 
-const CUANDO: Record<string, string> = {
-  soleado: "Durante las horas soleadas",
-  parcial: "Durante las horas parcialmente nubladas",
-  nublado: "Durante las horas nubladas",
-  lluvia_leve: "Durante las horas con lluvia leve",
-  lluvia_moderada: "Durante las horas con lluvia moderada",
-  lluvia_fuerte: "Durante las horas con lluvia fuerte",
-  tormenta: "Durante las horas con tormenta",
-  menos_15: "Durante las horas con menos de 15°",
-  "15_22": "Durante las horas de 15° a 22°",
-  "22_28": "Durante las horas de 22° a 28°",
-  mas_28: "Durante las horas con más de 28°",
-};
-const esLluvia = (clave: string) => clave.startsWith("lluvia") || clave === "tormenta";
 
 /** Turnos (atendidos o no, más cancelados) detrás de los porcentajes. La base devuelve las cantidades y las tasas,
  * no el total: sale de la tasa con la cantidad más grande. null si todas las cantidades son cero. */
@@ -125,45 +111,6 @@ function turnosDe(g: Grupo): number | null {
   ];
   const [n, tasa] = pares.sort((a, b) => b[0] - a[0])[0];
   return n > 0 && tasa ? Math.round(n / tasa) : null;
-}
-
-/** En Clientes: en qué clima se canceló más y en cuál menos, solo con muestra suficiente. */
-function resumenTurnos(eje: "clima" | "temp", grupos: Grupo[]): string {
-  const validos = grupos.filter((g) => g.suficiente && g.tasa_cancelacion != null).sort((a, b) => b.tasa_cancelacion! - a.tasa_cancelacion!);
-  if (validos.length === 0) return "Todavía no hay suficientes datos para sacar conclusiones.";
-  const frase = (g: Grupo) => `${CUANDO[g.clave].toLowerCase()} se canceló el ${pct(g.tasa_cancelacion!)} de los turnos${avisoMuestra("clientes", g) ? " (con datos limitados)" : ""}`;
-  const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  const alto = validos[0];
-  const bajo = validos[validos.length - 1];
-  const partes = [alto === bajo ? `${mayuscula(frase(alto))}.` : `${mayuscula(frase(alto))}, y ${frase(bajo)}.`];
-  if (eje === "clima" && !validos.some((g) => esLluvia(g.clave))) partes.push("Todavía no hay suficientes datos sobre los días de lluvia.");
-  return partes.join(" ");
-}
-
-/** Resumen en palabras: el clima con más horas que se puede comparar y, si de la lluvia no alcanza, se dice.
- * En Clientes no hay comparación contra lo habitual: compara las cancelaciones entre sí. */
-function resumen(foco: FocoClima, eje: "clima" | "temp", grupos: Grupo[]): string | null {
-  if (grupos.length === 0) return null;
-  if (foco === "clientes") return resumenTurnos(eje, grupos);
-  const tema = foco === "facturacion" ? "la facturación" : "la cantidad de servicios";
-  const comparables = grupos.filter((g) => g.suficiente && medida(foco, g).var != null).sort((a, b) => b.horas - a.horas);
-  const frase = (g: Grupo) => {
-    const v = medida(foco, g).var!;
-    const cuanto =
-      Math.abs(v) < 0.05
-        ? foco === "facturacion" ? "facturó dentro de lo habitual" : "hizo una cantidad de servicios dentro de lo habitual"
-        : foco === "facturacion"
-          ? `facturó un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de lo habitual`
-          : `hizo un ${pct(Math.abs(v))} ${v > 0 ? "más" : "menos"} de servicios de lo habitual`;
-    return `${CUANDO[g.clave]}, tu negocio ${cuanto}${avisoMuestra(foco, g) ? " (con datos limitados)" : ""}.`;
-  };
-  if (comparables.length === 0) return "Todavía no hay suficientes datos para comparar con lo habitual.";
-  if (eje === "temp") return frase(comparables[0]);
-  const seco = comparables.find((g) => !esLluvia(g.clave));
-  const lluvia = comparables.find((g) => esLluvia(g.clave));
-  return [seco && frase(seco), lluvia ? frase(lluvia) : `Todavía no hay suficientes datos para saber cómo se comporta ${tema} durante la lluvia.`]
-    .filter(Boolean)
-    .join(" ");
 }
 
 /** «1 al 26 de diciembre de 2026» (siempre dentro de un mismo mes). */
@@ -223,7 +170,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
   const grupos = (q.data?.grupos ?? []).filter((g) => g.eje === eje).map((g) => conMuestra(foco, g));
   const filas = lista.map(([k, icono, label]) => ({ k, icono, label, g: grupos.find((x) => x.clave === k) })).filter((f) => f.g);
   const cal = q.data?.calidad;
-  const analisis = resumen(foco, eje, filas.map((f) => f.g!));
 
   // «¿Cómo se calcula?»: se ilumina un clima de ejemplo (el que tiene más horas) y, si hay, uno con aviso.
   const ejemplo = [...filas].sort((a, b) => b.g!.horas - a.g!.horas)[0];
@@ -274,12 +220,6 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
         <>
           {cal?.desde && cal.hasta && (
             <p className="cj-suave text-[13px]">{rangoDelMes(cal.desde, cal.hasta)}</p>
-          )}
-          {analisis && (
-            <div className="rounded-2xl bg-violet-500/10 px-3.5 py-3">
-              <p className="cj-texto text-[14px] font-bold">Análisis del clima</p>
-              <p className="cj-suave mt-1 text-[13.5px] leading-snug">{analisis}</p>
-            </div>
           )}
           <ComoSeCalcula pasos={pasos}>
           <div className="space-y-2">
