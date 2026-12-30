@@ -406,20 +406,25 @@ export function PantallaFinanzas({
             <div className="space-y-2">
               {fijosActivos.map((d) => {
                 const pendiente = datos.fijosPendientes.some((p) => p.id === d.id);
-                const pagadoEsteMes = !pendiente && datos.pagos.some((p) => !p.voided_at && (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7));
+                const pagosDelMes = pendiente ? [] : datos.pagos.filter((p) => !p.voided_at && (p as { def_id?: string | null }).def_id === d.id && diaBA(p.paid_at).slice(0, 7) === hoy.slice(0, 7));
+                const pagadoEsteMes = pagosDelMes.length > 0;
                 const e = estadoVencimiento(d.next_due);
                 return (
                   <div key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
                     <button type="button" onClick={() => setDialogo({ t: "gasto", gasto: d })} className="min-w-0 flex-1 text-left">
                       <div className="truncate text-sm font-bold text-white">{d.name}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/55">
-                        <span>{plata(d.amount)}</span>
+                        {/* Ya pagado: se muestra lo que se pagó de verdad, que puede no ser el importe habitual. */}
+                        <span>{plata(pagadoEsteMes ? pagosDelMes.reduce((t, p) => t + p.amount, 0) : d.amount)}</span>
                         {pagadoEsteMes ? (
-                          <span className="inline-block rounded-full bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">✓ Pagado este mes · próximo {d.next_due.slice(8, 10)}/{d.next_due.slice(5, 7)}</span>
+                          <span className="inline-block rounded-full bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">✓ Pagado este mes</span>
                         ) : (
                           <span className={cn("inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold", e.c)}>{e.t}</span>
                         )}
                       </div>
+                      {pagadoEsteMes && (
+                        <div className="mt-1 text-xs text-white/45">Próximo {d.next_due.slice(8, 10)}/{d.next_due.slice(5, 7)}: {plata(d.amount)}</div>
+                      )}
                     </button>
                     {pendiente && (
                       <button type="button" onClick={() => setDialogo({ t: "pagar", gasto: d })} className="rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-background">Pagar</button>
