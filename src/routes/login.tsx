@@ -3,6 +3,7 @@ import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Mail, Lock, Eye, EyeOff, LogIn, Calendar, Wallet, Users, Brain } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { haySesionGuardada, mostrarIngreso } from "@/lib/ingreso";
 import { ForgotPasswordModal } from "@/components/auth/forgot-password-modal";
 
 import { codigoDeCuenta, invitacionRecordada } from "@/lib/invitaciones";
@@ -58,6 +59,16 @@ function LoginPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [forgotOpen, setForgotOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  // Con la sesión guardada, recuperarla tarda unos segundos: mientras tanto no se pide la contraseña de nuevo.
+  const [guardada, setGuardada] = React.useState<boolean | null>(null);
+  const [demorado, setDemorado] = React.useState(false);
+  React.useEffect(() => setGuardada(haySesionGuardada()), []);
+  const verFormulario = mostrarIngreso({ guardada, cargando: loading, conSesion: !!session, demorado });
+  React.useEffect(() => {
+    if (verFormulario) return;
+    const t = window.setTimeout(() => setDemorado(true), 15_000);
+    return () => window.clearTimeout(t);
+  }, [verFormulario]);
 
   // El botón "Solicitar nuevo enlace" de /reset-password (link vencido)
   // vuelve acá con ?forgot=1 para reabrir este mismo modal, en vez de
@@ -427,6 +438,15 @@ function LoginPage() {
                   "0 28px 72px -30px oklch(0.52 0.25 285 / 0.42), inset 0 1px 0 oklch(1 0 0 / 0.065)",
               }}
             >
+              {!verFormulario ? (
+                <div role="status" className="grid min-h-[300px] place-items-center text-center">
+                  <div>
+                    <span className="mx-auto block size-9 animate-spin rounded-full" style={{ border: "3px solid rgba(255,255,255,.18)", borderTopColor: "oklch(0.7 0.24 292)" }} aria-hidden />
+                    <p className="mt-4 text-base font-medium">{guardada || session ? "Entrando a tu cuenta…" : "Cargando…"}</p>
+                  </div>
+                </div>
+              ) : (
+              <>
               <div className="mb-4 text-center sm:mb-6">
                 <h2 className="font-display text-2xl font-semibold tracking-tight">Bienvenido de nuevo</h2>
                 <p className="mt-1.5 text-sm text-white/60">Ingresá para acceder a tu negocio.</p>
@@ -528,6 +548,8 @@ function LoginPage() {
                   </button>
                 </div>
               </form>
+              </>
+              )}
             </div>
           </div>
         </section>
