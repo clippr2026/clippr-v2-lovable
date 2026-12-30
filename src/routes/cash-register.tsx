@@ -151,6 +151,7 @@ import {
   correctPaymentAuthorized,
   deletePaymentAuthorized,
 } from "@/components/cash-register/caja-authorization";
+import { sumarCorreccionesAlCobro } from "@/lib/ventas-ajustes";
 import { PaymentAuthorizationHistoryPanel } from "@/components/cash-register/payment-authorization-history";
 import {
   Search,
@@ -11172,6 +11173,28 @@ function DetailModal({
     };
   }, [businessId, ventaBranchId, diaVenta, esDeDiaAnterior]);
   const ventaEditable = !isStockWithdrawal && !isVoided && !isAdjustment;
+  // Correcciones ya registradas de esta venta (día cerrado): el detalle muestra el importe corregido.
+  const [correccion, setCorreccion] = React.useState(0);
+  React.useEffect(() => {
+    setCorreccion(0);
+    if (isAdjustment || !esDeDiaAnterior) return;
+    let cancelled = false;
+    void supabase
+      .from("payments")
+      .select("total,amount,tip_amount,status")
+      .eq("adjustment_of_payment_id", payment.id)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setCorreccion(
+          (data ?? [])
+            .filter((a) => a.status !== "anulado" && a.status !== "reembolsado")
+            .reduce((t, a) => t + (Number(a.total ?? a.amount ?? 0) || 0) + (Number(a.tip_amount ?? 0) || 0), 0),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [payment.id, isAdjustment, esDeDiaAnterior]);
   const canVoid = cajaAbierta && ventaEditable;
   const canCorrect = canVoid || (ventaEditable && cierres?.diaVenta === true && cierres.hoy === false);
 
@@ -11587,10 +11610,15 @@ function DetailModal({
           <div className="mx-5 border-b border-white/10 pb-3 pt-1">
             <div className="flex items-center justify-between gap-3">
               <span className="font-display text-3xl font-semibold tabular-nums">
-                ${totalCobrado.toLocaleString("es-AR")}
+                ${(totalCobrado + correccion).toLocaleString("es-AR")}
               </span>
               <StatusPill status={status} />
             </div>
+            {correccion !== 0 && (
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                Corregido: antes ${totalCobrado.toLocaleString("es-AR")}
+              </p>
+            )}
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">{fechaVentaLarga(payment.created_at)}</p>
           </div>
         )}
@@ -12353,6 +12381,9 @@ function buildUnifiedMovements(
     if (Number.isFinite(ts) && ts > g.ts) g.ts = ts;
   }
 
+  // Corrección de una venta que también se cobró hoy: va dentro de ese mismo cobro, no como otra fila.
+  const correccionesIncluidas = sumarCorreccionesAlCobro(ventaGroups, paymentsToday);
+
   for (const g of ventaGroups.values()) {
     items.push({
       id: `venta-${g.paymentId}`,
@@ -12373,7 +12404,7 @@ function buildUnifiedMovements(
   for (const p of paymentsToday) {
     if (p.status === "pendiente" || p.status === "parcial") continue;
     // Ya figura en su grupo de cobros (venta que pasó por pendientes): una sola fila.
-    if (ventaGroups.has(p.id)) continue;
+    if (ventaGroups.has(p.id) || correccionesIncluidas.has(p.id)) continue;
     const raw = (p as { sort_ts?: string | null }).sort_ts ?? p.created_at;
     const ts = raw ? new Date(raw).getTime() : 0;
     const montoConPropina = Number(p.total ?? p.amount ?? 0) + Number(p.tip_amount ?? 0);

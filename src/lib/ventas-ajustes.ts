@@ -20,3 +20,35 @@ export function plegarAjustes<T extends { id: string; adjustment_of_payment_id?:
   }
   return out;
 }
+
+/**
+ * Lista de movimientos del día: si la venta corregida también se cobró hoy, la corrección se muestra dentro de ese
+ * mismo cobro (una sola fila con el importe final). Es solo cómo se ve: el ajuste sigue guardado aparte y suma una vez.
+ * Devuelve los ids ya incluidos. Quedan en su propia fila las correcciones sin cobro hoy, con otro medio o con propina.
+ */
+export function sumarCorreccionesAlCobro(
+  grupos: ReadonlyMap<string, { method: string | null; total: number; collectedToDate: number; collectedTodayAmount: number }>,
+  pagos: readonly {
+    id: string;
+    adjustment_of_payment_id?: string | null;
+    status?: string | null;
+    method?: string | null;
+    payment_method?: string | null;
+    total?: number | null;
+    amount?: number | null;
+    tip_amount?: number | null;
+  }[],
+): Set<string> {
+  const incluidos = new Set<string>();
+  for (const p of pagos) {
+    const g = p.adjustment_of_payment_id ? grupos.get(p.adjustment_of_payment_id) : undefined;
+    if (!g || g.collectedTodayAmount <= 0 || p.status !== "cobrado") continue;
+    if ((p.method ?? p.payment_method ?? null) !== g.method || Number(p.tip_amount ?? 0) !== 0) continue;
+    const diferencia = Number(p.total ?? p.amount ?? 0);
+    g.total += diferencia;
+    g.collectedToDate += diferencia;
+    g.collectedTodayAmount += diferencia;
+    incluidos.add(p.id);
+  }
+  return incluidos;
+}
