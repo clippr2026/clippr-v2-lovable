@@ -11151,9 +11151,29 @@ function DetailModal({
   // mostrar botones que van a fallar seguro.
   const isVoided = status === "anulado" || status === "reembolsado";
   const isAdjustment = Boolean((payment as Record<string, unknown>).adjustment_of_payment_id);
-  // Con la caja cerrada (día cerrado o caja del día cerrada) no se corrige,
-  // anula ni restablece ninguna venta: el modal queda solo de lectura.
-  const canCorrectOrVoid = cajaAbierta && !isStockWithdrawal && !isVoided && !isAdjustment;
+  // Con la caja del día cerrada no se corrige, anula ni restablece ninguna venta: el modal queda solo de lectura.
+  // Una venta de un día anterior ya cerrado sí se puede corregir (nunca anular) mientras la caja de HOY siga abierta:
+  // el servidor deja el cierre original como está y registra la diferencia como un ajuste de hoy.
+  const ventaBranchId = ((payment as Record<string, unknown>).branch_id as string | null) ?? null;
+  const diaVenta = payment.created_at ? cajaDateKeyBA(new Date(payment.created_at)) : null;
+  const esDeDiaAnterior = diaVenta !== null && diaVenta < cajaDateKeyBA();
+  const [cierres, setCierres] = React.useState<{ hoy: boolean; diaVenta: boolean } | null>(null);
+  React.useEffect(() => {
+    setCierres(null);
+    if (!businessId || !diaVenta || !esDeDiaAnterior) return;
+    let cancelled = false;
+    const cerrada = (fecha: string) =>
+      (supabase.rpc as any)("is_caja_closed_now", { p_business_id: businessId, p_branch_id: ventaBranchId, p_fecha: fecha });
+    void Promise.all([cerrada(cajaDateKeyBA()), cerrada(diaVenta)]).then(([hoy, dia]) => {
+      if (!cancelled && !hoy.error && !dia.error) setCierres({ hoy: Boolean(hoy.data), diaVenta: Boolean(dia.data) });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId, ventaBranchId, diaVenta, esDeDiaAnterior]);
+  const ventaEditable = !isStockWithdrawal && !isVoided && !isAdjustment;
+  const canVoid = cajaAbierta && ventaEditable;
+  const canCorrect = canVoid || (ventaEditable && cierres?.diaVenta === true && cierres.hoy === false);
 
   // Monto de la venta ANTES del descuento, según el medio elegido:
   //  · mismo medio que la venta → lo que ya se había cobrado + su descuento;
@@ -11709,11 +11729,11 @@ function DetailModal({
           {/* Bloque: Acciones — Corregir cobro/Anular venta, protegidas por
               contraseña de autorización (Configuración → Seguridad →
               Autorizaciones de caja). No disponible sobre algo ya anulado
-              ni sobre un ajuste en sí mismo (ver canCorrectOrVoid). */}
-          {canCorrectOrVoid && (
+              ni sobre un ajuste en sí mismo (ver canCorrect / canVoid). */}
+          {canCorrect && (
             <div className="space-y-2.5 border-t border-white/10 py-3">
               {!correctFormOpen ? (
-                <div className="grid grid-cols-2 gap-2">
+                <div className={canVoid ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
                   <button
                     type="button"
                     onClick={openCorrectForm}
@@ -11722,14 +11742,16 @@ function DetailModal({
                     <Pencil className="h-4 w-4" />
                     {soloAcciones ? "Corregir venta" : "Corregir cobro"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setVoidAuthOpen(true)}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-500/10 text-sm font-semibold text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500/20"
-                  >
-                    <XCircle className="h-4 w-4" />
-                    Anular venta
-                  </button>
+                  {canVoid && (
+                    <button
+                      type="button"
+                      onClick={() => setVoidAuthOpen(true)}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-500/10 text-sm font-semibold text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500/20"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Anular venta
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -11838,7 +11860,7 @@ function DetailModal({
       tone="default"
       confirmLabel="Confirmar corrección"
       description={
-        cajaAbierta
+        cajaAbierta && !cierres?.diaVenta
           ? "Se actualiza esta venta y su comisión directamente."
           : "El día de esta venta ya está cerrado — se va a registrar como un ajuste aparte, visible hoy, sin tocar el cierre original."
       }
