@@ -70,7 +70,7 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
     if (!perf.data || !raw.data || !clientes.data) return null;
     const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag, grupo: c.grupo }));
     const d = computeMonthlyDetail(monthKey, raw.data, perf.data, lista);
-    return { total: d.ventas.total, conProducto: d.ventas.conProducto, conTurno: d.ticket.conTurno, sinTurno: d.ticket.sinTurno };
+    return { total: d.ventas.total, conProducto: d.ventas.conProducto, soloServicios: d.ticket.soloServicios, conProductos: d.ticket.conProductos, conTurno: d.ticket.conTurno, sinTurno: d.ticket.sinTurno };
   }, [perf.data, raw.data, clientes.data, monthKey]);
   // Productos con unidades para vender en la sucursal.
   const stock = useQuery({

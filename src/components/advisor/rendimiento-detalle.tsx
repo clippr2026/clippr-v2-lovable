@@ -153,7 +153,7 @@ function Bars({
   /** La cantidad a la izquierda y la participación a la derecha, en lugar de juntas. */
   suave?: boolean;
   /** Dato aparte, en su propio renglón (ej. el descuento). */
-  nota?: (r: Fila) => string | null;
+  nota?: (r: Fila) => React.ReactNode;
   /** Marca la fila del período que todavía no terminó. */
   enCurso?: (r: Fila) => boolean;
   /** Marca el día en que se atendió sin ser un día habitual. */
@@ -193,8 +193,8 @@ function Bars({
   );
 }
 
-const Marca = ({ children }: { children: React.ReactNode }) => (
-  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700">{children}</span>
+const Marca = ({ children, pegada }: { children: React.ReactNode; pegada?: boolean }) => (
+  <span className={cn(!pegada && "ml-2", "inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700")}>{children}</span>
 );
 const EnCurso = () => <Marca>En curso</Marca>;
 
@@ -949,13 +949,13 @@ function Comparacion({ a, b, sujeto }: { a: Lado; b: Lado; sujeto: string }) {
             <div className="cj-suave text-[12.5px] leading-snug">{x.label}</div>
             <div className="cj-texto mt-1 whitespace-nowrap text-[20px] font-bold tabular-nums">{x.ventas > 0 ? money(x.ticket) : "—"}</div>
             <div className="cj-suave text-[12.5px]">{`${int(x.ventas)} ${x.ventas === 1 ? "venta" : "ventas"}`}</div>
+            {pocas(x.ventas)}
           </div>
         ))}
       </div>
       {dif != null && (
-        <p className={cn("mt-3 rounded-2xl px-3.5 py-2.5 text-[13.5px] font-semibold", igual || dif < 0 ? "cj-texto bg-violet-500/10" : "cj-verde bg-emerald-500/15")}>
+        <p className={cn("mt-3 rounded-2xl px-3.5 py-2.5 text-[13.5px] font-semibold", igual || dif < 0 || Math.min(a.ventas, b.ventas) < POCAS_VENTAS ? "cj-texto bg-violet-500/10" : "cj-verde bg-emerald-500/15")}>
           {igual ? `${sujeto} tienen un ticket promedio similar.` : `${sujeto} tienen un ticket promedio ${pct1(Math.abs(dif))} ${dif > 0 ? "superior" : "inferior"}.`}
-          {Math.min(a.ventas, b.ventas) < POCAS_VENTAS && " (con datos limitados)"}
         </p>
       )}
     </div>
@@ -964,6 +964,7 @@ function Comparacion({ a, b, sujeto }: { a: Lado; b: Lado; sujeto: string }) {
 type Lado = { label: string; ventas: number; ticket: number };
 /** Con menos ventas que esto, un promedio puede cambiar mucho con una sola. */
 const POCAS_VENTAS = 10;
+const pocas = (ventas: number) => (ventas > 0 && ventas < POCAS_VENTAS ? <Marca pegada>Datos limitados</Marca> : null);
 
 function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
   const t = d.ticket;
@@ -971,7 +972,6 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
   const sinProfesional = t.porProfesional.find((r) => r.label === SIN_PROFESIONAL);
   const profesionales = t.porProfesional.filter((r) => r.label !== SIN_PROFESIONAL);
   const actual = perfCmp ?? perf;
-  const vs = perfCmp && perfCmp !== perf ? "vs. mismos días del mes anterior" : "vs. mes anterior";
   const dias = t.porDiaSemana.filter((r) => r.ventas > 0).map((r) => ({ label: r.label, value: r.ticket, count: r.ventas }));
   const medios = t.porMedio.map((r) => ({ ...r, label: methodLabel(r.label) }));
   const unaVez = "Cada venta se cuenta una sola vez, por su total, aunque se haya pagado con seña o en partes. Las anuladas no entran.";
@@ -994,14 +994,14 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
                 prev ? (
                   <>
                     <Delta cur={actual.ticket} prev={prev.ticket} />
-                    <span className="block">{vs}</span>
+                    <span className="block">vs. mes anterior</span>
                   </>
                 ) : undefined
               }
             />
-            <Stat Icon={AlignLeft} label="Ticket mediano" value={money(t.mediana)} sub="Valor central de las ventas" />
-            <Stat Icon={Scissors} label="Ticket solo servicios" value={t.soloServicios.ventas > 0 ? money(t.soloServicios.ticket) : "—"} sub="Sin productos adicionales" />
-            <Stat Icon={Package} label="Ticket con productos" value={t.conProductos.ventas > 0 ? money(t.conProductos.ticket) : "—"} sub="Servicios + productos" />
+            <Stat Icon={AlignLeft} label="Ticket mediano" value={money(t.mediana)} sub="La mitad de las ventas fue de este importe o menos" />
+            <Stat Icon={Scissors} label="Solo servicios" value={t.soloServicios.ventas > 0 ? money(t.soloServicios.ticket) : "—"} sub={pocas(t.soloServicios.ventas)} />
+            <Stat Icon={Package} label="Servicios + productos" value={t.conProductos.ventas > 0 ? money(t.conProductos.ticket) : "—"} sub={pocas(t.conProductos.ventas)} />
           </StatGrid>
         </div>
       </ComoSeCalcula>
@@ -1016,7 +1016,10 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
             "Un ticket menor no significa un peor desempeño: depende de los servicios y precios de cada profesional.",
           )}
         >
-          <p className="cj-suave mb-1 text-[13px]">{`Ticket promedio ${activeBranchId ? "de la sucursal" : "del negocio"}: ${money(t.promedio)}`}</p>
+          <p className="cj-suave mb-1 text-[13px] leading-snug">
+            {`Ticket promedio ${activeBranchId ? "de la sucursal" : "del negocio"}: `}
+            <span className="cj-texto font-semibold">{money(t.promedio)}</span>. El porcentaje compara a cada uno con ese promedio, no con el mes anterior.
+          </p>
           <div className="divide-y divide-violet-500/15">
             {profesionales.map((r, i) => {
               const dif = t.promedio > 0 ? (r.value / t.promedio - 1) * 100 : 0;
@@ -1025,6 +1028,7 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
                   <div className="min-w-0">
                     <div className="cj-texto text-sm font-semibold">{r.label}</div>
                     <div className="cj-suave text-[12.5px]">{cuantasVentas(r)}</div>
+                    {pocas(r.count ?? 0)}
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="cj-texto text-sm font-bold tabular-nums">{money(r.value)}</div>
@@ -1044,7 +1048,7 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Modalidad de atención" Icon={CalendarCheck}>
-        <ComoSeCalcula pasos={explica([{ label: "", value: 0 }], "Modalidad de atención", "Ticket promedio de las ventas con turno en la agenda y de las atendidas por orden de llegada.", "Las compras de solo productos sin turno no cuentan como orden de llegada.")}>
+        <ComoSeCalcula pasos={explica([{ label: "", value: 0 }], "Modalidad de atención", "Ticket promedio de las ventas con turno en la agenda y de las atendidas por orden de llegada.", "Que una sea mayor no quiere decir que sea por reservar: también depende de qué servicios se piden con turno. Las compras de solo productos no entran.")}>
           <Comparacion
             a={{ label: "Con turno agendado", ...t.conTurno }}
             b={{ label: "Por orden de llegada", ...t.sinTurno }}
@@ -1059,12 +1063,12 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
       </Seccion>
       <Seccion titulo="Por día de la semana" Icon={CalendarDays}>
         <ComoSeCalcula pasos={explica(dias, "Por día de la semana", "Ticket promedio de las ventas de cada día de la semana.", `Con menos de ${POCAS_VENTAS} ventas dice «Datos limitados».`)}>
-          <Bars rows={dias} sub={cuantasVentas} nota={(r) => ((r.count ?? 0) < POCAS_VENTAS ? "Datos limitados" : null)} />
+          <Bars rows={dias} sub={cuantasVentas} nota={(r) => pocas(r.count ?? 0)} />
         </ComoSeCalcula>
       </Seccion>
       <Seccion titulo="Por medio de pago" Icon={CreditCard}>
-        <ComoSeCalcula pasos={explica(medios, "Por medio de pago", "Ticket promedio según el medio con el que quedó registrada la venta.", "Un pago combinado cuenta una sola vez, por el total, en el medio principal de la venta.")}>
-          <Bars rows={medios} sub={cuantasVentas} />
+        <ComoSeCalcula pasos={explica(medios, "Por medio de pago", "Ticket promedio según el medio con el que quedó registrada la venta.", `Un pago combinado cuenta una sola vez, por el total, en el medio principal de la venta. Con menos de ${POCAS_VENTAS} ventas dice «Datos limitados».`)}>
+          <Bars rows={medios} sub={cuantasVentas} nota={(r) => pocas(r.count ?? 0)} />
           <p className="cj-suave mt-3 text-[12.5px]">Los pagos combinados cuentan una vez, en el medio principal.</p>
         </ComoSeCalcula>
       </Seccion>

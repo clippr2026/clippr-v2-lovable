@@ -178,6 +178,13 @@ describe("recomendaciones: reglas", () => {
     expect([hay(410), hay(560, 2), hay(60), hay(0)]).toEqual([true, false, false, false]);
   });
 
+  it("productos: dice cuánto más promedia la venta con producto solo si hay casos suficientes de los dos", () => {
+    const dato = (conProductos: number) =>
+      accionesRecomendadas({ ...sana, hayStock: true, ventas: { ...ventas(600, { conProducto: 32 }), soloServicios: { ventas: 560, ticket: 24_000 }, conProductos: { ventas: conProductos, ticket: 36_000 } } }).find((a) => a.clave === "productos")?.dato;
+    expect(dato(20)).toContain("promedian un 50% más");
+    expect(dato(9)).toBe("Solo el 5,3% de tus ventas incluye productos y tenés stock disponible.");
+  });
+
   it("20.000 barberías inventadas: nada roto, nada sin respaldo y nada contradictorio", () => {
     // Azar repetible: si algo falla, falla siempre igual.
     let s = 7;

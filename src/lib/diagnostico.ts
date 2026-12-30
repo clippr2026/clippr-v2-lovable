@@ -33,6 +33,9 @@ export type Accion = {
 export type VentasDelMes = {
   total: number;
   conProducto: number;
+  /** Ventas de solo servicios y ventas que sumaron algún producto al servicio. */
+  soloServicios?: { ventas: number; ticket: number };
+  conProductos?: { ventas: number; ticket: number };
   conTurno: { ventas: number; ticket: number };
   sinTurno: { ventas: number; ticket: number };
 };
@@ -90,6 +93,8 @@ export const UMBRALES = {
   partePorPrecio: 0.01,
   ventasMinimas: 30,
   productosBajo: 15,
+  /** Ventas de cada tipo para comparar su ticket (la misma cantidad desde la que Ticket deja de decir «Datos limitados»). */
+  ventasParaTicket: 10,
   ventasPorModalidad: 20,
   /** Parte de las ventas por orden de llegada para sugerir que reserven, y de turnos para saber que el local los usa. */
   parteSinTurno: 25,
@@ -258,16 +263,20 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
     if (datos.hayStock && ventas && ventas.total >= U.ventasMinimas && ventas.conProducto > 0) {
       const parte = (100 * ventas.conProducto) / ventas.total;
       if (parte < U.productosBajo) {
+        // Cuánto más promedia una venta con servicio y producto. Con pocas ventas de alguno de los dos, no se dice.
+        const [solo, mas] = [ventas.soloServicios, ventas.conProductos];
+        const comparable = !!solo && !!mas && Math.min(solo.ventas, mas.ventas) >= U.ventasParaTicket;
+        const suma = comparable ? Math.max(0, mas.ticket - solo.ticket) : null;
         acciones.push({
           clave: "productos",
           prioridad: "oportunidad",
           titulo: "Vendé más productos",
-          dato: `Solo el ${pct(parte)} de tus ventas incluye productos y tenés stock disponible.`,
+          dato: `Solo el ${pct(parte)} de tus ventas incluye productos y tenés stock disponible.${suma ? ` Las que suman uno al servicio promedian un ${pct((100 * suma) / solo!.ticket)} más.` : ""}`,
           consejo: "Recomendá productos según las necesidades de cada cliente.",
           corto: `Solo el ${pct(parte)} de las ventas incluye productos.`,
           destino: "productos",
           perdido: false,
-          impacto: ((U.productosBajo - parte) / 100) * ventas.total * ticket * certeza(ventas.total, 10 * U.ventasMinimas),
+          impacto: ((U.productosBajo - parte) / 100) * ventas.total * (suma ?? ticket) * certeza(ventas.total, 10 * U.ventasMinimas),
         });
       }
     }
