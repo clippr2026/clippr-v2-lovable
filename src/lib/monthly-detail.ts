@@ -89,6 +89,43 @@ export type MonthlyDetailRaw = {
   jornadas?: string[];
 };
 
+/**
+ * Un gasto fijo pagado desde Finanzas se guarda como «Gasto del negocio» para que en Caja no se vea de qué es. Acá se le
+ * pone su nombre: la base solo se lo muestra a quien tiene acceso a Finanzas; los demás siguen viendo el genérico.
+ */
+async function conNombreReal(expenses: DetailExpense[]): Promise<DetailExpense[]> {
+  const ids = expenses.filter((e) => e.type === "fijo").map((e) => e.id);
+  if (ids.length === 0) return expenses;
+  const { data } = await (supabase.from("fixed_expense_payments" as any).select("expense_id,fixed_expense_defs(name)").in("expense_id", ids) as any);
+  const nombres = new Map<string, string>();
+  for (const f of (data ?? []) as Array<{ expense_id: string; fixed_expense_defs: { name: string | null } | Array<{ name: string | null }> | null }>) {
+    const def = Array.isArray(f.fixed_expense_defs) ? f.fixed_expense_defs[0] : f.fixed_expense_defs;
+    if (def?.name) nombres.set(f.expense_id, def.name);
+  }
+  return expenses.map((e) => (nombres.has(e.id) ? { ...e, name: nombres.get(e.id)! } : e));
+}
+
+const TIPO_DE_GASTO: Record<string, string> = { fijo: "Fijo", variable: "Variable", ocasional: "Ocasional" };
+export type GastoAgrupado = { clave: string; name: string; amount: number; cantidad: number; date: string; type: string };
+/** Los gastos con el mismo nombre se suman, de mayor a menor. */
+export function gastosPorNombre(expenses: DetailExpense[]): GastoAgrupado[] {
+  const grupos = new Map<string, GastoAgrupado>();
+  for (const e of expenses) {
+    const name = (e.name ?? "").trim() || "Gasto";
+    const clave = name.toLowerCase();
+    const tipo = TIPO_DE_GASTO[e.type ?? ""] ?? "Sin tipo";
+    const g = grupos.get(clave);
+    if (!g) {
+      grupos.set(clave, { clave, name: name.charAt(0).toUpperCase() + name.slice(1), amount: Number(e.amount ?? 0), cantidad: 1, date: e.date ?? "", type: tipo });
+      continue;
+    }
+    g.amount += Number(e.amount ?? 0);
+    g.cantidad += 1;
+    if (g.type !== tipo) g.type = "";
+  }
+  return [...grupos.values()].sort((a, b) => b.amount - a.amount);
+}
+
 export async function fetchMonthlyDetailRaw(
   businessId: string,
   branchId: string | null,
@@ -126,7 +163,7 @@ export async function fetchMonthlyDetailRaw(
   });
 
   // Las devoluciones de señas no son gasto del negocio (ver monthly-performance).
-  const expenses = expensesAll.filter((e) => !e.deposit_id);
+  const expenses = await conNombreReal(expensesAll.filter((e) => !e.deposit_id));
 
   const saleIds = payments.filter((p) => p.status !== "anulado" && p.status !== "reembolsado").map((p) => p.id);
   const commissions: DetailCommission[] = [];
@@ -334,7 +371,7 @@ export type MonthlyDetail = {
     porMedio: ShareRow[];
     porCategoria: ShareRow[];
     porSemana: ShareRow[];
-    mayores: Array<{ name: string; amount: number; date: string; type: string }>;
+    mayores: GastoAgrupado[];
     promedioPorDia: number;
     porcentajeDeFacturacion: number | null;
     diaMayorGasto: { date: string; total: number } | null;
@@ -732,7 +769,6 @@ export function computeMonthlyDetail(
   const propinas = sales.reduce((s, p) => s + Number(p.tip_amount ?? 0), 0);
 
   // ── Gastos ──
-  const typeLabel: Record<string, string> = { fijo: "Fijo", variable: "Variable", ocasional: "Ocasional" };
   const gTipo = new Map<string, { value: number; count: number }>();
   const gOrigen = new Map<string, { value: number; count: number }>();
   const gMedio = new Map<string, { value: number; count: number }>();
@@ -749,7 +785,7 @@ export function computeMonthlyDetail(
   for (const e of raw.expenses) {
     const amount = Number(e.amount ?? 0);
     gastosTotal += amount;
-    add(gTipo, typeLabel[e.type ?? ""] ?? "Sin tipo", amount);
+    add(gTipo, TIPO_DE_GASTO[e.type ?? ""] ?? "Sin tipo", amount);
     add(gOrigen, e.funds_source === "otros" ? "No descontado de caja" : "Descontado de caja", amount);
     const med = norm(e.payment_method);
     add(gMedio, med.startsWith("efect") ? "Efectivo" : med ? "Transferencia / cuenta" : "Sin medio", amount);
@@ -951,15 +987,7 @@ export function computeMonthlyDetail(
       porSemana: [...gSemana.entries()]
         .map(([label, v]) => ({ label, value: v.value, count: v.count }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-      mayores: [...raw.expenses]
-        .sort((a, b) => Number(b.amount ?? 0) - Number(a.amount ?? 0))
-        .slice(0, 5)
-        .map((e) => ({
-          name: (e.name ?? "").trim() || "Gasto",
-          amount: Number(e.amount ?? 0),
-          date: e.date ?? "",
-          type: typeLabel[e.type ?? ""] ?? "Sin tipo",
-        })),
+      mayores: gastosPorNombre(raw.expenses).slice(0, 5),
       promedioPorDia: gastosTotal / daysInMonth,
       porcentajeDeFacturacion: perf.facturacion > 0 ? (gastosTotal / perf.facturacion) * 100 : null,
       diaMayorGasto: mayorDia ? { date: mayorDia[0], total: mayorDia[1] } : null,

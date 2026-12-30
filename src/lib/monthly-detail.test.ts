@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeMonthlyPerformance, type MonthlyRawData } from "@/lib/monthly-performance";
-import { computeMonthlyDetail, type DetailPayment, type MonthlyDetailRaw } from "@/lib/monthly-detail";
+import { computeMonthlyDetail, gastosPorNombre, type DetailPayment, type MonthlyDetailRaw } from "@/lib/monthly-detail";
 
 const pay = (over: Partial<DetailPayment> = {}): DetailPayment => ({
   id: "p",
@@ -285,5 +285,11 @@ describe("Detalle del mes", () => {
     expect(d.gastos.porOrigen.find((r) => r.label === "No descontado de caja")?.value).toBe(500000);
     expect(d.gastos.mayores[0].name).toBe("Alquiler");
     expect(d.gastos.porCategoria).toHaveLength(1);
+  });
+
+  it("gastos con el mismo nombre se suman; si son de distinto tipo, no se dice uno solo", () => {
+    const e = (id: string, name: string, amount: number, type: string) => ({ id, name, amount, type, category: null, date: "2026-10-05", funds_source: "caja", payment_method: "efectivo" });
+    const r = gastosPorNombre([e("1", "Alquiler", 400, "fijo"), e("2", "Edesur", 300, "fijo"), e("3", " edesur", 200, "variable"), e("4", "toallas", 90, "variable")]);
+    expect(r.map((g) => [g.name, g.amount, g.cantidad, g.type])).toEqual([["Edesur", 500, 2, ""], ["Alquiler", 400, 1, "Fijo"], ["Toallas", 90, 1, "Variable"]]);
   });
 });

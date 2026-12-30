@@ -15,6 +15,7 @@ import {
   type ShareRow,
   computeMonthlyDetail,
   fetchMonthlyDetailRaw,
+  gastosPorNombre,
   type MonthlyDetail,
 } from "@/lib/monthly-detail";
 import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
@@ -497,13 +498,27 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
 
 const TIPO_GASTO: Record<string, string> = { Fijo: "Gastos fijos", Variable: "Gastos variables", Ocasional: "Gastos ocasionales" };
 
-function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
+/** Lo que se gastó en lo mismo en todo el mes anterior. */
+function GastoAntes({ ahora, antes, mes }: { ahora: number; antes: number; mes: string }) {
+  if (antes <= 0) return <div className="cj-suave mt-1 text-[12.5px]">No figura con este nombre en {mes}</div>;
+  return (
+    <div className="cj-suave mt-1 text-[12.5px]">
+      En {mes}: {money(antes)} · <Delta cur={ahora} prev={antes} lowerIsBetter flecha />
+    </div>
+  );
+}
+
+function GastosView({ d, perf, prev, monthKey, perfCmp, gastosPrev }: ViewProps) {
   const g = d.gastos;
   // Con el mes en curso se compara hasta el último día completo contra los mismos días del mes anterior.
   const parcial = !!perfCmp && perfCmp !== perf;
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
   const semanaActual = hoy.startsWith(monthKey) ? `Semana ${Math.min(5, Math.ceil(Number(hoy.slice(8, 10)) / 7))} ` : null;
   const gastos = (r: Fila) => `${r.count} ${r.count === 1 ? "gasto" : "gastos"}`;
+  const parte = (p: MonthlyPerformance) => (p.facturacion > 0 ? (100 * p.gastosTotal) / p.facturacion : null);
+  const [parteAhora, parteAntes] = [parte(perfCmp ?? perf), prev ? parte(prev) : null];
+  const puntos = parteAhora != null && parteAntes != null ? parteAhora - parteAntes : null;
+  const mesPrevio = prev ? monthLabel(prev.monthKey).toLowerCase().replace(/ \d+$/, "") : "";
   return (
     <div className="space-y-2.5">
       <StatGrid>
@@ -511,17 +526,25 @@ function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
           Icon={Wallet}
           label="Gastos del mes"
           value={money(g.total)}
+          sub={prev ? <Delta cur={(perfCmp ?? perf).gastosTotal} prev={prev.gastosTotal} lowerIsBetter flecha /> : undefined}
+        />
+        <Stat
+          Icon={Percent}
+          label="Gastos sobre ingresos"
+          value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"}
           sub={
-            prev ? (
-              <>
-                <Delta cur={(perfCmp ?? perf).gastosTotal} prev={prev.gastosTotal} lowerIsBetter flecha />
-                <span className="block">{parcial ? "vs. mismos días del mes anterior" : "vs. mes anterior"}</span>
-              </>
-            ) : undefined
+            puntos == null ? undefined : (
+              <span className={cn("font-semibold", Math.abs(puntos) < 0.05 ? "cj-suave" : puntos > 0 ? "cj-rojo" : "cj-verde")}>
+                {Math.abs(puntos) < 0.05 ? "" : puntos > 0 ? "↗ " : "↘ "}
+                {Math.abs(puntos).toFixed(1).replace(".", ",")} puntos
+              </span>
+            )
           }
         />
-        <Stat Icon={Percent} label="Gastos sobre ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="De los ingresos cobrados, sin comisiones" />
       </StatGrid>
+      <p className="cj-suave px-1 text-[13px] leading-snug">
+        {prev ? `Comparado con ${parcial ? "el mismo período del" : "el"} mes anterior. ` : ""}Los gastos no incluyen las comisiones del equipo.
+      </p>
 
       <Titulo>Detalle de gastos</Titulo>
       <Seccion titulo="Por tipo de gasto" Icon={Layers}>
@@ -550,32 +573,33 @@ function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
           </div>
         </ComoSeCalcula>
       </Seccion>
-      <Seccion titulo="Por medio de pago" Icon={CreditCard}>
-        <Bars rows={g.porMedio} total={g.total} />
-      </Seccion>
-      <Seccion titulo="Por semana del mes" Icon={CalendarDays}>
-        <Bars rows={g.porSemana} total={g.total} sub={gastos} enCurso={(r) => !!semanaActual && r.label.startsWith(semanaActual)} />
-      </Seccion>
       <Seccion titulo="Principales gastos" Icon={ListOrdered}>
         {g.mayores.length === 0 ? (
           <Vacio>Sin gastos en el mes.</Vacio>
         ) : (
           <div className="space-y-3.5">
             <p className="cj-suave text-[13px]">{g.mayores.length === 5 ? "Los 5 gastos más grandes del mes" : "Los gastos más grandes del mes"}</p>
-            {g.mayores.map((e, i) => (
-              <div key={`${e.name}-${i}`}>
+            {g.mayores.map((e) => (
+              <div key={e.clave}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="cj-texto min-w-0 text-sm font-semibold">{e.name}</span>
                   <span className="cj-texto shrink-0 text-sm font-bold tabular-nums">{money(e.amount)}</span>
                 </div>
                 <div className="cj-suave text-[12.5px]">
-                  {[TIPO_GASTO[e.type] ?? e.type, e.date ? dateLabel(e.date) : null, g.total > 0 ? pctParte((e.amount / g.total) * 100) : null].filter(Boolean).join(" · ")}
+                  {[e.type ? (TIPO_GASTO[e.type] ?? e.type) : null, e.cantidad > 1 ? `${e.cantidad} pagos` : e.date ? dateLabel(e.date) : null, g.total > 0 ? pctParte((e.amount / g.total) * 100) : null].filter(Boolean).join(" · ")}
                 </div>
                 <Barra parte={g.total > 0 ? e.amount / g.total : 0} />
+                {gastosPrev && <GastoAntes ahora={e.amount} antes={gastosPrev.get(e.clave) ?? 0} mes={mesPrevio} />}
               </div>
             ))}
           </div>
         )}
+      </Seccion>
+      <Seccion titulo="Por semana del mes" Icon={CalendarDays}>
+        <Bars rows={g.porSemana} total={g.total} sub={gastos} enCurso={(r) => !!semanaActual && r.label.startsWith(semanaActual)} />
+      </Seccion>
+      <Seccion titulo="Por medio de pago" Icon={CreditCard}>
+        <Bars rows={g.porMedio} total={g.total} />
       </Seccion>
     </div>
   );
@@ -1154,7 +1178,7 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
   );
 }
 
-type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null; monthKey: string; perfCmp?: MonthlyPerformance | null; cmpDet?: MonthlyDetail | null };
+type ViewProps = { d: MonthlyDetail; perf: MonthlyPerformance; prev: MonthlyPerformance | null; vsLabel: string; prevDet?: MonthlyDetail | null; monthKey: string; perfCmp?: MonthlyPerformance | null; cmpDet?: MonthlyDetail | null; gastosPrev?: Map<string, number> | null };
 
 const diaAR = (iso: string) => Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).slice(8, 10));
 const hastaDia = <T extends { payments: Array<{ created_at: string }> }>(raw: T, dia: number | null | undefined): T =>
@@ -1200,7 +1224,7 @@ export function DetalleSheet({
   // Mes anterior (recortado al mismo día cuando se mira el mes en curso): para comparar Servicios, Productos y Descuentos.
   const prevRaw = useQuery({
     queryKey: ["monthly-detail", businessId, activeBranchId, prev?.monthKey ?? "", "prev", compDay ?? 0],
-    enabled: !!businessId && (kind === "facturacion" || kind === "clientes" || kind === "profesionales") && !!prev,
+    enabled: !!businessId && (kind === "facturacion" || kind === "clientes" || kind === "profesionales" || kind === "gastos") && !!prev,
     staleTime: 60_000,
     queryFn: () => fetchMonthlyDetailRaw(businessId!, activeBranchId, prev!.monthKey),
   });
@@ -1234,7 +1258,13 @@ export function DetalleSheet({
     [raw.data, perfCmp, compDay, kind, monthKey],
   );
 
-  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet, monthKey, perfCmp, cmpDet } : null;
+  // Mes anterior entero: un gasto fijo puede haberse pagado otro día.
+  const gastosPrev = React.useMemo(
+    () => (kind === "gastos" && prev && prevRaw.data ? new Map(gastosPorNombre(prevRaw.data.expenses).map((e) => [e.clave, e.amount])) : null),
+    [kind, prev, prevRaw.data],
+  );
+
+  const view = detail && kind ? { d: detail, perf, prev, vsLabel, prevDet, monthKey, perfCmp, cmpDet, gastosPrev } : null;
 
   return (
     <Sheet open={kind !== null} onOpenChange={(open) => !open && onClose()}>
