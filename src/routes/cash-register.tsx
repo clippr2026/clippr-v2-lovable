@@ -151,7 +151,7 @@ import {
   correctPaymentAuthorized,
   deletePaymentAuthorized,
 } from "@/components/cash-register/caja-authorization";
-import { sumarCorreccionesAlCobro } from "@/lib/ventas-ajustes";
+import { sumarCorreccionesAlCobro, unirCorreccionesDelCierre } from "@/lib/ventas-ajustes";
 import { PaymentAuthorizationHistoryPanel } from "@/components/cash-register/payment-authorization-history";
 import {
   Search,
@@ -7726,7 +7726,9 @@ function CierreMovimientosDetalleList({
   const cortesiasVisibles = (cortesias ?? []).filter(
     (c: any) => medioFiltro === "todos" && (profesionalFiltro === "todos" || c.profesional === profesionalFiltro),
   );
-  const cobranzasVisibles = (cobranzas ?? []).filter(
+  // La corrección de una venta cobrada ese día se ve dentro de su cobro de deuda (los totales usan `cobros` completo).
+  const vista = unirCorreccionesDelCierre(cobros, cobranzas ?? []);
+  const cobranzasVisibles = vista.cobranzas.filter(
     (c: any) =>
       (profesionalFiltro === "todos" || c.profesional === profesionalFiltro) &&
       (medioFiltro === "todos" || normalizeCierreMethodKey(c.metodo ?? "cash") === medioFiltro),
@@ -7740,7 +7742,7 @@ function CierreMovimientosDetalleList({
       : filtro === "ingresos"
         ? `${movsCaja.length} ${movsCaja.length === 1 ? "ingreso" : "ingresos"}`
         : `${movsCaja.length} retiros e ingresos`;
-  const { servicios: serviciosRows, productos: productosRows } = splitServiciosYProductos(cobros);
+  const { servicios: serviciosRows, productos: productosRows } = splitServiciosYProductos(vista.cobros);
   // Ventas anuladas/reembolsadas — mismo split (una venta mixta igual
   // podría tener un servicio adentro), pero SOLO se muestran en la tabla
   // de Servicios (lo que pidió el negocio) — nunca entran en ningún total
@@ -8553,7 +8555,7 @@ function CierreMovimientosDetalleList({
       )}
 
       {(filtro === "todos" || filtro === "servicios") && tarjetas && cobranzasVisibles.length > 0 && (
-        <div className="mt-3 lg:hidden">
+        <div className="mt-3">
           <div className={cn("mb-3 text-sm font-semibold text-white/75", filtrosOcultos && "hidden")}>
             {cobranzasVisibles.length} {cobranzasVisibles.length === 1 ? "cobro de deuda" : "cobros de deuda"}
           </div>
@@ -8573,6 +8575,7 @@ function CierreMovimientosDetalleList({
                   sub={[c.servicio, venta ? `Deuda del ${venta}` : null].filter(Boolean).join(" · ") || null}
                   linea={[c.profesional, paymentMethodLabel(normalizeCierreMethodKey(c.metodo ?? "cash"))].filter(Boolean).join(" · ")}
                   pie={c.usuario ? autorMov(quien(c.usuario), "Cobrado por") : null}
+                  onClick={onRowClick && c.venta_id ? () => onRowClick(c.venta_id) : undefined}
                 />
               );
             })}

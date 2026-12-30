@@ -746,7 +746,7 @@ export async function buildCierreSnapshotForDate(
   let payQuery = supabase
     .from("payments")
     .select(
-      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount,payment_collections(id),observations",
+      "id,total,amount,method,payment_method,splits,client_name,service_name,created_at,employee_id,charged_by,charge_type,items,original_amount,discount,discount_type,discount_value,promotion_name,tip,tip_amount,status,collected_amount,adjustment_of_payment_id,payment_collections(id),observations",
     )
     .eq("business_id", businessId)
     .gte("created_at", dayStart.toISOString())
@@ -1027,6 +1027,8 @@ export async function buildCierreSnapshotForDate(
       // Costo financiero del medio de pago (débito/crédito/QR), por cobro.
       comision_medio: Number((p as any).fee_amount ?? 0),
       usuario: resolveUsuario(p.charged_by),
+      // Corrección de una venta de un día cerrado: id de la venta original (para mostrarla junto a su cobro).
+      ajuste_de: ((p as any).adjustment_of_payment_id as string | null) ?? null,
       // Producto que retiró un profesional y pagó en el momento (Inventario → Retirar stock → Pagar ahora).
       consumo_profesional: String((p as any).observations ?? "").startsWith("[[STOCK_WITHDRAWAL]]"),
       // Desglose real de pago múltiple (payments.splits) — null/[] = pagó
@@ -1193,6 +1195,7 @@ export async function buildCierreSnapshotForDate(
           servicio: venta.service_name ?? null,
           profesional: venta.employee_id ? (employeeNameById.get(venta.employee_id) ?? null) : null,
           venta_fecha: venta.created_at ?? null,
+          venta_id: (c.payment_id as string | null) ?? null,
           usuario: c.collected_by_name ?? resolveUsuario(c.collected_by) ?? null,
         };
       })(),

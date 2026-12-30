@@ -52,3 +52,22 @@ export function sumarCorreccionesAlCobro(
   }
   return incluidos;
 }
+
+/**
+ * Lo mismo para la lista del cierre: la corrección de una venta cuya deuda se cobró ese día se suma a su cobro de deuda
+ * y deja de listarse como otro servicio. Solo para mostrar: los totales del cierre se calculan antes, con las filas originales.
+ */
+export function unirCorreccionesDelCierre<
+  C extends { id?: string | null; ajuste_de?: unknown; metodo?: unknown; monto?: unknown; propina?: unknown },
+  D extends { venta_id?: string | null; metodo?: string | null; monto?: number | null },
+>(cobros: readonly C[], cobranzas: readonly D[]): { cobros: C[]; cobranzas: D[] } {
+  const lista = [...cobranzas];
+  const quedan = cobros.filter((c) => {
+    if (!c.ajuste_de || Number(c.propina ?? 0) !== 0) return true;
+    const i = lista.findIndex((d) => d.venta_id === c.ajuste_de && d.metodo === c.metodo && Number(d.monto ?? 0) > 0);
+    if (i < 0) return true;
+    lista[i] = { ...lista[i], monto: Number(lista[i].monto ?? 0) + Number(c.monto ?? 0) };
+    return false;
+  });
+  return { cobros: quedan, cobranzas: lista };
+}

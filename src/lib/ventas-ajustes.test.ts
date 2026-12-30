@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plegarAjustes, sumarCorreccionesAlCobro } from "./ventas-ajustes";
+import { plegarAjustes, sumarCorreccionesAlCobro, unirCorreccionesDelCierre } from "./ventas-ajustes";
 
 describe("plegarAjustes", () => {
   it("suma las correcciones a su venta y no las cuenta como otra visita", () => {
@@ -36,5 +36,31 @@ describe("sumarCorreccionesAlCobro", () => {
       expect(sumarCorreccionesAlCobro(g, [c]).size).toBe(0);
       expect(g.get("v1")?.total).toBe(20000);
     }
+  });
+});
+
+describe("unirCorreccionesDelCierre", () => {
+  const cobros = [
+    { id: "p1", ajuste_de: null, metodo: "transfer", monto: 27000, propina: 0 },
+    { id: "a1", ajuste_de: "v1", metodo: "transfer", monto: 5000, propina: 0 },
+  ];
+  const cobranzas = [
+    { venta_id: "v1", metodo: "transfer", monto: 20000 },
+    { venta_id: "v2", metodo: "transfer", monto: 25000 },
+  ];
+  const suma = (r: { cobros: { monto: number }[]; cobranzas: { monto: number }[] }) =>
+    [...r.cobros, ...r.cobranzas].reduce((t, x) => t + x.monto, 0);
+
+  it("suma la corrección a su cobro de deuda sin cambiar el total ni las filas originales", () => {
+    const r = unirCorreccionesDelCierre(cobros, cobranzas);
+    expect(r.cobros.map((c) => c.id)).toEqual(["p1"]);
+    expect(r.cobranzas.map((c) => c.monto)).toEqual([25000, 25000]);
+    expect(suma(r)).toBe(suma({ cobros, cobranzas }));
+    expect(cobranzas[0].monto).toBe(20000);
+  });
+
+  it("sin su cobro ese día, o con otro medio, la corrección queda como fila propia", () => {
+    expect(unirCorreccionesDelCierre(cobros, [cobranzas[1]]).cobros).toHaveLength(2);
+    expect(unirCorreccionesDelCierre(cobros, [{ ...cobranzas[0], metodo: "cash" }]).cobros).toHaveLength(2);
   });
 });
