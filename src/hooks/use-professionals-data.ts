@@ -2,6 +2,7 @@ import { clasificarServiciosLiquidados } from "@/lib/liquidacion-detalle";
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { leerPorIds, leerTodo } from "@/lib/supabase-paginate";
 import {
   mergePendingSaleIds,
   withOperativeDates,
@@ -133,18 +134,20 @@ export function useProfStats(
 
       const [{ data: pays }, { data: commissions }, { data: settlements }, { data: legacyPayouts }, { data: latenessDiscounts }] =
         await Promise.all([
-          supabase
+          leerTodo(() => supabase
             .from("payments")
             .select("total,amount")
             .eq("business_id", businessId!)
             .eq("employee_id", empId!)
             .gte("created_at", fromISO)
-            .lte("created_at", toISO),
-          supabase
+            .lte("created_at", toISO)
+            .order("id")),
+          leerTodo(() => supabase
             .from("commission_records" as any)
             .select("amount,paid_amount,pending_amount,sale_date")
             .eq("business_id", businessId!)
-            .eq("professional_id", empId!),
+            .eq("professional_id", empId!)
+            .order("id")),
           supabase
             .from("professional_settlements" as any)
             .select("amount_paid,paid_at")
@@ -320,23 +323,25 @@ export function useProfSales(
       // Historial de ventas / Rendimiento si la columna no está.
       let data: any[] | null;
       let error: { code?: string; message: string } | null;
-      ({ data, error } = await supabase
+      ({ data, error } = await leerTodo(() => supabase
         .from("payments")
         .select("id,client_name,service_name,total,amount,method,payment_method,splits,created_at")
         .eq("business_id", businessId!)
         .eq("employee_id", empId!)
         .gte("created_at", from + "T00:00:00")
         .lte("created_at", to + "T23:59:59")
-        .order("created_at", { ascending: false }));
+        .order("created_at", { ascending: false })
+        .order("id")));
       if (error?.code === "42703") {
-        ({ data, error } = await supabase
+        ({ data, error } = await leerTodo(() => supabase
           .from("payments")
           .select("id,client_name,service_name,total,amount,method,payment_method,created_at")
           .eq("business_id", businessId!)
           .eq("employee_id", empId!)
           .gte("created_at", from + "T00:00:00")
           .lte("created_at", to + "T23:59:59")
-          .order("created_at", { ascending: false }));
+          .order("created_at", { ascending: false })
+          .order("id")));
       }
       if (error) throw new Error(error.message);
       return (data ?? []).map((p) => ({
@@ -737,10 +742,12 @@ export async function resolveOperativeDates<
   // de "nuevo disponible" — su plata real sale de commission_collection_events/
   // tip_collection_events, nunca de pending_amount crudo (ver
   // sumNewPending/sumRecovered).
-  const { data, error } = await supabase
-    .from("payments" as any)
-    .select("id,created_at,status")
-    .in("id", saleIds);
+  const { data, error } = await leerPorIds(saleIds, (tanda) =>
+    supabase
+      .from("payments" as any)
+      .select("id,created_at,status")
+      .in("id", tanda),
+  );
   if (error) throw new Error(error.message);
   const infoBySaleId = Object.fromEntries(
     (data ?? []).map((p: any) => [p.id, { created_at: p.created_at as string | null, status: p.status as string | null }]),
@@ -899,11 +906,14 @@ export function useProfCommissionRecords(businessId: string | null, empId: strin
   const query = useQuery({
     queryKey: ["prof-commission-records", businessId, empId],
     queryFn: async (): Promise<ProfLiquidacionPendingRow[]> => {
-      const { data, error } = await supabase
-        .from("commission_records" as any)
-        .select("professional_id,settlement_run_id,pending_amount,created_at,sale_id")
-        .eq("business_id", businessId!)
-        .eq("professional_id", empId!);
+      const { data, error } = await leerTodo(() =>
+        supabase
+          .from("commission_records" as any)
+          .select("professional_id,settlement_run_id,pending_amount,created_at,sale_id")
+          .eq("business_id", businessId!)
+          .eq("professional_id", empId!)
+          .order("id"),
+      );
       if (error) throw new Error(error.message);
       return resolveOperativeDates((data ?? []) as ProfLiquidacionPendingRow[]);
     },
@@ -939,11 +949,14 @@ export function useProfTipRecords(businessId: string | null, empId: string | nul
       // puede no haber corrido todavía) — un error acá no debe tirar abajo
       // el resto del resumen, solo deja las propinas en 0.
       try {
-        const { data, error } = await supabase
-          .from("tip_records" as any)
-          .select("professional_id,settlement_run_id,pending_amount,created_at,sale_id")
-          .eq("business_id", businessId!)
-          .eq("professional_id", empId!);
+        const { data, error } = await leerTodo(() =>
+          supabase
+            .from("tip_records" as any)
+            .select("professional_id,settlement_run_id,pending_amount,created_at,sale_id")
+            .eq("business_id", businessId!)
+            .eq("professional_id", empId!)
+            .order("id"),
+        );
         if (error) throw error;
         return await resolveOperativeDates((data ?? []) as ProfLiquidacionPendingRow[]);
       } catch {

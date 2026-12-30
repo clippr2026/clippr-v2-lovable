@@ -36,3 +36,28 @@ export async function fetchAllRows<T>(
   }
   return rows;
 }
+
+/**
+ * Igual que fetchAllRows, pero con la forma { data, error } de siempre (y el error original, con su código): para
+ * consultas que ya manejan el error a su manera. `armar` crea la consulta de cero en cada parte, con un orden estable.
+ */
+export async function leerTodo<T = any>(armar: () => any, porParte = 1000): Promise<{ data: T[] | null; error: any }> {
+  const data: T[] = [];
+  for (let desde = 0; ; desde += porParte) {
+    const r = await armar().range(desde, desde + porParte - 1);
+    if (r.error) return { data: null, error: r.error };
+    const parte = (r.data ?? []) as T[];
+    data.push(...parte);
+    if (parte.length < porParte) return { data, error: null };
+  }
+}
+
+/** Para `.in(columna, ids)` con muchos ids: los pide en tandas y junta el resultado. */
+export async function leerPorIds<T = any>(ids: string[], pedir: (tanda: string[]) => any, porTanda = 300): Promise<{ data: T[] | null; error: any }> {
+  const tandas: string[][] = [];
+  for (let i = 0; i < ids.length; i += porTanda) tandas.push(ids.slice(i, i + porTanda));
+  const partes = await Promise.all(tandas.map((t) => pedir(t)));
+  const falla = partes.find((r) => r.error);
+  if (falla) return { data: null, error: falla.error };
+  return { data: partes.flatMap((r) => (r.data ?? []) as T[]), error: null };
+}

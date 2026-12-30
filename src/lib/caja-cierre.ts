@@ -1,6 +1,7 @@
 import { leerConfigActual } from "@/lib/config-sucursal";
 import { idsGastosDeFondos } from "@/lib/expense-origin";
 import { supabase } from "@/integrations/supabase/client";
+import { leerTodo } from "@/lib/supabase-paginate";
 import { saleIngreso, senaNotaVisible, senasIngresosDesdeMovimientos } from "@/lib/senas-contable";
 
 // Helpers de "Cierre de caja" (caja_cierres) — compartidos entre Caja
@@ -616,7 +617,8 @@ async function datesWithActivity(
   const newest = sorted[sorted.length - 1];
   const branchFilter = branchId ? `branch_id.eq.${branchId},branch_id.is.null` : null;
 
-  let payQuery = supabase
+  const armarPagos = () => {
+    let payQuery = supabase
     .from("payments")
     .select("created_at")
     .eq("business_id", businessId)
@@ -625,7 +627,9 @@ async function datesWithActivity(
     // Mismo criterio que buildCierreSnapshotForDate: un pago anulado no
     // cuenta como actividad real de esa jornada.
     .not("status", "in", "(anulado,reembolsado)");
-  if (branchFilter) payQuery = payQuery.or(branchFilter);
+    if (branchFilter) payQuery = payQuery.or(branchFilter);
+    return payQuery.order("id");
+  };
 
   let expQuery = supabase
     .from("expenses")
@@ -647,7 +651,7 @@ async function datesWithActivity(
     .lte("created_at", dayBoundsBA(newest).end.toISOString());
   if (branchFilter) senaQuery = senaQuery.or(branchFilter);
 
-  const [payRes, expRes, senaRes] = await Promise.all([payQuery, expQuery, senaQuery]);
+  const [payRes, expRes, senaRes] = await Promise.all([leerTodo(armarPagos), expQuery, senaQuery]);
   const active = new Set<string>();
   for (const row of ((senaRes as any).data ?? []) as { created_at: string | null }[]) {
     if (row.created_at) active.add(cajaDateKeyBA(new Date(row.created_at)));

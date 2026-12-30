@@ -1,7 +1,7 @@
 import * as React from "react";
 import { valoresVigentes, type ServicioDeCatalogo } from "@/lib/valores-servicio";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/supabase-paginate";
+import { fetchAllRows, leerPorIds, leerTodo } from "@/lib/supabase-paginate";
 import { toast } from "sonner";
 import { useAuth, sucursalSecundariaActiva } from "@/hooks/use-auth";
 import { fusionarConfigSucursal } from "@/lib/config-sucursal";
@@ -38,7 +38,9 @@ import { appendHistorialCobro } from "@/lib/cobro-historial";
 async function sinCobroAnulado(lista: Appointment[]): Promise<Appointment[]> {
   const ids = lista.filter((a) => a.status === "charged").map((a) => a.id);
   if (ids.length === 0) return lista;
-  const { data, error } = await supabase.from("payments").select("appointment_id,status").in("appointment_id", ids);
+  const { data, error } = await leerPorIds(ids, (tanda) =>
+    supabase.from("payments").select("appointment_id,status").in("appointment_id", tanda),
+  );
   if (error || !data) return lista;
   const conVenta = new Set<string>();
   const anulados = new Set<string>();
@@ -448,7 +450,8 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     // límite nuevo").
     const branchFilter = activeBranchId ? `branch_id.eq.${activeBranchId},branch_id.is.null` : null;
 
-    let apptQuery = supabase
+    const armarTurnos = () => {
+      let apptQuery = supabase
       .from("appointments")
       .select(
         "id,business_id,client_id,client_name,service_name,service_price,starts_at,ends_at,duration_min,status,employee_id,notes,created_by_name,created_by_role,created_at,updated_at,promotion_id,promotion_snapshot,recurring_series_id,deposit_status,deposit_amount,cancel_reason,service_cash_price",
@@ -456,8 +459,9 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       .eq("business_id", businessId)
       .gte("starts_at", startIso)
       .lte("starts_at", endIso);
-    if (branchFilter) apptQuery = apptQuery.or(branchFilter);
-    apptQuery = apptQuery.order("starts_at");
+      if (branchFilter) apptQuery = apptQuery.or(branchFilter);
+      return apptQuery.order("starts_at").order("id");
+    };
 
     let empQuery = supabase
       .from("employees")
@@ -485,7 +489,7 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     );
 
     const [aRes, eRes, sRes, cRes, bsRes, brsRes] = await Promise.allSettled([
-      apptQuery,
+      leerTodo<Appointment>(armarTurnos),
       empQuery,
       svcQuery,
       clientsQuery,
@@ -689,7 +693,8 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     if (!businessId || branchesLoading) return;
     const miClave = claveVigenteRef.current;
     const branchFilter = activeBranchId ? `branch_id.eq.${activeBranchId},branch_id.is.null` : null;
-    let apptQuery = supabase
+    const armarTurnos = () => {
+      let apptQuery = supabase
       .from("appointments")
       .select(
         "id,business_id,client_id,client_name,service_name,service_price,starts_at,ends_at,duration_min,status,employee_id,notes,created_by_name,created_by_role,created_at,updated_at,promotion_id,promotion_snapshot,recurring_series_id,deposit_status,deposit_amount,cancel_reason,service_cash_price",
@@ -697,8 +702,10 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
       .eq("business_id", businessId)
       .gte("starts_at", startIso)
       .lte("starts_at", endIso);
-    if (branchFilter) apptQuery = apptQuery.or(branchFilter);
-    const { data, error } = await apptQuery.order("starts_at");
+      if (branchFilter) apptQuery = apptQuery.or(branchFilter);
+      return apptQuery.order("starts_at").order("id");
+    };
+    const { data, error } = await leerTodo<Appointment>(armarTurnos);
     if (claveVigenteRef.current !== miClave) return;
     if (!error) {
       const nuevos = (data ?? []) as Appointment[];
