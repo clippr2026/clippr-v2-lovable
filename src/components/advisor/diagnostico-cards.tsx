@@ -68,7 +68,7 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   });
   const ventas = React.useMemo(() => {
     if (!perf.data || !raw.data || !clientes.data) return null;
-    const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag, grupo: c.grupo }));
+    const lista = clientes.data.map((c) => ({ id: c.id, name: c.name, created_at: c.created_at, status: c.status, vipTag: c.vipTag, grupo: c.grupo, firstVisitAt: c.firstVisitAt }));
     const d = computeMonthlyDetail(monthKey, raw.data, perf.data, lista);
     return { total: d.ventas.total, conProducto: d.ventas.conProducto, soloServicios: d.ticket.soloServicios, conProductos: d.ticket.conProductos, conTurno: d.ticket.conTurno, sinTurno: d.ticket.sinTurno };
   }, [perf.data, raw.data, clientes.data, monthKey]);

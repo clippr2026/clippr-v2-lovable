@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeMonthlyPerformance, type MonthlyRawData } from "@/lib/monthly-performance";
 import { computeMonthlyDetail, gastosPorNombre, redondearPartes, type DetailPayment, type MonthlyDetailRaw } from "@/lib/monthly-detail";
 
@@ -289,6 +289,30 @@ describe("Detalle del mes", () => {
     expect(d.clientes.turnos.agendados).toBe(3); // el bloqueo no es un turno
     expect(d.clientes.turnos.cancelados).toBe(1);
     expect(d.clientes.turnos.noAsistieron).toBe(1);
+  });
+
+  it("clientes: nuevo es quien vino por primera vez este mes, aunque su ficha sea anterior; y al revés", () => {
+    const payments = [pay({ id: "a", client_id: "c1", client_name: "Reservó antes" }), pay({ id: "b", client_id: "c2", client_name: "Ya venía" })];
+    const ficha = (id: string, name: string, created_at: string, firstVisitAt: string) => ({ id, name, created_at, firstVisitAt, status: "activo", vipTag: null });
+    const c = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), [
+      ficha("c1", "Reservó antes", "2026-09-28T12:00:00Z", "2026-10-05T15:00:00Z"),
+      ficha("c2", "Ya venía", "2026-10-05T12:00:00Z", "2026-08-05T15:00:00Z"),
+    ]).clientes;
+    expect([c.nuevos, c.recurrentes, c.sinFicha]).toEqual([1, 1, 0]);
+  });
+
+  it("turnos: los cancelados y sus porcentajes salen de los que ya pasaron; los futuros van aparte", () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T18:00:00Z") });
+    const t = (id: string, status: string, starts_at: string) => ({ id, status, starts_at, employee_id: "emp-a" });
+    const appts = [
+      t("1", "charged", "2026-10-05T15:00:00Z"), t("2", "charged", "2026-10-05T16:00:00Z"),
+      t("3", "cancelled", "2026-10-06T15:00:00Z"), t("4", "pending", "2026-10-07T15:00:00Z"),
+      t("5", "pending", "2026-10-15T17:00:00Z"), // hoy, recién pasado: todavía se puede cobrar
+      t("6", "confirmed", "2026-10-20T15:00:00Z"), t("7", "cancelled", "2026-10-21T15:00:00Z"),
+    ];
+    const tn = computeMonthlyDetail("2026-10", detailRaw([], { appts }), perfOf([]), []).clientes.turnos;
+    vi.useRealTimers();
+    expect(tn).toEqual({ agendados: 7, cobrados: 2, cancelados: 1, noAsistieron: 0, sinCerrar: 1, proximos: 3, tasaCancelacion: 25, tasaNoAsistencia: 0 });
   });
 
   it("gastos: por tipo, origen y los más grandes", () => {

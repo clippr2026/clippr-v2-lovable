@@ -354,7 +354,7 @@ const quantile = (arr: number[], q: number) => {
   return s[Math.min(s.length - 1, Math.floor(q * s.length))];
 };
 
-export type DetailClient = { id: string; name: string; created_at: string; status: string; vipTag: string | null; grupo?: string | null };
+export type DetailClient = { id: string; name: string; created_at: string; status: string; vipTag: string | null; grupo?: string | null; /** Su primera visita en la sucursal. */ firstVisitAt?: string | null };
 // Clasificación actual de Clientes (la misma de esa pantalla).
 const NOMBRE_GRUPO: Record<string, string> = {
   sin_visitas: "Sin visitas", nuevo: "Nuevos", una_visita: "Una visita", semanal: "Semanal", quincenal: "2 semanas",
@@ -496,7 +496,10 @@ export type MonthlyDetail = {
       cobrados: number;
       cancelados: number;
       noAsistieron: number;
-      pendientes: number;
+      /** Ya pasaron (de un día anterior) y nadie los cobró, canceló ni marcó como ausentes. */
+      sinCerrar: number;
+      /** Los que faltan, con los cancelados de fechas futuras y los de hoy todavía sin cobrar. */
+      proximos: number;
       tasaCancelacion: number | null;
       tasaNoAsistencia: number | null;
     };
@@ -997,7 +1000,8 @@ export function computeMonthlyDetail(
       sinFicha += 1;
       continue;
     }
-    if (arDateKey(s.client.created_at).startsWith(monthPrefix)) nuevos += 1;
+    // Nuevo = vino por primera vez este mes, aunque haya reservado (y quedado con ficha) antes.
+    if (arDateKey(s.client.firstVisitAt ?? s.client.created_at).startsWith(monthPrefix)) nuevos += 1;
     if (s.client.vipTag === "vip") vip += 1;
     if (esGenerico(s)) continue;
     add(estado, (s.client.grupo && NOMBRE_GRUPO[s.client.grupo]) || "Sin clasificar", 1);
@@ -1011,14 +1015,18 @@ export function computeMonthlyDetail(
     add(frec, k, 1);
   }
   const appts = raw.appts.filter((a) => a.status !== "blocked");
-  const countStatus = (...st: string[]) => appts.filter((a) => st.includes(a.status)).length;
   const agendados = appts.length;
-  const cancelados = countStatus("cancelled");
-  const noAsistieron = countStatus("no_show");
-  // Las tasas salen solo de los turnos cuya hora ya pasó: los que faltan todavía pueden cancelarse o no venir.
+  // Cada estado cuenta solo turnos que ya pasaron, igual que su porcentaje; los que faltan (o los de hoy sin cobrar)
+  // van aparte: todavía pueden cobrarse, cancelarse o no venir.
   const ahora = Date.now();
-  const pasados = appts.filter((a) => Date.parse(a.starts_at) <= ahora);
-  const tasaDe = (status: string) => (pasados.length > 0 ? (pasados.filter((a) => a.status === status).length / pasados.length) * 100 : null);
+  const cobrado = (a: DetailAppt) => a.status === "charged" || a.status === "completed";
+  const abierto = (a: DetailAppt) => a.status === "pending" || a.status === "confirmed";
+  const falta = (a: DetailAppt) => !cobrado(a) && (Date.parse(a.starts_at) > ahora || (abierto(a) && arDateKey(a.starts_at) === hoy));
+  const pasados = appts.filter((a) => !falta(a));
+  const cuantos = (f: (a: DetailAppt) => boolean) => pasados.filter(f).length;
+  const cancelados = cuantos((a) => a.status === "cancelled");
+  const noAsistieron = cuantos((a) => a.status === "no_show");
+  const tasaDe = (n: number) => (pasados.length > 0 ? (n / pasados.length) * 100 : null);
 
   const mejor = pickBestWorst(dias);
   const soloProducto = (p: DetailPayment) => !p.appointment_id && linesOf(p).every((l) => l.isProduct);
@@ -1140,12 +1148,13 @@ export function computeMonthlyDetail(
         .map((s) => ({ id: s.client?.id ?? null, name: s.name, visitas: s.visitas, gasto: s.gasto })),
       turnos: {
         agendados,
-        cobrados: countStatus("charged", "completed"),
+        cobrados: cuantos(cobrado),
         cancelados,
         noAsistieron,
-        pendientes: countStatus("pending", "confirmed"),
-        tasaCancelacion: tasaDe("cancelled"),
-        tasaNoAsistencia: tasaDe("no_show"),
+        sinCerrar: cuantos(abierto),
+        proximos: agendados - pasados.length,
+        tasaCancelacion: tasaDe(cancelados),
+        tasaNoAsistencia: tasaDe(noAsistieron),
       },
       ventasSinTurno: sinTurnoCount,
     },

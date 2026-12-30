@@ -85,7 +85,7 @@ function medida(foco: FocoClima, g: Grupo): { valor: string; etiqueta: string; v
     datos: [
       { etiqueta: "Turnos analizados", valor: turnosDe(g) != null ? turnosDe(g)!.toLocaleString("es-AR") : "—" },
       { etiqueta: "Cancelaciones", valor: g.cancelaciones.toLocaleString("es-AR") },
-      { etiqueta: "No asistieron", valor: g.tasa_inasistencia != null ? pct(g.tasa_inasistencia) : "—" },
+      { etiqueta: "No asistieron", valor: turnosDe(g) != null ? `${g.inasistencias.toLocaleString("es-AR")} · ${pct(g.inasistencias / turnosDe(g)!)}` : "—" },
       { etiqueta: "Reservas del mismo día", valor: g.tasa_mismo_dia != null ? pct(g.tasa_mismo_dia) : "—" },
     ],
   };

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { gruposDeClientes } from "@/lib/clientes-grupos-datos";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { diasDelMotivo, precisarGrupo } from "@/lib/clientes-ritmo";
@@ -105,9 +106,9 @@ export function useClientGroups(businessId: string | null) {
     staleTime: 60_000,
     placeholderData: () => leerGruposGuardados(businessId, activeBranchId),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: activeBranchId });
-      if (error) throw new Error("Error cargando grupos de clientes: " + error.message);
-      const rows = (data ?? []) as GrupoRow[];
+      const rows = (await gruposDeClientes(businessId!, activeBranchId ?? null).catch((e: Error) => {
+        throw new Error("Error cargando grupos de clientes: " + e.message);
+      })) as unknown as GrupoRow[];
       // Fichas genéricas ("Sin agendar"): no se muestran en Clientes. Si la columna todavía no existe, no hay ninguna.
       const { data: gen, error: errGen } = await supabase
         .from("clients")

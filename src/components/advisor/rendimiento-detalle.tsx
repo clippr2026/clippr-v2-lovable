@@ -10,6 +10,7 @@ import { useNombreSucursal } from "@/hooks/use-nombre-sucursal";
 import { useClientsData } from "@/hooks/use-clients-data";
 import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { DIAS_PLAZO, DIAS_REGRESO } from "@/lib/estadisticas";
 import { monthLabel, variationPct, type MonthlyPerformance } from "@/lib/monthly-performance";
 import {
   type ShareRow,
@@ -1080,7 +1081,7 @@ function TicketView({ d, perf, prev, perfCmp }: ViewProps) {
 const ANTES_DE_FRECUENCIA: Array<[string, string]> = [["Nuevos", "Nuevos"], ["Una visita", "Una visita"], ["Sin visitas", "Sin visitas"], ["Sin clasificar", "Sin clasificar"]];
 const FIDELIZADOS: Array<[string, string]> = [
   ["Semanal", "Semanal"], ["2 semanas", "Cada 2 semanas"], ["3 semanas", "Cada 3 semanas"],
-  ["Mensual", "Mensual"], ["+1 mes", "Más de 1 mes"], ["+2 meses", "Más de 2 meses"],
+  ["Mensual", "Mensual"], ["+1 mes", "Entre 1 y 2 meses"], ["+2 meses", "Más de 2 meses"],
 ];
 const ALEJADOS: Array<[string, string, string]> = [["En riesgo", "En riesgo", "text-amber-300 [html.modo-claro_&]:text-amber-700"], ["Perdidos", "Perdidos", "cj-rojo"]];
 
@@ -1116,12 +1117,13 @@ function Clasificacion({ rows }: { rows: ShareRow[] }) {
 
 function TurnosDelMes({ tn }: { tn: MonthlyDetail["clientes"]["turnos"] }) {
   const ambar = "text-amber-300 [html.modo-claro_&]:text-amber-700";
-  const otros = tn.agendados - tn.cobrados - tn.pendientes - tn.cancelados - tn.noAsistieron;
+  const otros = tn.agendados - tn.cobrados - tn.sinCerrar - tn.proximos - tn.cancelados - tn.noAsistieron;
   const filas = [
     { label: "Cobrados", n: tn.cobrados, texto: "cj-verde", barra: "bg-emerald-500", tasa: null as number | null },
-    { label: "Pendientes o confirmados", n: tn.pendientes, texto: ambar, barra: "bg-amber-400", tasa: null },
     { label: "Cancelados", n: tn.cancelados, texto: "cj-rojo", barra: "bg-red-500", tasa: tn.tasaCancelacion },
     { label: "No asistieron", n: tn.noAsistieron, texto: "cj-rojo", barra: "bg-red-800", tasa: tn.tasaNoAsistencia },
+    ...(tn.sinCerrar > 0 ? [{ label: "Pasados sin cerrar", n: tn.sinCerrar, texto: ambar, barra: "bg-amber-400", tasa: null }] : []),
+    ...(tn.proximos > 0 ? [{ label: "De hoy y próximos", n: tn.proximos, texto: "cj-violeta", barra: "bg-violet-400", tasa: null }] : []),
     ...(otros > 0 ? [{ label: "Otros", n: otros, texto: "cj-suave", barra: "bg-violet-300", tasa: null }] : []),
   ];
   return (
@@ -1146,7 +1148,10 @@ function TurnosDelMes({ tn }: { tn: MonthlyDetail["clientes"]["turnos"] }) {
           </div>
         ))}
       </div>
-      <p className="cj-suave mt-2.5 text-[12.5px]">Los porcentajes salen solo de los turnos cuya hora ya pasó.</p>
+      <p className="cj-suave mt-2.5 text-[12.5px]">Los porcentajes salen solo de los {int(tn.agendados - tn.proximos)} turnos que ya pasaron.</p>
+      {tn.sinCerrar > 0 && (
+        <p className="cj-suave mt-1.5 text-[12.5px]">«Pasados sin cerrar»: nadie los cobró, canceló ni marcó como ausentes. Se resuelven desde la Agenda.</p>
+      )}
     </div>
   );
 }
@@ -1161,22 +1166,33 @@ function ClientesView({ d, perf, prev, prevDet, monthKey }: ViewProps) {
     <div className="space-y-2.5">
       <StatGrid>
         <Stat Icon={Users} label="Clientes atendidos" value={int(c.atendidos)} sub={<Delta cur={perf.clientes} prev={prev?.clientes ?? null} />} />
-        <Stat Icon={UserPlus} label="Clientes nuevos" value={int(c.nuevos)} sub={<Delta cur={c.nuevos} prev={prevDet?.clientes.nuevos ?? null} />} info="Atendidos cuya ficha se creó este mes." />
-        <Stat Icon={RefreshCw} label="Clientes recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} />} info="Atendidos con ficha creada antes de este mes." />
-        <Stat Icon={User} label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} lowerIsBetter />} />
-        <Stat
-          Icon={UserCheck}
-          label="Retorno de clientes nuevos"
-          value={retorno?.valor ?? "—"}
-          sub={retorno?.detalle}
-          info="Nuevos que volvieron por segunda vez, contando desde hoy. No cambia con el mes elegido y es el mismo número que en Clientes."
-        />
+        <Stat Icon={UserPlus} label="Clientes nuevos" value={int(c.nuevos)} sub={<Delta cur={c.nuevos} prev={prevDet?.clientes.nuevos ?? null} />} info="Atendidos que vinieron por primera vez este mes, aunque hayan reservado antes." />
+        <Stat Icon={RefreshCw} label="Clientes recurrentes" value={int(c.recurrentes)} sub={<Delta cur={c.recurrentes} prev={prevDet?.clientes.recurrentes ?? null} />} info="Atendidos que ya habían venido antes de este mes." />
+        <Stat Icon={User} label="Sin ficha de cliente" value={int(c.sinFicha)} sub={<Delta cur={c.sinFicha} prev={prevDet?.clientes.sinFicha ?? null} lowerIsBetter />} info="Ventas sin un cliente identificado. No son necesariamente personas distintas: la misma pudo venir varias veces. Las cargadas como «Sin agendar» cuentan todas como una." />
+        <div className="col-span-2">
+          <Stat
+            Icon={UserCheck}
+            label="Retorno de clientes nuevos"
+            value={retorno?.valor ?? "—"}
+            sub={
+              regreso && retorno && retorno.valor !== "—" ? (
+                <>
+                  Volvieron dentro de los primeros {DIAS_PLAZO} días.
+                  <span className="block">{`${int(regreso.volvieron)} de ${int(regreso.evaluables)} clientes nuevos evaluados.`}</span>
+                </>
+              ) : (
+                retorno?.detalle
+              )
+            }
+            info={`De los que vinieron por primera vez en los últimos ${DIAS_REGRESO} días, solo se evalúa a quienes ya tuvieron ${DIAS_PLAZO} días completos para volver. Se cuenta desde hoy: no cambia con el mes elegido y es el mismo número que en Clientes.`}
+          />
+        </div>
       </StatGrid>
 
       <Titulo>Detalle de clientes</Titulo>
       <Seccion titulo="Clasificación de clientes" Icon={Users}>
         <div className="space-y-3">
-          <Nota>Clasificación de hoy en Clientes (no la que tenían ese mes). «Nuevos» puede no coincidir con los nuevos del mes.</Nota>
+          <Nota>Es la clasificación de hoy en Clientes. Ahí «Nuevos» son los que vinieron por primera vez hace menos de 30 días, por eso puede no coincidir con los nuevos del mes.</Nota>
           <Clasificacion rows={c.porEstado} />
         </div>
       </Seccion>
@@ -1286,7 +1302,7 @@ export function DetalleSheet({
       name: c.name,
       created_at: c.created_at,
       status: c.status,
-      vipTag: c.vipTag, grupo: c.grupo,
+      vipTag: c.vipTag, grupo: c.grupo, firstVisitAt: c.firstVisitAt,
     }));
     return computeMonthlyDetail(prev.monthKey, raw, prev, clients);
   }, [prevRaw.data, prev, compDay, clientsQuery.data]);
@@ -1298,7 +1314,7 @@ export function DetalleSheet({
       name: c.name,
       created_at: c.created_at,
       status: c.status,
-      vipTag: c.vipTag, grupo: c.grupo,
+      vipTag: c.vipTag, grupo: c.grupo, firstVisitAt: c.firstVisitAt,
     }));
     return computeMonthlyDetail(monthKey, raw.data, perf, clients);
   }, [raw.data, clientsQuery.data, monthKey, perf]);

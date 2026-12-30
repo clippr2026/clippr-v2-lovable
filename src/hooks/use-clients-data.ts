@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { clientePorTelefono, registrarCliente } from "@/lib/clientes-registro";
 import { sucursalActiva, useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/supabase-paginate";
+import { gruposDeClientes } from "@/lib/clientes-grupos-datos";
 
 /**
  * Clientes reales desde Supabase.
@@ -148,6 +149,23 @@ function formatLastVisit(date: string | null): { label: string | null; days: num
  * volver a inferirlos acá. `search` se usa para acotar la consulta cuando
  * solo hace falta un cliente puntual (ficha de detalle).
  */
+/** La lista de Clientes entera, de a 1.000: la base no devuelve más por pedido. */
+async function todasLasFilas(businessId: string, sort: ClientSort): Promise<RpcClientRow[]> {
+  const filas = await fetchAllRows<RpcClientRow>((from, to) =>
+    supabase.rpc("clippr_clients_list", {
+      p_business_id: businessId,
+      p_branch_id: sucursalActiva(),
+      p_search: "",
+      p_sort: sort,
+      p_status: null,
+      p_limit: to - from + 1,
+      p_offset: from,
+    }) as any,
+  );
+  // El orden puede empatar entre dos pedidos: nunca la misma ficha dos veces.
+  return [...new Map(filas.map((f) => [f.id, f])).values()];
+}
+
 async function fetchStatusRows(
   businessId: string,
   opts: { search?: string; limit: number },
@@ -168,7 +186,9 @@ async function fetchStatusRows(
 }
 
 async function loadClients(businessId: string): Promise<Client[]> {
-  const { data: rawClients, error } = await supabase
+  // Paginado: sin esto la base corta en 1.000 fichas y las últimas del abecedario figuraban como «sin ficha».
+  const rawClients = await fetchAllRows<any>((from, to) =>
+    supabase
     .from("clients")
     .select(
       "id,full_name,phone,email,notes,birth_date,created_at,acquisition_source,acquisition_source_custom,acquisition_captured_at",
@@ -177,10 +197,13 @@ async function loadClients(businessId: string): Promise<Client[]> {
     // La ficha genérica ("Sin agendar") junta ventas de personas que no se agendaron: no es un cliente (ni en Cómo nos
     // conocieron ni en el Asesor).
     .eq("es_generico" as never, false as never)
-    .order("full_name");
-
-  if (error) throw new Error("Error cargando clientes: " + error.message);
-  if (!rawClients?.length) return [];
+    .order("full_name")
+    .order("id")
+    .range(from, to) as any,
+  ).catch((e: Error) => {
+    throw new Error("Error cargando clientes: " + e.message);
+  });
+  if (!rawClients.length) return [];
 
   const [
     { data: payments, error: paymentsError },
@@ -209,10 +232,10 @@ async function loadClients(businessId: string): Promise<Client[]> {
       .gte("starts_at", new Date().toISOString())
       .neq("status", "cancelled")
       .order("starts_at", { ascending: true }),
-    fetchStatusRows(businessId, { limit: Math.max(rawClients.length, 1) }),
+    todasLasFilas(businessId, "nombre").then((filas) => new Map(filas.map((f) => [f.id, f]))),
     // Grupo de cada cliente (la misma base de las tarjetas de Clientes). Si falla, el resto de la ficha sigue igual.
-    Promise.resolve(supabase.rpc("clippr_clientes_grupos_v1" as any, { p_business_id: businessId, p_branch_id: sucursalActiva() })).then(
-      ({ data }) => new Map(((data ?? []) as Array<{ client_id: string; grupo: string; cada_dias: number | string | null }>).map((g) => [g.client_id, precisarGrupo(g.grupo, g.cada_dias)])),
+    gruposDeClientes(businessId, sucursalActiva()).then(
+      (data) => new Map(data.map((g) => [g.client_id, precisarGrupo(g.grupo, g.cada_dias)])),
       () => new Map<string, string>(),
     ),
   ]);
@@ -498,18 +521,11 @@ export async function fetchClientsByStatus(
 }
 
 /** One-shot fetch of every client (sin filtrar por status) — la pantalla los reparte por grupo de frecuencia. */
-export async function fetchAllClientRows(businessId: string, limit = 5000): Promise<ClientListRow[]> {
-  const { data, error } = await supabase.rpc("clippr_clients_list", {
-    p_business_id: businessId,
-    p_branch_id: sucursalActiva(),
-    p_search: "",
-    p_sort: "gasto",
-    p_status: null,
-    p_limit: limit,
-    p_offset: 0,
+export async function fetchAllClientRows(businessId: string): Promise<ClientListRow[]> {
+  const filas = await todasLasFilas(businessId, "gasto").catch((e: Error) => {
+    throw new Error("Error cargando clientes: " + e.message);
   });
-  if (error) throw new Error("Error cargando clientes: " + error.message);
-  return ((data ?? []) as RpcClientRow[]).map(rpcToListRow);
+  return filas.map(rpcToListRow);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

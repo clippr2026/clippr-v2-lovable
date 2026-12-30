@@ -1,6 +1,7 @@
 import * as React from "react";
 import { valoresVigentes, type ServicioDeCatalogo } from "@/lib/valores-servicio";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabase-paginate";
 import { toast } from "sonner";
 import { useAuth, sucursalSecundariaActiva } from "@/hooks/use-auth";
 import { fusionarConfigSucursal } from "@/lib/config-sucursal";
@@ -473,12 +474,15 @@ export function useAgendaData(rangeStart: Date, rangeEnd: Date) {
     if (branchFilter) svcQuery = svcQuery.or(branchFilter);
     svcQuery = svcQuery.order("name");
 
-    let clientsQuery = supabase
-      .from("clients")
-      .select("id,full_name,phone,email,birth_date")
-      .eq("business_id", businessId);
-    if (branchFilter) clientsQuery = clientsQuery.or(branchFilter);
-    clientsQuery = clientsQuery.order("full_name");
+    // Paginado: con más de 1.000 fichas, las últimas del abecedario no aparecían al buscar un cliente.
+    const clientsQuery = fetchAllRows<any>((from, to) => {
+      let q = supabase.from("clients").select("id,full_name,phone,email,birth_date").eq("business_id", businessId);
+      if (branchFilter) q = q.or(branchFilter);
+      return q.order("full_name").order("id").range(from, to) as any;
+    }).then(
+      (data) => ({ data, error: null as { message: string } | null }),
+      (e: Error) => ({ data: null as any[] | null, error: { message: e.message } }),
+    );
 
     const [aRes, eRes, sRes, cRes, bsRes, brsRes] = await Promise.allSettled([
       apptQuery,
