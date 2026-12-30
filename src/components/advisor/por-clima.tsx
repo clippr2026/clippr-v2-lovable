@@ -237,13 +237,11 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
               return (
                 <div key={k} data-guia={k === ejemplo?.k ? "clima" : k === conAviso?.k ? "aviso" : undefined} className="rounded-2xl border border-violet-500/15 px-3.5 py-2.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="cj-texto min-w-0 text-[14.5px] font-semibold">
-                      <span className="mr-1.5">{icono}</span>
-                      {label}
+                    <p className="cj-texto flex min-w-0 gap-1.5 text-[14.5px] font-semibold">
+                      <span className="shrink-0">{icono}</span>
+                      <span className="min-w-0">{label}</span>
                     </p>
-                    {!g!.suficiente ? (
-                      <Aviso>{aviso}</Aviso>
-                    ) : v != null ? (
+                    {v != null ? (
                       // Con datos limitados va en gris: orienta, pero no es firme.
                       <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums", color.fondo, color.texto)}>
                         {`${v > 0 ? "+" : v < 0 ? "−" : ""}${pct(Math.abs(v))}`}
@@ -272,7 +270,7 @@ export function PorClima({ foco, monthKey }: { foco: FocoClima; monthKey: string
                       {g!.horas} {g!.horas === 1 ? "hora registrada" : "horas registradas"} · {g!.dias} {g!.dias === 1 ? "día" : "días"}
                       {foco !== "clientes" && aviso && g!.horas_ref < g!.horas && ` · ${g!.horas_ref} comparables`}
                     </span>
-                    {g!.suficiente && aviso && <Aviso>{aviso}</Aviso>}
+                    {aviso && <Aviso>{aviso}</Aviso>}
                   </div>
                 </div>
               );
