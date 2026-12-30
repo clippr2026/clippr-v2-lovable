@@ -251,7 +251,9 @@ export async function getPaymentAuthorizationHistory(paymentId: string): Promise
   const { data, error } = await supabase
     .from("payment_authorization_log" as any)
     .select("*")
-    .eq("payment_id", paymentId)
+    // También por el ajuste: la corrección de un día cerrado se guarda en la venta original, y al abrir el
+    // movimiento de ajuste el historial salía vacío.
+    .or(`payment_id.eq.${paymentId},adjustment_payment_id.eq.${paymentId}`)
     .order("created_at", { ascending: false });
   if (error) throw new Error(rpcErrorMessage(error, "No se pudo cargar el historial de este cobro"));
   return ((data ?? []) as any[]).map(mapLogRow);
