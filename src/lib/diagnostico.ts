@@ -121,7 +121,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
       acciones.push({
         clave: "clientes",
         prioridad: parte >= U.noVuelvenAlta && nuevos.elegibles >= U.nuevosParaAlta ? "alta" : "media",
-        titulo: "Convertí clientes nuevos en recurrentes",
+        titulo: "Fidelizá a tus nuevos clientes",
         texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
         corto: `${mil(noVolvieron)} no volvieron dentro de los primeros 45 días.`,
         destino: "clientes",
@@ -165,7 +165,7 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         acciones.push({
           clave: "margen",
           prioridad: "media",
-          titulo: "Cuidá tu margen de ganancia",
+          titulo: "Mejorá tu rentabilidad",
           texto: `En los mismos días, el margen pasó del ${pct(antes)} al ${pct(ahora)}. Lo que más pesó fueron ${causa === "comisiones" ? "las comisiones" : "los gastos"}: pasaron del ${pct(parte(comp.anterior, causa))} al ${pct(parte(comp.actual, causa))} de lo cobrado. ${causa === "comisiones" ? "Revisá si hubo días o servicios con una comisión más alta que la habitual." : "Fijate si hay gastos nuevos o pagos que el mes anterior cayeron en otra fecha."}`,
           corto: `Bajó ${pct(antes - ahora).replace("%", "")} puntos, sobre todo por ${causa === "comisiones" ? "las comisiones" : "los gastos"}.`,
           destino: null,

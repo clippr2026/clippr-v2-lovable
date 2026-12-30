@@ -82,11 +82,11 @@ export function buildMonthlyPerformanceHtml(
   <div class="muted">Ganancia del mes</div>
   <div class="big ${perf.ganancia >= 0 ? "pos" : "neg"}">${money(perf.ganancia)}</div>
   <div class="muted">${esc(deltaText(perf.ganancia, prev?.hasData ? prev.ganancia : null, vsLabel))}${perf.margen != null ? ` · Margen de ganancia ${perf.margen.toFixed(1).replace(".", ",")}%` : ""}</div>
-  <div style="margin-top:6px">Facturación cobrada ${money(perf.facturacion)}${perf.comisionesMedios > 0 ? ` − Costo por cobro ${money(perf.comisionesMedios)}` : ""} − Gastos ${money(perf.gastosTotal)} − Profesionales ${money(perf.pagoProfesionales)} = <b>${money(perf.ganancia)}</b></div>
+  <div style="margin-top:6px">Ingresos cobrados ${money(perf.facturacion)}${perf.comisionesMedios > 0 ? ` − Costo por cobro ${money(perf.comisionesMedios)}` : ""} − Gastos ${money(perf.gastosTotal)} − Profesionales ${money(perf.pagoProfesionales)} = <b>${money(perf.ganancia)}</b></div>
 </div>
 
 <div class="kpis">
-  <div class="kpi"><div class="l">Facturación cobrada</div><div class="v">${money(perf.facturacion)}</div><div class="muted">${esc(deltaText(perf.facturacion, prev?.hasData ? prev.facturacion : null, vsLabel))}</div></div>
+  <div class="kpi"><div class="l">Ingresos cobrados</div><div class="v">${money(perf.facturacion)}</div><div class="muted">${esc(deltaText(perf.facturacion, prev?.hasData ? prev.facturacion : null, vsLabel))}</div></div>
   ${perf.comisionesMedios > 0 ? `<div class="kpi"><div class="l">Costo por cobro</div><div class="v">${money(perf.comisionesMedios)}</div><div class="muted">Medios de pago · Ingresos netos ${money(perf.ingresosNetos)}</div></div>` : ""}
   <div class="kpi"><div class="l">Gastos</div><div class="v">${money(perf.gastosTotal)}</div></div>
   <div class="kpi"><div class="l">Comisiones</div><div class="v">${money(perf.pagoProfesionales)}</div><div class="muted">Antes de puntualidad ${money(perf.comisiones)}</div></div>
@@ -100,7 +100,7 @@ export function buildMonthlyPerformanceHtml(
 <h2>Por profesional</h2>
 <table><tr><th>Profesional</th><th class="r">Cobrado</th><th class="r">Ventas</th><th class="r">Comisión</th><th class="r">Tardes</th><th class="r">Ausencias</th><th class="r">Desc. puntualidad</th></tr>${profesionales || row("Sin datos", "—")}</table>
 ${perf.pendienteDeCobro > 0 ? `<div class="note">Quedan ${money(perf.pendienteDeCobro)} de ventas de este mes sin cobrar: no están incluidos.</div>` : ""}
-<div class="note">La facturación cobrada cuenta el dinero que entró en el mes, en la fecha de cada pago, aunque el servicio sea de un mes anterior: ventas cobradas, pagos de deudas y señas (menos las devueltas). Lo pendiente no suma. Las comisiones acompañan a lo cobrado, neto de los descuentos de puntualidad. Ventas, ticket promedio y clientes atendidos se cuentan por la fecha del servicio. Los gastos incluyen los descontados y los no descontados de caja. Se incluyen los consumos de profesionales (productos retirados del inventario y anotados como adelanto) en el mes del retiro. Las propinas no se incluyen.</div>
+<div class="note">Los ingresos cobrados cuentan el dinero que entró en el mes, en la fecha de cada pago, aunque el servicio sea de un mes anterior: ventas cobradas, pagos de deudas y señas (menos las devueltas). Lo pendiente no suma. Las comisiones acompañan a lo cobrado, neto de los descuentos de puntualidad. Ventas, ticket promedio y clientes atendidos se cuentan por la fecha del servicio. Los gastos incluyen los descontados y los no descontados de caja. Se incluyen los consumos de profesionales (productos retirados del inventario y anotados como adelanto) en el mes del retiro. Las propinas no se incluyen.</div>
 </body></html>`;
 }
 

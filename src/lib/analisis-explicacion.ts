@@ -33,7 +33,7 @@ export function pasoTarjeta(
         titulo: "Ganancia del mes",
         texto: "Lo que le queda al local de lo cobrado, después de pagar los gastos y las comisiones del equipo.",
         desglose: [
-          { etiqueta: "Facturación cobrada", valor: pesos(perf.facturacion) },
+          { etiqueta: "Ingresos cobrados", valor: pesos(perf.facturacion) },
           ...(perf.comisionesMedios > 0 ? [{ etiqueta: "Medios de pago", valor: pesos(-perf.comisionesMedios), tono: "neg" as const }] : []),
           { etiqueta: "Gastos", valor: pesos(-perf.gastosTotal), tono: "neg" },
           { etiqueta: "Comisiones netas", valor: pesos(-perf.pagoProfesionales), tono: "neg" },
@@ -43,7 +43,7 @@ export function pasoTarjeta(
     case "facturacion":
       return {
         ...base,
-        titulo: "Facturación cobrada",
+        titulo: "Ingresos cobrados",
         texto: "Toda la plata que entró en el mes: ventas, señas y saldos que se cobraron. Cuenta el día en que se cobró. Lo pendiente no suma hasta que lo paguen.",
       };
     case "gastos":

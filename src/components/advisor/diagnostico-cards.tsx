@@ -82,7 +82,7 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
       return (data ?? []).length > 0;
     },
   });
-  // El margen se compara igual que en Evolución del negocio: días completos contra los mismos del mes anterior.
+  // El margen se compara igual que en Resumen del negocio: días completos contra los mismos del mes anterior.
   const hoy = cajaDateKeyBA();
   const enCurso = monthKey >= hoy.slice(0, 7);
   const hasta = enCurso ? comparableUptoDay(Number(hoy.slice(8, 10))) : null;
@@ -205,7 +205,7 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
         })}
       </span>
       <span className="cj-violeta flex min-h-12 items-center justify-between text-sm font-bold">
-        Ver todas las recomendaciones ({acciones.length}) <ChevronRight className="size-4" />
+        Ver recomendaciones ({acciones.length}) <ChevronRight className="size-4" />
       </span>
     </button>
     </TarjetaConInfo>

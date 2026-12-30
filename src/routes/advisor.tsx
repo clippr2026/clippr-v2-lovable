@@ -396,7 +396,7 @@ function AdvisorContent({
               horizontal en toda la página. */}
           {/* Margen abajo: lo último puede quedar por encima de la burbuja de Clippi. */}
           <div className="pb-16 lg:pb-0">
-            <h2 className="cj-texto px-0.5 text-2xl font-bold tracking-tight">Evolución del negocio</h2>
+            <h2 className="cj-texto px-0.5 text-2xl font-bold tracking-tight">Resumen del negocio</h2>
             <RendimientoMensual
               monthKey={selectedMonthKey}
               ocupacion={analytics.current?.hasData ? analytics.current.ocupacion : null}

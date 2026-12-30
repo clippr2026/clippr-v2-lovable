@@ -137,7 +137,7 @@ function Kpi({
   );
 }
 
-// Selector de mes: va arriba del título "Evolución del negocio" y manda sobre toda la pantalla.
+// Selector de mes: va arriba del título "Resumen del negocio" y manda sobre toda la pantalla.
 export function MesSelector({
   monthKey,
   onMonthKeyChange,
@@ -266,7 +266,7 @@ export function RendimientoMensual({
     <div ref={raiz} className={cn("adv-detalle mx-auto w-full max-w-5xl space-y-2.5", !canCompare && "pt-2")}>
       {canCompare && (
         <p className="cj-suave -mt-0.5 px-0.5 text-sm">
-          {isCurrentMonth ? `Comparación del 1 al ${compDay ?? 0} de cada mes` : "Comparación con el mes anterior"}
+          {isCurrentMonth ? "Comparado con el mismo período anterior" : "Comparado con el mes anterior"}
         </p>
       )}
 
@@ -320,7 +320,7 @@ export function RendimientoMensual({
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             <Kpi
-              label="Facturación cobrada"
+              label="Ingresos cobrados"
               info={info("facturacion")}
               Icono={Wallet}
               value={money(perf.facturacion)}

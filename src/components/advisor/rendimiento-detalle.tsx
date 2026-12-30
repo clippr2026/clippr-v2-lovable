@@ -258,7 +258,7 @@ export function FacturacionView({ d, perf, prev, prevDet, monthKey, perfCmp, cmp
       <div className="cj-tarjeta fact-principal p-4">
         <div className="flex items-center gap-2.5">
           <Wallet className="cj-violeta size-5" />
-          <span className="cj-suave text-sm font-medium">Facturación cobrada</span>
+          <span className="cj-suave text-sm font-medium">Ingresos cobrados</span>
         </div>
         <div className="cj-texto mt-1.5 whitespace-nowrap font-display text-[clamp(1.9rem,10vw,2.75rem)] font-bold leading-tight tabular-nums">{money(f.total)}</div>
         {variacion != null && (
@@ -518,7 +518,7 @@ function GastosView({ d, perf, prev, monthKey, perfCmp }: ViewProps) {
             ) : undefined
           }
         />
-        <Stat Icon={Percent} label="Gastos sobre ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="De la facturación cobrada, sin comisiones" />
+        <Stat Icon={Percent} label="Gastos sobre ingresos" value={g.porcentajeDeFacturacion != null ? pct1(g.porcentajeDeFacturacion) : "—"} sub="De los ingresos cobrados, sin comisiones" />
       </StatGrid>
 
       <Titulo>Detalle de gastos</Titulo>
@@ -599,7 +599,7 @@ function Integrante({ f, totalComisiones, guia }: { f: MonthlyDetail["profesiona
         <div className="mt-2.5">
           <KV
             rows={[
-              ["Facturación cobrada", money(f.facturacion)],
+              ["Ingresos cobrados", money(f.facturacion)],
               ["Comisión efectiva", f.comisionPct != null ? pct1(f.comisionPct) : "—"],
               [`Puntualidad${faltas ? ` · ${faltas}` : ""}`, f.puntualidad === 0 ? (faltas ? "$0" : "Sin faltas") : <span className="cj-rojo">{money(-f.puntualidad)}</span>],
               ["Comisión neta", money(f.pagoNeto)],
