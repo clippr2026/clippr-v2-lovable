@@ -20,11 +20,14 @@ export type Accion = {
   clave: "rentabilidad" | "margen" | "clientes" | "capacidad" | "lugar" | "productos" | "reserva" | "precios";
   prioridad: Prioridad;
   titulo: string;
-  texto: string;
-  /** La misma idea en una línea, para el resumen de Análisis. */
+  /** Qué está pasando, con el número que lo respalda. */
+  dato: string;
+  /** Qué hacer, en una frase. */
+  consejo: string;
+  /** El dato en una línea, para el resumen de Análisis. */
   corto: string;
-  /** Pantalla a la que lleva; sin destino no hay botón. */
-  destino: "ocupacion" | "clientes" | "precios" | "agenda" | null;
+  /** Pantalla a la que lleva. */
+  destino: "ocupacion" | "clientes" | "precios" | "agenda" | "gastos" | "comisiones" | "productos";
 };
 
 export type VentasDelMes = {
@@ -34,7 +37,8 @@ export type VentasDelMes = {
   sinTurno: { ventas: number; ticket: number };
 };
 
-export type Resultado = { facturacion: number; ganancia: number; gastos: number; comisiones: number };
+/** `ocasionales`: la parte de los gastos cargada como «Ocasional» (una compra o un arreglo que no se repite). */
+export type Resultado = { facturacion: number; ganancia: number; gastos: number; comisiones: number; ocasionales?: number };
 
 export type DatosRecomendacion = {
   ocupacion: OcupacionPeriodo | null;
@@ -98,6 +102,11 @@ const ORDEN: Record<Prioridad, number> = { alta: 0, media: 1, oportunidad: 2 };
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const pct = (n: number) => `${n.toFixed(1).replace(".", ",").replace(",0", "")}%`;
 const mil = (n: number) => Math.round(n).toLocaleString("es-AR");
+/** Sin los gastos ocasionales, para no alarmar por una compra única. Si son la mayoría, están mal clasificados: cuentan. */
+function habitual(x: Resultado): Resultado {
+  const extra = x.ocasionales ?? 0;
+  return extra > 0 && extra <= x.gastos / 2 ? { ...x, gastos: x.gastos - extra, ganancia: x.ganancia + extra } : x;
+}
 const plural = (dia: string) => (dia.endsWith("o") ? `${dia}s` : dia);
 
 /**
@@ -107,7 +116,11 @@ const plural = (dia: string) => (dia.endsWith("o") ? `${dia}s` : dia);
 export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
   const U = UMBRALES;
   const { ocupacion, nuevos, ventas, resultado, sinDisponibilidad, porPrecio } = datos;
-  const acciones: Accion[] = [];
+  // Para ordenar dentro de cada prioridad: primero la plata que ya se perdió en el mes; después lo que se podría ganar,
+  // según cuánta plata mueve y cuántos casos lo respaldan (`certeza`, de 0 a 1). No se muestra: es una referencia.
+  const acciones: Array<Accion & { perdido: boolean; impacto: number }> = [];
+  const ticket = resultado && ventas && ventas.total > 0 ? resultado.facturacion / ventas.total : 0;
+  const certeza = (casos: number, suficientes: number) => Math.min(1, casos / suficientes);
   const seFueron = (n: number) => `${n} ${n === 1 ? "cliente se fue" : "clientes se fueron"}`;
   const usada = ocupacion?.atendida ?? null;
   const cobrosCompletos = usada == null || (ocupacion?.agendada ?? usada) - usada < U.agendadoSinCobrar;
@@ -122,9 +135,12 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         clave: "clientes",
         prioridad: parte >= U.noVuelvenAlta && nuevos.elegibles >= U.nuevosParaAlta ? "alta" : "media",
         titulo: "Fidelizá a tus nuevos clientes",
-        texto: `De ${mil(nuevos.elegibles)} clientes nuevos con 45 días cumplidos, ${mil(noVolvieron)} no volvieron en ese plazo. Hacé un seguimiento después de la primera visita.`,
+        dato: `${mil(noVolvieron)} de ${mil(nuevos.elegibles)} clientes nuevos no volvieron dentro de los primeros 45 días.`,
+        consejo: "Contactá a quienes todavía no regresaron e invitalos a volver.",
         corto: `${mil(noVolvieron)} no volvieron dentro de los primeros 45 días.`,
         destino: "clientes",
+        perdido: false,
+        impacto: noVolvieron * ticket * certeza(nuevos.elegibles, U.nuevosParaAlta),
       });
     }
   }
@@ -133,22 +149,28 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
   const conHistoria = (ocupacion?.diasTrabajados ?? 0) >= U.diasMinimos;
   if (conHistoria) {
     const margen = datos.margenRepresentativo && cobrosCompletos && resultado && resultado.facturacion > 0 ? (100 * resultado.ganancia) / resultado.facturacion : null;
-    const margenBajo = margen != null && margen < U.margenBajo;
+    // Si el margen es bajo solo por un gasto ocasional, no es un problema del negocio.
+    const normal = resultado ? habitual(resultado) : null;
+    const margenBajo = margen != null && margen < U.margenBajo && (100 * normal!.ganancia) / normal!.facturacion < U.margenBajo;
 
     // Rentabilidad × ocupación: con la agenda llena el problema está en precios y costos; si no, en gastos y comisiones.
     if (resultado && margenBajo) {
       const perdida = margen! < 0;
-      const situacion = perdida ? `En el mes, los gastos y las comisiones superan lo cobrado por ${pesos(-resultado.ganancia)}` : `El margen es del ${pct(margen!)}`;
-      const reparto = `Sobre ${pesos(resultado.facturacion)} cobrados, ${pesos(resultado.gastos)} son gastos y ${pesos(resultado.comisiones)} comisiones.`;
+      const masComisiones = resultado.comisiones > resultado.gastos;
       acciones.push({
         clave: "rentabilidad",
         prioridad: perdida ? "alta" : "media",
         titulo: agendaLlena ? "Revisá precios y costos" : "Revisá gastos y comisiones",
-        texto: agendaLlena
-          ? `${situacion} con la agenda al ${usada}%: con esa demanda, conviene mirar primero los precios y los costos. ${reparto}`
-          : `${situacion}. ${reparto}`,
+        dato: perdida
+          ? `Los gastos y las comisiones superan lo cobrado por ${pesos(-resultado.ganancia)}.`
+          : `De cada $100 cobrados te quedan ${pesos(margen!)}.`,
+        consejo: agendaLlena
+          ? `Tu agenda está al ${usada}%: probá primero con los precios.`
+          : `Lo que más pesa son ${masComisiones ? "las comisiones" : "los gastos"}: empezá por ahí.`,
         corto: perdida ? `Se gastó ${pesos(-resultado.ganancia)} más de lo cobrado.` : `El margen es del ${pct(margen!)}.`,
-        destino: agendaLlena ? "precios" : null,
+        destino: agendaLlena ? "precios" : masComisiones ? "comisiones" : "gastos",
+        perdido: true,
+        impacto: ((U.margenBajo - margen!) / 100) * resultado.facturacion,
       });
     }
 
@@ -158,17 +180,31 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
       const parte = (x: Resultado, k: "ganancia" | "gastos" | "comisiones") => (100 * x[k]) / x.facturacion;
       const antes = parte(comp.anterior, "ganancia");
       const ahora = parte(comp.actual, "ganancia");
-      const sube = (k: "gastos" | "comisiones") => parte(comp.actual, k) - parte(comp.anterior, k);
+      // La causa y la decisión de avisar salen de los gastos habituales; los números, del total que se ve en Análisis.
+      const [actual, anterior] = [habitual(comp.actual), habitual(comp.anterior)];
+      const sube = (k: "gastos" | "comisiones") => parte(actual, k) - parte(anterior, k);
       const causa = sube("comisiones") >= sube("gastos") ? "comisiones" : "gastos";
-      const creible = parte(comp.actual, causa) <= U.crecimientoCreible * parte(comp.anterior, causa);
-      if (antes - ahora >= U.caidaMargen && creible) {
+      const creible = parte(actual, causa) <= U.crecimientoCreible * parte(anterior, causa);
+      const caidaHabitual = parte(anterior, "ganancia") - parte(actual, "ganancia");
+      if (antes - ahora >= U.caidaMargen && caidaHabitual >= U.caidaMargen && creible) {
+        const cual = causa === "comisiones" ? "las comisiones" : "los gastos";
+        // Si no subieron en pesos, no se dice que aumentaron: pesan más porque se cobró menos.
+        const aumento = actual[causa] > anterior[causa];
         acciones.push({
           clave: "margen",
           prioridad: "media",
           titulo: "Mejorá tu rentabilidad",
-          texto: `En los mismos días, el margen pasó del ${pct(antes)} al ${pct(ahora)}. Lo que más pesó fueron ${causa === "comisiones" ? "las comisiones" : "los gastos"}: pasaron del ${pct(parte(comp.anterior, causa))} al ${pct(parte(comp.actual, causa))} de lo cobrado. ${causa === "comisiones" ? "Revisá si hubo días o servicios con una comisión más alta que la habitual." : "Fijate si hay gastos nuevos o pagos que el mes anterior cayeron en otra fecha."}`,
-          corto: `Bajó ${pct(antes - ahora).replace("%", "")} puntos, sobre todo por ${causa === "comisiones" ? "las comisiones" : "los gastos"}.`,
-          destino: null,
+          dato: `Tu margen bajó del ${pct(antes)} al ${pct(ahora)}, ${aumento ? `principalmente por el aumento de ${cual}` : `porque se cobró menos y ${cual} pesan más`}.`,
+          consejo:
+            causa === "comisiones"
+              ? "Revisá si hubo días o servicios con una comisión más alta que la habitual."
+              : aumento
+                ? "Revisá qué gastos aumentaron y si fueron excepcionales."
+                : "Revisá qué gastos podés ajustar a lo que estás cobrando.",
+          corto: `Bajó ${pct(antes - ahora).replace("%", "")} puntos, sobre todo por ${cual}.`,
+          destino: causa,
+          perdido: true,
+          impacto: ((antes - ahora) / 100) * comp.actual.facturacion,
         });
       }
     }
@@ -179,13 +215,17 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         clave: "lugar",
         prioridad: "alta",
         titulo: "Te está faltando lugar",
-        texto: `La ocupación es del ${usada}% y ${seFueron(sinDisponibilidad)} por falta de disponibilidad. Evaluá sumar horarios o profesionales.`,
+        dato: `Tu agenda está al ${usada}% y ${seFueron(sinDisponibilidad)} por falta de lugar.`,
+        consejo: "Evaluá sumar horarios o profesionales.",
         corto: `${seFueron(sinDisponibilidad)} por falta de lugar.`,
         destino: "agenda",
+        perdido: false,
+        impacto: sinDisponibilidad * ticket,
       });
     } else if (usada != null && cobrosCompletos && usada < U.ocupacionBaja && ocupacion && ocupacion.disponible > 0) {
-      const horas = (ocupacion.disponible - ocupacion.minutosAtendidos) / 60;
-      const partes = [`Quedaron ${mil(horas)} horas sin usar (${100 - usada}% de la capacidad).`];
+      // Un solo consejo: el dato más concreto que haya.
+      const sinDescuentos = margenBajo ? ", sin descuentos que achiquen tu margen" : "";
+      let consejo = `Incentivá las reservas en los días y horarios con menor demanda${sinDescuentos}.`;
       const dias = ocupacion.porDia.filter(
         (d) => (ocupacion.diasPorSemana?.[d.dow] ?? 0) >= U.fechasPorDia && (!datos.diasHabituales?.length || datos.diasHabituales.includes(d.dow)),
       );
@@ -193,21 +233,24 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         const flojo = dias.reduce((a, b) => (b.atendida < a.atendida ? b : a));
         const fuerte = dias.reduce((a, b) => (b.atendida > a.atendida ? b : a));
         if (fuerte.atendida - flojo.atendida >= U.diferenciaEntreDias) {
-          partes.push(`Los ${plural(DIAS[flojo.dow])} tenés ${flojo.atendida}% de ocupación, contra ${fuerte.atendida}% los ${plural(DIAS[fuerte.dow])}: enfocate en los días más flojos.`);
+          consejo = `Incentivá las reservas de los ${plural(DIAS[flojo.dow])}, tu día más flojo (${flojo.atendida}% de ocupación)${sinDescuentos}.`;
         }
       }
       // Demanda sin atender repetida en un mismo horario, aunque en el mes sobre lugar.
       const pico = [...(datos.rechazosPorHora ?? [])].sort((a, b) => b.n - a.n)[0];
-      if (pico && pico.n >= U.rechazosMinimos) partes.push(`${seFueron(pico.n)} de ${pico.nombre} por falta de lugar: evaluá reforzar ese horario.`);
-      else if (sinDisponibilidad >= U.rechazosMinimos) partes.push(`${seFueron(sinDisponibilidad)} porque no había lugar en ese momento: ofreceles otro horario.`);
-      partes.push(margenBajo ? "Generá demanda sin descuentos que achiquen más el margen." : "Generá demanda antes de sumar profesionales u horarios.");
+      if (pico && pico.n >= U.rechazosMinimos) consejo = `${seFueron(pico.n)} de ${pico.nombre} por falta de lugar: reforzá ese horario.`;
+      else if (sinDisponibilidad >= U.rechazosMinimos) consejo = `${seFueron(sinDisponibilidad)} por falta de lugar en ese momento: ofrecé otro horario.`;
       acciones.push({
         clave: "capacidad",
         prioridad: usada < U.ocupacionAlta ? "alta" : usada < U.ocupacionMedia ? "media" : "oportunidad",
-        titulo: "Aprovechá tu capacidad disponible",
-        texto: partes.join(" "),
+        titulo: "Aumentá tu ocupación",
+        dato: `Tenés un ${100 - usada}% de capacidad sin aprovechar.`,
+        consejo,
         corto: `Tenés un ${100 - usada}% de capacidad sin aprovechar.`,
         destino: "ocupacion",
+        perdido: false,
+        // Lo que entraría si la agenda llegara a la ocupación que ya no se considera baja (como mucho, duplicar lo cobrado).
+        impacto: (resultado?.facturacion ?? 0) * Math.min(1, (U.ocupacionBaja - usada) / Math.max(usada, 1)),
       });
     }
 
@@ -218,10 +261,13 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         acciones.push({
           clave: "productos",
           prioridad: "oportunidad",
-          titulo: "Potenciá la venta de productos",
-          texto: `Solo ${mil(ventas.conProducto)} de ${mil(ventas.total)} ventas incluyeron productos (${pct(parte)}) y tenés stock. Pedile al equipo que recomiende el producto adecuado a cada cliente.`,
+          titulo: "Vendé más productos",
+          dato: `Solo el ${pct(parte)} de tus ventas incluye productos y tenés stock disponible.`,
+          consejo: "Recomendá productos según las necesidades de cada cliente.",
           corto: `Solo el ${pct(parte)} de las ventas incluye productos.`,
-          destino: null,
+          destino: "productos",
+          perdido: false,
+          impacto: ((U.productosBajo - parte) / 100) * ventas.total * ticket * certeza(ventas.total, 10 * U.ventasMinimas),
         });
       }
     }
@@ -236,9 +282,13 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         clave: "reserva",
         prioridad: "oportunidad",
         titulo: "Incentivá la próxima reserva",
-        texto: `${mil(sin.ventas)} de ${mil(atenciones)} atenciones (${parte}) fueron por orden de llegada. Ofreceles dejar reservada la próxima visita, así ya se van con fecha para volver.`,
+        dato: `El ${parte} de las atenciones fueron sin turno previo.`,
+        consejo: "Ofrecé reservar la próxima visita antes de que el cliente se vaya.",
         corto: `El ${parte} de las atenciones fue sin turno.`,
         destino: "agenda",
+        perdido: false,
+        // Orientativo: que una de cada diez de esas atenciones vuelva una vez más.
+        impacto: 0.1 * sin.ventas * ticket,
       });
     }
 
@@ -248,12 +298,18 @@ export function accionesRecomendadas(datos: DatosRecomendacion): Accion[] {
         clave: "precios",
         prioridad: "media",
         titulo: "Evaluá tus precios",
-        texto: `${seFueron(porPrecio)} por el precio, contra ${mil(ventas.total)} ventas. Simulá el efecto antes de cambiar nada.`,
+        dato: `${seFueron(porPrecio)} por el precio.`,
+        consejo: "Simulá el efecto de un cambio antes de tocar los precios.",
         corto: `${seFueron(porPrecio)} por el precio.`,
         destino: "precios",
+        perdido: false,
+        impacto: porPrecio * ticket,
       });
     }
   }
 
-  return acciones.sort((a, b) => ORDEN[a.prioridad] - ORDEN[b.prioridad]).slice(0, U.maximo);
+  return acciones
+    .sort((a, b) => ORDEN[a.prioridad] - ORDEN[b.prioridad] || Number(b.perdido) - Number(a.perdido) || b.impacto - a.impacto)
+    .slice(0, U.maximo)
+    .map(({ perdido: _perdido, impacto: _impacto, ...a }) => a);
 }

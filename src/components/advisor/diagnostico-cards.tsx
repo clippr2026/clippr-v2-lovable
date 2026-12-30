@@ -7,6 +7,7 @@ import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, Sh
 import { useVolverAlLugar } from "@/hooks/use-volver-al-lugar";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { TarjetaConInfo } from "@/components/advisor/como-se-calcula";
+import { DetalleSheet } from "@/components/advisor/rendimiento-detalle";
 import { DetalleIndicador } from "@/components/advisor/detalle-indicador";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +37,7 @@ const aResultado = (p: MonthlyPerformance): Resultado => ({
   ganancia: p.ganancia,
   gastos: p.gastosTotal + p.comisionesMedios,
   comisiones: p.pagoProfesionales,
+  ocasionales: p.gastosPorTipo?.find((t) => t.tipo === "Ocasional")?.total ?? 0,
 });
 
 /** `dias`: días trabajados del mes con que se calcularon; null si no se pudieron contar. */
@@ -103,7 +105,7 @@ function useAcciones({ businessId, monthKey, nuevos, ocupacion, diasHabituales, 
   const listo = !cargando && !!businessId && consultas.every((q) => !q.isLoading && !q.isPlaceholderData);
   // Con una consulta fallida se muestra lo que se pudo calcular, pero no se guarda.
   const completo = listo && !!ocupacion && consultas.every((q) => !q.isError);
-  const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones-dias`;
+  const clave = `${profile?.id}|${businessId}|${activeBranchId ?? "todas"}|${monthKey}|acciones-v2`;
   const guardadas = React.useMemo(
     () => (!listo && profile?.id ? leerUltimo<AccionesDelMes>(clave) : undefined),
     [listo, profile?.id, clave],
@@ -172,6 +174,8 @@ type AccesosAcciones = {
 /** Resumen en Análisis: las dos recomendaciones principales. Al tocarla se abre la pantalla con todas. */
 export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }: DatosAcciones & AccesosAcciones) {
   const delMes = useAcciones(datos);
+  const { branches, activeBranchId } = useAuth();
+  const sucursal = branches.find((b) => b.id === activeBranchId)?.name ?? (branches.length > 1 ? "Todas las sucursales" : null);
   const [abierta, setAbierta] = React.useState(false);
   const { raiz, recordar, volver } = useVolverAlLugar<HTMLButtonElement>();
   const cerrar = () => {
@@ -214,7 +218,7 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
         <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-6">
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">Recomendaciones</SheetTitle>
-            <SheetDescription className="cj-suave text-sm">{monthLabel(datos.monthKey)}</SheetDescription>
+            <SheetDescription className="cj-suave text-sm">{[sucursal, monthLabel(datos.monthKey)].filter(Boolean).join(" · ")}</SheetDescription>
           </SheetHeader>
           <button type="button" aria-label="Cerrar" onClick={cerrar} className="cj-tarjeta cj-texto grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full! active:scale-95">
             <X className="h-5 w-5" />
@@ -235,12 +239,25 @@ export function ResumenAcciones({ anterior, vsLabel, hoy, onSimular, ...datos }:
 function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: AccesosAcciones & { acciones: Accion[]; datos: DatosAcciones }) {
   const { monthKey, ocupacion } = datos;
   const navigate = useNavigate();
-  const { profile, permissions } = useAuth();
+  const { profile, permissions, activeBranchId } = useAuth();
   const esDueno = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
   const [verOcupacion, setVerOcupacion] = React.useState(false);
+  // El mismo detalle de Gastos y Comisiones que abre Análisis, con las mismas consultas ya hechas.
+  const [detalle, setDetalle] = React.useState<"gastos" | "profesionales" | null>(null);
+  const enCurso = monthKey >= hoy.slice(0, 7);
+  const hasta = enCurso ? comparableUptoDay(Number(hoy.slice(8, 10))) : null;
+  const comparar = !enCurso || hasta != null;
+  const negocio = datos.businessId ?? null;
+  const mes = useMonthlyPerformance(negocio, activeBranchId, monthKey);
+  const hastaAyer = useMonthlyPerformance(negocio, activeBranchId, monthKey, hasta ?? undefined, enCurso && comparar);
+  const previo = useMonthlyPerformance(negocio, activeBranchId, shiftMonth(monthKey, -1), hasta ?? undefined, comparar);
   // Sin permiso para la pantalla de destino, la recomendación se muestra igual, sin el acceso.
-  const ir: Record<NonNullable<Accion["destino"]>, { boton: string; abrir: () => void } | null> = {
+  const ir: Record<Accion["destino"], { boton: string; abrir: () => void } | null> = {
     ocupacion: { boton: "Ver ocupación", abrir: () => setVerOcupacion(true) },
+    gastos: { boton: "Ver gastos", abrir: () => setDetalle("gastos") },
+    comisiones: { boton: "Ver comisiones", abrir: () => setDetalle("profesionales") },
+    // Inventario es parte de Caja: usa el mismo permiso.
+    productos: esDueno || permissions.caja ? { boton: "Ver productos", abrir: () => void navigate({ to: "/inventory" }) } : null,
     precios: { boton: "Simular precios", abrir: onSimular },
     clientes: esDueno || permissions.clientes ? { boton: "Ver clientes", abrir: () => void navigate({ to: "/clients" }) } : null,
     agenda: esDueno || permissions.agenda ? { boton: "Ver agenda", abrir: () => void navigate({ to: "/agenda" }) } : null,
@@ -249,14 +266,15 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
     <>
       <ul className="mt-1">
         {acciones.map((a) => {
-          const acceso = a.destino ? ir[a.destino] : null;
+          const acceso = ir[a.destino];
           return (
             <li key={a.clave} className="cj-linea border-b py-3 last:border-b-0">
               <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.prioridad].clase}`}>
                 {ETIQUETA[a.prioridad].texto}
               </span>
               <h3 className="cj-texto mt-1.5 text-[15px] font-bold leading-snug">{a.titulo}</h3>
-              <p className="cj-suave mt-0.5 text-sm leading-relaxed">{a.texto}</p>
+              <p className="cj-suave mt-0.5 text-sm leading-snug">{a.dato}</p>
+              <p className="cj-texto mt-1.5 text-sm leading-snug">{a.consejo}</p>
               {acceso && (
                 <button type="button" onClick={acceso.abrir} className="cj-violeta -mb-2 flex min-h-11 touch-manipulation items-center gap-1.5 text-sm font-bold">
                   {acceso.boton} <ArrowRight className="size-4" />
@@ -266,6 +284,18 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
           );
         })}
       </ul>
+      {mes.data && (
+        <DetalleSheet
+          kind={detalle}
+          onClose={() => setDetalle(null)}
+          monthKey={monthKey}
+          perf={mes.data}
+          prev={previo.data?.hasData && previo.data.representative ? previo.data : null}
+          vsLabel={vsLabel}
+          compDay={hasta}
+          perfCmp={enCurso ? hastaAyer.data : mes.data}
+        />
+      )}
       <DetalleIndicador
         kind={verOcupacion ? "ocupacion" : null}
         onClose={() => setVerOcupacion(false)}

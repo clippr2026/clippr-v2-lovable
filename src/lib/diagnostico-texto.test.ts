@@ -92,27 +92,27 @@ describe("recomendaciones: reglas", () => {
   it("ordena por prioridad y muestra los números que la justifican", () => {
     const r = accionesRecomendadas(todo);
     expect(r.map((a) => [a.clave, a.prioridad])).toEqual([["clientes", "alta"], ["capacidad", "media"], ["productos", "oportunidad"], ["reserva", "oportunidad"]]);
-    expect(r[0].texto).toContain("De 512 clientes nuevos con 45 días cumplidos, 255 no volvieron");
-    expect(r[1].texto).toContain("480 horas sin usar (48% de la capacidad)");
-    expect(r[1].texto).toContain("Los martes tenés 43% de ocupación, contra 58% los jueves");
+    expect(r[0].dato).toBe("255 de 512 clientes nuevos no volvieron dentro de los primeros 45 días.");
+    expect(r[1].dato).toBe("Tenés un 48% de capacidad sin aprovechar.");
+    expect(r[1].consejo).toContain("los martes, tu día más flojo (43% de ocupación)");
   });
 
   it("tres rechazos no son un problema", () => {
     const r = accionesRecomendadas(todo);
     expect(r.map((a) => a.clave)).not.toContain("precios");
-    expect(r[1].texto).not.toContain("no había lugar");
+    expect(r[1].consejo).not.toContain("falta de lugar");
   });
 
   it("con margen bajo no propone promociones que lo achiquen; con agenda llena manda a precios", () => {
     const flojo = accionesRecomendadas({ ...todo, resultado: plata(8) });
-    expect(flojo.find((a) => a.clave === "capacidad")!.texto).toContain("sin descuentos");
+    expect(flojo.find((a) => a.clave === "capacidad")!.consejo).toContain("sin descuentos");
     const lleno = accionesRecomendadas({ ...sana, ocupacion: ocupacion(85), resultado: plata(8) });
     expect(lleno.find((a) => a.clave === "rentabilidad")).toMatchObject({ titulo: "Revisá precios y costos", destino: "precios" });
   });
 
   it("falta de lugar repetida en un horario aunque sobre capacidad", () => {
     const r = accionesRecomendadas({ ...todo, sinDisponibilidad: 9, rechazosPorHora: [{ nombre: "18 a 19 h", n: 7 }] });
-    expect(r.find((a) => a.clave === "capacidad")!.texto).toContain("7 clientes se fueron de 18 a 19 h por falta de lugar");
+    expect(r.find((a) => a.clave === "capacidad")!.consejo).toContain("7 clientes se fueron de 18 a 19 h por falta de lugar");
   });
 
   it("avisa si cae el margen contra los mismos días y dice qué pesó más", () => {
@@ -120,8 +120,7 @@ describe("recomendaciones: reglas", () => {
     const con = (actual: typeof anterior) => accionesRecomendadas({ ...sana, comparacion: { actual, anterior } }).find((a) => a.clave === "margen");
     const r = con({ facturacion: 15_000_000, ganancia: 6_180_000, gastos: 3_060_000, comisiones: 5_760_000 });
     expect(r).toMatchObject({ prioridad: "media", corto: "Bajó 4,3 puntos, sobre todo por las comisiones." });
-    expect(r!.texto).toContain("del 45,5% al 41,2%");
-    expect(r!.texto).toContain("del 34,4% al 38,4% de lo cobrado");
+    expect(r!.dato).toBe("Tu margen bajó del 45,5% al 41,2%, principalmente por el aumento de las comisiones.");
     // Una variación chica no genera aviso.
     expect(con({ facturacion: 15_000_000, ganancia: 6_600_000, gastos: 3_000_000, comisiones: 5_400_000 })).toBeUndefined();
   });
@@ -137,6 +136,30 @@ describe("recomendaciones: reglas", () => {
     const sinCobrar = { ...ocupacion(20), agendada: 75 } as any;
     const claves = accionesRecomendadas({ ...sana, ocupacion: sinCobrar, resultado: plata(-30) }).map((a) => a.clave);
     expect(claves).toEqual([]);
+  });
+
+  it("un gasto ocasional no alarma; uno habitual sí", () => {
+    const anterior = { facturacion: 10_000_000, ganancia: 4_500_000, gastos: 2_000_000, comisiones: 3_500_000 };
+    const actual = { facturacion: 10_000_000, ganancia: 3_300_000, gastos: 3_200_000, comisiones: 3_500_000 };
+    const ver = (ocasionales: number) => accionesRecomendadas({ ...sana, comparacion: { actual: { ...actual, ocasionales }, anterior } });
+    expect(ver(1_100_000)).toEqual([]);
+    expect(ver(0)[0]).toMatchObject({ clave: "margen", destino: "gastos", consejo: "Revisá qué gastos aumentaron y si fueron excepcionales." });
+    const bajo = { facturacion: 10_000_000, ganancia: 500_000, gastos: 5_000_000, comisiones: 4_500_000 };
+    expect(accionesRecomendadas({ ...sana, resultado: { ...bajo, ocasionales: 2_000_000 } })).toEqual([]);
+    expect(accionesRecomendadas({ ...sana, ocupacion: ocupacion(65), resultado: bajo })[0]).toMatchObject({ clave: "rentabilidad", destino: "gastos" });
+  });
+
+  it("si los gastos no subieron en pesos no dice que aumentaron", () => {
+    const anterior = { facturacion: 10_000_000, ganancia: 4_500_000, gastos: 2_000_000, comisiones: 3_500_000 };
+    const actual = { facturacion: 6_000_000, ganancia: 1_900_000, gastos: 2_000_000, comisiones: 2_100_000 };
+    expect(accionesRecomendadas({ ...sana, comparacion: { actual, anterior } })[0].dato).toContain("porque se cobró menos y los gastos pesan más");
+  });
+
+  it("a igual prioridad, primero la plata que ya se perdió y después lo que más mueve", () => {
+    const anterior = { facturacion: 12_000_000, ganancia: 5_460_000, gastos: 2_412_000, comisiones: 4_128_000 };
+    const actual = { facturacion: 15_000_000, ganancia: 5_040_000, gastos: 4_300_000, comisiones: 5_660_000 };
+    const r = accionesRecomendadas({ ...sana, ocupacion: ocupacion(49), nuevos: { elegibles: 27, volvieron: 10 }, ventas: ventas(610, { conProducto: 32, turno: 419 }), comparacion: { actual, anterior } });
+    expect(r.map((a) => a.clave)).toEqual(["margen", "capacidad", "clientes", "productos", "reserva"]);
   });
 
   it("no culpa a los gastos si el mes anterior no se cargaron", () => {
@@ -170,7 +193,7 @@ describe("recomendaciones: reglas", () => {
       const res = (): any => {
         const facturacion = uno(0, 1, azar(500_000), azar(40_000_000));
         const gastos = uno(0, azar(20_000_000)), comisiones = uno(0, azar(facturacion));
-        return { facturacion, gastos, comisiones, ganancia: facturacion - gastos - comisiones };
+        return { facturacion, gastos, comisiones, ocasionales: uno(undefined, 0, azar(gastos)), ganancia: facturacion - gastos - comisiones };
       };
       const total = uno(0, azar(40), azar(2_000)), turno = azar(total);
       const elegibles = uno(0, azar(30), azar(800));
@@ -196,7 +219,8 @@ describe("recomendaciones: reglas", () => {
       claves.forEach((c) => vistas.add(c));
       exigir(r.length <= UMBRALES.maximo && new Set(claves).size === claves.length);
       for (const a of r) {
-        const t = `${a.titulo} ${a.texto} ${a.corto}`;
+        const t = `${a.titulo} ${a.dato} ${a.consejo} ${a.corto}`;
+        exigir(a.dato.length <= 110 && a.consejo.length <= 125 && !!a.destino);
         exigir(!/NaN|Infinity|undefined|null|--|\$-/.test(t));
         if (["capacidad", "productos", "reserva", "clientes"].includes(a.clave)) for (const m of t.matchAll(/([\d.]+)(,\d)?%/g)) exigir(Number(m[1]) <= 100);
       }
