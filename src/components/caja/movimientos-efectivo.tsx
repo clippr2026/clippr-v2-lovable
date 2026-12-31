@@ -21,6 +21,8 @@ export function MovimientosEfectivoDialog({
   const [importe, setImporte] = React.useState("");
   const [nota, setNota] = React.useState("");
   const [guardando, setGuardando] = React.useState(false);
+  // Un solo registro por ventana: se toma al instante y, si salió bien, no se suelta más.
+  const enCurso = React.useRef(false);
 
   const monto = aNumero(importe);
   const signo = modo === "aporte" ? 1 : -1;
@@ -30,18 +32,23 @@ export function MovimientosEfectivoDialog({
   const cambiarModo = (m: Modo) => setModo(m);
 
   async function registrar() {
-    if (guardando) return;
+    if (enCurso.current) return;
     if (!(monto > 0)) return toast.error("Ingresá el importe.");
     if (excede) return toast.error(`No hay tanto efectivo en la caja (${plata(efectivo)}).`);
+    enCurso.current = true;
     setGuardando(true);
     const { error } = await (supabase as any).rpc("caja_movimiento_efectivo_v1", {
       p_business: businessId, p_branch: branchId, p_tipo: modo, p_destino: "fondos", p_amount: monto, p_note: nota.trim() || null, p_user_name: userName,
     });
-    setGuardando(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      enCurso.current = false;
+      setGuardando(false);
+      return toast.error(error.message);
+    }
     toast.success(modo === "aporte" ? "Aporte registrado" : "Retiro registrado");
-    await onListo();
+    // Se cierra antes de actualizar la caja: con la ventana abierta y el botón libre, un segundo toque registraba otro igual.
     onClose();
+    await onListo();
   }
 
   return (
