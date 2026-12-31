@@ -39,7 +39,7 @@ export function DetalleIndicador({
           <SheetHeader className="min-w-0 space-y-0 text-left">
             <SheetTitle className="cj-texto text-2xl font-bold">{kind === "retorno" ? "Retorno de clientes nuevos" : "Ocupación real"}</SheetTitle>
             <SheetDescription className="cj-suave text-sm">
-              {kind === "retorno" ? `Últimos ${DIAS_REGRESO} días` : [sucursal, monthLabel(monthKey)].filter(Boolean).join(" · ")}
+              {[sucursal, kind === "retorno" ? `Últimos ${DIAS_REGRESO} días` : monthLabel(monthKey)].filter(Boolean).join(" · ")}
               {kind === "ocupacion" && diferencia != null && (
                 <span className="block text-[13px]">{periodoComparado(shiftMonth(monthKey, -1), enCurso ? comparableUptoDay(Number(hoy.slice(8, 10))) : null)}</span>
               )}
