@@ -66,7 +66,8 @@ export type OcupacionPeriodo = OcupacionLocal & {
   profesionales: Array<OcupacionLocal & { id: string; nombre: string }>;
   /** Semanas del mes: 1 = del 1 al 7, 2 = del 8 al 14, etc. */
   porSemana: Array<OcupacionLocal & { semana: number }>;
-  porHora: Array<OcupacionLocal & { hour: number }>;
+  /** `dias`: en cuántas fechas distintas hubo alguien trabajando a esa hora. */
+  porHora: Array<OcupacionLocal & { hour: number; dias?: number }>;
 };
 
 /**
@@ -93,12 +94,46 @@ export function ocupacionDelPeriodo(jornadas: OcupacionJornada[]): OcupacionPeri
   const porSemana = agrupar(trabajadas, (j) => Math.ceil(Number(j.dateKey.slice(8, 10)) / 7))
     .map(([semana, js]) => ({ semana, ...ocupacionLocal(js) }))
     .sort((a, b) => a.semana - b.semana);
-  const porHora = agrupar(trabajadas.flatMap((j) => j.horas ?? []), (h) => h.hour)
-    .map(([hour, hs]) => ({ hour, ...ocupacionLocal(hs) }))
+  const porHora = agrupar(trabajadas.flatMap((j) => (j.horas ?? []).map((h) => ({ ...h, dateKey: j.dateKey }))), (h) => h.hour)
+    .map(([hour, hs]) => ({ hour, dias: new Set(hs.map((h) => h.dateKey)).size, ...ocupacionLocal(hs) }))
     .sort((a, b) => a.hour - b.hour);
   const fechas = [...new Set(trabajadas.map((j) => j.dateKey))];
   const diasPorSemana = Array.from({ length: 7 }, (_, dow) => fechas.filter((f) => new Date(`${f}T12:00:00`).getDay() === dow).length);
   return { ...ocupacionLocal(trabajadas), diasTrabajados: fechas.length, diasPorSemana, porDia, porProfesional, profesionales, porSemana, porHora };
+}
+
+/** Un servicio atendido, en minutos desde las 00:00: desde el horario del turno o, sin turno, hasta la hora de la venta. */
+export type ServicioAtendido = { ini: number; fin: number };
+
+/**
+ * Minutos atendidos de cada hora de una jornada. Suma lo mismo que la jornada entera (lo atendido, con tope en lo
+ * disponible): cada servicio ocupa su propio horario y lo que cae fuera del horario de trabajo o encima de otro servicio
+ * pasa al minuto libre más cercano.
+ */
+export function repartirAtendido(intervalos: ReadonlyArray<readonly [number, number]>, servicios: ServicioAtendido[]): number[] {
+  const libre = new Uint8Array(1440);
+  for (const [a, b] of intervalos) libre.fill(1, Math.max(0, Math.round(a)), Math.min(1440, Math.max(0, Math.round(b))));
+  const porHora = new Array<number>(24).fill(0);
+  const ocupar = (min: number) => {
+    if (min < 0 || min >= 1440 || !libre[min]) return false;
+    libre[min] = 0;
+    porHora[Math.floor(min / 60)] += 1;
+    return true;
+  };
+  const restos = servicios.map((s) => {
+    const ini = Math.round(s.ini);
+    const fin = Math.round(s.fin);
+    let falta = Math.max(0, fin - ini);
+    for (let m = Math.max(0, ini); m < Math.min(1440, fin); m += 1) if (ocupar(m)) falta -= 1;
+    return { ini, fin, falta };
+  });
+  for (const r of restos) {
+    for (let d = 0; r.falta > 0 && d < 2880; d += 1) {
+      if (ocupar(r.fin + d)) r.falta -= 1;
+      if (r.falta > 0 && ocupar(r.ini - 1 - d)) r.falta -= 1;
+    }
+  }
+  return porHora;
 }
 
 /** Diferencia de la ocupación atendida entre dos períodos, en puntos porcentuales. null si alguno no se puede medir. */

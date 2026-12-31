@@ -194,7 +194,7 @@ function Bars({
   );
 }
 
-const Marca = ({ children, pegada }: { children: React.ReactNode; pegada?: boolean }) => (
+export const Marca = ({ children, pegada }: { children: React.ReactNode; pegada?: boolean }) => (
   <span className={cn(!pegada && "ml-2", "inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-300 [html.modo-claro_&]:text-amber-700")}>{children}</span>
 );
 const EnCurso = () => <Marca>En curso</Marca>;
@@ -1251,7 +1251,7 @@ const hastaDia = <T extends { payments: Array<{ created_at: string }> }>(raw: T,
   dia ? { ...raw, payments: raw.payments.filter((p) => diaAR(p.created_at) <= dia) } : raw;
 
 /** Con qué se compara: «Del 1 al 29, contra el 1 al 29 de noviembre» o, con el mes cerrado, el mes anterior entero. */
-const periodoComparado = (mesAnterior: string, dia?: number | null) => {
+export const periodoComparado = (mesAnterior: string, dia?: number | null) => {
   const mes = monthLabel(mesAnterior).toLowerCase().replace(/ \d+$/, "");
   if (!dia) return `Comparado con ${mes}`;
   return dia === 1 ? `El día 1, contra el 1 de ${mes}` : `Del 1 al ${dia}, contra el 1 al ${dia} de ${mes}`;

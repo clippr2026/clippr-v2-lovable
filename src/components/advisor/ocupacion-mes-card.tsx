@@ -9,7 +9,6 @@ export function OcupacionMesCard({
   ocupacion,
   anterior,
   monthKey,
-  vsLabel,
   hoy,
   diasHabituales,
 }: {
@@ -17,7 +16,6 @@ export function OcupacionMesCard({
   ocupacion: OcupacionPeriodo | null;
   anterior: OcupacionPeriodo | null;
   monthKey: string;
-  vsLabel: string;
   hoy: string;
 }) {
   const [abierto, setAbierto] = React.useState(false);
@@ -58,7 +56,6 @@ export function OcupacionMesCard({
         monthKey={monthKey}
         ocupacion={ocupacion}
         diferencia={variacionOcupacion(ocupacion, anterior)}
-        vsLabel={vsLabel}
         regreso={null}
         hoy={hoy}
       />

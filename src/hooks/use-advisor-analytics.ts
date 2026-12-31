@@ -23,7 +23,7 @@ import { useRegresoNuevos } from "@/components/clientes/grupo-cliente";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { comparableUptoDay, loadMonthlyPerformance, shiftMonth, type MonthlyPerformance } from "@/lib/monthly-performance";
 import { fetchAllRows } from "@/lib/supabase-paginate";
-import { ocupacionDelPeriodo, type OcupacionPeriodo } from "@/lib/ocupacion";
+import { ocupacionDelPeriodo, repartirAtendido, type OcupacionPeriodo, type ServicioAtendido } from "@/lib/ocupacion";
 import { computeHabitualRetention, computeHealthScore, type HealthScore } from "@/lib/health-score";
 import { countRecovery, type RecoveryCounts } from "@/lib/client-recovery";
 import {
@@ -206,6 +206,15 @@ function monthLabelOf(monthKey: string): string {
   const d = new Date(y, m - 1, 1);
   const label = d.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Los servicios de una venta. Una compra de solo productos no ocupó tiempo de nadie. */
+function serviciosVendidos(p: RawPayment): Array<{ name: string; qty: number }> {
+  const items = Array.isArray(p.items) ? p.items.filter(Boolean) : [];
+  if (items.length === 0) return [{ name: (p.service_name ?? "").trim(), qty: 1 }];
+  return items
+    .filter((it) => !it.is_catalog)
+    .map((it) => ({ name: String(it.name ?? "").trim(), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 }));
 }
 
 function pctDelta(now: number, prev: number): number | null {
@@ -431,13 +440,10 @@ function buildMonthSnapshot(
   const usedByEmployee = new Map<string, number>();
   const soldLinesByEmployee = new Map<string, Array<{ name: string; qty: number }>>();
   const usedByEmployeeDay = new Map<string, number>();
-  const cobrosPorProfesional: Array<{ empId: string; dateKey: string; endMin: number; entries: Array<{ name: string; qty: number }> }> = [];
   let servicesSold = 0;
   for (const p of monthPayments) {
-    const lines = Array.isArray(p.items) ? p.items.filter((it) => it && !it.is_catalog) : [];
-    const entries = lines.length > 0
-      ? lines.map((it) => ({ name: String(it.name ?? "").trim(), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 }))
-      : [{ name: (p.service_name ?? "").trim(), qty: 1 }];
+    const entries = serviciosVendidos(p);
+    if (entries.length === 0) continue;
     const qtyTotal = entries.reduce((s, e) => s + e.qty, 0);
     // Solo cuenta lo vendido por los profesionales que están en la capacidad (activos y de esta sucursal):
     // lo de profesionales dados de baja o sin profesional inflaba la ocupación.
@@ -450,8 +456,6 @@ function buildMonthSnapshot(
       usedByEmployee.set(p.employee_id, (usedByEmployee.get(p.employee_id) ?? 0) + qtyTotal);
       const diaKey = `${p.employee_id}|${diaAR(p.created_at)}`;
       usedByEmployeeDay.set(diaKey, (usedByEmployeeDay.get(diaKey) ?? 0) + qtyTotal);
-      const parteCobro = baParts(p.created_at);
-      cobrosPorProfesional.push({ empId: p.employee_id, dateKey: parteCobro.dateKey, endMin: parteCobro.min, entries: entries.filter((e) => e.name) });
       const todas = soldLinesByEmployee.get(p.employee_id) ?? [];
       todas.push(...entries);
       soldLinesByEmployee.set(p.employee_id, todas);
@@ -503,6 +507,24 @@ function buildMonthSnapshot(
     }
     return total / 60_000;
   };
+  // Atención por profesional y día, en la fecha en que se atendió: la del turno si la venta viene de uno (una venta
+  // cargada o cobrada después no es una atención nueva de ese otro día).
+  const inicioDeTurno = new Map(appts.map((a) => [a.id, a.starts_at]));
+  const atendidoPorDia = new Map<string, number>();
+  const serviciosPorDia = new Map<string, ServicioAtendido[]>();
+  for (const p of payments) {
+    if (!p.employee_id || !activeIds.has(p.employee_id)) continue;
+    const turno = p.appointment_id ? inicioDeTurno.get(p.appointment_id) : undefined;
+    const { dateKey: dia, min } = baParts(turno ?? p.created_at);
+    if (dia.slice(0, 7) !== monthKey) continue;
+    const entries = serviciosVendidos(p);
+    if (entries.length === 0) continue;
+    const minutos = soldMinutesForEmployee(p.employee_id, entries, capacityData.catalog, capacityData.ctx.serviceOverrides, slotMinutesByEmployee[p.employee_id] ?? DEFAULT_SLOT_MINUTES);
+    const k = `${p.employee_id}|${dia}`;
+    atendidoPorDia.set(k, (atendidoPorDia.get(k) ?? 0) + minutos);
+    // Con turno, desde su horario; sin turno solo se conoce la hora de la venta, que se toma como el final.
+    serviciosPorDia.set(k, [...(serviciosPorDia.get(k) ?? []), turno ? { ini: min, fin: min + minutos } : { ini: min - minutos, fin: min }]);
+  }
   // Los topes se aplican por profesional y por día ANTES de sumar el local: lo que un profesional atiende o reserva de
   // más no tapa los huecos de otro (ver src/lib/ocupacion.ts).
   const franjasMapa = new Map<string, Franja>();
@@ -515,11 +537,11 @@ function buildMonthSnapshot(
       e.id,
     );
     // Ocupación por franja (día de la semana × hora) de este profesional.
-    const cobrosEmp = opts.franjas ? cobrosPorProfesional.filter((c) => c.empId === e.id) : [];
     for (const d of opts.franjas ? porDia : []) {
       const horaDisponible = new Array<number>(24).fill(0);
       const horaReservado = new Array<number>(24).fill(0);
-      const horaAtendido = new Array<number>(24).fill(0);
+      // La misma atención que cuenta el resumen, repartida en su horario.
+      const horaAtendido = repartirAtendido(d.intervals, serviciosPorDia.get(`${e.id}|${d.dateKey}`) ?? []);
       const repartir = (acum: number[], ini: number, fin: number) => {
         for (let h = Math.floor(Math.max(0, ini) / 60); h < 24 && h * 60 < fin; h += 1) {
           const solape = Math.min(fin, (h + 1) * 60) - Math.max(ini, h * 60);
@@ -537,12 +559,6 @@ function buildMonthSnapshot(
         const desde = Math.max(ini, finPrevio);
         if (fin > desde) repartir(horaReservado, desde, fin);
         finPrevio = Math.max(finPrevio, fin);
-      }
-      // Servicios cobrados: cada uno ocupó su duración hasta el momento del cobro.
-      for (const c of cobrosEmp) {
-        if (c.dateKey !== d.dateKey) continue;
-        const dur = soldMinutesForEmployee(e.id, c.entries, capacityData.catalog, capacityData.ctx.serviceOverrides, slotMinutesByEmployee[e.id] ?? DEFAULT_SLOT_MINUTES);
-        repartir(horaAtendido, c.endMin - dur, c.endMin);
       }
       const dow = new Date(`${d.dateKey}T12:00:00`).getDay();
       for (let h = 0; h < 24; h += 1) {
@@ -590,23 +606,6 @@ function buildMonthSnapshot(
     };
   });
   const used = usedCappedTotal;
-  // Atención por profesional y día, en la fecha en que se atendió: la del turno si la venta viene de uno (una venta
-  // cargada o cobrada después no es una atención nueva de ese otro día).
-  const inicioDeTurno = new Map(appts.map((a) => [a.id, a.starts_at]));
-  const atendidoPorDia = new Map<string, number>();
-  for (const p of payments) {
-    if (!p.employee_id || !activeIds.has(p.employee_id)) continue;
-    const cuando = (p.appointment_id ? inicioDeTurno.get(p.appointment_id) : undefined) ?? p.created_at;
-    const dia = baParts(cuando).dateKey;
-    if (dia.slice(0, 7) !== monthKey) continue;
-    const lines = Array.isArray(p.items) ? p.items.filter((it) => it && !it.is_catalog) : [];
-    const entries = lines.length > 0
-      ? lines.map((it) => ({ name: String(it.name ?? "").trim(), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 }))
-      : [{ name: (p.service_name ?? "").trim(), qty: 1 }];
-    const minutos = soldMinutesForEmployee(p.employee_id, entries, capacityData.catalog, capacityData.ctx.serviceOverrides, slotMinutesByEmployee[p.employee_id] ?? DEFAULT_SLOT_MINUTES);
-    const k = `${p.employee_id}|${dia}`;
-    atendidoPorDia.set(k, (atendidoPorDia.get(k) ?? 0) + minutos);
-  }
   const fichados = new Set(
     (capacityData.fichajes ?? []).filter((f) => f.employee_id).map((f) => `${f.employee_id}|${baParts(f.clock_in_at).dateKey}`),
   );
@@ -779,8 +778,8 @@ export function useAdvisorAnalytics(
       };
     }
 
-    const { payments, appts, expenses, employees, catalog, schedule, fichajes } = data;
-    const capacityData: CapacityData = { employees, catalog, ctx: parseCapacityContext(schedule), fichajes };
+    const { payments, appts, expenses, employees, catalog, schedule, fichajes, cierres } = data;
+    const capacityData: CapacityData = { employees, catalog, ctx: parseCapacityContext(schedule), fichajes, cierres };
 
     // Solo el mes elegido se arma completo (con la ocupación por franja); los otros meses del historial, apenas con su
     // actividad.

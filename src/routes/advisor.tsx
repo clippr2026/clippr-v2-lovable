@@ -969,7 +969,6 @@ function GrowthManagerTab({ onOpenSimulador, analytics, businessId, selectedMont
         ocupacion={ocupacion}
         anterior={analytics.previous?.hasData ? analytics.previous.ocupacion : null}
         monthKey={selectedMonthKey}
-        vsLabel={analytics.vsLabel}
         hoy={cajaDateKeyBA()}
         diasHabituales={analytics.diasHabituales}
       />

@@ -302,7 +302,6 @@ function ListaAcciones({ acciones, datos, anterior, vsLabel, hoy, onSimular }: A
         monthKey={monthKey}
         ocupacion={ocupacion}
         diferencia={variacionOcupacion(ocupacion, anterior)}
-        vsLabel={vsLabel}
         regreso={null}
         hoy={hoy}
       />

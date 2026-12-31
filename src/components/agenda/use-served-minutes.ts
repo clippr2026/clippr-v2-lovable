@@ -40,6 +40,8 @@ export function useServedMinutesByEmployee(
       const minutos = new Map<string, number>();
       for (const p of (data ?? []) as Array<{ employee_id: string | null; items: unknown; service_name: string | null; appointment_id: string | null }>) {
         if (!p.employee_id) continue;
+        // Una compra de solo productos no ocupó tiempo.
+        if (Array.isArray(p.items) && p.items.length > 0 && p.items.every((it) => it?.is_catalog)) continue;
         const items = Array.isArray(p.items) ? (p.items as Array<{ name?: string; qty?: number; is_catalog?: boolean }>).filter((it) => it && !it.is_catalog) : [];
         const lineas = items.length > 0 ? items.map((it) => ({ name: String(it.name ?? ""), qty: Number(it.qty ?? 1) > 0 ? Number(it.qty ?? 1) : 1 })) : [{ name: p.service_name ?? "", qty: 1 }];
         const turno = p.appointment_id ? turnos.get(p.appointment_id) : undefined;

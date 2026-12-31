@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ocupacionDelPeriodo, ocupacionLocal, variacionOcupacion } from "./ocupacion";
+import { ocupacionDelPeriodo, ocupacionLocal, repartirAtendido, variacionOcupacion } from "./ocupacion";
 
 describe("ocupación agendada y atendida", () => {
   it("8 h disponibles, 4 agendadas y 8 atendidas → 50% y 100%", () => {
@@ -43,4 +43,27 @@ it("desgloses por profesional, semana y hora, solo con jornadas trabajadas", () 
   expect(r.profesionales.map((p) => [p.id, p.atendida])).toEqual([["a", 50], ["b", 0]]);
   expect(r.porSemana.map((s) => [s.semana, s.atendida])).toEqual([[1, 50], [2, 0]]);
   expect(r.porHora.map((h) => [h.hour, h.atendida, h.disponible])).toEqual([[11, 50, 120], [12, 0, 120]]);
+  expect(r.porHora[0].dias).toBe(2);
+});
+
+describe("lo atendido por hora suma lo mismo que la jornada", () => {
+  const total = (h: number[]) => h.reduce((s, v) => s + v, 0);
+  const jornada: Array<[number, number]> = [[660, 840], [900, 1200]]; // 11 a 14 y 15 a 20
+  it("un servicio se reparte entre las horas que ocupó", () => {
+    const h = repartirAtendido(jornada, [{ ini: 690, fin: 750 }]);
+    expect([h[11], h[12]]).toEqual([30, 30]);
+  });
+  it("lo cobrado después del cierre o en el descanso pasa a la hora libre más cercana", () => {
+    const h = repartirAtendido(jornada, [{ ini: 1230, fin: 1270 }, { ini: 845, fin: 875 }]);
+    expect(h[19]).toBe(40);
+    expect(h[13] + h[15]).toBe(30);
+    expect(h[14]).toBe(0);
+  });
+  it("dos servicios encimados cuentan los dos", () => {
+    expect(total(repartirAtendido(jornada, [{ ini: 660, fin: 720 }, { ini: 660, fin: 720 }]))).toBe(120);
+  });
+  it("nunca pasa de lo disponible", () => {
+    expect(total(repartirAtendido(jornada, [{ ini: 600, fin: 1300 }]))).toBe(480);
+    expect(total(repartirAtendido([], [{ ini: 600, fin: 660 }]))).toBe(0);
+  });
 });

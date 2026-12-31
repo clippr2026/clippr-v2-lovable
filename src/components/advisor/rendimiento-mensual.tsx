@@ -411,7 +411,6 @@ export function RendimientoMensual({
             monthKey={monthKey}
             ocupacion={ocupacion}
             diferencia={difOcupacion}
-            vsLabel={vsLabel}
             regreso={regreso ?? null}
             hoy={todayKey}
           />
