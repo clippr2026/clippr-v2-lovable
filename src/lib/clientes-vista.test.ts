@@ -32,3 +32,16 @@ describe("textos de Clientes", () => {
     expect(ordenarCanales(c, "clientes")[0].parte).toBeCloseTo(0.4);
   });
 });
+
+it("pagos de una deuda: en orden y sin los que se deshicieron", async () => {
+  const { pagosDeDeuda } = await import("./clientes-vista");
+  expect(
+    pagosDeDeuda([
+      { amount: 25000, method: "cash", collected_at: "2026-12-31T12:00:00Z", reverses_id: null, reversed_at: null },
+      { amount: 10000, method: "transfer", collected_at: "2026-12-19T12:00:00Z", reverses_id: null, reversed_at: null },
+      { amount: 5000, method: "cash", collected_at: "2026-12-20T12:00:00Z", reverses_id: null, reversed_at: "2026-12-21T12:00:00Z" },
+      { amount: -5000, method: "cash", collected_at: "2026-12-21T12:00:00Z", reverses_id: "x", reversed_at: null },
+    ]).map((p) => [p.monto, p.medio]),
+  ).toEqual([[10000, "transfer"], [25000, "cash"]]);
+  expect(pagosDeDeuda(undefined)).toEqual([]);
+});

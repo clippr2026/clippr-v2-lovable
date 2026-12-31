@@ -37,7 +37,7 @@ export const ventaVigente = (v: { status?: string | null }) => v.status !== "anu
 
 export type TonoCobro = "verde" | "amarillo" | "naranja" | "rojo" | "azul" | "violeta" | "gris";
 
-/** Estado del cobro de una venta para el historial: una deuda cancelada se distingue de una pendiente. */
+/** Estado del cobro de una venta para el historial: una deuda perdonada se distingue de una pendiente. */
 export const estadoDeCobro = (v: { status?: string | null; debt_cancelled_at?: string | null }): string | null =>
   v.debt_cancelled_at && (v.status === "pendiente" || v.status === "parcial") ? "deuda_cancelada" : (v.status ?? null);
 
@@ -45,7 +45,7 @@ export const estadoDeCobro = (v: { status?: string | null; debt_cancelled_at?: s
 export function estadoDeHistorial(turno: string | null, cobro: string | null | undefined): { texto: string; tono: TonoCobro } {
   if (cobro === "anulado") return { texto: "Anulado", tono: "rojo" };
   if (cobro === "reembolsado") return { texto: "Reembolsado", tono: "rojo" };
-  if (cobro === "deuda_cancelada") return { texto: "Deuda cancelada", tono: "gris" };
+  if (cobro === "deuda_cancelada") return { texto: "Deuda perdonada", tono: "gris" };
   if (cobro === "parcial") return { texto: "Pago parcial", tono: "amarillo" };
   if (cobro === "pendiente") return { texto: "Pendiente de cobro", tono: "naranja" };
   if (turno == null || turno === "charged") return { texto: "Cobrado", tono: "verde" };
@@ -68,4 +68,15 @@ export function ordenarCanales(canales: CanalResumen[], orden: "clientes" | "val
   return [...canales]
     .sort((a, b) => Number(a.id === "sin_dato") - Number(b.id === "sin_dato") || b[orden] - a[orden] || a.nombre.localeCompare(b.nombre))
     .map((c) => ({ ...c, parte: total > 0 ? c[orden] / total : 0 }));
+}
+
+export type PagoDeDeuda = { fecha: string; monto: number; medio: string | null };
+
+/** Los pagos vigentes de una venta con deuda (sin los que se deshicieron), del más viejo al más nuevo. */
+export function pagosDeDeuda(filas: unknown): PagoDeDeuda[] {
+  if (!Array.isArray(filas)) return [];
+  return (filas as Array<{ amount?: number | null; method?: string | null; collected_at: string; reverses_id?: string | null; reversed_at?: string | null }>)
+    .filter((f) => f && !f.reverses_id && !f.reversed_at && Number(f.amount ?? 0) > 0)
+    .map((f) => ({ fecha: f.collected_at, monto: Number(f.amount), medio: f.method ?? null }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }

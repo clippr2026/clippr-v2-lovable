@@ -14996,7 +14996,7 @@ function History({
                               ${Number(p.collected_amount ?? 0).toLocaleString("es-AR")}
                             </span>
                             <span className="text-[10px] font-normal text-amber-200/60">
-                              {p.debt_cancelled_at ? "deuda cancelada" : p.status === "pendiente" ? "100% pendiente" : "saldo $"}
+                              {p.debt_cancelled_at ? "deuda perdonada" : p.status === "pendiente" ? "100% pendiente" : "saldo $"}
                               {p.status === "parcial" && !p.debt_cancelled_at &&
                                 Math.round(
                                   Number(p.total ?? p.amount ?? 0) - Number(p.collected_amount ?? 0),
@@ -15109,7 +15109,7 @@ function History({
                           <span className="flex items-center gap-1 text-sm font-bold tabular-nums text-amber-300">
                             ${Number(p.collected_amount ?? 0).toLocaleString("es-AR")}
                             <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-200">
-                              {p.debt_cancelled_at ? "Deuda cancelada" : p.status === "pendiente" ? "Pendiente" : "Parcial"}
+                              {p.debt_cancelled_at ? "Deuda perdonada" : p.status === "pendiente" ? "Pendiente" : "Parcial"}
                             </span>
                           </span>
                         ) : (

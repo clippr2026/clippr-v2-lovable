@@ -248,6 +248,8 @@ function fetchStartDateCached(businessId: string, branchId: string | null): Prom
 // Caché corta de los datos crudos por mes: el mes anterior se pide dos veces (completo y
 // recortado al mismo día) y no hace falta bajar los cobros dos veces.
 const rawCache = new Map<string, { at: number; promise: Promise<MonthlyRawData> }>();
+/** Después de registrar un cobro: lo próximo que se pida sale de la base, no de lo guardado hace unos segundos. */
+export const olvidarMesesGuardados = () => rawCache.clear();
 function fetchMonthlyRawDataCached(businessId: string, branchId: string | null, monthKey: string) {
   const key = `${businessId}|${branchId ?? ""}|${monthKey}`;
   const hit = rawCache.get(key);

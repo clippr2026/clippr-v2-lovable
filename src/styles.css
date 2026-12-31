@@ -2615,6 +2615,8 @@ html:not(.modo-claro) .adv-detalle .cj-menu { background: #16141f; border-color:
 html.modo-claro .adv-detalle .cj-menu { background: #ffffff; border-color: #ecebf3; box-shadow: none; }
 html:not(.modo-claro) .adv-detalle .cj-chip[aria-pressed="true"] { background: #2b2250; box-shadow: none; }
 html.modo-claro .adv-detalle .cj-chip[aria-pressed="true"] { background: #ece7fb; box-shadow: none; }
+html:not(.modo-claro) .adv-detalle .cj-seccion[aria-pressed="true"] { background: #2b2250; border-color: rgba(167, 139, 250, 0.35); box-shadow: none; }
+html.modo-claro .adv-detalle .cj-seccion[aria-pressed="true"] { background: #ece7fb; border-color: #c9bdf0; box-shadow: none; }
 html:not(.modo-claro) .adv-detalle .cj-simulador { background: #16141f; border-color: rgba(255, 255, 255, 0.07); }
 html:not(.modo-claro) .adv-detalle .fact-principal { background: linear-gradient(135deg, #241c3d, #1b1730); border-color: rgba(167, 139, 250, 0.22); }
 html.modo-claro .adv-detalle .fact-principal { background: linear-gradient(135deg, #ece7fb, #e6e3f6); border-color: #ddd6f3; }

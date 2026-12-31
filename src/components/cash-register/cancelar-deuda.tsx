@@ -6,7 +6,7 @@ import { cancelarDeuda, hasCajaAuthorizationPassword } from "@/components/cash-r
 const MOTIVO_MAX = 50;
 
 /**
- * Botón para cancelar una deuda (dejar de cobrar el saldo) o volver a activarla. Pide motivo y la misma contraseña que
+ * Botón para perdonar una deuda (dejar de cobrar el saldo sin recibir dinero) o volver a activarla. Pide motivo y la misma contraseña que
  * «Anular venta». Se confirma en el lugar, sin abrir otra ventana: encima de una hoja, el teclado del iPhone no responde.
  */
 export function CancelarDeuda({
@@ -32,7 +32,7 @@ export function CancelarDeuda({
   const [enviando, setEnviando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const varias = ids.length > 1;
-  const accion = reactivar ? "Reactivar deuda" : varias ? "Cancelar deudas" : "Cancelar deuda";
+  const accion = reactivar ? "Reactivar deuda" : varias ? "Perdonar deudas" : "Perdonar deuda";
   const importe = `$${Math.round(saldo).toLocaleString("es-AR")}`;
 
   function abrir() {
@@ -50,7 +50,7 @@ export function CancelarDeuda({
     setError(null);
     try {
       await cancelarDeuda({ businessId, paymentIds: ids, password: clave, reason: motivo.trim(), reactivar });
-      toast.success(reactivar ? `Deuda reactivada · ${importe}` : `${varias ? "Deudas canceladas" : "Deuda cancelada"} · ${importe}`);
+      toast.success(reactivar ? `Deuda reactivada · ${importe}` : `${varias ? "Deudas perdonadas" : "Deuda perdonada"} · ${importe}`);
       setAbierto(false);
       onDone();
     } catch (e) {
@@ -67,7 +67,7 @@ export function CancelarDeuda({
         type="button"
         onClick={abrir}
         disabled={deshabilitado}
-        className={`${reactivar ? "cj-violeta" : "cj-perdida cj-rojo border"} flex h-12 w-full touch-manipulation items-center justify-center rounded-full px-5 text-sm font-bold disabled:opacity-40`}
+        className={`${reactivar ? "cj-violeta" : "cj-rojo"} flex h-12 w-full touch-manipulation items-center justify-center rounded-full px-5 text-sm font-bold disabled:opacity-40`}
       >
         {accion}
       </button>
@@ -84,7 +84,7 @@ export function CancelarDeuda({
         <p className="cj-suave mt-0.5 text-[13px] leading-snug">
           {reactivar
             ? "El saldo vuelve a figurar como pendiente de cobro."
-            : "El cliente deja de deber este saldo. No suma en caja ni genera comisión. Lo que ya pagó no cambia."}
+            : "El cliente deja de deber este saldo sin pagarlo. No suma en caja ni genera comisión. Lo que ya pagó no cambia."}
         </p>
       </div>
       <input

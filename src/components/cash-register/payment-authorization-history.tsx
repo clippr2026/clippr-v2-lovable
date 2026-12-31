@@ -24,7 +24,7 @@ const ACTION_LABEL: Record<PaymentAuthorizationLogAction, string> = {
   void: "Venta anulada",
   deletion: "Cobro eliminado",
   restoration: "Venta restablecida",
-  debt_cancel: "Deuda cancelada",
+  debt_cancel: "Deuda perdonada",
   debt_restore: "Deuda reactivada",
 };
 

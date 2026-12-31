@@ -367,8 +367,8 @@ function CampoImporte({ valor, saldo, onChange }: { valor: number; saldo: number
           aria-label="Importe a cobrar"
           className="cj-texto min-w-0 flex-1 bg-transparent text-lg font-extrabold tabular-nums outline-none"
         />
-        <button type="button" onClick={() => onChange(String(Math.round(saldo)))} className="cj-violeta px-2 py-1 text-xs font-bold">
-          TOTAL
+        <button type="button" onClick={() => onChange(String(Math.round(saldo)))} className="cj-violeta min-h-11 shrink-0 touch-manipulation px-1 text-[13px] font-bold">
+          Pagar saldo total
         </button>
       </div>
     </div>
@@ -420,7 +420,7 @@ function DatosDelCobro({
         </span>
         <span className="min-w-0">
           <span className="cj-texto block text-[15px] font-bold leading-6">No ingresar a la caja del día</span>
-          <span className="cj-suave mt-0.5 block text-[13px] leading-snug">Marcá esta opción si el dinero cobrado no se incorpora a la caja de hoy.</span>
+          <span className="cj-suave mt-0.5 block text-[13px] leading-snug">Registra el pago sin afectar el saldo de la caja de hoy.</span>
         </span>
       </button>
       <div>
@@ -436,7 +436,7 @@ function DatosDelCobro({
   );
 }
 
-function BotonConfirmar({ total, deshabilitado, enviando, onClick }: { total: boolean; deshabilitado: boolean; enviando: boolean; onClick: () => void }) {
+function BotonConfirmar({ importe, deshabilitado, enviando, onClick }: { importe: number; deshabilitado: boolean; enviando: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -450,7 +450,7 @@ function BotonConfirmar({ total, deshabilitado, enviando, onClick }: { total: bo
         </>
       ) : (
         <>
-          {total ? "Confirmar cobro total" : "Confirmar cobro parcial"} <Check className="size-4" />
+          {importe > 0 ? `Confirmar cobro de ${fmtMoney(importe)}` : "Confirmar cobro"} <Check className="size-4" />
         </>
       )}
     </button>
@@ -490,13 +490,14 @@ export function CollectForm({
 
   const amount = Number(amountStr.replace(/\D/g, "")) || 0;
   const isTotal = amount >= Math.round(saldo);
+  const excede = amount > saldo + 0.5;
 
   async function handleConfirm() {
     if (amount <= 0) {
       toast.error("Ingresá un importe mayor a $0.");
       return;
     }
-    if (amount > saldo + 0.5) {
+    if (excede) {
       toast.error(`No podés cobrar más del saldo pendiente (${fmtMoney(saldo)}).`);
       return;
     }
@@ -551,23 +552,23 @@ export function CollectForm({
       )}
 
       <div className="cj-tarjeta space-y-1 rounded-2xl! p-4">
-        <p className="cj-texto text-sm font-semibold">{debt.client_name || "Cliente del mostrador"}</p>
-        <p className="cj-suave text-xs">{debt.service_name || "Venta"}</p>
-        <p className="cj-suave text-[11px]">
+        <p className="cj-texto text-base font-bold">{debt.client_name || "Cliente del mostrador"}</p>
+        <p className="cj-suave text-[13px]">{(debt.service_name || "Venta").replaceAll(" / ", " · ")}</p>
+        <p className="cj-suave text-[13px]">
           {fmtDate(debt.created_at)} · {employeeName}
         </p>
-        <div className="cj-linea mt-1.5 flex items-center justify-between border-t pt-1.5 text-xs">
-          <span className="cj-suave">Total venta</span>
+        <div className="cj-linea mt-2.5 flex items-center justify-between border-t pt-2.5 text-sm">
+          <span className="cj-suave">Total de la venta</span>
           <span className="cj-texto font-semibold">{fmtMoney(debt.total)}</span>
         </div>
         {debt.collected_amount > 0 && (
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-sm">
             <span className="cj-suave">Ya abonado</span>
             <span className="cj-verde font-semibold">{fmtMoney(debt.collected_amount)}</span>
           </div>
         )}
-        <div className="flex items-center justify-between text-xs">
-          <span className="cj-suave">Saldo pendiente</span>
+        <div className="flex items-center justify-between text-sm">
+          <span className="cj-texto font-semibold">Saldo pendiente</span>
           <span className="cj-amarillo font-bold">{fmtMoney(saldo)}</span>
         </div>
       </div>
@@ -575,6 +576,7 @@ export function CollectForm({
       <div>
         <CampoImporte valor={amount} saldo={saldo} onChange={setAmountStr} />
         {!isTotal && amount > 0 && <p className="cj-amarillo mt-1 text-[12px]">Queda {fmtMoney(saldo - amount)} pendiente después de este cobro.</p>}
+        {excede && <p className="cj-rojo mt-1 text-[12px]">Supera el saldo pendiente.</p>}
       </div>
 
       <DatosDelCobro
@@ -586,7 +588,7 @@ export function CollectForm({
         observacion={observations}
         onObservacion={setObservations}
       />
-      <BotonConfirmar total={isTotal} deshabilitado={amount <= 0} enviando={submitting} onClick={handleConfirm} />
+      <BotonConfirmar importe={amount} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={handleConfirm} />
       <CancelarDeuda businessId={businessId} ids={[debt.id]} saldo={saldo} deshabilitado={submitting} onDone={() => onDone({ newStatus: debt.status, amount: 0 })} />
       {feeDialog && (
         <ComisionMedioDialog
@@ -749,7 +751,7 @@ export function CollectManyForm({
         observacion={observations}
         onObservacion={setObservations}
       />
-      <BotonConfirmar total={amount >= Math.round(saldo)} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={confirmar} />
+      <BotonConfirmar importe={amount} deshabilitado={amount <= 0 || excede} enviando={submitting} onClick={confirmar} />
       <CancelarDeuda businessId={businessId} ids={debts.map((d) => d.id)} saldo={saldo} deshabilitado={submitting} onDone={onDone} />
       {feeDialog && (
         <ComisionMedioDialog

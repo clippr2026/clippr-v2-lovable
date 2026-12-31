@@ -13,7 +13,8 @@ import { ComoNosConocieron } from "@/components/clientes/como-nos-conocieron";
 import { ZonaAproximada } from "@/components/clientes/zona-aproximada";
 import { SelectorOrden } from "@/components/clientes/selector-orden";
 import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
-import { estadoDeHistorial, textoUltimaVisita, textoVisitas } from "@/lib/clientes-vista";
+import { diaAR } from "@/lib/fecha-ar";
+import { estadoDeHistorial, textoUltimaVisita, textoVisitas, type PagoDeDeuda } from "@/lib/clientes-vista";
 import { cajaDateKeyBA } from "@/lib/caja-cierre";
 import { useClientBarberos } from "@/components/clientes/barbero-cliente";
 import { GRUPOS_CLIENTE, GrupoHistorial, esFidelizado, grupoInfo, useClientGroups, useRegresoNuevos, type ClientGrupo, type ListaClientes } from "@/components/clientes/grupo-cliente";
@@ -127,6 +128,20 @@ export const Route = createFileRoute("/clients")({
   component: ClientsPageGuarded,
 });
 
+
+/** Cuándo y cómo se fue pagando una venta que quedó con deuda. */
+function PagosDeDeuda({ cobros, className }: { cobros?: PagoDeDeuda[]; className?: string }) {
+  if (!cobros?.length) return null;
+  return (
+    <div className={cn("cj-suave space-y-0.5 pt-1.5 text-[12.5px]", className)}>
+      {cobros.map((c) => (
+        <div key={c.fecha + c.monto}>
+          {["Pagó $" + c.monto.toLocaleString("es-AR") + " el " + diaAR(c.fecha).split("-").reverse().join("/"), formatPayMethodLabel(c.medio)].filter(Boolean).join(" · ")}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function statusBadge(s: ClientStatus) {
   const map = {
@@ -983,6 +998,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                           {formatPayMethodLabel(v.method) && <div className="cj-suave text-[12px]">{formatPayMethodLabel(v.method)}</div>}
                         </div>
                       </div>
+                      <PagosDeDeuda cobros={v.cobros} />
                     </div>
                   );
                 }
@@ -1017,6 +1033,7 @@ const ClientDetailPanel = memo(function ClientDetailPanel({
                         {methodLabel && <div className="cj-suave text-[12px]">{methodLabel}</div>}
                       </div>
                     </div>
+                    <PagosDeDeuda className="px-3.5 pb-3" cobros={client.history.filter((h) => h.appointmentId === r.id).flatMap((h) => h.cobros ?? [])} />
                     {it.ventas.length > 0 && (
                       <div className="cj-linea space-y-1.5 border-t px-3.5 py-2.5">
                         {it.ventas.map((v) => {

@@ -10,6 +10,7 @@ import { fetchAllRows } from "@/lib/supabase-paginate";
 import { enfocarPantalla, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CollectForm, CollectManyForm } from "@/components/cash-register/cobrar-pendiente";
 import { deudasPorCliente } from "@/lib/cobro-deudas";
+import { olvidarMesesGuardados } from "@/lib/monthly-performance";
 import { cn } from "@/lib/utils";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
@@ -30,7 +31,9 @@ type Deuda = {
 
 /** Todo lo que hoy falta cobrar, de cualquier mes. No suma en los resultados hasta que se cobra. */
 export function PendientesDeCobro() {
-  const { businessId, activeBranchId, profile, session } = useAuth();
+  const { businessId, activeBranchId, profile, session, permissions } = useAuth();
+  // Cobrar o perdonar es tarea de Caja: quien ve el Asesor sin ese permiso solo consulta las deudas.
+  const puedeCobrar = !profile?.role || profile.role === "owner" || profile.role === "admin_general" || (profile.role !== "profesional" && permissions.caja === true);
   const [abierto, setAbierto] = React.useState(false);
   // Deuda que se está cobrando. Se usa la misma ventana que los detalles del Asesor: las otras ventanas de la app
   // quedaban sin responder en el iPhone al abrirse desde esta pantalla.
@@ -84,6 +87,9 @@ export function PendientesDeCobro() {
   };
   const despuesDeCobrar = () => {
     setCobrando(null);
+    olvidarMesesGuardados();
+    // Las demás pantallas (Clientes, Finanzas…) se vuelven a leer cuando se abran.
+    void consultas.invalidateQueries({ refetchType: "none" });
     void consultas.invalidateQueries({ queryKey: ["pendientes-de-cobro"] });
     void consultas.invalidateQueries({ queryKey: ["monthly-performance"] });
     void consultas.invalidateQueries({ queryKey: ["monthly-detail"] });
@@ -113,7 +119,7 @@ export function PendientesDeCobro() {
       </button>
       </TarjetaConInfo>
       <Sheet open={abierto} onOpenChange={(v) => !v && cerrar()}>
-        <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
+        <SheetContent onOpenAutoFocus={enfocarPantalla} side="right" hideClose className="cj-hoja outline-none adv-detalle flex w-full flex-col gap-0 overflow-hidden border-white/10 p-0 sm:max-w-md">
           <div className="cj-hoja cj-linea flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))]">
             <SheetHeader className="min-w-0 space-y-0 text-left">
               <SheetTitle className="cj-texto text-2xl font-bold">{elegidas.length > 0 ? "Registrar cobro" : "Pendiente de cobro"}</SheetTitle>
@@ -136,8 +142,8 @@ export function PendientesDeCobro() {
                 )}
               </>
             ) : (
-              <>
-                <div className="cj-tarjeta px-4 py-3.5">
+              <div className="cj-tarjeta overflow-hidden">
+                <div className="px-4 py-3.5">
                   <div className="cj-suave text-[13px]">Total pendiente de cobro</div>
                   <div className="cj-amarillo text-3xl font-bold tabular-nums">{money(total)}</div>
                   <div className="cj-suave text-[13px]">
@@ -146,11 +152,11 @@ export function PendientesDeCobro() {
                 </div>
                 {clientes.map((c) => {
                   // Con una sola deuda no hay nada que elegir: se va directo al cobro.
-                  const unica = c.deudas.length === 1 ? c.deudas[0] : null;
+                  const unica = puedeCobrar && c.deudas.length === 1 ? c.deudas[0] : null;
                   const ver = !unica && desplegado === c.clave;
                   return (
-                    <div key={c.clave} className="cj-tarjeta overflow-hidden">
-                      <button type="button" aria-expanded={unica ? undefined : ver} onClick={() => (unica ? setCobrando([unica.id]) : setDesplegado(ver ? null : c.clave))} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-3.5 py-3 text-left">
+                    <div key={c.clave} className="cj-linea border-t">
+                      <button type="button" aria-expanded={unica ? undefined : ver} onClick={() => (unica ? setCobrando([unica.id]) : setDesplegado(ver ? null : c.clave))} className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left">
                         <AvatarCliente className="size-9" />
                         <span className="min-w-0 flex-1">
                           <span className="cj-texto block truncate text-[15px] font-semibold">{c.nombre}</span>
@@ -164,23 +170,23 @@ export function PendientesDeCobro() {
                         )}
                       </button>
                       {ver && (
-                        <div className="cj-linea border-t px-3.5 pb-3.5">
+                        <div className="cj-linea border-t px-4 pb-3.5">
                           {c.deudas.map((d) => (
-                            <button key={d.id} type="button" onClick={() => setCobrando([d.id])} className="cj-linea flex w-full touch-manipulation items-center justify-between gap-3 border-b py-3 text-left">
+                            <button key={d.id} type="button" disabled={!puedeCobrar} onClick={() => setCobrando([d.id])} className="cj-linea flex w-full touch-manipulation items-center justify-between gap-3 border-b py-3 text-left">
                               <span className="min-w-0">
                                 <span className="cj-texto block text-sm font-semibold">{fecha(d.created_at)}</span>
-                                <span className="cj-suave block text-[12.5px]">{[d.profesional, d.service_name].filter(Boolean).join(" · ")}</span>
+                                <span className="cj-suave block text-[12.5px]">{[d.profesional, d.service_name?.replaceAll(" / ", " · ")].filter(Boolean).join(" · ")}</span>
                                 {Number(d.collected_amount ?? 0) > 0 && (
                                   <span className="cj-suave block text-[12.5px]">Abonó {money(Number(d.collected_amount))} de {money(Number(d.total ?? 0))}</span>
                                 )}
                               </span>
                               <span className="flex shrink-0 items-center gap-1">
                                 <span className="cj-amarillo text-sm font-bold tabular-nums">{money(d.saldo)}</span>
-                                <ChevronRight className="cj-violeta size-4" />
+                                {puedeCobrar && <ChevronRight className="cj-violeta size-4" />}
                               </span>
                             </button>
                           ))}
-                          {c.deudas.length > 1 && (
+                          {puedeCobrar && c.deudas.length > 1 && (
                             <button
                               type="button"
                               onClick={() => setCobrando(c.deudas.map((d) => d.id))}
@@ -194,7 +200,7 @@ export function PendientesDeCobro() {
                     </div>
                   );
                 })}
-              </>
+              </div>
             )}
           </div>
         </SheetContent>
