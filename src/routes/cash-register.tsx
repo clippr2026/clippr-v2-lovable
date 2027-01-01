@@ -17216,7 +17216,7 @@ export function NuevaVentaTab({
     // register_sale/p_total — es siempre sin propina).
     const pendingCollectedAmount = pagoPendiente ? typedAmount : undefined;
 
-    // Comisión del medio de pago: con débito, crédito o QR (y porcentaje configurado) se confirma antes de
+    // Comisión del medio de pago: con un medio que tiene porcentaje configurado se confirma antes de
     // registrar. En pagos múltiples se calcula solo sobre lo abonado con cada medio.
     let feeFields: {
       feePct?: number | null;
@@ -17230,7 +17230,7 @@ export function NuevaVentaTab({
         paymentMode === "multiple"
           ? splits.filter((s) => Number(s.amount) > 0).map((s) => ({ method: s.method as string, amount: Number(s.amount) }))
           : [{ method: method as string, amount: received === "" ? Math.max(0, typedAmount - depositApplied) : typedAmount }];
-      // La seña ya se recibió (por transferencia, sin comisión): la comisión se calcula solo sobre lo que se paga ahora.
+      // La seña ya se recibió antes: la comisión se calcula solo sobre lo que se paga ahora.
       const lineas = lineasDeCobro(pagosConMedio, feePcts ?? {});
       if (lineas.length > 0) {
         if (!feeDecisionRef.current) {

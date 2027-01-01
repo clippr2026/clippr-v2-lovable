@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
-// Ventana compacta antes de confirmar un cobro con débito, crédito o QR: muestra cuánto descuenta el medio
+// Ventana compacta antes de confirmar un cobro con un medio que tiene costo: muestra cuánto descuenta el medio
 // de pago y cuánto se recibe realmente. El neto se puede editar (cambia solo el costo real de ESTE cobro:
 // no toca el precio del servicio ni el porcentaje de Configuración → Medios de pago).
 export function ComisionMedioDialog({
@@ -78,7 +78,7 @@ export function ComisionMedioDialog({
                 <div className="flex items-center justify-between">
                   <span className="cj-suave">
                     Costo por cobro ({String(pct).replace(".", ",")}%)
-                    {l.editado ? " · ajustada" : ""}
+                    {l.editado ? " · ajustado" : ""}
                   </span>
                   <span className="cj-amarillo tabular-nums">−{money(l.comision)}</span>
                 </div>

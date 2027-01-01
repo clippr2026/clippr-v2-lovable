@@ -7,8 +7,8 @@ import {
   type PorcentajesMedios,
 } from "@/lib/comisiones-medios";
 
-// Porcentaje que le descuentan al negocio por débito, crédito y QR (Configuración → Medios de pago).
-// Efectivo y transferencia directa nunca llevan descuento. Si la tabla todavía no existe o falla la
+// Porcentaje que le descuentan al negocio por transferencia, débito, crédito y QR (Configuración → Medios de pago).
+// El efectivo nunca lleva descuento. Si la tabla todavía no existe o falla la
 // lectura, se devuelve vacío: el cobro sigue como siempre, sin comisión.
 export async function fetchPaymentFees(businessId: string, branchId: string): Promise<PorcentajesMedios> {
   const { data, error } = await supabase

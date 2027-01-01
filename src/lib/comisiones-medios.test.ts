@@ -3,6 +3,7 @@ import {
   comisionDesdeNeto,
   comisionDesdePorcentaje,
   conNetoEditado,
+  escribirPorcentaje,
   lineasDeCobro,
   normalizarPorcentaje,
   resumirComision,
@@ -27,6 +28,21 @@ describe("Comisión del medio de pago", () => {
       ),
     ).toEqual([]);
     expect(lineasDeCobro([{ method: "debit", amount: 21900 }], { debit: 0 })).toEqual([]);
+  });
+
+  it("transferencia con costo configurado: descuenta solo lo transferido", () => {
+    const lineas = lineasDeCobro([{ method: "cash", amount: 10000 }, { method: "transfer", amount: 14000 }], { transfer: 1.5, credit: 6 });
+    expect(lineas.map((l) => [l.method, l.comision, l.neto])).toEqual([["transfer", 210, 13790]]);
+    expect(resumirComision(lineas, 24000).netAmount).toBe(23790);
+  });
+
+  it("el campo acepta decimales con coma o punto, hasta 100", () => {
+    expect(escribirPorcentaje("1.5", "1")).toBe("1,5");
+    expect(escribirPorcentaje("0,85", "0,8")).toBe("0,85");
+    expect(escribirPorcentaje("0,855", "0,85")).toBe("0,85");
+    expect(escribirPorcentaje("101", "10")).toBe("10");
+    expect(escribirPorcentaje("1,5,", "1,5")).toBe("1,5");
+    expect(escribirPorcentaje("", "4")).toBe("");
   });
 
   it("pago múltiple: el descuento sale solo del importe pagado con cada medio", () => {
@@ -88,10 +104,10 @@ describe("Comisión del medio de pago: conexión con Caja y Configuración", () 
     expect(reg).toContain("p_settlement_status");
   });
 
-  it("Configuración tiene «Medios de pago» y la base guarda solo débito, crédito y QR", () => {
+  it("Configuración tiene «Medios de pago» y la base acepta transferencia, débito, crédito y QR", () => {
     expect(readSrc("src/routes/settings.tsx")).toContain('active === "mediospago"');
+    expect(readSrc("supabase/migrations/20270101040000_costo_transferencia.sql")).toContain("check (method in ('transfer', 'debit', 'credit', 'qr'))");
     const sql = readSrc("supabase/migrations/20261206010000_comisiones_medios_pago.sql");
-    expect(sql).toContain("check (method in ('debit', 'credit', 'qr'))");
     expect(sql).toContain("add column if not exists fee_amount numeric(12, 2) not null default 0");
   });
 });

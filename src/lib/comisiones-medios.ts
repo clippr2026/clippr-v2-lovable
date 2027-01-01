@@ -1,12 +1,13 @@
-// Comisión del medio de pago (lo que le descuentan al NEGOCIO por cobrar con tarjeta o QR).
+// Comisión del medio de pago (lo que le descuentan al NEGOCIO por cobrar con tarjeta, QR o transferencia).
 // Es un costo financiero: nunca se confunde con el descuento al cliente (payments.discount)
 // ni con la comisión del profesional (commission_records).
 
-export type MedioConComision = "debit" | "credit" | "qr";
+export type MedioConComision = "transfer" | "debit" | "credit" | "qr";
 
-export const MEDIOS_CON_COMISION: MedioConComision[] = ["debit", "credit", "qr"];
+export const MEDIOS_CON_COMISION: MedioConComision[] = ["transfer", "debit", "credit", "qr"];
 
 export const MEDIO_COMISION_LABEL: Record<MedioConComision, string> = {
+  transfer: "Transferencia",
   debit: "Tarjeta de débito",
   credit: "Tarjeta de crédito",
   qr: "QR",
@@ -15,7 +16,7 @@ export const MEDIO_COMISION_LABEL: Record<MedioConComision, string> = {
 export type PorcentajesMedios = Partial<Record<MedioConComision, number>>;
 
 export function esMedioConComision(m: string | null | undefined): m is MedioConComision {
-  return m === "debit" || m === "credit" || m === "qr";
+  return (MEDIOS_CON_COMISION as string[]).includes(m ?? "");
 }
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -25,6 +26,13 @@ export function normalizarPorcentaje(v: unknown): number {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
   if (!Number.isFinite(n) || n < 0) return 0;
   return r2(Math.min(n, 100));
+}
+
+/** Lo que se va escribiendo en el campo: hasta 100, con coma o punto y 2 decimales. Lo inválido deja lo anterior. */
+export function escribirPorcentaje(escrito: string, anterior: string): string {
+  const t = escrito.replace(/\./g, ",").replace(/[^\d,]/g, "");
+  if (t === "") return "";
+  return /^\d{0,3}(,\d{0,2})?$/.test(t) && Number(t.replace(",", ".") || 0) <= 100 ? t : anterior;
 }
 
 export function comisionDesdePorcentaje(base: number, pct: number): number {
