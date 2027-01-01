@@ -451,6 +451,8 @@ export type MonthlyDetail = {
     variosServicios: number;
     conProducto: number;
     porServicio: ShareRow[];
+    /** Unidades de cada producto en las ventas del mes, sin las cortesías. */
+    porProducto: ShareRow[];
     porProfesional: ShareRow[];
     porDiaSemana: DayRow[];
     porFranja: Array<ShareRow & { porHora: number | null }>;
@@ -708,9 +710,15 @@ export function computeMonthlyDetail(
   }
 
   const svcVentas = new Map<string, { value: number; count: number }>();
+  const prodVentas = new Map<string, { value: number; count: number }>();
   for (const p of sales) {
     for (const l of linesOf(p)) {
-      if (l.isProduct) continue;
+      if (l.isProduct) {
+        if (l.amount <= 0) continue;
+        const prod = prodVentas.get(l.name) ?? { value: 0, count: 0 };
+        prodVentas.set(l.name, { value: prod.value + l.amount, count: prod.count + l.qty });
+        continue;
+      }
       const cur = svcVentas.get(l.name) ?? { value: 0, count: 0 };
       cur.value += l.amount;
       cur.count += l.qty;
@@ -1103,6 +1111,7 @@ export function computeMonthlyDetail(
       variosServicios: sales.filter((p) => linesOf(p).reduce((s, l) => s + (l.isProduct ? 0 : l.qty), 0) > 1).length,
       conProducto,
       porServicio: groupRows(svcVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
+      porProducto: groupRows(prodVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })),
       porProfesional: groupRows(porProfVentas).map((r) => ({ ...r, value: r.count ?? 0, extra: r.value })).sort((a, b) => b.value - a.value),
       porDiaSemana: dias,
       porFranja: franjaVentas.map((r) => ({ ...r, value: r.count ?? 0, extra: r.value, porHora: porHora[r.label] ?? null })),

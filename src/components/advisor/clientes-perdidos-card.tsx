@@ -13,21 +13,25 @@ function rangoMes(monthKey: string) {
   return { desde: `${monthKey}-01T00:00:00-03:00`, hasta: `${sig}-01T00:00:00-03:00` };
 }
 
-function Linea({ nombre, n, suave }: { nombre: string; n: number; suave?: boolean }) {
+function Linea({ nombre, n, parte, suave }: { nombre: string; n: number; parte?: number; suave?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <span className={suave ? "cj-suave pl-3 text-sm" : "cj-texto text-sm font-medium"}>{nombre}</span>
-      <span className="cj-texto text-base font-bold tabular-nums">{n}</span>
+      <span className="cj-texto shrink-0 text-base font-bold tabular-nums">
+        {n}
+        {parte != null && <span className="cj-suave ml-2 text-[13px] font-medium">{Math.round(parte)}%</span>}
+      </span>
     </div>
   );
 }
 
 function Motivo({ nombre, n, total }: { nombre: string; n: number; total: number }) {
+  const parte = total > 0 ? (n / total) * 100 : 0;
   return (
     <div className="py-1">
-      <Linea nombre={nombre} n={n} />
+      <Linea nombre={nombre} n={n} parte={parte} />
       <div className="h-1.5 overflow-hidden rounded-full bg-violet-500/15">
-        <div className="h-full rounded-full bg-violet-500" style={{ width: `${total > 0 ? (n / total) * 100 : 0}%` }} />
+        <div className="h-full rounded-full bg-violet-500" style={{ width: `${parte}%` }} />
       </div>
     </div>
   );
@@ -92,9 +96,9 @@ export function ClientesPerdidosCard({
               <div className={`${r.total > 0 ? "cj-rojo" : "cj-texto"} text-3xl font-bold tabular-nums`}>{r.total}</div>
             </div>
             <div className="cj-linea border-l pl-3">
-              <div className="cj-suave text-sm">Facturación potencial</div>
-              <div className={`${r.noConcretado > 0 ? "cj-rojo" : "cj-texto"} text-[clamp(1.35rem,6.5vw,1.875rem)] font-bold leading-9 tabular-nums`}>{r.noConcretado > 0 ? fmtAR(r.noConcretado) : "—"}</div>
-              <div className="cj-suave text-[12.5px] leading-snug">Estimado: ticket promedio × clientes sin atender</div>
+              <div className="cj-suave text-sm">Ingresos potenciales</div>
+              <div className={`${r.noConcretado > 0 ? "cj-amarillo" : "cj-texto"} text-[clamp(1.35rem,6.5vw,1.875rem)] font-bold leading-9 tabular-nums`}>{r.noConcretado > 0 ? fmtAR(r.noConcretado) : "—"}</div>
+              {r.noConcretado > 0 && <div className="cj-suave text-[13px]">Importe estimado</div>}
             </div>
           </div>
           {r.total > 0 && (
@@ -107,6 +111,9 @@ export function ClientesPerdidosCard({
                 {r.pedidos.map(([id, n]) => (
                   <Linea key={id ?? "sin"} nombre={(id && nombres.get(id)) || "Profesional sin indicar"} n={n} suave />
                 ))}
+                {r.noConcretado > 0 && (
+                  <p className="cj-suave pt-2 text-[13px] leading-snug">Ingresos no concretados: estimación basada en el ticket promedio del mes y los clientes sin atender registrados.</p>
+                )}
               </div>
               <SeccionPlegable suelta={false} titulo="Por día de la semana" Icon={CalendarDays}>
                 {r.porDia.map((d) => (

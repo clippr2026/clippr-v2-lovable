@@ -22,6 +22,11 @@ export function OcupacionMesCard({
   const usada = ocupacion?.atendida ?? null;
   if (usada == null) return null;
   const libre = Math.max(0, 100 - usada);
+  const enHoras = (minutos: number) => Math.round(minutos / 60);
+  const atendidas = enHoras(ocupacion!.minutosAtendidos);
+  // La resta de las dos cifras que muestra Salud del negocio, para que coincidan.
+  const sinUsar = Math.max(0, enHoras(ocupacion!.disponible) - atendidas);
+  const horas = (n: number) => `${n.toLocaleString("es-AR")} ${n === 1 ? "hora" : "horas"}`;
   const flojo = diaMasFlojo(ocupacion, diasHabituales);
   return (
     <section className="cj-tarjeta px-4 pt-4">
@@ -31,18 +36,20 @@ export function OcupacionMesCard({
       <div className="mt-3 grid grid-cols-2">
         <div className="pr-3">
           <div className="cj-suave text-sm">Capacidad utilizada</div>
-          <div className="cj-texto text-3xl font-bold tabular-nums">{usada}%</div>
+          <div className="cj-violeta text-3xl font-bold tabular-nums">{usada}%</div>
+          <div className="cj-suave text-[13px] tabular-nums">{horas(atendidas)}</div>
         </div>
         <div className="cj-linea border-l pl-3">
-          <div className="cj-suave text-sm">Capacidad disponible</div>
+          <div className="cj-suave text-sm">Capacidad sin utilizar</div>
           <div className="cj-texto text-3xl font-bold tabular-nums">{libre}%</div>
+          <div className="cj-suave text-[13px] tabular-nums">{horas(sinUsar)}</div>
         </div>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-500/15">
         <div className="h-full rounded-full bg-violet-500" style={{ width: `${Math.min(100, usada)}%` }} />
       </div>
       {flojo && (
-        <p className="cj-suave mt-2.5 text-sm leading-snug">
+        <p className="cj-violeta mt-3 rounded-xl bg-violet-500/10 px-3 py-2.5 text-sm font-semibold leading-snug">
           El {flojo.nombre} es el día con menor ocupación atendida ({flojo.atendida}%).
         </p>
       )}

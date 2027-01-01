@@ -1,5 +1,6 @@
 import * as React from "react";
-import { CalendarDays, Package, Scissors, User, Users } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { CalendarDays, ChevronRight, Package, Scissors, User, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useClientsData } from "@/hooks/use-clients-data";
@@ -11,9 +12,10 @@ import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
 
 const TONO = { texto: "cj-texto", verde: "cj-verde", amarillo: "cj-amarillo" } as const;
 
-function Filas({ filas }: { filas: FilaDestacada[] }) {
+function Filas({ filas, nota, onFicha }: { filas: FilaDestacada[]; nota?: string; onFicha?: (clientId: string) => void }) {
   return (
     <div>
+      {nota && <p className="cj-suave pt-2 text-[13px] leading-snug">{nota}</p>}
       {filas.map((f) => (
         <div key={f.label} className="cj-linea border-b py-2.5 last:border-b-0">
           <div className="cj-suave text-[13px]">{f.label}</div>
@@ -21,6 +23,11 @@ function Filas({ filas }: { filas: FilaDestacada[] }) {
             <span className="cj-texto min-w-0 break-words text-base font-bold leading-snug first-letter:uppercase">{f.valor}</span>
             {f.detalle && <span className={`${TONO[f.tono ?? "texto"]} text-sm font-semibold tabular-nums`}>{f.detalle}</span>}
           </div>
+          {f.clientId && onFicha && (
+            <button type="button" onClick={() => onFicha(f.clientId!)} className="cj-violeta -mb-2 flex min-h-11 touch-manipulation items-center gap-1 text-sm font-semibold">
+              Ver ficha del cliente <ChevronRight className="size-4" />
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -32,7 +39,10 @@ function Filas({ filas }: { filas: FilaDestacada[] }) {
  * mes), con las mismas consultas, así las dos pestañas muestran las mismas cifras.
  */
 export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { monthKey: string; horarios: RadiografiaItem[]; diasHabituales: number[] }) {
-  const { businessId, activeBranchId } = useAuth();
+  const { businessId, activeBranchId, profile, permissions } = useAuth();
+  const navigate = useNavigate();
+  // Sin permiso de Clientes se ve el dato, sin el acceso a la ficha.
+  const verFicha = !profile?.role || profile.role === "owner" || profile.role === "admin_general" || permissions.clientes === true;
   const clientes = useClientsData(businessId ?? null, { staleTime: 60_000 });
   const perf = useQuery({
     queryKey: ["monthly-performance", businessId, activeBranchId, monthKey, "mes-completo"],
@@ -65,6 +75,7 @@ export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { mon
           </SeccionPlegable>
           <SeccionPlegable titulo="Días y horarios" Icon={CalendarDays}>
             <Filas
+              nota="Los ingresos de cada día son el promedio por jornada trabajada."
               filas={[
                 ...datos.dias,
                 ...horarios.map((h): FilaDestacada => ({ label: h.label, valor: h.value, detalle: h.detail, tono: h.tone === "warn" ? "amarillo" : "texto" })),
@@ -72,10 +83,10 @@ export function RadiografiaSection({ monthKey, horarios, diasHabituales }: { mon
             />
           </SeccionPlegable>
           <SeccionPlegable titulo="Profesionales" Icon={User}>
-            <Filas filas={datos.profesionales} />
+            <Filas nota="Ordenados por los ingresos que generaron en el mes. No mide el rendimiento: cada uno puede trabajar distinta cantidad de horas." filas={datos.profesionales} />
           </SeccionPlegable>
           <SeccionPlegable titulo="Clientes" Icon={Users}>
-            <Filas filas={datos.clientes} />
+            <Filas filas={datos.clientes} onFicha={verFicha ? (clientId) => void navigate({ to: "/clients", search: { clientId } as never }) : undefined} />
           </SeccionPlegable>
           <SeccionPlegable titulo="Productos" Icon={Package}>
             <Filas filas={datos.productos} />

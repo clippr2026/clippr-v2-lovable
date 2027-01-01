@@ -68,6 +68,15 @@ describe("Detalle del mes", () => {
     expect(d.facturacion.porPromo[0].extra).toBe(2000);
   });
 
+  it("unidades de cada producto vendido, sin contar las cortesías", () => {
+    const payments = [
+      pay({ id: "a", total: 30000, items: [{ name: "Corte", qty: 1, amount: 24000 }, { name: "Cera", qty: 2, amount: 6000, is_catalog: true }, { name: "Cepita", qty: 9, amount: 0, is_catalog: true }] as any }),
+      pay({ id: "b", total: 3000, items: [{ name: "Cera", qty: 1, amount: 3000, is_catalog: true }] as any }),
+    ];
+    const d = computeMonthlyDetail("2026-10", detailRaw(payments), perfOf(payments), []);
+    expect(d.ventas.porProducto).toMatchObject([{ label: "Cera", value: 3, extra: 9000 }]);
+  });
+
   it("la seña suma en el servicio que se señó, sin contar otro servicio ni figurar como descuento", () => {
     const payments = [pay({ id: "a", total: 20000, original_amount: 22000, appointment_id: "t1", items: [{ name: "Corte", qty: 1, amount: 20000 }] })];
     const raw = {
