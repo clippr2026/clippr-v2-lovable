@@ -276,6 +276,9 @@ export type CommissionableItem = {
   effectivePrice?: number | null;
   // Precio de lista unitario (solo lo usa la base «Precio de lista»). Sin dato = se usa el importe cobrado.
   listPrice?: number | null;
+  // Precio de lista que corresponde a ESTE profesional (el propio, si tiene). Manda sobre listPrice en la base
+  // «Precio de lista»; listPrice sigue siendo el general del catálogo.
+  commissionListPrice?: number | null;
   // Descuento en $ YA ATRIBUIDO a esta línea completa (qty incluido, no
   // por unidad) — quien arma la venta decide cómo repartir un descuento de
   // carrito entre sus ítems (una promo solo entre los que alcanza; un
@@ -296,9 +299,8 @@ export type CommissionBreakdown = {
   // por el %.
   pctAmount: number;
   // Monto fijo (por servicio con override, o el fallback general de monto
-  // fijo) — ajeno al precio por definición, así que nunca lleva tope de
-  // precio efectivo. El llamador decide si corresponde escalarlo por algún
-  // descuento global del carrito (ver registerPayment).
+  // fijo) — ajeno al precio por definición: no lleva tope de precio
+  // efectivo ni baja con los descuentos (ver comisionDeVenta).
   fixedAmount: number;
 };
 
@@ -316,8 +318,30 @@ function commissionBaseForLine(item: CommissionableItem, qty: number, rule: Comm
       : null;
   // Regla configurable (Configuración → Cálculo de comisiones). Por defecto: tope = precio
   // efectivo, reducido por descuentos — igual que siempre.
-  const list = item.listPrice != null && Number(item.listPrice) > 0 ? Number(item.listPrice) * qty : null;
+  const listUnit = Number(item.commissionListPrice ?? item.listPrice ?? 0);
+  const list = listUnit > 0 ? listUnit * qty : null;
   return commissionBaseForRule(rule, grossLine, Number(item.discountAmount ?? 0), cap, list);
+}
+
+/** Comisión que le toca a un ítem: porcentaje o monto fijo. null = no genera comisión. */
+export function comisionAplicada(
+  item: Pick<CommissionableItem, "serviceId" | "listPrice">,
+  employeeId: string | null | undefined,
+  commissionsMap: EmployeeCommissionMap | null | undefined,
+): { mode: CommissionMode; value: number } | null {
+  const cfg = resolveServiceCommission(item.serviceId, employeeId, commissionsMap);
+  if (!cfg) return null;
+  const lista = Number(item.listPrice ?? 0);
+  const usaPrecioViejo = cfg.previous && lista > 0 && lista <= Number(cfg.previous.listPrice) + 0.5;
+  return { mode: cfg.mode === "fixed" ? "fixed" : "percent", value: numeroComision(usaPrecioViejo ? cfg.previous!.value : cfg.value) };
+}
+
+/**
+ * Comisión final de una venta: los porcentajes ya traen su descuento aplicado y los montos fijos se pagan enteros.
+ * Nunca supera lo cobrado en la venta (register_sale rechaza una comisión mayor al total).
+ */
+export function comisionDeVenta({ pctAmount, fixedAmount }: CommissionBreakdown, total: number): number {
+  return Math.round(Math.min(Math.max(0, total), pctAmount + fixedAmount));
 }
 
 // Comisión total de una venta con uno o más ítems. Cada ítem resuelve su
@@ -355,13 +379,11 @@ export function computeCommissionAmount(
   for (const item of items) {
     const qty = Number(item.qty ?? 1) || 1;
     const baseLine = commissionBaseForLine(item, qty, rule);
-    const cfg = resolveServiceCommission(item.serviceId, employeeId, commissionsMap);
+    const cfg = comisionAplicada(item, employeeId, commissionsMap);
     // La comisión se define por servicio (y por profesional dentro del servicio). Sin comisión cargada
     // para ese servicio no hay comisión: ya no se usa el % general de la ficha de Equipo.
     if (cfg) {
-      const usaPrecioViejo =
-        cfg.previous && item.listPrice != null && Number(item.listPrice) > 0 && Number(item.listPrice) <= Number(cfg.previous.listPrice) + 0.5;
-      const val = numeroComision(usaPrecioViejo ? cfg.previous!.value : cfg.value);
+      const val = cfg.value;
       if (cfg.mode === "fixed") fixedAmount += val;
       else pctAmount += baseConNoComisionable(baseLine, importeNoComisionable(item.serviceId, commissionsMap), qty) * (val / 100);
     }

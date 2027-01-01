@@ -2,7 +2,8 @@ import { resumenMovimientosDia } from "@/lib/resumen-movimientos-dia";
 import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { conPuntos, conPuntosYSigno, soloDigitos } from "@/lib/monto-input";
-import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
+import { normalizeCommissionRule } from "@/lib/commission-rule";
+import { datosDelCobro, type DatosCorreccion } from "@/lib/comision-guardada";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
 import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
 import { precioDelTurno } from "@/lib/precio-turnos";
@@ -209,6 +210,7 @@ import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
   resolveServicePricing,
   isServiceOfferedByEmployee,
+  comisionDeVenta,
   computeCommissionAmount,
   type EmployeeCommissionMap,
   computeStandardEffectivePrice,
@@ -10984,19 +10986,7 @@ function DetailModal({
   // Datos para recalcular la comisión con la MISMA regla del cobro
   // (computeCommissionAmount: base = mínimo entre el precio en efectivo y lo
   // realmente cobrado), no con una proporción del total.
-  const [correctCtx, setCorrectCtx] = React.useState<{
-    items: Array<{
-      id: string | null;
-      qty: number;
-      savedUnit: number;
-      listUnit: number | null;
-      cashUnit: number | null;
-      cap: number | null;
-      isCatalog: boolean;
-    }>;
-    commissionsMap: EmployeeCommissionMap | null;
-    commissionRule: CommissionRule;
-  } | null>(null);
+  const [correctCtx, setCorrectCtx] = React.useState<DatosCorreccion | null>(null);
   const method = (payment.method ??
     payment.payment_method ??
     "cash") as PayMethod;
@@ -11212,7 +11202,7 @@ function DetailModal({
     if (correctMethod === method) return correctOriginalGross;
     if (correctMethod === "cash") return correctPrices?.cash ?? correctOriginalGross;
     if (method === "cash") {
-      const listAtSale = Number((payment as Record<string, unknown>).original_amount ?? 0) || 0;
+      const listAtSale = correctCtx?.delCobro ? 0 : Number((payment as Record<string, unknown>).original_amount ?? 0) || 0;
       return listAtSale || (correctPrices?.list ?? correctOriginalGross);
     }
     return correctOriginalGross;
@@ -11257,7 +11247,15 @@ function DetailModal({
     } catch {
       // Sin los ajustes se usan los valores de la venta, como siempre.
     }
-    // Precio de lista y precio en efectivo de lo que se vendió, del catálogo.
+    // Precios y reglas guardados en el cobro: se corrige con lo que regía ese día.
+    const guardado = datosDelCobro((payment as Record<string, unknown>).items, payment.employee_id as string | null);
+    if (guardado) {
+      const suma = (k: "listUnit" | "cashUnit") => Math.round(guardado.items.reduce((s, it) => s + (it[k] ?? it.savedUnit) * it.qty, 0));
+      setCorrectCtx(guardado);
+      setCorrectPrices({ list: suma("listUnit"), cash: suma("cashUnit") });
+      return;
+    }
+    // Cobros anteriores a eso: precio de lista y precio en efectivo de lo que se vendió, del catálogo.
     try {
       const items = ((payment as Record<string, unknown>).items as Array<{ id?: string | null; amount?: number; qty?: number; is_catalog?: boolean }> | null) ?? [];
       const ids = items.map((it) => it?.id).filter((id): id is string => !!id && UUID_RE.test(id));
@@ -11309,6 +11307,7 @@ function DetailModal({
         items: ctxItems,
         commissionsMap: ((settings?.schedule as Record<string, unknown> | null)?._employeeCommissions ?? null) as EmployeeCommissionMap | null,
         commissionRule: normalizeCommissionRule((settings?.schedule as Record<string, unknown> | null)?._commissionRule),
+        delCobro: false,
       });
       setCorrectPrices(found > 0 ? { list: Math.round(list), cash: Math.round(cash) } : { list: null, cash: null });
     } catch {
@@ -11372,7 +11371,7 @@ function DetailModal({
       | { commission_pct?: number | null; commission_enabled?: boolean | null }
       | undefined;
     if (commissionRecord && correctCtx && correctCtx.items.length > 0) {
-      if (corrEmployee?.commission_enabled === false) {
+      if (!correctCtx.delCobro && corrEmployee?.commission_enabled === false) {
         newCommissionAmount = 0;
       } else {
         const useCash = correctMethod === "cash";
@@ -11396,15 +11395,14 @@ function DetailModal({
             isCatalog: it.isCatalog,
           };
         });
-        const { pctAmount, fixedAmount } = computeCommissionAmount(
+        const calculo = computeCommissionAmount(
           lineItems,
           payment.employee_id as string | null,
           correctCtx.commissionsMap,
           { commissionFixed: 0, commissionPct: Number(corrEmployee?.commission_pct ?? 0) },
           correctCtx.commissionRule,
         );
-        const discountRatio = grossTotal > 0 && newTotal !== grossTotal ? newTotal / grossTotal : 1;
-        newCommissionAmount = Math.round(pctAmount + fixedAmount * discountRatio);
+        newCommissionAmount = comisionDeVenta(calculo, newTotal);
       }
     }
     const result = await correctPaymentAuthorized({
@@ -17277,6 +17275,10 @@ export function NuevaVentaTab({
         // mostrar. "Precio de lista" es siempre el precio único del
         // catálogo, nunca el ajustado por profesional.
         listPrice: (svc as any).cortesia ? 0 : priceOverrides[svc.id] ?? rawServicePriceById[svc.id] ?? svc.price,
+        // Base «Precio de lista»: el precio de este profesional. Con una promo que baja la comisión se usa el precio
+        // general, que es sobre el que se descuenta la promo: así la base es lo que pagó el cliente.
+        commissionListPrice: promoAppliesToItem(svc) && data.commissionRule.descuentos ? null : Number(svc.price ?? 0),
+        cashPrice: svc.cashPrice ?? null,
         cortesia: (svc as any).cortesia === true,
         // Tope de la base de comisión — commissionCap, NO cashPrice: un
         // profesional puede tener el "Precio en efectivo" público

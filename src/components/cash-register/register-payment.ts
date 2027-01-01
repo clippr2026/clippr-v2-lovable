@@ -1,9 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_COMMISSION_RULE, type CommissionRule } from "@/lib/commission-rule";
+import { guardarComision } from "@/lib/comision-guardada";
 import { toast } from "sonner";
 import { avisarCobroTerminado, canjearRecompensa } from "@/lib/fidelizacion";
 import {
   normalizeClientKeys,
+  comisionDeVenta,
   computeCommissionAmount,
   resolveServiceCommission,
   type PromotionDiscountType,
@@ -73,6 +75,10 @@ export type RegisterPaymentItem = {
   // mostrar Liquidaciones, para que no dependa del precio ACTUAL del
   // catálogo (que puede cambiar después).
   listPrice?: number | null;
+  /** Precio de lista de este profesional (el propio, si tiene): es el de la base «Precio de lista». */
+  commissionListPrice?: number | null;
+  /** Precio en efectivo con que se ofrecía en esta venta. Solo se guarda, para poder corregir el medio de pago. */
+  cashPrice?: number | null;
   // Precio efectivo del servicio (tope de la base de comisión — ver
   // computeCommissionAmount) — null/undefined si no tiene uno configurado.
   // Quien arma el carrito (Caja) ya lo resuelve por profesional
@@ -279,7 +285,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
 
   // Detalle real de la venta, ítem por ítem (servicio o catálogo), para que el
   // Dashboard pueda desglosar Ingresos con exactitud sin adivinar por texto.
-  const savedItems = input.items.map((item) => {
+  let savedItems: Array<Record<string, unknown>> = input.items.map((item) => {
     const qty = Number(item.qty ?? 1);
     return {
       id: item.serviceId ?? null,
@@ -370,6 +376,7 @@ export async function registerPayment(input: RegisterPaymentInput) {
   // de esto YA está contemplado y solo complete la diferencia si corresponde
   // más, nunca la duplique.
   let productCommissionAmount = 0;
+  let comisionTopeada = false;
   if (input.employeeId && input.commissionsEnabled !== false) {
     // Regla de base de comisión (ítem por ítem, ver commissionBaseForLine
     // en service-pricing.ts): base = MIN(precio efectivo del servicio,
@@ -379,29 +386,31 @@ export async function registerPayment(input: RegisterPaymentInput) {
     // item ya trae su propio discountAmount (repartido correctamente entre
     // servicios — ver cash-register.tsx), así que pctAmount que devuelve
     // acá YA es el monto final, nunca se vuelve a escalar.
-    const { pctAmount, fixedAmount } = computeCommissionAmount(
-      input.items.map((item) => ({
-        amount: Number(item.amount ?? 0),
-        qty: item.qty,
-        serviceId: item.serviceId,
-        effectivePrice: item.effectivePrice ?? null,
-        listPrice: item.listPrice ?? null,
-        discountAmount: Number(item.discountAmount ?? 0),
-        isCatalog: Boolean(item.isCatalog),
-      })),
+    const regla = input.commissionRule ?? DEFAULT_COMMISSION_RULE;
+    const lineas = input.items.map((item) => ({
+      amount: Number(item.amount ?? 0),
+      qty: item.qty,
+      serviceId: item.serviceId,
+      effectivePrice: item.effectivePrice ?? null,
+      listPrice: item.listPrice ?? null,
+      commissionListPrice: item.commissionListPrice ?? null,
+      cashPrice: item.cashPrice ?? null,
+      discountAmount: Number(item.discountAmount ?? 0),
+      isCatalog: Boolean(item.isCatalog),
+    }));
+    const calculo = computeCommissionAmount(
+      lineas,
       input.employeeId,
       input.employeeCommissions ?? null,
       { commissionFixed, commissionPct },
-      input.commissionRule ?? DEFAULT_COMMISSION_RULE,
+      regla,
     );
-    // fixedAmount es un monto fijo por servicio/venta, ajeno al precio por
-    // definición — nunca lleva tope de precio efectivo. Sigue
-    // escalándose por el % de descuento del carrito completo, exactamente
-    // igual que el cálculo plano de antes (mismo criterio pre-existente,
-    // sin cambios): no tiene sentido pagar la comisión fija completa sobre
-    // una venta que, en conjunto, se cobró con descuento.
-    const discountRatio = grossTotal > 0 && total !== grossTotal ? total / grossTotal : 1;
-    commissionAmount = Math.round(pctAmount + fixedAmount * discountRatio);
+    // Un monto fijo se paga entero aunque la venta tenga descuento; el único límite es lo cobrado.
+    commissionAmount = comisionDeVenta(calculo, total);
+    comisionTopeada = calculo.pctAmount + calculo.fixedAmount > total;
+    // Las reglas y los precios de hoy quedan en cada ítem: «Corregir cobro» recalcula con estos.
+    const profesional = input.employeeId;
+    savedItems = savedItems.map((it, i) => ({ ...it, comision: guardarComision(lineas[i], profesional, input.employeeCommissions, regla) }));
     // Si algún ítem usó su propia comisión por servicio, no hay un único %
     // que represente el total — el pct congelado queda null. (El fallback
     // fijo general, employees.commission_fixed, no participa del cálculo
@@ -428,9 +437,9 @@ export async function registerPayment(input: RegisterPaymentInput) {
       input.employeeId,
       input.employeeCommissions ?? null,
       { commissionFixed: 0, commissionPct: 0 },
-      input.commissionRule ?? DEFAULT_COMMISSION_RULE,
+      regla,
     );
-    productCommissionAmount = Math.round(catalogOnly.pctAmount + catalogOnly.fixedAmount * discountRatio);
+    productCommissionAmount = Math.min(commissionAmount, comisionDeVenta(catalogOnly, total));
   }
 
   // Red de seguridad server-side (ver register_sale, migración
@@ -442,7 +451,8 @@ export async function registerPayment(input: RegisterPaymentInput) {
   // acá (por lo que sea: employeeCommissions no se resolvió bien, un flujo
   // nuevo que no lo contempla, etc.) la subestimó. Nunca reduce nada de lo
   // ya calculado arriba; services queda 100% intacto, sin cambios.
-  const productCommissionLines = input.items
+  // Si la comisión llegó al límite de lo cobrado no se manda: el servidor la volvería a subir por encima del total.
+  const productCommissionLines = (comisionTopeada ? [] : input.items)
     .filter((item) => item.isCatalog && item.serviceId)
     .map((item) => {
       const qty = Number(item.qty ?? 1) || 1;

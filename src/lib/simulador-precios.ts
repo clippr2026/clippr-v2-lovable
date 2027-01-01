@@ -2,6 +2,7 @@
 // configuradas. El resultado y la pérdida de ventas usan la MISMA base.
 import type { CommissionRule } from "@/lib/commission-rule";
 import {
+  comisionDeVenta,
   computeCommissionAmount,
   computeStandardEffectivePrice,
   resolveServicePricing,
@@ -102,13 +103,10 @@ export function gruposDeVentas({
       const e = efAntes ? Math.min(1, Math.max(0, v.efectivo ?? 0)) : 0;
       const factor = (nuevo: number, viejo: number | null) => (viejo && viejo > 0 ? nuevo / viejo : 1);
       const sube = 1 + (1 - e) * (factor(listaDespues, antes.price) - 1) + e * (factor(efDespues ?? 0, efAntes) - 1);
-      // Un monto fijo se paga entero al precio con que se cobró y en proporción cuando la venta tuvo un descuento.
-      const precio = (1 - e) * antes.price + e * (efAntes ?? 0);
-      const parteDelPrecio = precio > 0 ? Math.min(1, v.cobrado / precio) : 1;
       const comision = (cobrado: number, tope: number | null, deLista: number) => {
         if (!id || v.sinComision) return 0;
         const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope, listPrice: deLista }], id, comisiones, {}, regla);
-        return c.pctAmount + c.fixedAmount * parteDelPrecio;
+        return comisionDeVenta(c, cobrado);
       };
       return {
         ventas: v.ventas,

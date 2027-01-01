@@ -111,7 +111,7 @@ describe("register-payment.ts — manda el detalle de productos al RPC para la r
   });
 
   it("no toca computeCommissionAmount en sí — sigue siendo la única fuente de cálculo del lado del cliente", () => {
-    expect(src).toMatch(/import\s*\{\s*\n?\s*normalizeClientKeys,\s*\n?\s*computeCommissionAmount,/);
+    expect(src).toMatch(/import\s*\{\s*\n?\s*normalizeClientKeys,\s*\n?\s*comisionDeVenta,\s*\n?\s*computeCommissionAmount,/);
   });
 });
 

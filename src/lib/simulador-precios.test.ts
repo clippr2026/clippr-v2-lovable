@@ -89,9 +89,10 @@ describe("precio en efectivo aparte del de lista", () => {
     const g = con({ cobrado: 30000 }, { aumentoEfectivo: 2000, overrides });
     expect([g.comisionActual, g.comisionNueva]).toEqual([10000, 10800]); // 40% de 25.000 y de 27.000
   });
-  it("la comisión fija se paga entera a precio en efectivo y en proporción con un descuento", () => {
+  it("la comisión fija se paga entera, también con un descuento, sin superar lo cobrado", () => {
     expect(con({ efectivo: 1, cobrado: 18000, profesionalId: "fijo" }).comisionActual).toBe(5000);
-    expect(con({ efectivo: 1, cobrado: 9000, profesionalId: "fijo" }).comisionActual).toBe(2500);
+    expect(con({ efectivo: 1, cobrado: 9000, profesionalId: "fijo" }).comisionActual).toBe(5000);
+    expect(con({ efectivo: 1, cobrado: 4000, profesionalId: "fijo" }).comisionActual).toBe(4000);
   });
   it("con las comisiones apagadas en su ficha no paga comisión", () => {
     const [g] = gruposDeVentas({ servicio, ventas: [{ profesionalId: "ana", cobrado: 20000, ventas: 1, sinComision: true }], aumento: 1000, overrides: {}, comisiones });
