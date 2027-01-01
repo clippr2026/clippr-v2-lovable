@@ -8,9 +8,9 @@ import { useGuia } from "@/components/advisor/como-se-calcula";
 import { fmtAR } from "@/components/dashboard/use-dashboard-data";
 import { cn } from "@/lib/utils";
 import { computeStandardEffectivePrice, resolveServicePricing, type EmployeeCommissionMap, type EmployeeServiceOverrideMap } from "@/lib/service-pricing";
-import { gruposDeVentas, proyectar, puntoEquilibrio, unidadesCobradas, type VentaCobrada } from "@/lib/simulador-precios";
+import { diaAR } from "@/lib/fecha-ar";
+import { DIAS_BASE, gruposDeVentas, parteEnEfectivo, periodoBase, proyectar, puntoEquilibrio, sinCorrecciones, unidadesCobradas, type VentaCobrada } from "@/lib/simulador-precios";
 
-const DIAS_BASE = 30;
 const AUMENTO_MAXIMO = 1_000_000;
 
 type Servicio = {
@@ -27,17 +27,17 @@ type Base = {
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
   regla?: CommissionRule;
-  desde: Date;
-  hasta: Date;
+  /** Primer y último día del período ("2026-12-02"). */
+  desde: string;
+  hasta: string;
 };
 
 const clave = (s: string | null | undefined) => (s ?? "").toLowerCase().trim();
 
 /** Base de la simulación: servicios, ventas cobradas de los últimos 30 días y las reglas de precio y comisión. */
 async function cargarBase(businessId: string, branchId: string | null): Promise<Base> {
-  const hasta = new Date();
-  const desde = new Date(hasta.getTime() - DIAS_BASE * 86_400_000);
-  const [catalogo, ajustes, ventas] = await Promise.all([
+  const { desde, hasta, hoy } = periodoBase(diaAR(new Date().toISOString()));
+  const [catalogo, ajustes, equipo, ventas] = await Promise.all([
     // Solo el catálogo de la sucursal elegida (cada sucursal tiene sus propios servicios y precios).
     (() => {
       let q = supabase.from("price_catalog").select("id,name,price,duration_min,cash_discount").eq("business_id", businessId).eq("active", true).not("duration_min", "is", null);
@@ -45,12 +45,14 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
       return q.order("name");
     })(),
     leerConfigActual(businessId),
+    supabase.from("employees").select("id").eq("business_id", businessId).eq("commission_enabled", false),
     fetchAllRows<any>((from, to) => {
       let q = supabase
         .from("payments")
-        .select("id,total,items,service_name,employee_id")
+        .select("id,total,items,service_name,employee_id,method,payment_method,splits,adjustment_of_payment_id")
         .eq("business_id", businessId)
-        .gte("created_at", desde.toISOString())
+        .gte("created_at", `${desde}T00:00:00-03:00`)
+        .lt("created_at", `${hoy}T00:00:00-03:00`)
         .not("status", "in", "(anulado,reembolsado,pendiente)")
         .order("id", { ascending: true });
       if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`);
@@ -59,17 +61,21 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
   ]);
   if (catalogo.error) throw new Error(catalogo.error.message);
   if (ajustes.error) throw new Error(ajustes.error.message);
+  if (equipo.error) throw new Error(equipo.error.message);
+  const sinComision = new Set((equipo.data ?? []).map((e) => e.id as string));
 
   const porServicio = new Map<string, Map<string, VentaCobrada>>();
-  for (const v of ventas) {
+  for (const v of sinCorrecciones(ventas)) {
+    const efectivo = parteEnEfectivo(v);
     for (const u of unidadesCobradas(v)) {
       const k = clave(u.nombre);
       if (!k) continue;
       const grupos = porServicio.get(k) ?? new Map<string, VentaCobrada>();
       const cobrado = Math.round(u.cobrado);
-      const g = grupos.get(`${v.employee_id ?? ""}|${cobrado}`) ?? { profesionalId: (v.employee_id as string | null) ?? null, cobrado, ventas: 0 };
+      const grupo = `${v.employee_id ?? ""}|${cobrado}|${efectivo.toFixed(3)}`;
+      const g = grupos.get(grupo) ?? { profesionalId: (v.employee_id as string | null) ?? null, cobrado, efectivo, sinComision: sinComision.has(v.employee_id), ventas: 0 };
       g.ventas += u.cantidad;
-      grupos.set(`${v.employee_id ?? ""}|${cobrado}`, g);
+      grupos.set(grupo, g);
       porServicio.set(k, grupos);
     }
   }
@@ -94,7 +100,39 @@ async function cargarBase(businessId: string, branchId: string | null): Promise<
 const firmado = (n: number) => `${n < 0 ? "-" : "+"}${fmtAR(Math.abs(n))}`;
 const tonoDif = (n: number) => (n > 0 ? "cj-verde" : n < 0 ? "cj-rojo" : "cj-texto");
 const decimal = (n: number) => n.toFixed(1).replace(".", ",");
-const fechaCorta = (d: Date) => d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+const fechaCorta = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+const nVentas = (n: number) => `${n.toLocaleString("es-AR")} ${n === 1 ? "venta" : "ventas"}`;
+
+/** Precio nuevo que se puede escribir. Mientras se escribe solo vale si está entre los límites; al salir se ajusta. */
+function CampoPrecio({ id, valor, min, max, onValor }: { id: string; valor: number; min: number; max: number; onValor: (n: number) => void }) {
+  const [texto, setTexto] = React.useState<string | null>(null);
+  return (
+    <span className="cj-tarjeta flex h-11 w-[8.25rem] items-center gap-0.5 rounded-xl! px-3">
+      <span className="cj-verde font-bold">$</span>
+      {/* 16 px o más: si no, el iPhone hace zoom al escribir. */}
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        value={texto ?? valor.toLocaleString("es-AR")}
+        onFocus={() => setTexto(valor.toLocaleString("es-AR"))}
+        onChange={(e) => {
+          const n = Number(e.target.value.replace(/\D/g, "")) || 0;
+          setTexto(n ? n.toLocaleString("es-AR") : "");
+          if (n >= min && n <= max) onValor(n);
+        }}
+        onBlur={() => {
+          const n = Number((texto ?? "").replace(/\D/g, "")) || 0;
+          if (n && (n < min || n > max)) onValor(Math.min(max, Math.max(min, n)));
+          setTexto(null);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        className="cj-verde w-full min-w-0 bg-transparent text-right text-lg font-bold tabular-nums outline-none"
+      />
+    </span>
+  );
+}
 
 export function SimuladorPrecios({
   businessId,
@@ -150,22 +188,39 @@ export function Simulacion({ base }: { base: Base }) {
   const guiaPrecios = useGuia();
   const guiaCalculo = useGuia<HTMLTableElement>();
   const [perdidasPedidas, setPerdidas] = React.useState(0);
+  // Precio en efectivo escrito a mano; null = sube en la misma proporción que el de lista.
+  const [efectivoPedido, setEfectivoPedido] = React.useState<number | null>(null);
 
-  const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, overrides: base.overrides, comisiones: base.comisiones, regla: base.regla });
+  // Precio en efectivo del servicio (el descuento configurado), antes y después.
+  const listaNueva = svc.price + aumento;
+  const efectivo = computeStandardEffectivePrice(svc.price, svc.cash_discount);
+  const efectivoCalculado = computeStandardEffectivePrice(listaNueva, svc.cash_discount);
+  const efectivoNuevo = efectivo != null && efectivoPedido != null ? Math.min(efectivoPedido, listaNueva) : efectivoCalculado;
+  const aumentoEfectivo = efectivo != null && efectivoNuevo != null ? efectivoNuevo - efectivo : 0;
+
+  const grupos = gruposDeVentas({ servicio: svc, ventas: svc.ventas, aumento, aumentoEfectivo, overrides: base.overrides, comisiones: base.comisiones, regla: base.regla });
   const ventas = totalDe(svc);
   const perdidas = Math.min(perdidasPedidas, ventas);
   const p = proyectar(grupos, perdidas);
   const equilibrio = puntoEquilibrio(grupos);
   const pct = svc.price > 0 ? (aumento / svc.price) * 100 : 0;
 
-  // Precio en efectivo del servicio (el descuento configurado), antes y después.
-  const efectivo = computeStandardEffectivePrice(svc.price, svc.cash_discount);
-  const efectivoNuevo = computeStandardEffectivePrice(svc.price + aumento, svc.cash_discount);
-  const preciosPropios = svc.ventas.some((v) => resolveServicePricing(svc, v.profesionalId, base.overrides).priceOverridden);
+  const preciosPropios = svc.ventas.some((v) => {
+    const r = resolveServicePricing(svc, v.profesionalId, base.overrides);
+    return r.priceOverridden || r.effectivePriceOverridden;
+  });
   // Atajos: 5% y 10% de las ventas (de a una cuando son pocas).
-  const atajos = [...new Set(ventas < 20 ? [0, 1, 2] : [0, Math.round(ventas * 0.05), Math.round(ventas * 0.1)])].filter((n) => n <= ventas);
+  const hayAumento = aumento > 0 || aumentoEfectivo > 0;
+  const limite = hayAumento && equilibrio > 0 ? [{ n: equilibrio, texto: "Límite" }] : [];
+  const atajos = (
+    ventas < 20
+      ? [{ n: 0, texto: "0" }, ...limite, { n: 1, texto: "1" }, { n: 2, texto: "2" }]
+      : [{ n: 0, texto: "0%" }, ...limite, { n: Math.round(ventas * 0.05), texto: "5%" }, { n: Math.round(ventas * 0.1), texto: "10%" }]
+  ).filter((a, i, todos) => a.n <= ventas && todos.findIndex((b) => b.n === a.n) === i);
+  // La barra llega hasta donde tiene sentido mirar; con + se puede seguir de a una.
+  const topeBarra = Math.min(ventas, Math.max(5, Math.round(ventas * 0.2), equilibrio * 2, perdidas));
   const maxAumento = Math.max(5000, Math.round(svc.price));
-  const incluyeDiciembre = base.desde.getMonth() === 11 || base.hasta.getMonth() === 11;
+  const incluyeDiciembre = [base.desde, base.hasta].some((d) => d.slice(5, 7) === "12");
   const explicarCalculo = () =>
     guiaCalculo.abrir([
       {
@@ -196,6 +251,7 @@ export function Simulacion({ base }: { base: Base }) {
                   onClick={() => {
                     setSvcId(s.id);
                     setPerdidas(0);
+                    setEfectivoPedido(null);
                     setLista(false);
                   }}
                   className="cj-texto flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-semibold"
@@ -208,7 +264,7 @@ export function Simulacion({ base }: { base: Base }) {
           </ul>
         )}
         <p className="cj-suave mt-2 text-[13px] leading-snug tabular-nums">
-          <b className="cj-texto">{ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"} de este servicio</b> en los últimos {DIAS_BASE} días (del {fechaCorta(base.desde)} al {fechaCorta(base.hasta)}). No incluye otros servicios ni productos, por eso no coincide con las ventas del mes en Análisis.
+          <b className="cj-texto">{ventas} {ventas === 1 ? "venta cobrada" : "ventas cobradas"} de este servicio</b> en los últimos {DIAS_BASE} días completos (del {fechaCorta(base.desde)} al {fechaCorta(base.hasta)}). No incluye otros servicios ni productos, por eso no coincide con las ventas del mes en Análisis.
         </p>
 
         <div className="cj-linea mt-3 border-t pt-3">
@@ -231,25 +287,40 @@ export function Simulacion({ base }: { base: Base }) {
             </div>
           </div>
           <input type="range" min={0} max={Math.max(maxAumento, aumento)} step={100} value={aumento} onChange={(e) => setAumento(Number(e.target.value))} aria-label="Aumento de precio" className="mt-2 h-8 w-full accent-violet-500" />
-          <div className="mt-1 flex items-start justify-between gap-3">
-            <div>
-              <div className="cj-suave text-[13px]">Precio actual</div>
-              <div className="cj-texto text-xl font-bold tabular-nums">{fmtAR(svc.price)}</div>
-              {efectivo != null && <div className="cj-suave text-[13px] tabular-nums">Efectivo: {fmtAR(efectivo)}</div>}
-            </div>
-            <ArrowRight className="cj-suave mt-5 size-5 shrink-0" />
-            <div className="text-right">
-              <div className="cj-suave text-[13px]">Nuevo precio</div>
-              <div className="cj-verde text-xl font-bold tabular-nums">{fmtAR(svc.price + aumento)}</div>
-              {efectivoNuevo != null && <div className="cj-suave text-[13px] tabular-nums">Efectivo: {fmtAR(efectivoNuevo)}</div>}
-            </div>
+          <div className="mt-1 grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-2">
+            <span className="cj-suave text-[13px]">Precio actual</span>
+            <span />
+            <span className="cj-suave text-right text-[13px]">Nuevo precio</span>
+            <label htmlFor="sim-lista" className="min-w-0">
+              <span className="cj-suave block text-[13px]">Lista</span>
+              <span className="cj-texto block text-lg font-bold leading-tight tabular-nums">{fmtAR(svc.price)}</span>
+            </label>
+            <ArrowRight className="cj-suave size-5" />
+            <CampoPrecio key={`l${svc.id}`} id="sim-lista" valor={listaNueva} min={svc.price} max={svc.price + AUMENTO_MAXIMO} onValor={(n) => setAumento(n - svc.price)} />
+            {efectivo != null && efectivoNuevo != null && (
+              <>
+                <label htmlFor="sim-efectivo" className="min-w-0">
+                  <span className="cj-suave block text-[13px]">Efectivo</span>
+                  <span className="cj-texto block text-lg font-bold leading-tight tabular-nums">{fmtAR(efectivo)}</span>
+                </label>
+                <ArrowRight className="cj-suave size-5" />
+                <CampoPrecio key={`e${svc.id}`} id="sim-efectivo" valor={efectivoNuevo} min={efectivo} max={listaNueva} onValor={setEfectivoPedido} />
+              </>
+            )}
           </div>
+          {efectivoPedido != null && (
+            <button type="button" onClick={() => setEfectivoPedido(null)} className="cj-violeta flex min-h-11 touch-manipulation items-center text-[13px] font-semibold">
+              Calcular el efectivo con el descuento de siempre
+            </button>
+          )}
           <div ref={guiaPrecios.raiz}>
           {guiaPrecios.guia}
           <div data-guia="precio" className="mt-1 flex min-h-11 items-center justify-between gap-2">
-            <span className="cj-verde rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold tabular-nums">Aumento del {decimal(pct)}%</span>
+            <span className="cj-verde rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold tabular-nums">{efectivo != null && Math.abs((aumentoEfectivo / efectivo) * 100 - pct) >= 0.05
+                ? `+${decimal(pct)}% en lista · +${decimal((aumentoEfectivo / efectivo) * 100)}% en efectivo`
+                : `Aumento del ${decimal(pct)}%`}</span>
             {preciosPropios && (
-              <button type="button" aria-label="Profesionales con precio propio" aria-haspopup="dialog" onClick={() => guiaPrecios.abrir([{ clave: "precio", titulo: "Precios propios", texto: "Hay profesionales con precio propio: a cada uno se le suma el mismo importe." }])} className="grid size-11 shrink-0 touch-manipulation place-items-center">
+              <button type="button" aria-label="Profesionales con precio propio" aria-haspopup="dialog" onClick={() => guiaPrecios.abrir([{ clave: "precio", titulo: "Precios propios", texto: "Hay profesionales con precio propio: a cada uno se le suma el mismo importe, en lista y en efectivo." }])} className="grid size-11 shrink-0 touch-manipulation place-items-center">
                 <Info className="cj-violeta size-5" />
               </button>
             )}
@@ -261,48 +332,73 @@ export function Simulacion({ base }: { base: Base }) {
         </div>
       </div>
 
-      <div className="cj-tarjeta p-4">
-        <h3 className="cj-texto text-base font-bold">Simular pérdida de ventas</h3>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <span className="cj-suave text-sm">Ventas perdidas por mes</span>
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Una venta perdida menos" disabled={perdidas <= 0} onClick={() => setPerdidas(perdidas - 1)} className="cj-tarjeta cj-texto grid size-11 touch-manipulation place-items-center rounded-full! disabled:opacity-40">
-              <Minus className="size-4" />
-            </button>
-            <span className="cj-texto w-10 text-center text-xl font-bold tabular-nums">{perdidas}</span>
-            <button type="button" aria-label="Una venta perdida más" disabled={perdidas >= ventas} onClick={() => setPerdidas(perdidas + 1)} className="cj-tarjeta cj-texto grid size-11 touch-manipulation place-items-center rounded-full! disabled:opacity-40">
-              <Plus className="size-4" />
-            </button>
-          </div>
+      {hayAumento && ventas > 0 && (
+        <div className="cj-tarjeta p-4">
+          <h3 className="cj-violeta text-base font-bold">Pérdida máxima de ventas tolerable</h3>
+          {equilibrio > 0 ? (
+            <>
+              <div className="cj-texto font-display mt-1 text-2xl font-semibold tabular-nums">
+                {nVentas(equilibrio)} · {decimal((equilibrio / ventas) * 100)}%
+              </div>
+              <p className="cj-texto mt-1 text-sm leading-snug tabular-nums">
+                Con este aumento, podrías pasar de {ventas.toLocaleString("es-AR")} a {nVentas(ventas - equilibrio)} mensuales sin reducir tu resultado después de comisiones, según la simulación.
+              </p>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-violet-500/15">
+                <div className="h-full rounded-full bg-violet-500" style={{ width: `${((ventas - equilibrio) / ventas) * 100}%` }} />
+              </div>
+              <div className="cj-suave mt-1 flex justify-between gap-3 text-[13px] tabular-nums">
+                <span>{nVentas(ventas - equilibrio)} necesarias</span>
+                <span>{equilibrio.toLocaleString("es-AR")} de margen</span>
+              </div>
+            </>
+          ) : (
+            <p className="cj-texto mt-1 text-sm font-semibold leading-snug">Con una sola venta menos ya te quedaría menos que antes.</p>
+          )}
         </div>
-        {atajos.length > 1 && (
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {atajos.map((n) => (
-              <button key={n} type="button" aria-pressed={perdidas === n} onClick={() => setPerdidas(n)} className="cj-chip cj-linea flex min-h-14 flex-col! items-center justify-center whitespace-normal! rounded-xl! border px-1! leading-tight touch-manipulation">
-                <span className="text-lg font-bold tabular-nums">{ventas < 20 ? n : `${Math.round((n / ventas) * 100)}%`}</span>
-                <span className="text-xs font-medium">{n === 0 ? "Sin pérdida" : ventas < 20 ? (n === 1 ? "venta menos" : "ventas menos") : `${n} ventas`}</span>
+      )}
+
+      {ventas > 0 && (
+        <div className="cj-tarjeta p-4">
+          <h3 className="cj-texto text-base font-bold">Simular pérdida de ventas</h3>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span>
+              <span className="cj-suave block text-sm">Ventas perdidas por mes</span>
+              <span className="cj-texto block text-xl font-bold tabular-nums">
+                {perdidas.toLocaleString("es-AR")} · {decimal((perdidas / ventas) * 100).replace(",0", "")}%
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              <button type="button" aria-label="Una venta perdida menos" disabled={perdidas <= 0} onClick={() => setPerdidas(perdidas - 1)} className="cj-tarjeta cj-texto grid size-11 touch-manipulation place-items-center rounded-full! disabled:opacity-40">
+                <Minus className="size-4" />
+              </button>
+              <button type="button" aria-label="Una venta perdida más" disabled={perdidas >= ventas} onClick={() => setPerdidas(perdidas + 1)} className="cj-tarjeta cj-texto grid size-11 touch-manipulation place-items-center rounded-full! disabled:opacity-40">
+                <Plus className="size-4" />
+              </button>
+            </span>
+          </div>
+          <input type="range" min={0} max={topeBarra} step={1} value={perdidas} onChange={(e) => setPerdidas(Number(e.target.value))} aria-label="Ventas perdidas por mes" className="mt-1 h-8 w-full accent-violet-500" />
+          <div className="mt-1 flex gap-1.5">
+            {atajos.map((a) => (
+              <button key={a.texto} type="button" aria-pressed={perdidas === a.n} onClick={() => setPerdidas(a.n)} className="cj-chip cj-linea flex min-h-14 min-w-0 flex-1 flex-col! items-center justify-center whitespace-normal! rounded-xl! border px-0.5! leading-tight touch-manipulation">
+                <span className="text-base font-bold tabular-nums">{a.texto}</span>
+                <span className="text-[11px] font-medium tabular-nums">{a.n === 0 ? "Sin pérdida" : nVentas(a.n)}</span>
               </button>
             ))}
           </div>
-        )}
-        {aumento > 0 && ventas > 0 && (
-          <div className="cj-simulador mt-3 p-3.5">
-            <div className="cj-violeta text-sm font-semibold">Margen de pérdida tolerable</div>
-            {equilibrio > 0 ? (
-              <>
-                <div className="cj-texto font-display text-2xl font-semibold tabular-nums">
-                  {equilibrio} {equilibrio === 1 ? "venta" : "ventas"} · {decimal((equilibrio / ventas) * 100)}%
-                </div>
-                <p className="cj-texto mt-1 text-sm leading-snug">
-                  Según la simulación, podrías perder hasta {equilibrio} {equilibrio === 1 ? "venta" : "ventas"} por mes sin reducir tu resultado después de comisiones.
-                </p>
-              </>
-            ) : (
-              <p className="cj-texto mt-1 text-sm font-semibold leading-snug">Con una sola venta menos ya te quedaría menos que antes.</p>
-            )}
+          <div className={cn("mt-3 rounded-2xl border p-3.5", p.difGanancia > 0 ? "cj-ganancia" : p.difGanancia < 0 ? "cj-perdida" : "cj-linea")}>
+            <div className="cj-suave text-sm">Variación mensual después de comisiones</div>
+            <div className={cn(tonoDif(p.difGanancia), "font-display text-3xl font-semibold leading-tight tabular-nums")}>{firmado(p.difGanancia)}</div>
+            <div className={cn(tonoDif(p.difGanancia), "mt-0.5 text-sm font-semibold")}>
+              {p.difGanancia > 0 ? "Resultado superior al actual" : p.difGanancia < 0 ? "Resultado inferior al actual" : "Resultado igual al actual"}
+            </div>
           </div>
-        )}
-      </div>
+          <div className="mt-2.5 flex items-baseline justify-between gap-3">
+            <span className="cj-suave text-sm">Ventas proyectadas</span>
+            <span className="cj-texto text-lg font-bold tabular-nums">{p.ventasProyectadas.toLocaleString("es-AR")}</span>
+          </div>
+          <p className="cj-suave mt-1 text-[13px] leading-snug">Supone que las ventas perdidas dejan lo mismo, en promedio, que las demás.</p>
+        </div>
+      )}
 
       <div className="cj-tarjeta p-4">
         <h3 className="cj-texto text-base font-bold">Resultado mensual estimado</h3>
@@ -311,48 +407,55 @@ export function Simulacion({ base }: { base: Base }) {
         ) : (
           <>
             <div className={cn("mt-2.5 rounded-2xl border p-3.5", p.difGanancia > 0 ? "cj-ganancia" : p.difGanancia < 0 ? "cj-perdida" : "cj-linea")}>
-              <div className="cj-suave text-sm">{p.difGanancia < 0 ? "Resultado que perderías por mes (después de comisiones)" : "Resultado adicional por mes (después de comisiones)"}</div>
+              <div className={cn(tonoDif(p.difGanancia), "text-sm font-semibold")}>{p.difGanancia < 0 ? "Resultado que perderías por mes" : "Resultado adicional mensual"}</div>
               <div className={cn(tonoDif(p.difGanancia), "font-display text-[clamp(2rem,10vw,2.5rem)] font-semibold leading-tight tabular-nums")}>{firmado(p.difGanancia)}</div>
-              <div className="cj-linea mt-2 flex items-baseline justify-between gap-3 border-t pt-2">
-                <span className="cj-suave text-sm">{p.difIngresos < 0 ? "Menos ingresos" : "Ingresos adicionales"}</span>
-                <span className={cn(tonoDif(p.difIngresos), "text-xl font-bold tabular-nums")}>{firmado(p.difIngresos)}</span>
+              <div className="cj-suave text-[13px]">Después de comisiones, antes de otros gastos.</div>
+              <div className="cj-linea mt-2.5 space-y-1 border-t pt-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="cj-texto text-sm">{p.difIngresos < 0 ? "Menos ingresos" : "Ingresos adicionales"}</span>
+                  <span className={cn(tonoDif(p.difIngresos), "whitespace-nowrap text-base font-bold tabular-nums")}>{firmado(p.difIngresos)}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="cj-texto text-sm">{p.difComisiones < 0 ? "Menos comisiones" : "Comisiones adicionales"}</span>
+                  <span className="cj-texto whitespace-nowrap text-base font-bold tabular-nums">{fmtAR(Math.abs(p.difComisiones))}</span>
+                </div>
               </div>
             </div>
             {guiaCalculo.guia}
-            <table ref={guiaCalculo.raiz} className="mt-2 w-full text-sm tabular-nums">
+            <table ref={guiaCalculo.raiz} className="mt-2.5 w-full text-[13.5px] tabular-nums">
               <thead>
                 <tr className="cj-suave text-[13px]">
-                  <th className="pb-1 pt-1 text-left font-normal" />
-                  <th className="pb-1 pt-1 text-right font-normal">Actual</th>
-                  <th className="pb-1 pt-1 text-right font-normal">Proyectado</th>
+                  <th className="pb-1 pt-1 text-left font-normal">Concepto</th>
+                  <th className="pb-1 pl-4 pt-1 text-right font-normal">Actual</th>
+                  <th className="pb-1 pl-4 pt-1 text-right font-normal">Proyectado</th>
                 </tr>
               </thead>
               <tbody>
                 {(
                   [
-                    ["Ventas", String(p.ventasActuales), String(p.ventasProyectadas)],
+                    ["Ventas", p.ventasActuales.toLocaleString("es-AR"), p.ventasProyectadas.toLocaleString("es-AR")],
                     ["Ingresos", fmtAR(p.ingresosActuales), fmtAR(p.ingresosProyectados)],
                     ["Comisiones", fmtAR(p.comisionesActuales), fmtAR(p.comisionesProyectadas)],
-                    ["Resultado después de comisiones", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
+                    ["Resultado", fmtAR(p.gananciaActual), fmtAR(p.gananciaProyectada)],
                   ] as const
                 ).map(([nombre, actual, despues]) => (
-                  <tr key={nombre} data-guia={nombre.startsWith("Resultado") ? "ganancia" : undefined} className="cj-linea border-t">
-                    <td className="cj-suave py-1.5">
-                      {nombre.startsWith("Resultado") ? (
+                  <tr key={nombre} data-guia={nombre === "Resultado" ? "ganancia" : undefined} className="cj-linea border-t">
+                    <td className="cj-suave py-2">
+                      {nombre === "Resultado" ? (
                         <button type="button" aria-label="Cómo se calcula" aria-haspopup="dialog" onClick={explicarCalculo} className="-my-2 flex min-h-11 touch-manipulation items-center gap-1.5 text-left leading-tight">
-                          Resultado después de comisiones <Info className="cj-violeta size-4 shrink-0" />
+                          Resultado <Info className="cj-violeta size-4 shrink-0" />
                         </button>
                       ) : (
                         nombre
                       )}
                     </td>
-                    <td className="cj-texto py-1.5 text-right">{actual}</td>
-                    <td className="cj-texto py-1.5 text-right font-semibold">{despues}</td>
+                    <td className="cj-texto whitespace-nowrap py-2 pl-4 text-right">{actual}</td>
+                    <td className="cj-texto whitespace-nowrap py-2 pl-4 text-right font-semibold">{despues}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="cj-suave mt-2 text-[13px] leading-snug">No es la ganancia final: falta descontar los demás gastos del negocio. Cada venta usa la comisión de su profesional en este servicio.</p>
+            <p className="cj-suave mt-2 text-[13px] leading-snug">No es la ganancia final: falta descontar los demás gastos del negocio. Cada venta usa la comisión configurada de su profesional en este servicio; un día con una comisión especial no se tiene en cuenta.</p>
           </>
         )}
       </div>

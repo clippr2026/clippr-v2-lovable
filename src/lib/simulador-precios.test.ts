@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gruposDeVentas, proyectar, puntoEquilibrio, unidadesCobradas } from "./simulador-precios";
+import { gruposDeVentas, parteEnEfectivo, periodoBase, proyectar, puntoEquilibrio, sinCorrecciones, unidadesCobradas } from "./simulador-precios";
 import type { EmployeeCommissionMap, EmployeeServiceOverrideMap } from "./service-pricing";
 
 const servicio = { id: "s", price: 20000, duration_min: 45, cash_discount: 10 };
@@ -72,5 +72,50 @@ describe("proyección con una sola base", () => {
   it("sin ventas no inventa nada", () => {
     expect(proyectar([]).difIngresos).toBe(0);
     expect(puntoEquilibrio([])).toBe(0);
+  });
+});
+
+describe("precio en efectivo aparte del de lista", () => {
+  const con = (v: { efectivo?: number; cobrado: number; profesionalId?: string }, over: { aumento?: number; aumentoEfectivo?: number; overrides?: EmployeeServiceOverrideMap } = {}) =>
+    gruposDeVentas({ servicio, ventas: [{ profesionalId: "ana", ventas: 1, ...v }], aumento: 1000, overrides: {}, comisiones, ...over })[0];
+  it("cada venta sube con el precio con que se pagó", () => {
+    expect(con({ efectivo: 1, cobrado: 18000 }, { aumentoEfectivo: 2000 }).precioNuevo).toBeCloseTo(20000);
+    expect(con({ efectivo: 0, cobrado: 20000 }, { aumentoEfectivo: 2000 }).precioNuevo).toBeCloseTo(21000);
+    expect(con({ efectivo: 1, cobrado: 18000 }, { aumentoEfectivo: 0 }).precioNuevo).toBe(18000);
+  });
+  it("la comisión sobre el precio en efectivo sube con ese precio, también si es propio", () => {
+    expect(con({ cobrado: 20000 }, { aumentoEfectivo: 2000 }).comisionNueva).toBe(8000); // 40% de 20.000
+    const overrides: EmployeeServiceOverrideMap = { ana: { s: { useStandardDuration: true, duration_min: "", useStandardPrice: false, price: "30000", useStandardEffectivePrice: false, effectivePrice: "25000" } } };
+    const g = con({ cobrado: 30000 }, { aumentoEfectivo: 2000, overrides });
+    expect([g.comisionActual, g.comisionNueva]).toEqual([10000, 10800]); // 40% de 25.000 y de 27.000
+  });
+  it("la comisión fija se paga entera a precio en efectivo y en proporción con un descuento", () => {
+    expect(con({ efectivo: 1, cobrado: 18000, profesionalId: "fijo" }).comisionActual).toBe(5000);
+    expect(con({ efectivo: 1, cobrado: 9000, profesionalId: "fijo" }).comisionActual).toBe(2500);
+  });
+  it("con las comisiones apagadas en su ficha no paga comisión", () => {
+    const [g] = gruposDeVentas({ servicio, ventas: [{ profesionalId: "ana", cobrado: 20000, ventas: 1, sinComision: true }], aumento: 1000, overrides: {}, comisiones });
+    expect([g.comisionActual, g.comisionNueva]).toEqual([0, 0]);
+  });
+  it("sin aumento ni pérdida, la diferencia es exactamente cero", () => {
+    const ventas = [0, 0.37, 1].flatMap((efectivo) => ["ana", "fijo", "nada", null].map((profesionalId) => ({ profesionalId, efectivo, cobrado: 17333, ventas: 7 })));
+    const p = proyectar(gruposDeVentas({ servicio, ventas, aumento: 0, aumentoEfectivo: 0, overrides: {}, comisiones }));
+    expect([p.difIngresos, p.difComisiones, p.difGanancia]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("ventas del período", () => {
+  it("son 30 días completos, sin hoy", () => {
+    expect(periodoBase("2027-01-01")).toMatchObject({ desde: "2026-12-02", hasta: "2026-12-31" });
+  });
+  it("una corrección cambia el importe de su venta y no suma otra", () => {
+    const r = sinCorrecciones([{ id: "a", total: 20000 }, { id: "b", total: 5000, adjustment_of_payment_id: "a" }, { id: "c", total: 10000 }]);
+    expect(r.map((x) => [x.id, x.total])).toEqual([["a", 25000], ["c", 10000]]);
+  });
+  it("parte en efectivo, sin mirar la seña", () => {
+    expect(parteEnEfectivo({ method: "cash" })).toBe(1);
+    expect(parteEnEfectivo({ payment_method: "transfer", method: "cash" })).toBe(0);
+    expect(parteEnEfectivo({ method: "transfer", splits: [{ method: "sena", amount: 5000 }, { method: "cash", amount: 15000 }] })).toBe(1);
+    expect(parteEnEfectivo({ method: "cash", splits: [{ method: "cash", amount: 5000 }, { method: "transfer", amount: 15000 }] })).toBe(0.25);
   });
 });

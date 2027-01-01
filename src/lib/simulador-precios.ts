@@ -3,14 +3,39 @@
 import type { CommissionRule } from "@/lib/commission-rule";
 import {
   computeCommissionAmount,
+  computeStandardEffectivePrice,
   resolveServicePricing,
   type EmployeeCommissionMap,
   type EmployeeServiceOverrideMap,
   type ResolvableService,
 } from "@/lib/service-pricing";
 
-/** Ventas del período iguales entre sí: mismo profesional y mismo importe cobrado por venta. */
-export type VentaCobrada = { profesionalId: string | null; cobrado: number; ventas: number };
+/** Ventas del período iguales entre sí: mismo profesional, mismo importe cobrado y misma parte en efectivo (0 a 1). */
+export type VentaCobrada = { profesionalId: string | null; cobrado: number; ventas: number; efectivo?: number; /** El profesional tiene las comisiones apagadas en su ficha. */ sinComision?: boolean };
+
+export const DIAS_BASE = 30;
+
+/** Los últimos 30 días completos, sin contar hoy: del 2 al 31 de diciembre si hoy es 1 de enero. `hoy`: "2027-01-01". */
+export function periodoBase(hoy: string) {
+  const dia = (n: number) => new Date(Date.parse(`${hoy}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  return { desde: dia(DIAS_BASE), hasta: dia(1), hoy };
+}
+
+type Pago = { id: string; total?: number | null; adjustment_of_payment_id?: string | null };
+/** Cada venta una sola vez: la corrección de un cobro cambia el importe de su venta, no es otra venta. */
+export function sinCorrecciones<T extends Pago>(pagos: T[]): T[] {
+  const extra = new Map<string, number>();
+  for (const p of pagos) if (p.adjustment_of_payment_id) extra.set(p.adjustment_of_payment_id, (extra.get(p.adjustment_of_payment_id) ?? 0) + Number(p.total ?? 0));
+  return pagos.filter((p) => !p.adjustment_of_payment_id).map((p) => (extra.has(p.id) ? { ...p, total: Number(p.total ?? 0) + extra.get(p.id)! } : p));
+}
+
+/** Qué parte de la venta se pagó en efectivo (0 a 1). La seña ya pagada no define el precio: se mira el resto. */
+export function parteEnEfectivo(venta: { payment_method?: string | null; method?: string | null; splits?: unknown }): number {
+  const partes = (Array.isArray(venta.splits) ? (venta.splits as any[]) : []).filter((s) => s && s.method !== "sena" && Number(s.amount ?? 0) > 0);
+  const total = partes.reduce((a, s) => a + Number(s.amount), 0);
+  if (total > 0) return partes.filter((s) => s.method === "cash").reduce((a, s) => a + Number(s.amount), 0) / total;
+  return (venta.payment_method ?? venta.method) === "cash" ? 1 : 0;
+}
 
 /** Esas ventas con lo cobrado y la comisión por venta, antes y después del aumento. */
 export type GrupoVentas = {
@@ -40,14 +65,16 @@ export function unidadesCobradas(venta: { total?: number | null; items?: unknown
 }
 
 /**
- * Arma la base de la simulación de un servicio a partir de lo COBRADO. El aumento se suma al precio de lista de cada
- * profesional (propio o del catálogo) y lo cobrado sube en ese mismo porcentaje, así se mantienen los descuentos de
- * siempre. La comisión es la configurada por servicio y profesional, con el tope del precio en efectivo.
+ * Arma la base de la simulación de un servicio a partir de lo COBRADO. Cada aumento se suma al precio de lista o en
+ * efectivo de cada profesional (propio o del catálogo) y lo cobrado sube en el mismo porcentaje que el precio con que se
+ * pagó, así se mantienen los descuentos de siempre. Sin `aumentoEfectivo`, el precio en efectivo sube en la misma
+ * proporción que el de lista. La comisión es la configurada por servicio y profesional, con el tope del precio en efectivo.
  */
 export function gruposDeVentas({
   servicio,
   ventas,
   aumento,
+  aumentoEfectivo,
   overrides,
   comisiones,
   regla,
@@ -55,37 +82,40 @@ export function gruposDeVentas({
   servicio: ResolvableService;
   ventas: VentaCobrada[];
   aumento: number;
+  aumentoEfectivo?: number;
   overrides: EmployeeServiceOverrideMap;
   comisiones: EmployeeCommissionMap | null;
   regla?: CommissionRule;
 }): GrupoVentas[] {
-  const nuevo: ResolvableService = { ...servicio, price: Number(servicio.price ?? 0) + aumento };
+  const efectivoDe = (precio: number) => computeStandardEffectivePrice(precio, servicio.cash_discount) ?? 0;
+  const lista = Number(servicio.price ?? 0);
+  const subeEfectivo = aumentoEfectivo ?? efectivoDe(lista + aumento) - efectivoDe(lista);
   return ventas
     .filter((v) => v.ventas > 0)
     .map((v) => {
       const id = v.profesionalId;
       const antes = resolveServicePricing(servicio, id, overrides);
-      // Si tiene precio propio, el aumento se suma a ese precio.
-      const propio = id ? overrides[id]?.[servicio.id] : undefined;
-      const overridesNuevos =
-        id && antes.priceOverridden && propio
-          ? { ...overrides, [id]: { ...overrides[id], [servicio.id]: { ...propio, price: String(antes.price + aumento) } } }
-          : overrides;
-      const despues = resolveServicePricing(nuevo, id, overridesNuevos);
-      const sube = antes.price > 0 ? (antes.price + aumento) / antes.price : 1;
-      // Un monto fijo se paga entero a precio de lista y en proporción cuando la venta se cobró con descuento.
-      const parteDeLista = antes.price > 0 ? Math.min(1, v.cobrado / antes.price) : 1;
-      const comision = (cobrado: number, tope: number | null, lista: number) => {
-        if (!id) return 0;
-        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope, listPrice: lista }], id, comisiones, {}, regla);
-        return c.pctAmount + c.fixedAmount * parteDeLista;
+      // Con precio propio (de lista o en efectivo), el aumento se suma a ese precio.
+      const efAntes = antes.commissionCapPrice;
+      const efDespues = efAntes == null ? null : efAntes + subeEfectivo;
+      const listaDespues = antes.price + aumento;
+      const e = efAntes ? Math.min(1, Math.max(0, v.efectivo ?? 0)) : 0;
+      const factor = (nuevo: number, viejo: number | null) => (viejo && viejo > 0 ? nuevo / viejo : 1);
+      const sube = 1 + (1 - e) * (factor(listaDespues, antes.price) - 1) + e * (factor(efDespues ?? 0, efAntes) - 1);
+      // Un monto fijo se paga entero al precio con que se cobró y en proporción cuando la venta tuvo un descuento.
+      const precio = (1 - e) * antes.price + e * (efAntes ?? 0);
+      const parteDelPrecio = precio > 0 ? Math.min(1, v.cobrado / precio) : 1;
+      const comision = (cobrado: number, tope: number | null, deLista: number) => {
+        if (!id || v.sinComision) return 0;
+        const c = computeCommissionAmount([{ amount: cobrado, qty: 1, serviceId: servicio.id, effectivePrice: tope, listPrice: deLista }], id, comisiones, {}, regla);
+        return c.pctAmount + c.fixedAmount * parteDelPrecio;
       };
       return {
         ventas: v.ventas,
         precioActual: v.cobrado,
         precioNuevo: v.cobrado * sube,
-        comisionActual: comision(v.cobrado, antes.commissionCapPrice, antes.price),
-        comisionNueva: comision(v.cobrado * sube, despues.commissionCapPrice, despues.price),
+        comisionActual: comision(v.cobrado, efAntes, antes.price),
+        comisionNueva: comision(v.cobrado * sube, efDespues, listaDespues),
       };
     });
 }
@@ -101,6 +131,7 @@ export type Proyeccion = {
   gananciaActual: number;
   gananciaProyectada: number;
   difIngresos: number;
+  difComisiones: number;
   difGanancia: number;
 };
 
@@ -126,6 +157,7 @@ export function proyectar(grupos: GrupoVentas[], perdidas = 0): Proyeccion {
     gananciaActual,
     gananciaProyectada,
     difIngresos: ingresosProyectados - ingresosActuales,
+    difComisiones: comisionesProyectadas - comisionesActuales,
     difGanancia: gananciaProyectada - gananciaActual,
   };
 }
