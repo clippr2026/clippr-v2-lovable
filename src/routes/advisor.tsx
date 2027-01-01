@@ -843,8 +843,19 @@ const ICONO_INDICADOR = { rentabilidad: TrendingUp, retencion: Users, ocupacion:
 const tonoPuntos = (ratio: number) =>
   ratio >= 0.7 ? { texto: "cj-verde", barra: "bg-emerald-400" } : ratio >= 0.4 ? { texto: "cj-amarillo", barra: "bg-amber-400" } : { texto: "cj-rojo", barra: "bg-rose-400" };
 
-function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
+/** Un pulso de 1,6 s y 5 s de pausa; cada ícono late un rato después que el anterior. Mismos tiempos que `.info-pulso`. */
+const CICLO_PULSO = 6600;
+const ESCALON_PULSO = 700;
+
+function IndicadorSalud({ ind, orden, inicio }: { ind: HealthIndicator; orden: number; inicio: number }) {
   const [open, setOpen] = React.useState(false);
+  // Al cerrar el detalle espera su próximo turno, así los íconos nunca quedan latiendo a la vez.
+  const espera = React.useMemo(() => {
+    if (open) return 0;
+    const turno = inicio + orden * ESCALON_PULSO;
+    const ahora = performance.now();
+    return Math.round(turno + Math.max(0, Math.ceil((ahora - turno) / CICLO_PULSO)) * CICLO_PULSO - ahora);
+  }, [open, inicio, orden]);
   const ratio = ind.pts != null ? ind.pts / ind.max : 0;
   const tono = tonoPuntos(ratio);
   const Icon = ICONO_INDICADOR[ind.key];
@@ -868,30 +879,34 @@ function IndicadorSalud({ ind }: { ind: HealthIndicator }) {
           </span>
         </span>
         {/* Avisa que hay una explicación: el pulso se detiene al abrirla. */}
-        <Info aria-hidden className={cn("cj-violeta -mr-1.5 mt-0.5 size-5 shrink-0", !open && "info-pulso")} />
-        <ChevronDown className={cn("cj-suave mt-0.5 size-5 shrink-0 transition-transform", open && "rotate-180")} />
+        <span aria-hidden className={cn("cj-violeta relative -mr-1.5 mt-0.5 size-5 shrink-0", !open && "info-pulso")} style={{ "--espera": `${espera}ms` } as React.CSSProperties}>
+          <Info className="size-5" />
+        </span>
+        <ChevronDown className={cn("cj-suave mt-0.5 size-5 shrink-0 transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
       </button>
-      {open && (
-        <div className="cj-suave space-y-2 pb-3 pl-8 text-sm leading-relaxed">
-          {ind.datos.length > 0 && (
-            <div>
-              <b className="cj-texto">Datos que se usaron:</b>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                {ind.datos.map((d) => (
-                  <li key={d}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <p>
-            <b className="cj-texto">Puntos obtenidos:</b>{" "}
-            {ind.pts != null ? `${ind.pts} de ${ind.max}${ind.evaluable < ind.max ? ` (se pudieron evaluar ${ind.evaluable})` : ""}` : "todavía no se puede evaluar"}
-          </p>
-          <p>
-            <b className="cj-texto">Máximo:</b> {ind.escala}
-          </p>
+      <div inert={!open} className={cn("grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out motion-reduce:transition-none", open ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0")}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="cj-suave space-y-2 pb-3 pl-8 text-sm leading-relaxed">
+            {ind.datos.length > 0 && (
+              <div>
+                <b className="cj-texto">Datos que se usaron:</b>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {ind.datos.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p>
+              <b className="cj-texto">Puntos obtenidos:</b>{" "}
+              {ind.pts != null ? `${ind.pts} de ${ind.max}${ind.evaluable < ind.max ? ` (se pudieron evaluar ${ind.evaluable})` : ""}` : "todavía no se puede evaluar"}
+            </p>
+            <p>
+              <b className="cj-texto">Máximo:</b> {ind.escala}
+            </p>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -905,6 +920,7 @@ function SaludSection({
   animatedHealth: number;
   healthHeadline: string;
 }) {
+  const [inicioPulso] = React.useState(() => performance.now() + 900);
   const score = analytics.healthScore;
   const tono = analytics.health == null ? "cj-suave" : analytics.health >= 65 ? "cj-verde" : analytics.health >= 50 ? "cj-amarillo" : "cj-rojo";
   const largo = 2 * Math.PI * 84;
@@ -931,7 +947,7 @@ function SaludSection({
       </div>
       <h3 className="cj-texto pb-1 text-[15px] font-bold">Indicadores de salud</h3>
       {score ? (
-        score.indicators.map((ind) => <IndicadorSalud key={ind.key} ind={ind} />)
+        score.indicators.map((ind, i) => <IndicadorSalud key={ind.key} ind={ind} orden={i} inicio={inicioPulso} />)
       ) : (
         <p className="cj-suave pb-4 text-sm">Todavía no hay datos para calcular la salud del negocio.</p>
       )}

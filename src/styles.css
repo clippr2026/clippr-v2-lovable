@@ -2707,7 +2707,12 @@ html.modo-claro .cj-cuidar-verde { color: #047857; }
 .cj-cuidar-consejo { background: rgba(16, 185, 129, 0.12); }
 html.modo-claro .cj-cuidar-consejo { background: #e9f6ef; }
 
-/* Salud del negocio: pulso suave del ícono de información mientras la explicación está cerrada. */
-@keyframes info-pulso { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.14); opacity: 0.6; } }
-.info-pulso { animation: info-pulso 2.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .info-pulso { animation: none; } }
+/* Salud del negocio: el ícono de información late (1,6 s) y descansa 5 s mientras la explicación está cerrada. */
+@keyframes info-pulso { 0%, 24%, 100% { transform: scale(1); } 9% { transform: scale(1.12); } }
+@keyframes info-halo { 0% { transform: scale(0.9); opacity: 0; } 5% { opacity: 0.38; } 24%, 100% { transform: scale(2); opacity: 0; } }
+.info-pulso > svg { position: relative; animation: info-pulso 6.6s ease-in-out var(--espera, 0ms) infinite; }
+.info-pulso::before {
+  content: ""; position: absolute; inset: 0; border-radius: 9999px; background: #8b5cf6; opacity: 0; pointer-events: none;
+  animation: info-halo 6.6s ease-out var(--espera, 0ms) infinite;
+}
+@media (prefers-reduced-motion: reduce) { .info-pulso > svg, .info-pulso::before { animation: none; } }
