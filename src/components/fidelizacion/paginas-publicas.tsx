@@ -202,6 +202,7 @@ export function ProgramaPublico({ slug }: { slug: string }) {
 }
 
 type TarjetaPublicaDatos = {
+  cancelada?: boolean;
   negocio: Negocio;
   programa: { activo: boolean; visitas: number; recompensa: string; recompensas: RecompensaConfig[]; diseno: Diseno };
   cliente: string;
@@ -221,6 +222,8 @@ const HISTORIAL: Record<string, string> = {
   recompensa: "Recompensa ganada",
   canje: "Recompensa canjeada",
   recompensa_revocada: "Recompensa anulada",
+  cancelada: "Tarjeta cancelada",
+  reactivada: "Tarjeta reactivada",
 };
 
 export function TarjetaPublica({ token, baja }: { token: string; baja: boolean }) {
@@ -248,6 +251,13 @@ export function TarjetaPublica({ token, baja }: { token: string; baja: boolean }
   if (t === null) return <Cargando />;
   if (t === "invalida") return <Pantalla><Aviso titulo="El enlace no es válido." /></Pantalla>;
   if (t === "error") return <Pantalla><Aviso titulo="No pudimos abrir tu tarjeta." texto="Probá de nuevo en un rato." /></Pantalla>;
+
+  if (t.cancelada)
+    return (
+      <Pantalla>
+        <Aviso titulo="Esta tarjeta fue cancelada." texto={`Ya no suma sellos. Si creés que es un error, consultá en ${t.negocio.nombre}.`} />
+      </Pantalla>
+    );
 
   const disponibles = t.disponibles.length;
   const recompensas = t.programa.recompensas ?? [];

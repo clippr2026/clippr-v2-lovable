@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoCancelar,
   costoTarjeta,
   descripcionRecompensa,
   descuentoEnCaja,
@@ -47,6 +48,10 @@ describe("fidelización con recompensas intermedias", () => {
     const c = costoTarjeta(10, [{ visita: 6, tipo: "porcentaje", valor: 50, descripcion: "" }, auro[1]], 22000);
     expect(c.lineas.map((l) => [l.visita, l.texto, l.monto])).toEqual([[6, "50% de descuento", 11000], [10, "Gratis", 22000]]);
     expect([c.facturado, c.valor, c.descuento]).toEqual([187000, 33000, 15]);
+  });
+  it("al cancelar la tarjeta avisa las recompensas sin usar", () => {
+    expect(avisoCancelar({ disponibles: [] })).not.toContain("sin usar");
+    expect(avisoCancelar({ disponibles: [{ id: "1", descripcion: "50% de descuento", ganada_at: "", tipo: "porcentaje", valor: 50, posicion: 6, final: false }] })).toContain("Tiene sin usar: 50% de descuento.");
   });
   it("el nombre sale solo de lo elegido; el beneficio personalizado se escribe", () => {
     const r = { valor: null, descripcion: "viejo" };

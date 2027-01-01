@@ -28,7 +28,7 @@ export type Programa = {
 };
 
 export type Recompensa = { id: string; descripcion: string; ganada_at: string; tipo: TipoRecompensa; valor: number | null; posicion: number; final: boolean; servicio_id?: string | null };
-export type Movimiento = { tipo: "sello" | "sello_anulado" | "recompensa" | "canje" | "recompensa_revocada" | "activada"; fecha: string; dia?: string; detalle?: string };
+export type Movimiento = { tipo: "sello" | "sello_anulado" | "recompensa" | "canje" | "recompensa_revocada" | "activada" | "cancelada" | "reactivada"; fecha: string; dia?: string; detalle?: string };
 export type Tarjeta = {
   id: string;
   token: string;
@@ -42,6 +42,11 @@ export type Tarjeta = {
   disponibles: Recompensa[];
   canjeadas: number;
   total_sellos: number;
+  /** Cancelada: no suma, no se canjea ni manda correos; se puede reactivar con todo lo que tenía. */
+  cancelada_at?: string | null;
+  cancelada_por?: string | null;
+  /** Recompensas sin usar que se recuperan al reactivarla. */
+  guardadas?: number;
   historial: Movimiento[] | null;
 };
 /** `sucursal`: nombre de la sucursal de la tarjeta (solo si el negocio tiene más de una). */
@@ -50,6 +55,8 @@ export type FichaFidelizacion = {
   programa: Programa | null;
   tarjeta: Tarjeta | null;
   generico: boolean;
+  /** Dueño, socios y administradores generales. */
+  puede_cancelar?: boolean;
   email: string | null;
   acepta_correos: boolean;
   slug: string | null;
@@ -197,6 +204,10 @@ export function textoMovimiento(m: Movimiento): string {
       return "Canjeó una recompensa";
     case "recompensa_revocada":
       return "Recompensa revocada (se anuló una visita)";
+    case "cancelada":
+      return "Tarjeta cancelada";
+    case "reactivada":
+      return "Tarjeta reactivada";
     case "activada":
       return m.detalle === "manual" ? "Tarjeta activada desde la ficha" : m.detalle === "qr" ? "Se inscribió con el QR" : "Tarjeta activada con su primera visita";
   }
@@ -220,6 +231,7 @@ const ERRORES: Record<string, string> = {
   programa_inactivo: "El programa de fidelización está pausado.",
   ficha_generica: "Esta ficha no es de un cliente puntual.",
   recompensa_no_disponible: "Esa recompensa ya no está disponible.",
+  tarjeta_cancelada: "La tarjeta está cancelada.",
   sin_tarjeta: "El cliente todavía no tiene tarjeta.",
   sin_correo: "El cliente no tiene correo registrado.",
   falta_recompensa_final: "Falta la recompensa final.",
@@ -246,6 +258,14 @@ export const cargarFicha = (cliente: string, rama: string | null = sucursalActiv
   llamar<FichaFidelizacion>("fidelizacion_cliente", { p_client: cliente, p_branch: rama });
 export const activarTarjeta = (cliente: string, rama: string | null = sucursalActiva()) =>
   llamar<FichaFidelizacion>("fidelizacion_activar", { p_client: cliente, p_branch: rama });
+export const cancelarTarjeta = (cliente: string, cancelar: boolean, rama: string | null = sucursalActiva()) =>
+  llamar<FichaFidelizacion>("fidelizacion_cancelar", { p_client: cliente, p_branch: rama, p_cancelar: cancelar });
+/** Qué pasa al cancelar; avisa si el cliente pierde recompensas sin usar. */
+export function avisoCancelar(t: Pick<Tarjeta, "disponibles">): string {
+  const sinUsar = t.disponibles.map((r) => r.descripcion);
+  const aviso = sinUsar.length ? `Tiene sin usar: ${sinUsar.join(" y ")}. No va a poder usarlo. ` : "";
+  return `${aviso}El cliente deja de sumar sellos y de recibir correos. Podés reactivarla cuando quieras, con los sellos que tenía.`;
+}
 export const canjearRecompensa = (recompensa: string, pago?: string | null) =>
   llamar<FichaFidelizacion>("fidelizacion_canjear", { p_recompensa: recompensa, p_payment: pago ?? null });
 export const cambiarCorreos = (cliente: string, acepta: boolean) => llamar<null>("fidelizacion_correos_cliente", { p_client: cliente, p_acepta: acepta });
