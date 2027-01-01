@@ -4,8 +4,8 @@ import { DEFAULT_SENAS_MESSAGE as DEFAULT_MESSAGE } from "@/lib/senas-default-me
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, ChevronRight, Info, Landmark, UserPlus, UserX, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
-import { condicionesSena, mensajeAdicionalSena } from "@/lib/senas-default-message";
+import { ArrowLeft, Check, ChevronRight, Info, Landmark, Lock, UserPlus, UserX, Loader2, MessageSquareText, Store, UserRound, Users, Wallet, X } from "lucide-react";
+import { condicionEnConflicto, condicionesAdicionales, condicionesSena, mensajeAdicionalSena, mensajeEnConflicto } from "@/lib/senas-default-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,8 @@ type SenasConfig = {
   lost_dist: "local" | "professional" | "split" | "custom";
   lost_prof: number;
   message: string;
+  /** Condiciones adicionales del negocio, una por renglón. */
+  condiciones: string;
   payment: {
     transfer: { enabled: boolean; alias: string; cbu: string; holder: string; bank: string };
   };
@@ -54,6 +56,7 @@ const DEFAULTS: SenasConfig = {
   lost_dist: "local",
   lost_prof: 0,
   message: DEFAULT_MESSAGE,
+  condiciones: "",
   payment: { transfer: { enabled: true, alias: "", cbu: "", holder: "", bank: "" } },
 };
 
@@ -122,6 +125,7 @@ function fromRaw(raw: Record<string, any> | null): SenasConfig {
     lost_dist: ["local", "professional", "split", "custom"].includes(r.lost_dist) ? r.lost_dist : "local",
     lost_prof: Math.min(100, Math.max(0, Number(r.lost_prof) || 0)),
     message: mensajeAdicionalSena(typeof r.message === "string" ? r.message : typeof r.msg === "string" ? r.msg : DEFAULT_MESSAGE),
+    condiciones: condicionesAdicionales(r.condiciones).join("\n"),
     payment: {
       transfer: {
         enabled: t.enabled !== false,
@@ -369,6 +373,9 @@ export function SenasSection() {
     })();
   }, [ventana, businessId, activeBranchId]);
 
+  const conflictoCondicion = condicionEnConflicto(cfg.condiciones);
+  const conflictoMensaje = mensajeEnConflicto(cfg.message);
+
   useUnsavedGuard(dirty);
   const setVentana = (v: Ventana | null) => {
     if (v) antesDeVentana.current = { cfg, dirty };
@@ -502,6 +509,7 @@ export function SenasSection() {
         lost_local: cfg.lost_dist === "custom" ? 100 - cfg.lost_prof : cfg.lost_dist === "professional" ? 0 : cfg.lost_dist === "split" ? 50 : 100,
         // Solo el texto personalizado: las condiciones las arma la app con los plazos.
         message: mensajeAdicionalSena(cfg.message),
+        condiciones: condicionesAdicionales(cfg.condiciones).join("\n"),
         payment: {
           ...(raw.payment ?? {}),
           transfer: {
@@ -569,7 +577,7 @@ export function SenasSection() {
       resumen: `${datosBancarios ? "Transferencia" : "Falta el alias"} · ${cfg.proof_mode === "auto" ? "Al recibir el comprobante" : "Revisión manual"} · ${tiempo.replace("minutos", "min")}`,
     },
     { id: "reparto", icono: Wallet, titulo: "Señas retenidas", resumen: `${100 - profPct}% negocio · ${profPct}% profesional` },
-    { id: "mensaje", icono: MessageSquareText, titulo: "Condiciones para el cliente", resumen: "Condiciones y mensaje personalizado" },
+    { id: "mensaje", icono: MessageSquareText, titulo: "Condiciones para el cliente", resumen: "Automáticas, adicionales y mensaje" },
   ];
   const tituloVentana = opciones.find((o) => o.id === ventana)?.titulo ?? "";
   const ejemplo = 12500;
@@ -782,31 +790,60 @@ export function SenasSection() {
 
                 {ventana === "mensaje" && (
                   <>
-                    <p className="text-sm cj-suave">Vista previa de lo que verá el cliente al reservar.</p>
                     <div className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-violet-400/20">
-                      <div className="mb-1.5 text-base font-semibold">Condiciones de reserva</div>
-                      <p className="whitespace-pre-line text-sm leading-6 cj-texto opacity-80">{condicionesSena(plazos.minCancel, plazos.minReschedule)}</p>
-                      {mensajeAdicionalSena(cfg.message) ? (
-                        <p className="mt-2 whitespace-pre-line text-sm leading-6 cj-texto opacity-80">{mensajeAdicionalSena(cfg.message)}</p>
-                      ) : null}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-base font-semibold">Condiciones de reserva</div>
+                        <Lock className="h-[18px] w-[18px] shrink-0 cj-suave" role="img" aria-label="No se pueden editar" />
+                      </div>
+                      <p className="mt-0.5 text-sm cj-suave">Se generan automáticamente según tus reglas de reservas y señas.</p>
+                      <ul className="cj-linea mt-3 list-disc space-y-1.5 border-t pl-5 pt-3 text-sm leading-6">
+                        {condicionesAdicionales(condicionesSena(plazos.minCancel, plazos.minReschedule)).map((l) => (
+                          <li key={l}>{l}</li>
+                        ))}
+                      </ul>
                     </div>
+                    <Field label="Condiciones adicionales (opcional)">
+                      <textarea
+                        value={cfg.condiciones}
+                        onChange={(e) => set("condiciones", e.target.value)}
+                        rows={3}
+                        maxLength={600}
+                        placeholder="Ej: La tolerancia de llegada tarde es de 10 minutos."
+                        aria-invalid={!!conflictoCondicion}
+                        className={cn(inputCls, "h-auto resize-y py-2.5", conflictoCondicion && "ring-amber-400/70")}
+                      />
+                    </Field>
+                    {conflictoCondicion ? (
+                      <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-amber-600 dark:text-amber-300">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>«{conflictoCondicion}» habla de señas, cancelaciones o ausencias, que ya están en las condiciones automáticas. Sacalo o cambialo para guardar.</span>
+                      </p>
+                    ) : (
+                      <p className="text-xs cj-suave">Escribí una por renglón. Se aplican a los turnos nuevos: los ya reservados conservan las suyas.</p>
+                    )}
                     <Field label="Mensaje personalizado (opcional)">
                       <textarea
                         value={cfg.message}
                         onChange={(e) => set("message", e.target.value)}
-                        rows={3}
+                        rows={2}
                         placeholder="Ej: ¡Muchas gracias! Te esperamos. 🙌"
-                        className={cn(inputCls, "h-auto resize-y py-2.5")}
+                        className={cn(inputCls, "h-auto resize-y py-2.5", conflictoMensaje && "ring-amber-400/70")}
                       />
                     </Field>
-                    <p className="text-xs cj-suave">Los plazos salen de Reglas de reservas («Cancelar hasta» y «Reprogramar hasta») y se actualizan solos. Cada turno conserva las condiciones vigentes cuando se reservó.</p>
+                    {conflictoMensaje ? (
+                      <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-amber-600 dark:text-amber-300">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>«{conflictoMensaje}» puede contradecir las condiciones automáticas. Sacalo o cambialo para guardar.</span>
+                      </p>
+                    ) : null}
+                    <p className="text-xs cj-suave">El cliente ve todo junto cuando se le pide la seña. Los plazos se cambian en Reglas de reservas.</p>
                   </>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2 border-t cj-linea px-5 py-4">
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || (ventana === "mensaje" && !!(conflictoCondicion || conflictoMensaje))}
                   onClick={() =>
                     void save().then((ok) => {
                       if (!ok) return;

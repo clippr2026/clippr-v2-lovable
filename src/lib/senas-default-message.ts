@@ -20,21 +20,21 @@ const conLimite = (h: number) => Number.isFinite(h) && h > 0;
  * del turno. Es el mismo criterio que usa la base para bloquear la página pública y sugerir retener o devolver.
  */
 export function condicionesSena(minCancel: number, minReschedule: number): string {
-  const cuando = (h: number, coma: boolean) =>
-    conLimite(h) ? `hasta ${plazoReservas(h)} antes` : `en cualquier momento antes de su inicio${coma ? "," : ""}`;
+  const cuando = (h: number) =>
+    conLimite(h) ? `hasta ${plazoReservas(h)} antes` : `en cualquier momento antes de su inicio`;
   const lineas = ["• La seña se descuenta del valor total del servicio."];
   const iguales = (conLimite(minCancel) ? minCancel : 0) === (conLimite(minReschedule) ? minReschedule : 0);
   if (iguales) {
-    lineas.push(`• Podés cancelar o reprogramar tu turno ${cuando(minCancel, true)} sin perder la seña.`);
+    lineas.push(`• Podés cancelar o reprogramar ${cuando(minCancel)}.`);
   } else {
-    lineas.push(`• Podés cancelar tu turno ${cuando(minCancel, false)} sin perder la seña.`);
-    lineas.push(`• Podés reprogramar tu turno ${cuando(minReschedule, false)} sin perder la seña.`);
+    lineas.push(`• Podés cancelar ${cuando(minCancel)}.`);
+    lineas.push(`• Podés reprogramar ${cuando(minReschedule)}.`);
   }
   // Si cancela tarde o no asiste, el negocio decide en cada turno si la retiene o la devuelve.
   lineas.push(
     conLimite(minCancel)
-      ? "• Si cancelás fuera del plazo permitido o no asistís al turno, el negocio puede retener la seña."
-      : "• Si no asistís al turno, el negocio puede retener la seña.",
+      ? "• Si cancelás fuera del plazo o no asistís, el negocio puede retener la seña."
+      : "• Si no asistís, el negocio puede retener la seña.",
   );
   return lineas.join("\n");
 }
@@ -56,3 +56,32 @@ export function mensajeAdicionalSena(message: string | null | undefined): string
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** Condiciones adicionales que escribe el negocio: una por renglón, sin viñetas ni renglones vacíos. */
+export function condicionesAdicionales(texto: unknown): string[] {
+  return (typeof texto === "string" ? texto : "")
+    .split("\n")
+    .map((l) => l.replace(/^[\s•*\-–]+/, "").trim())
+    .filter(Boolean);
+}
+
+// Lo que ya resuelven las reglas automáticas: señas, devoluciones, cancelar, reprogramar o faltar.
+const TEMA_DINERO = /(^|[^a-z])senas?([^a-z]|$)|reembols|devoluci|devolv|devuelv/;
+const TEMA_TURNO = /cancel|reprogram|cambi\w* (de|el|tu) turno|no (asist|veni|vien)|inasist|ausen|falta(s|r)([^a-z]|$)/;
+// La llegada tarde no la cubre ninguna regla automática: «si llegás 15 minutos tarde, el turno se cancela» vale.
+const LLEGADA_TARDE = /tarde|tardanza|toleranc|demora|retras/;
+
+/** Ese renglón habla de algo que ya definen las reglas automáticas y podría contradecirlas. */
+export function pisaReglaAutomatica(linea: string): boolean {
+  const l = linea.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (TEMA_DINERO.test(l)) return true;
+  if (!TEMA_TURNO.test(l)) return false;
+  return !LLEGADA_TARDE.test(l) || /reprogram|(^|[^a-z])(hs?|horas?|dias?)([^a-z]|$)/.test(l);
+}
+
+/** Primer renglón de las condiciones que pisa una regla automática (null = están bien). */
+export const condicionEnConflicto = (texto: string): string | null => condicionesAdicionales(texto).find(pisaReglaAutomatica) ?? null;
+
+/** En el mensaje se puede nombrar la seña o la cancelación, pero no fijar otro plazo, importe o porcentaje. */
+export const mensajeEnConflicto = (texto: string): string | null =>
+  condicionesAdicionales(mensajeAdicionalSena(texto)).find((l) => /\d/.test(l) && pisaReglaAutomatica(l)) ?? null;

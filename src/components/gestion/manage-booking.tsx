@@ -4,7 +4,7 @@ import { prepareProof } from "@/lib/comprobante";
 import * as React from "react";
 import { AppLocalInstalar } from "@/components/app-local-instalar";
 import { INSTALAR_APP_ACTIVO } from "@/lib/feature-flags";
-import { DEFAULT_SENAS_MESSAGE, condicionesSena, mensajeAdicionalSena, plazoReservas } from "@/lib/senas-default-message";
+import { DEFAULT_SENAS_MESSAGE, condicionesAdicionales, condicionesSena, mensajeAdicionalSena, plazoReservas } from "@/lib/senas-default-message";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Copy, MapPin, MessageCircle, RefreshCw, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { loadRescheduleDays, type RescheduleDay } from "@/lib/gestion-availability";
@@ -24,7 +24,7 @@ type Booking = {
     logo_url: string | null; accent_color: string | null; timezone: string | null; branding: Record<string, any> | null;
     secondary_branch_id?: string | null;
   };
-  limits: { minCancel: number; minReschedule: number; minAdvance: number; maxAdvance: number };
+  limits: { minCancel: number; minReschedule: number; minAdvance: number; maxAdvance: number; condiciones?: string };
   deposit?: Deposit | null;
   can_confirm: boolean; can_cancel: boolean; can_reschedule: boolean;
 };
@@ -493,7 +493,7 @@ function DepositCard({
   deposit, token, colors, primaryBtn, onChanged, waHref, limits,
 }: {
   /** Plazos de Reglas de reservas: las condiciones de la seña se arman con ellos. */
-  limits?: { minCancel: number; minReschedule: number };
+  limits?: { minCancel: number; minReschedule: number; condiciones?: string };
   waHref?: string | null;
   deposit: Deposit;
   token: string;
@@ -593,12 +593,12 @@ function DepositCard({
   return (
     <div style={box}>
       {(() => {
-        // Condiciones generadas con los plazos actuales (nunca contradicen la página) + mensaje adicional del negocio.
-        const condiciones = limits ? condicionesSena(limits.minCancel, limits.minReschedule) : DEFAULT_SENAS_MESSAGE;
+        // Condiciones automáticas con los plazos del turno + las adicionales guardadas al reservar + mensaje del negocio.
+        const condiciones = limits ? [condicionesSena(limits.minCancel, limits.minReschedule), ...condicionesAdicionales(limits.condiciones).map((l) => `• ${l}`)].join("\n") : DEFAULT_SENAS_MESSAGE;
         const adicional = limits ? mensajeAdicionalSena(deposit.instructions?.message) : "";
         return (
           <div style={{ marginTop: 10, color: colors.muted, fontSize: 13.5 }}>
-            <div style={{ fontWeight: 800, color: colors.text, fontSize: 16 }}>IMPORTANTE:</div>
+            <div style={{ fontWeight: 800, color: colors.text, fontSize: 16 }}>Condiciones de reserva</div>
             <p style={{ margin: "8px 0 0", whiteSpace: "pre-line" }}>{condiciones}</p>
             {adicional ? (
               <p style={{ margin: "8px 0 0", whiteSpace: "pre-line" }}>{fillDepositMessage(adicional.replace(/^\s*IMPORTANTE:?\s*/i, ""), t)}</p>

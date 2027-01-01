@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { condicionesSena, mensajeAdicionalSena, plazoReservas, DEFAULT_SENAS_MESSAGE } from "./senas-default-message";
+import { condicionEnConflicto, condicionesAdicionales, condicionesSena, mensajeEnConflicto, mensajeAdicionalSena, plazoReservas, DEFAULT_SENAS_MESSAGE } from "./senas-default-message";
 
 const L1 = "• La seña se descuenta del valor total del servicio.";
 
 describe("Condiciones de la seña según Reglas de reservas", () => {
   it("1. cancelar y reprogramar sin límite", () => {
     expect(condicionesSena(0, 0)).toBe(
-      [L1, "• Podés cancelar o reprogramar tu turno en cualquier momento antes de su inicio, sin perder la seña.", "• Si no asistís al turno, el negocio puede retener la seña."].join("\n"),
+      [L1, "• Podés cancelar o reprogramar en cualquier momento antes de su inicio.", "• Si no asistís, el negocio puede retener la seña."].join("\n"),
     );
   });
   it("2. cancelar 2 h y reprogramar 4 h", () => {
     expect(condicionesSena(2, 4)).toBe(
       [
         L1,
-        "• Podés cancelar tu turno hasta 2 horas antes sin perder la seña.",
-        "• Podés reprogramar tu turno hasta 4 horas antes sin perder la seña.",
-        "• Si cancelás fuera del plazo permitido o no asistís al turno, el negocio puede retener la seña.",
+        "• Podés cancelar hasta 2 horas antes.",
+        "• Podés reprogramar hasta 4 horas antes.",
+        "• Si cancelás fuera del plazo o no asistís, el negocio puede retener la seña.",
       ].join("\n"),
     );
   });
@@ -23,9 +23,9 @@ describe("Condiciones de la seña según Reglas de reservas", () => {
     expect(condicionesSena(0, 4)).toBe(
       [
         L1,
-        "• Podés cancelar tu turno en cualquier momento antes de su inicio sin perder la seña.",
-        "• Podés reprogramar tu turno hasta 4 horas antes sin perder la seña.",
-        "• Si no asistís al turno, el negocio puede retener la seña.",
+        "• Podés cancelar en cualquier momento antes de su inicio.",
+        "• Podés reprogramar hasta 4 horas antes.",
+        "• Si no asistís, el negocio puede retener la seña.",
       ].join("\n"),
     );
   });
@@ -33,15 +33,15 @@ describe("Condiciones de la seña según Reglas de reservas", () => {
     expect(condicionesSena(2, 0)).toBe(
       [
         L1,
-        "• Podés cancelar tu turno hasta 2 horas antes sin perder la seña.",
-        "• Podés reprogramar tu turno en cualquier momento antes de su inicio sin perder la seña.",
-        "• Si cancelás fuera del plazo permitido o no asistís al turno, el negocio puede retener la seña.",
+        "• Podés cancelar hasta 2 horas antes.",
+        "• Podés reprogramar en cualquier momento antes de su inicio.",
+        "• Si cancelás fuera del plazo o no asistís, el negocio puede retener la seña.",
       ].join("\n"),
     );
   });
   it("5. cancelar y reprogramar 2 h", () => {
     expect(condicionesSena(2, 2)).toBe(
-      [L1, "• Podés cancelar o reprogramar tu turno hasta 2 horas antes sin perder la seña.", "• Si cancelás fuera del plazo permitido o no asistís al turno, el negocio puede retener la seña."].join("\n"),
+      [L1, "• Podés cancelar o reprogramar hasta 2 horas antes.", "• Si cancelás fuera del plazo o no asistís, el negocio puede retener la seña."].join("\n"),
     );
   });
   it("todas las combinaciones del selector: sin contradicciones", () => {
@@ -51,9 +51,9 @@ describe("Condiciones de la seña según Reglas de reservas", () => {
         const t = condicionesSena(c, r);
         expect(t).not.toMatch(/0 horas|NaN|undefined|hasta el horario/);
         if (c === r) expect(t).toContain("cancelar o reprogramar");
-        else expect(t).toContain("• Podés reprogramar tu turno");
+        else expect(t).toContain("• Podés reprogramar");
         if (c === 0) expect(t).not.toContain("fuera del plazo");
-        else expect(t).toContain(`cancelar ${c === r ? "o reprogramar " : ""}tu turno hasta ${plazoReservas(c)} antes`);
+        else expect(t).toContain(`cancelar ${c === r ? "o reprogramar " : ""}hasta ${plazoReservas(c)} antes`);
       }
   });
   it("los plazos se nombran como en Reglas de reservas", () => {
@@ -72,5 +72,34 @@ describe("Condiciones de la seña según Reglas de reservas", () => {
     expect(mensajeAdicionalSena(viejo)).toBe("Traé tu DNI.\n¡Te esperamos!");
     expect(mensajeAdicionalSena(condicionesSena(0, 4))).toBe("");
     expect(mensajeAdicionalSena("Llegá 5 minutos antes.")).toBe("Llegá 5 minutos antes.");
+  });
+});
+
+describe("Condiciones adicionales del negocio", () => {
+  it("una por renglón, sin viñetas ni vacíos", () => {
+    expect(condicionesAdicionales(" • Una \n\n- Dos\nTres ")).toEqual(["Una", "Dos", "Tres"]);
+    expect(condicionesAdicionales(null)).toEqual([]);
+  });
+  it.each([
+    "La tolerancia de llegada tarde es de 10 minutos.",
+    "Si llegás más de 15 minutos tarde, el turno puede cancelarse.",
+    "Traé el pelo limpio y seco.",
+    "Los menores tienen que venir acompañados.",
+    "Llegá con 5 minutos de anticipación.",
+    "No compartas tu contraseña.",
+  ])("se acepta: %s", (l) => expect(condicionEnConflicto(l)).toBeNull());
+  it.each([
+    "Podés cancelar hasta 24 horas antes.",
+    "La seña no se devuelve.",
+    "La SEÑA es aparte del servicio",
+    "No se puede reprogramar.",
+    "Si no asistís pagás el total.",
+    "Si faltás se cobra igual.",
+    "Podés cancelar más tarde, hasta 1 hora antes.",
+  ])("se rechaza porque pisa una regla automática: %s", (l) => expect(condicionEnConflicto(`Traé DNI.\n${l}`)).toBe(l));
+  it("el mensaje puede nombrar la cancelación, pero no fijar otro plazo", () => {
+    expect(mensajeEnConflicto("Si necesitás cancelar, escribinos. ¡Gracias!")).toBeNull();
+    expect(mensajeEnConflicto("Cancelá 24 horas antes")).toBe("Cancelá 24 horas antes");
+    expect(mensajeEnConflicto(DEFAULT_SENAS_MESSAGE)).toBeNull();
   });
 });
