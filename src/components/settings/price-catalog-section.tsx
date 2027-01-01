@@ -42,6 +42,7 @@ import {
   Users,
   Boxes,
   CalendarClock,
+  ArrowLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { applyCatalogOrder as applyItemOrder } from "@/lib/catalog-order";
@@ -778,6 +779,10 @@ function PriceEditorModal({
   }, [open]);
   useBodyScrollLock(open);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const promoAbierta = apis.promo?.detalle?.titulo;
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo(0, 0);
+  }, [promoAbierta]);
   useLayoutEffect(() => {
     if (open) scrollRef.current?.scrollTo(0, 0);
   }, [open]);
@@ -812,6 +817,10 @@ function PriceEditorModal({
   const esNuevo = isService && mode === "new";
   const tabApi = isService && tab !== "datos" ? apis[tab] ?? null : null;
   const onTab = isService && !esNuevo && tab !== "datos";
+  // Con una promo abierta la ventana es solo de la promo. En un servicio nuevo las pestañas siguen a la vista:
+  // todo se guarda junto y volver a Datos no tiene que perder la promo.
+  const detalle = tab === "promo" ? tabApi?.detalle ?? null : null;
+  const soloPromo = !!detalle && !esNuevo;
   const tabsConCambios = (["profesionales", "dias", "promo"] as const).filter((id) => apis[id]?.dirty);
   // Los días están dentro de Datos pero se guardan aparte: cuentan como un cambio más de esa pestaña.
   const datosDirty = dirty || !!apis.dias?.dirty;
@@ -847,9 +856,9 @@ function PriceEditorModal({
   // Opciones del menú: eliminar la promo abierta, o el servicio / producto (siempre con confirmación).
   const opciones = [
     ...(tab === "promo" && tabApi?.onDelete ? [{ texto: "Eliminar promo", accion: tabApi.onDelete }] : []),
-    ...(mode === "edit" && onDelete ? [{ texto: isService ? "Eliminar servicio" : "Eliminar producto", accion: onDelete }] : []),
+    ...(mode === "edit" && onDelete && !soloPromo ? [{ texto: isService ? "Eliminar servicio" : "Eliminar producto", accion: onDelete }] : []),
   ];
-  const title = `${mode === "edit" ? "Editar" : "Nuevo"} ${isService ? "servicio" : "producto"}`;
+  const title = soloPromo ? detalle!.titulo : `${mode === "edit" ? "Editar" : "Nuevo"} ${isService ? "servicio" : "producto"}`;
   // Precio en efectivo: campo manual, sin %. Vacío = sin precio en efectivo
   // distinto (se usa el precio de lista tal cual en toda la app) — por eso
   // el placeholder muestra el precio de lista en vez de "0", como pista de
@@ -959,13 +968,19 @@ function PriceEditorModal({
       <div
         className={cn(
           "cj-hoja pr-editor relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl",
+          soloPromo && "promo-editor",
           // Servicio: alto fijo, así el botón de abajo no sube al cambiar de pestaña.
-          isService
+          isService && !soloPromo
             ? "h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-1rem)]"
             : "max-h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] lg:max-h-[calc(100dvh-16px-env(safe-area-inset-top,0px)-1rem)]",
         )}
       >
         <div className="flex shrink-0 items-center gap-1 px-4 pb-2 pt-3">
+          {detalle ? (
+            <button type="button" onClick={detalle.volver} aria-label="Volver a las promociones" className="cj-violeta -ml-2.5 grid h-11 w-10 shrink-0 touch-manipulation place-items-center rounded-full">
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          ) : null}
           <h3 className="cj-texto min-w-0 flex-1 truncate text-lg font-bold">{title}</h3>
           {opciones.length > 0 ? (
             <div className="relative">
@@ -991,7 +1006,7 @@ function PriceEditorModal({
           </button>
         </div>
 
-        {isService ? (
+        {isService && !soloPromo ? (
           <div className="cj-menu mx-3 mb-1 grid shrink-0 grid-cols-3 gap-1 rounded-2xl p-1">
             {(
               [

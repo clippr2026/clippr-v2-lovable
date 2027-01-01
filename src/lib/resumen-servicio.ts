@@ -51,13 +51,14 @@ export function resumenProfesional(d: ProfesionalDelServicio, comisionDelServici
 }
 
 const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-/** Días en que se ofrece un servicio, en una frase. Recibe posiciones de la semana (0 = lunes), en orden. */
-export function resumenDias(dias: number[]): string {
-  if (dias.length === 0) return "Sin días elegidos: no se va a poder reservar";
-  if (dias.length === 7) return "Disponible todos los días";
+/** Días de la semana en una frase. Recibe posiciones (0 = lunes), en orden. */
+export function diasEnFrase(dias: number[]): string {
+  if (dias.length === 7) return "todos los días";
   const seguidos = dias.every((d, i) => i === 0 || d === dias[i - 1] + 1);
-  if (seguidos && dias.length > 2) return `Disponible de ${DIAS[dias[0]]} a ${DIAS[dias[dias.length - 1]]}`;
+  if (seguidos && dias.length > 2) return `de ${DIAS[dias[0]]} a ${DIAS[dias[dias.length - 1]]}`;
   const nombres = dias.map((d) => DIAS[d]);
   const ultimo = nombres.pop();
-  return `Disponible ${nombres.length ? `${nombres.join(", ")} y ${ultimo}` : `solo los ${ultimo}${dias[0] > 4 ? "s" : ""}`}`;
+  return nombres.length ? `${nombres.join(", ")} y ${ultimo}` : `solo los ${ultimo}${dias[0] > 4 ? "s" : ""}`;
 }
+export const resumenDias = (dias: number[]): string =>
+  dias.length === 0 ? "Sin días elegidos: no se va a poder reservar" : `Disponible ${diasEnFrase(dias)}`;

@@ -1,12 +1,13 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, Loader2, Minus, Plus, Tag, Users } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronRight, Info, Loader2, Minus, Plus, SlidersHorizontal, Tag, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
 import { sucursalSecundariaActiva, useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Toggle, ConfirmDialog } from "@/components/settings/shared";
 import { OPCIONES_COMISION, conPuntos, elegirComision, faltaCompletar, opcionComision, resumenDias, resumenProfesional, type OpcionComision } from "@/lib/resumen-servicio";
+import { resumenCondiciones, resumenDescuento, resumenProfesionales, resumenVigencia } from "@/lib/resumen-promo";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { DAY_KEYS, normalizeSchedule, type DayKey } from "@/lib/availability";
@@ -58,16 +59,21 @@ function Bloque({ titulo, derecha, children }: { titulo: string; derecha?: React
 }
 
 // Estado de guardado de una pestaña, que el botón Guardar de la ventana del servicio usa.
-export type TabSaveApi = { dirty: boolean; saving: boolean; save: () => Promise<unknown>; onDelete?: () => void };
-function useRegisterTab(register: ((api: TabSaveApi | null) => void) | undefined, dirty: boolean, saving: boolean, save: () => Promise<unknown>, onDelete?: (() => void) | null) {
+export type TabSaveApi = { dirty: boolean; saving: boolean; save: () => Promise<unknown>; onDelete?: () => void; detalle?: DetallePromo };
+/** Promoción abierta: la ventana pasa a ser «Editar promoción», con flecha para volver a la lista. */
+export type DetallePromo = { titulo: string; volver: () => void };
+function useRegisterTab(register: ((api: TabSaveApi | null) => void) | undefined, dirty: boolean, saving: boolean, save: () => Promise<unknown>, onDelete?: (() => void) | null, detalle?: DetallePromo | null) {
   const saveRef = React.useRef(save);
   saveRef.current = save;
   const deleteRef = React.useRef(onDelete);
   deleteRef.current = onDelete;
   const canDelete = !!onDelete;
+  const volverRef = React.useRef(detalle?.volver);
+  volverRef.current = detalle?.volver;
+  const titulo = detalle?.titulo;
   React.useEffect(() => {
-    register?.({ dirty, saving, save: () => saveRef.current(), onDelete: canDelete ? () => deleteRef.current?.() : undefined });
-  }, [register, dirty, saving, canDelete]);
+    register?.({ dirty, saving, save: () => saveRef.current(), onDelete: canDelete ? () => deleteRef.current?.() : undefined, detalle: titulo ? { titulo, volver: () => volverRef.current?.() } : undefined });
+  }, [register, dirty, saving, canDelete, titulo]);
   React.useEffect(() => () => register?.(null), [register]);
 }
 
@@ -596,6 +602,33 @@ export function ServiceDaysField({ serviceId, onRegister }: { serviceId: string;
 
 // ───────────────────────────────────── Promo ─────────────────────────────────
 
+type ApartadoId = "info" | "descuento" | "vigencia" | "profesionales" | "condiciones";
+
+/** Apartado desplegable de «Editar promoción»: cerrado muestra su resumen. */
+function Apartado({ titulo, resumen, alerta = false, Icon, abierto, onToggle, children }: {
+  titulo: string;
+  resumen: string;
+  alerta?: boolean;
+  Icon: React.ComponentType<{ className?: string }>;
+  abierto: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="cj-tarjeta overflow-hidden">
+      <button type="button" aria-expanded={abierto} onClick={onToggle} className="flex min-h-14 w-full touch-manipulation items-center gap-3 px-3.5 py-2.5 text-left">
+        <Icon className="cj-violeta h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="cj-texto block text-base font-bold leading-tight">{titulo}</span>
+          <span className={cn("mt-0.5 block text-sm leading-snug", alerta ? "cj-amarillo" : "cj-suave")}>{resumen}</span>
+        </span>
+        <ChevronDown className={cn("cj-suave h-5 w-5 shrink-0 transition-transform", abierto && "rotate-180")} />
+      </button>
+      {abierto ? <div className="cj-linea border-t px-3.5">{children}</div> : null}
+    </section>
+  );
+}
+
 type PromoKind = "percent" | "fixed" | "final";
 
 type PromoDraft = {
@@ -659,7 +692,10 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
   const [draft, setDraft] = React.useState<PromoDraft | null>(null);
   const [draftSnap, setDraftSnap] = React.useState("");
   const [confirmBack, setConfirmBack] = React.useState(false);
+  const [apartado, setApartado] = React.useState<ApartadoId | null>(null);
   const openDraft = (d: PromoDraft) => {
+    // Una promo nueva arranca en lo único obligatorio; una existente, con todo cerrado.
+    setApartado(d.id ? null : "descuento");
     setDraftSnap(JSON.stringify(d));
     setDraft(d);
   };
@@ -738,20 +774,24 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
 
   async function save() {
     if (!draft) return;
-    if (!draft.name.trim()) return toast.error("Ingresá un nombre");
+    const falta = (id: ApartadoId, mensaje: string) => {
+      setApartado(id);
+      toast.error(mensaje);
+    };
+    if (!draft.name.trim()) return falta("info", "Ingresá un nombre");
     let discountType: PromotionDiscountType = draft.kind === "percent" ? "percent" : "fixed";
     let discountValue = draft.value;
     if (draft.kind === "final") {
       const finalPrice = Number(draft.value) || 0;
-      if (finalPrice <= 0 || finalPrice >= listPrice) return toast.error(`El precio de la promo tiene que ser menor a ${money(listPrice)}`);
+      if (finalPrice <= 0 || finalPrice >= listPrice) return falta("descuento", `El precio de la promo tiene que ser menor a ${money(listPrice)}`);
       discountValue = String(Math.round(listPrice - finalPrice));
     }
-    if (!discountValue || Number(discountValue) <= 0) return toast.error("Ingresá el descuento o el precio de la promo");
-    if (draft.requiresCode && !draft.code.trim()) return toast.error("Ingresá un código");
+    if (!discountValue || Number(discountValue) <= 0) return falta("descuento", "Ingresá el descuento o el precio de la promo");
+    if (draft.requiresCode && !draft.code.trim()) return falta("condiciones", "Ingresá un código");
     setSaving(true);
     const ok = await persist((current) => {
       const prev = current.find((p) => p.id === draft.id) ?? null;
-      const daysCustom = draft.daysSpecial && WEEK.some((k) => !closed.has(k) && !draft.days[k]?.enabled);
+      const daysCustom = draft.daysSpecial && WEEK.some((k) => !closed.has(k) && (!draft.days[k]?.enabled || !!draft.days[k]?.start || !!draft.days[k]?.end));
       const promo: Promotion = {
         id: prev?.id ?? crypto.randomUUID(),
         name: draft.name.trim(),
@@ -810,6 +850,12 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
           if (p && window.confirm(p.serviceIds.length > 1 ? "¿Quitar este servicio de la promo?" : "¿Eliminar la promo? No se puede deshacer.")) void removeFromThisService(p);
         }
       : null,
+    draft
+      ? {
+          titulo: draft.id ? "Editar promoción" : "Nueva promoción",
+          volver: () => (JSON.stringify(draft) !== draftSnap ? setConfirmBack(true) : setDraft(null)),
+        }
+      : null,
   );
 
   if (loading || !ready) return <Loading />;
@@ -819,12 +865,13 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
     const otherServices = editingPromo ? editingPromo.serviceIds.filter((id) => id !== serviceId).map((id) => names[id]).filter(Boolean) : [];
     const set = (patch: Partial<PromoDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
     const setDay = (k: DayKey, patch: Partial<Promotion["days"][DayKey]>) => setDraft((d) => (d ? { ...d, days: { ...d.days, [k]: { ...d.days[k], ...patch } } } : d));
+    // Solo cuentan los que trabajan hoy en la sucursal: la promo puede conservar a alguien que ya no está.
+    const elegidos = employees.filter((e) => draft.employeeIds.includes(e.id)).length;
+    const diasElegidos = WEEK.filter((k) => !closed.has(k) && draft.days[k]?.enabled !== false).map((k) => WEEK.indexOf(k));
+    const plegar = (id: ApartadoId) => ({ abierto: apartado === id, onToggle: () => setApartado(apartado === id ? null : id) });
     const finalPreview = draft.kind === "final" ? Number(draft.value) || 0 : draft.kind === "percent" ? listPrice * (1 - (Number(draft.value) || 0) / 100) : listPrice - (Number(draft.value) || 0);
     return (
-      <div className="space-y-3">
-        <button type="button" onClick={() => (JSON.stringify(draft) !== draftSnap ? setConfirmBack(true) : setDraft(null))} className="cj-violeta text-sm font-semibold">
-          ← Volver
-        </button>
+      <div className="space-y-2.5">
         <ConfirmDialog
           open={confirmBack}
           title="Cambios sin guardar"
@@ -841,27 +888,31 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
             Esta promo también vale para: {otherServices.join(", ")}. Si la cambiás, cambia en todos.
           </p>
         ) : null}
-        <section className="cj-tarjeta px-3.5">
-          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Información</h4>
-          <Bloque titulo="Promo activa" derecha={<Toggle on={draft.active} onChange={(v) => set({ active: v })} />} />
-          <div className="space-y-2 pb-3.5">
-            <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nombre de la promo" className={inputCls} />
+        <div className="flex items-center gap-3 px-1 py-1">
+          <div className="min-w-0 flex-1">
+            <h4 className="cj-texto break-words text-lg font-bold leading-tight">{draft.name.trim() || "Promo sin nombre"}</h4>
+            <span className={cn("text-sm font-semibold", draft.active ? "cj-verde" : "cj-suave")}>{draft.active ? "Activa" : "Apagada"}</span>
+          </div>
+          <Toggle on={draft.active} onChange={(v) => set({ active: v })} />
+        </div>
+        <Apartado titulo="Información" Icon={Info} resumen={draft.description.trim() ? "Nombre y descripción" : "Nombre · Sin descripción"} {...plegar("info")}>
+          <div className="space-y-2 py-3">
+            <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nombre de la promo" aria-label="Nombre de la promo" className={inputCls} />
             <textarea
               value={draft.description}
               onChange={(e) => set({ description: e.target.value })}
               placeholder="Descripción (la ve el cliente al tocar la i)"
-              rows={3}
-              className={cn(inputCls, "h-auto py-2.5")}
+              aria-label="Descripción"
+              rows={4}
+              className={cn(inputCls, "h-auto py-2.5 font-normal")}
             />
           </div>
-        </section>
-
-        <section className="cj-tarjeta px-3.5">
-          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Descuento</h4>
+        </Apartado>
+        <Apartado titulo="Descuento" Icon={Tag} resumen={resumenDescuento(draft)} {...plegar("descuento")}>
           <Bloque titulo="Tipo de promo">
             <SelectClippr
               opciones={[
-                { id: "comun", label: "Descuento común" },
+                { id: "comun", label: "Individual" },
                 { id: "grupo", label: "Para grupos de amigos" },
               ]}
               valor={draft.groupSize ? "grupo" : "comun"}
@@ -904,10 +955,8 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
             ) : null}
             {draft.groupSize ? <p className="cj-suave mt-1 text-sm">El descuento es por persona.</p> : null}
           </Bloque>
-        </section>
-
-        <section className="cj-tarjeta px-3.5">
-          <h4 className="cj-violeta pt-3.5 text-xs font-bold uppercase tracking-wider">Condiciones</h4>
+        </Apartado>
+        <Apartado titulo="Vigencia y días" Icon={CalendarDays} resumen={resumenVigencia(draft, diasElegidos)} {...plegar("vigencia")}>
           <Bloque titulo="Vigencia">
             <SelectClippr
               opciones={[
@@ -945,7 +994,9 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
               </div>
             ) : null}
           </Bloque>
-          <Bloque titulo="Profesionales que la usan">
+        </Apartado>
+        <Apartado titulo="Profesionales" Icon={Users} resumen={resumenProfesionales(elegidos, employees.length)} alerta={elegidos === 0} {...plegar("profesionales")}>
+          <div className="py-3">
             <div className="flex flex-wrap gap-1.5">
               {employees.map((e) => {
                 const on = draft.employeeIds.includes(e.id);
@@ -962,19 +1013,24 @@ export function ServicePromoTab({ serviceId, serviceName, listPrice, onRegister 
                 );
               })}
             </div>
-          </Bloque>
+          </div>
+        </Apartado>
+        <Apartado titulo="Condiciones adicionales" Icon={SlidersHorizontal} resumen={resumenCondiciones(draft)} {...plegar("condiciones")}>
           <Bloque titulo="Pide un código" derecha={<Toggle on={draft.requiresCode} onChange={(v) => set({ requiresCode: v })} />}>
             {draft.requiresCode ? <input value={draft.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="CÓDIGO" className={cn(inputCls, "uppercase")} /> : null}
           </Bloque>
           <Bloque titulo="Límite de usos" derecha={<Toggle on={draft.useMaxTotal} onChange={(v) => set({ useMaxTotal: v })} />}>
-            {editingPromo ? <p className="cj-suave text-xs">{editingPromo.usageCount} usados hasta ahora</p> : null}
-            {draft.useMaxTotal ? <input inputMode="numeric" value={draft.maxTotal} onChange={(e) => set({ maxTotal: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 100" className={cn(inputCls, "mt-2")} /> : null}
+            {draft.useMaxTotal ? <input inputMode="numeric" value={draft.maxTotal} onChange={(e) => set({ maxTotal: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 100" className={inputCls} /> : null}
           </Bloque>
           <Bloque titulo="Límite por cliente" derecha={<Toggle on={draft.useMaxPerClient} onChange={(v) => set({ useMaxPerClient: v })} />}>
             {draft.useMaxPerClient ? <input inputMode="numeric" value={draft.maxPerClient} onChange={(e) => set({ maxPerClient: e.target.value.replace(/\D/g, "") })} placeholder="Ej: 1" className={inputCls} /> : null}
           </Bloque>
-        </section>
-
+        </Apartado>
+        {editingPromo ? (
+          <p className="cj-suave px-1 pt-1 text-sm">
+            Usos registrados <b className="cj-texto ml-1 text-lg">{editingPromo.usageCount.toLocaleString("es-AR")}</b>
+          </p>
+        ) : null}
       </div>
     );
   }
