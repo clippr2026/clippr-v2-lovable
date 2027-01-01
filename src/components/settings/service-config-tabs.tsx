@@ -339,23 +339,25 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
         return (
           <div key={e.id} className="cj-linea border-t">
             <div className="flex items-center gap-2.5 py-2.5">
-              <button type="button" aria-expanded={expandido} onClick={() => setAbierto(expandido ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <button type="button" disabled={!d.offers} aria-expanded={expandido && d.offers} onClick={() => setAbierto(expandido ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 <img src={e.avatarUrl || "/avatar-barbero.webp"} alt="" className={cn("h-10 w-10 shrink-0 rounded-full object-cover", !d.offers && "opacity-50")} />
                 <span className="min-w-0 flex-1">
                   <span className="cj-texto block truncate text-base font-bold leading-tight">{e.name}</span>
                   <span className="cj-suave block text-xs leading-snug">{resumenProfesional(d, serviceComm)}</span>
                 </span>
-                {!expandido ? (
-                  <>
-                    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold", d.offers ? "cj-verde bg-emerald-500/15" : "cj-suave bg-zinc-500/15")}>
-                      {d.offers ? "Habilitado" : "No habilitado"}
-                    </span>
-                    <ChevronDown className="cj-violeta h-4 w-4 shrink-0" />
-                  </>
-                ) : null}
               </button>
               {/* Único interruptor: si el profesional realiza el servicio. */}
-              {expandido ? <Toggle on={d.offers} onChange={(v) => update(e.id, { offers: v })} /> : null}
+              <Toggle on={d.offers} onChange={(v) => update(e.id, { offers: v })} />
+              <button
+                type="button"
+                aria-label={`Ver precio y comisión de ${e.name}`}
+                aria-expanded={expandido}
+                disabled={!d.offers}
+                onClick={() => setAbierto(expandido ? null : e.id)}
+                className={cn("-mr-1 shrink-0 p-1", !d.offers && "invisible")}
+              >
+                <ChevronDown className={cn("cj-violeta h-4 w-4 transition-transform", expandido && "rotate-180")} />
+              </button>
             </div>
             {expandido && d.offers ? (
               <div className="pb-3">
