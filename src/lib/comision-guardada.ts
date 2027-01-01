@@ -1,7 +1,7 @@
 // Con qué reglas y precios se calculó la comisión de cada ítem al cobrar. Se guarda dentro de payments.items[].comision
 // para que «Corregir cobro» recalcule con lo que regía ese día y no con la configuración de hoy.
 import { normalizeCommissionRule, type CommissionRule } from "@/lib/commission-rule";
-import { comisionAplicada, importeNoComisionable, type CommissionableItem, type EmployeeCommissionMap } from "@/lib/service-pricing";
+import { comisionAplicada, comisionDeVenta, computeCommissionAmount, importeNoComisionable, type CommissionableItem, type EmployeeCommissionMap } from "@/lib/service-pricing";
 
 export type ComisionGuardada = {
   profesional: string;
@@ -76,4 +76,38 @@ export function datosDelCobro(items: unknown, profesional: string | null | undef
     commissionRule: normalizeCommissionRule(filas[0].comision),
     delCobro: true,
   };
+}
+
+/**
+ * Comisión de una venta corregida. `monto` es el importe antes del descuento que muestra «Corregir cobro»: los precios de
+ * los ítems siempre suman eso. En una segunda corrección los ítems conservan el precio del cobro original, así que se
+ * toma el del medio de pago actual y, si tampoco coincide, se ajustan en proporción.
+ */
+export function comisionCorregida(
+  datos: DatosCorreccion,
+  profesional: string | null,
+  { monto, descuento, enEfectivo, mismoMedio }: { monto: number; descuento: number; enEfectivo: boolean; mismoMedio: boolean },
+): number {
+  type Item = DatosCorreccion["items"][number];
+  const delMedio = (it: Item) => (enEfectivo ? it.cashUnit : it.listUnit) ?? it.savedUnit;
+  const suma = (precio: (it: Item) => number) => datos.items.reduce((s, it) => s + precio(it) * it.qty, 0);
+  const coincide = (precio: (it: Item) => number) => Math.abs(suma(precio) - monto) < 1;
+  const cobrado = (it: Item) => it.savedUnit;
+  const precio = mismoMedio && (coincide(cobrado) || !coincide(delMedio)) ? cobrado : delMedio;
+  const bruto = suma(precio);
+  const ajuste = bruto > 0 && !coincide(precio) ? monto / bruto : 1;
+  const lineas = datos.items.map((it) => {
+    const amount = precio(it) * ajuste;
+    return {
+      amount,
+      qty: it.qty,
+      serviceId: it.id,
+      effectivePrice: it.isCatalog ? null : it.cap,
+      listPrice: it.listUnit,
+      // El descuento se reparte entre los ítems según su peso.
+      discountAmount: monto > 0 ? (descuento * amount * it.qty) / monto : 0,
+      isCatalog: it.isCatalog,
+    };
+  });
+  return comisionDeVenta(computeCommissionAmount(lineas, profesional, datos.commissionsMap, {}, datos.commissionRule), monto - descuento);
 }

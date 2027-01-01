@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datosDelCobro, guardarComision } from "./comision-guardada";
+import { comisionCorregida, datosDelCobro, guardarComision } from "./comision-guardada";
 import { comisionDeVenta, computeCommissionAmount, type CommissionableItem } from "./service-pricing";
 import type { CommissionRule } from "./commission-rule";
 
@@ -37,9 +37,8 @@ describe("Corregir cobro con lo guardado en la venta", () => {
   const guardado = (it: CommissionableItem & { cashPrice?: number }, r = regla("efectivo")) => ({ id: it.serviceId, amount: it.amount, qty: 1, is_catalog: false, comision: guardarComision(it, "ana", mapa, r) });
   const recalcular = (filas: unknown[], descuento = 0) => {
     const d = datosDelCobro(filas, "ana")!;
-    const bruto = d.items.reduce((s, i) => s + i.savedUnit * i.qty, 0);
-    const lineas = d.items.map((i) => ({ amount: i.savedUnit, qty: i.qty, serviceId: i.id, effectivePrice: i.cap, listPrice: i.listUnit, discountAmount: (descuento * i.savedUnit * i.qty) / bruto }));
-    return comisionDeVenta(computeCommissionAmount(lineas, "ana", d.commissionsMap, {}, d.commissionRule), bruto - descuento);
+    const monto = d.items.reduce((s, i) => s + i.savedUnit * i.qty, 0);
+    return comisionCorregida(d, "ana", { monto, descuento, enEfectivo: false, mismoMedio: true });
   };
   it("da lo mismo que al cobrar, sin mirar la configuración de hoy", () => {
     for (const base of ["efectivo", "lista", "abonado"] as const)
@@ -65,5 +64,21 @@ describe("Corregir cobro con lo guardado en la venta", () => {
     expect(datosDelCobro([guardado(corte), { id: "cera", amount: 1 }], "ana")).toBeNull();
     expect(datosDelCobro([guardado(corte)], "beto")).toBeNull();
     expect(datosDelCobro(null, "ana")).toBeNull();
+  });
+  it("segunda corrección: parte del precio ya corregido", () => {
+    const solo = datosDelCobro([guardado(corte)], "ana")!;
+    const pasar = (monto: number, descuento: number, mismoMedio: boolean, d = solo, enEfectivo = true) => comisionCorregida(d, "ana", { monto, descuento, enEfectivo, mismoMedio });
+    // Transferencia $24.000 → efectivo $22.000 → $2.000 de descuento. 50% después de restar $2.000 no comisionables.
+    expect(pasar(22000, 0, false)).toBe(10000);
+    expect(pasar(22000, 2000, true)).toBe(9000);
+    // Hacer las dos cosas juntas o en dos veces da lo mismo.
+    expect(pasar(22000, 2000, false)).toBe(pasar(22000, 2000, true));
+    // Con un producto en la misma venta, cada ítem conserva su precio.
+    const mixta = datosDelCobro([guardado(corte), guardado({ ...cera(), cashPrice: 10000 })], "ana")!;
+    expect(pasar(32000, 3200, true, mixta)).toBe((19800 - 2000) / 2 + 2000);
+    // Sin un precio que coincida, se ajusta en proporción a lo que muestra la pantalla.
+    expect(pasar(20000, 0, true)).toBe(9000);
+    // Volver a transferencia usa el precio de lista.
+    expect(pasar(24000, 4000, true, solo, false)).toBe(9000);
   });
 });

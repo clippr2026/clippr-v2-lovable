@@ -26,7 +26,7 @@ describe("Corregir cobro: el Monto no se edita, depende del medio de pago", () =
   });
 
   it("la comisión se recalcula con la regla del cobro (tope = precio en efectivo), no por proporción", () => {
-    expect(src).toContain("computeCommissionAmount(");
+    expect(src).toContain("comisionCorregida(correctCtx");
     expect(src).not.toContain("Math.round((newTotal * commissionRecord.commission_pct) / 100)");
     // Caso real 01/11/2026: servicio de $21.900 con precio en efectivo $20.000 y 45% de comisión.
     const map = { prof: { svc: { mode: "percent" as const, value: "45" } } };

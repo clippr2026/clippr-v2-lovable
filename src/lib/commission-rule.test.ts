@@ -78,7 +78,7 @@ describe("Cálculo de comisiones: un descuento nunca sube la comisión", () => {
 describe("Cálculo de comisiones: conexión", () => {
   it("el cobro, la corrección, la caja y el simulador usan la regla guardada", () => {
     expect(readSrc("src/components/cash-register/register-payment.ts").match(/input\.commissionRule \?\? DEFAULT_COMMISSION_RULE/g)?.length).toBe(1);
-    expect(readSrc("src/routes/cash-register.tsx")).toContain("correctCtx.commissionRule");
+    expect(readSrc("src/routes/cash-register.tsx")).toContain("comisionCorregida(correctCtx");
     expect(readSrc("src/routes/cash-register.tsx").match(/commissionRule: data\.commissionRule/g)?.length).toBe(3);
     expect(readSrc("src/components/cash-register/use-caja-data.ts")).toContain("normalizeCommissionRule(bsSchedule._commissionRule)");
     expect(readSrc("src/lib/simulador-precios.ts")).toContain("comisiones, {}, regla");

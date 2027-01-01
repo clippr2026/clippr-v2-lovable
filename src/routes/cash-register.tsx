@@ -3,7 +3,7 @@ import { AccessDenied, usePermGuard } from "@/hooks/use-perm-guard";
 import { telefonoAMostrar, usePuedeVerWhatsapp } from "@/hooks/use-ver-whatsapp";
 import { conPuntos, conPuntosYSigno, soloDigitos } from "@/lib/monto-input";
 import { normalizeCommissionRule } from "@/lib/commission-rule";
-import { datosDelCobro, type DatosCorreccion } from "@/lib/comision-guardada";
+import { comisionCorregida, datosDelCobro, type DatosCorreccion } from "@/lib/comision-guardada";
 import { RecompensaEnCaja } from "@/components/fidelizacion/recompensa-en-caja";
 import { descuentoEnCaja, motivoRecompensa, type Recompensa as RecompensaFid } from "@/lib/fidelizacion";
 import { precioDelTurno } from "@/lib/precio-turnos";
@@ -210,8 +210,6 @@ import { ClipprLoader } from "@/components/ui/clippr-loader";
 import {
   resolveServicePricing,
   isServiceOfferedByEmployee,
-  comisionDeVenta,
-  computeCommissionAmount,
   type EmployeeCommissionMap,
   computeStandardEffectivePrice,
   isPromotionCurrentlyValid,
@@ -11374,35 +11372,12 @@ function DetailModal({
       if (!correctCtx.delCobro && corrEmployee?.commission_enabled === false) {
         newCommissionAmount = 0;
       } else {
-        const useCash = correctMethod === "cash";
-        const unit = (it: (typeof correctCtx.items)[number]) =>
-          correctMethod === method
-            ? it.savedUnit
-            : useCash
-              ? (it.cashUnit ?? it.savedUnit)
-              : (it.listUnit ?? it.savedUnit);
-        const grossTotal = correctCtx.items.reduce((sum, it) => sum + unit(it) * it.qty, 0);
-        const lineItems = correctCtx.items.map((it) => {
-          const gross = unit(it) * it.qty;
-          return {
-            amount: unit(it),
-            qty: it.qty,
-            serviceId: it.id,
-            effectivePrice: it.isCatalog ? null : it.cap,
-            listPrice: it.listUnit,
-            // El descuento se reparte entre las líneas según su peso.
-            discountAmount: grossTotal > 0 ? (correctDiscountNum * gross) / grossTotal : 0,
-            isCatalog: it.isCatalog,
-          };
+        newCommissionAmount = comisionCorregida(correctCtx, payment.employee_id as string | null, {
+          monto: correctMonto,
+          descuento: newDiscount,
+          enEfectivo: correctMethod === "cash",
+          mismoMedio: correctMethod === method,
         });
-        const calculo = computeCommissionAmount(
-          lineItems,
-          payment.employee_id as string | null,
-          correctCtx.commissionsMap,
-          { commissionFixed: 0, commissionPct: Number(corrEmployee?.commission_pct ?? 0) },
-          correctCtx.commissionRule,
-        );
-        newCommissionAmount = comisionDeVenta(calculo, newTotal);
       }
     }
     const result = await correctPaymentAuthorized({
