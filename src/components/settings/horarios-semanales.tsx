@@ -6,13 +6,13 @@ import { SelectClippr } from "@/components/ui/select-clippr";
 
 export type DiaHorario = { enabled: boolean; start: string; end: string; breakStart?: string; breakEnd?: string };
 export const DIAS_SEMANA = [
-  ["mon", "Lunes"],
-  ["tue", "Martes"],
-  ["wed", "Miércoles"],
-  ["thu", "Jueves"],
-  ["fri", "Viernes"],
-  ["sat", "Sábado"],
-  ["sun", "Domingo"],
+  ["mon", "Lunes", "Lun"],
+  ["tue", "Martes", "Mar"],
+  ["wed", "Miércoles", "Mié"],
+  ["thu", "Jueves", "Jue"],
+  ["fri", "Viernes", "Vie"],
+  ["sat", "Sábado", "Sáb"],
+  ["sun", "Domingo", "Dom"],
 ] as const;
 export type ClaveDia = (typeof DIAS_SEMANA)[number][0];
 export type HorarioSemanal = Record<ClaveDia, DiaHorario>;
@@ -23,7 +23,7 @@ function HoraClippr({ value, onChange, ariaLabel }: { value: string; onChange: (
   const lista = value && !HORAS.includes(value) ? [...HORAS, value].sort() : HORAS;
   return (
     <SelectClippr
-      className="w-[78px] shrink-0"
+      className="w-[70px] shrink-0"
       ariaLabel={ariaLabel}
       botonClassName="flex h-10 w-full items-center justify-center rounded-xl bg-white/5 px-1 text-center text-[15px] font-semibold text-white ring-1 ring-white/10 [&>svg]:hidden"
       opciones={lista.map((h) => ({ id: h, label: h }))}
@@ -38,7 +38,7 @@ export const tieneDiasValidos = (h: HorarioSemanal) => DIAS_SEMANA.some(([k]) =>
 
 /**
  * Horario de la semana en filas compactas: cada día con inicio, fin y su interruptor; el descanso se edita tocando
- * el día («Sin descanso»), y «Copiar horario» lo pasa a otros días. Lo usan el profesional y quien ficha con su usuario.
+ * el día («Sin descanso»), y «Copiar a otros días» lo pasa a otros días. Lo usan el profesional y quien ficha con su usuario.
  */
 export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso = true }: { value: HorarioSemanal; onChange: (next: HorarioSemanal) => void; conDescanso?: boolean }) {
   const [abierto, setAbierto] = React.useState<ClaveDia | null>(null);
@@ -62,7 +62,7 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
       <div className="mb-1 flex items-center justify-between px-1">
         <div className="text-xs font-semibold uppercase tracking-wider text-white/55">Horarios semanales</div>
         <button type="button" onClick={() => setCopiando((v) => !v)} className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300">
-          <Copy className="h-3.5 w-3.5" /> Copiar horario
+          <Copy className="h-3.5 w-3.5" /> Copiar a otros días
         </button>
       </div>
 
@@ -80,7 +80,7 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
             a:
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {DIAS_SEMANA.filter(([k]) => k !== origen).map(([k, n]) => {
+            {DIAS_SEMANA.filter(([k]) => k !== origen).map(([k, , corto]) => {
               const on = destinos.has(k);
               return (
                 <button
@@ -95,7 +95,7 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
                   })}
                   className={cn("h-9 rounded-full px-3 text-sm font-semibold ring-1", on ? "bg-violet-600 text-white ring-violet-400/60" : "bg-white/[0.04] text-white/70 ring-white/10")}
                 >
-                  {n.slice(0, 3)}
+                  {corto}
                 </button>
               );
             })}
@@ -108,19 +108,20 @@ export function HorariosSemanales({ value, onChange, conDescanso: admiteDescanso
       ) : null}
 
       <div>
-        {DIAS_SEMANA.map(([k, nombre]) => {
+        {DIAS_SEMANA.map(([k, nombre, corto]) => {
           const d = value[k];
           const conDescanso = Boolean(d.breakStart && d.breakEnd);
-          const subtitulo = !d.enabled ? "No trabaja" : !admiteDescanso ? "" : conDescanso ? `Descanso ${d.breakStart}–${d.breakEnd}` : "Sin descanso";
+          const subtitulo = !d.enabled ? "No trabaja" : !admiteDescanso ? "" : conDescanso ? `Descanso ${d.breakStart}\u2060–\u2060${d.breakEnd}` : "Sin descanso";
           return (
             <div key={k} className="border-t border-white/10 py-2 first:border-t-0">
               <div className="flex items-center gap-2">
-                <button type="button" disabled={!d.enabled || !admiteDescanso} onClick={() => setAbierto(abierto === k ? null : k)} className="flex min-w-0 flex-1 items-center gap-1 text-left disabled:cursor-default">
-                  <span className="min-w-0">
-                    <span className="block text-base font-semibold leading-tight">{nombre}</span>
-                    {subtitulo ? <span className={cn("block truncate text-xs", d.enabled ? "text-white/55" : "text-white/40")}>{subtitulo}</span> : null}
+                <button type="button" disabled={!d.enabled || !admiteDescanso} onClick={() => setAbierto(abierto === k ? null : k)} aria-label={`${nombre}${subtitulo ? `: ${subtitulo}` : ""}`} aria-expanded={d.enabled && admiteDescanso ? abierto === k : undefined} className="min-w-0 flex-1 text-left disabled:cursor-default">
+                  <span className="flex items-center gap-1 text-base font-semibold leading-tight">
+                    {corto}
+                    {d.enabled && admiteDescanso ? <ChevronDown className={cn("h-4 w-4 shrink-0 text-white/50 transition-transform", abierto === k && "rotate-180")} /> : null}
                   </span>
-                  {d.enabled && admiteDescanso ? <ChevronDown className={cn("h-4 w-4 shrink-0 text-white/50 transition-transform", abierto === k && "rotate-180")} /> : null}
+                  {/* Nunca se corta: si no entra en una línea, sigue en la de abajo. */}
+                  {subtitulo ? <span className={cn("block text-xs leading-tight", d.enabled ? "text-white/55" : "text-white/40")}>{subtitulo}</span> : null}
                 </button>
                 {d.enabled ? (
                   <>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, Mail, Clock, ConciergeBell, Copy, Handshake, MessageCircle, ShieldCheck, UserRound, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Mail, Clock, ConciergeBell, Copy, Handshake, MessageCircle, ShieldCheck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -61,6 +61,8 @@ function Qr({ texto }: { texto: string }) {
   );
 }
 
+const nombreSucursal = (nombre: string) => nombre.replace(/^sucursal\s+/i, "");
+
 const ICONOS = { socio: Handshake, encargado: ShieldCheck, recepcionista: ConciergeBell, profesional: UserRound } as const;
 
 /** Ventana para crear una invitación y compartirla. */
@@ -91,11 +93,15 @@ export function InvitarPersona({
   // Sucursal de la invitación: una en particular o «todas» (null, permiso que incluye las futuras). Arranca en la
   // elegida en Inicio; con una sola sucursal, en esa (así «Todas» es siempre una decisión expresa del propietario).
   const [sucursal, setSucursal] = React.useState<string | null>(pedido.sucursal ?? activeBranchId ?? sucursales[0]?.id ?? null);
+  // Un profesional trabaja en una sola sucursal: nunca se le ofrece «Todas».
+  const sucursalPara = (rol: RolInvitable | undefined) => (rol === "profesional" ? (sucursal ?? activeBranchId ?? sucursales[0]?.id ?? null) : sucursal);
+  // Volver a elegir el rol o la sucursal con una invitación ya generada (al generar otra, la anterior se cancela).
+  const [eligiendo, setEligiendo] = React.useState(false);
   useReloj(!!activa);
   const resta = activa ? tiempoRestante(activa.expires_at) : null;
   const enlace = activa ? enlaceInvitacion(window.location.origin, activa.code) : "";
 
-  async function generar(pedida: Acceso, suc: string | null = sucursal) {
+  async function generar(pedida: Acceso, suc: string | null = sucursalPara(pedida.rol)) {
     setAcceso(pedida);
     setOcupado(true);
     if (activa) await rpc("cancel_team_invitation", { p_id: activa.id });
@@ -104,7 +110,7 @@ export function InvitarPersona({
       p_role: pedida.rol,
       p_job_title: pedida.puesto,
       // Un perfil ya cargado usa su sucursal; si no, la elegida acá. Un profesional siempre tiene una.
-      p_branch: pedido.profesionalId ? (pedido.sucursal ?? null) : pedida.rol === "profesional" ? (suc ?? activeBranchId ?? null) : suc,
+      p_branch: pedido.profesionalId ? (pedido.sucursal ?? null) : suc,
       // Permisos habituales de ese acceso; después se ajustan desde la ficha de la persona.
       p_permissions: permisosDe(pedida.puesto === "recepcionista" ? "recepcionista" : pedida.rol),
       p_professional: pedido.profesionalId ?? null,
@@ -112,6 +118,7 @@ export function InvitarPersona({
     setOcupado(false);
     if (error) return toast.error(errorInvitacion(error.message));
     setActiva(data as Activa);
+    setEligiendo(false);
     onCambio();
   }
 
@@ -126,26 +133,23 @@ export function InvitarPersona({
   const selectorSucursal =
     sucursales.length > 1 && !pedido.profesionalId ? (
       <div className="px-1">
-        <p className="cj-suave mb-1.5 text-sm">¿En qué sucursal va a trabajar?</p>
-        <div className="flex flex-wrap gap-2">
-          {[...sucursales.map((b) => ({ id: b.id as string | null, nombre: b.name.replace(/^sucursal\s+/i, "") })), { id: null, nombre: "Todas" }].map((o) => (
+        <p className="cj-texto mb-1.5 text-base font-semibold">¿En qué sucursal va a trabajar?</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sucursal">
+          {[...sucursales.map((b) => ({ id: b.id as string | null, nombre: nombreSucursal(b.name) })), ...(acceso?.rol === "profesional" ? [] : [{ id: null, nombre: "Todas" }])].map((o) => (
             <button
               key={o.id ?? "todas"}
               type="button"
               disabled={ocupado}
-              onClick={() => {
-                setSucursal(o.id);
-                // Con un código ya generado, se genera uno nuevo para la sucursal elegida (el anterior se cancela).
-                if (activa && acceso) void generar(acceso, o.id);
-              }}
-              aria-pressed={sucursal === o.id}
-              className={cn("h-10 rounded-full px-4 text-sm font-semibold transition disabled:opacity-50", sucursal === o.id ? "pr-guardar" : "cj-tarjeta cj-texto")}
+              onClick={() => setSucursal(o.id)}
+              role="radio"
+              aria-checked={sucursalPara(acceso?.rol) === o.id}
+              className={cn("h-10 rounded-full px-4 text-sm font-semibold transition disabled:opacity-50", sucursalPara(acceso?.rol) === o.id ? "pr-guardar" : "cj-tarjeta cj-texto")}
             >
               {o.nombre}
             </button>
           ))}
         </div>
-        <p className="cj-suave mt-1.5 text-xs">Quien queda en una sucursal solo ve esa. «Todas» le deja elegir. Un profesional siempre trabaja en una sola.</p>
+        {acceso?.rol === "profesional" ? null : <p className="cj-suave mt-1.5 text-sm">Solo verá la sucursal elegida. Con «Todas» puede entrar a cualquiera.</p>}
       </div>
     ) : null;
 
@@ -180,9 +184,18 @@ export function InvitarPersona({
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3">
-          {activa ? (
+          {activa && !eligiendo ? (
             <>
-            {selectorSucursal}
+            {/* Qué se está invitando; se puede volver a elegir salvo que sea un perfil ya cargado o una invitación de la lista. */}
+            {!inicial && acceso ? (
+              <div className="flex items-center justify-between gap-3 px-1">
+                <p className="cj-texto min-w-0 truncate text-base font-semibold">
+                  {nombreAcceso(acceso.rol, acceso.puesto)}
+                  {sucursales.length > 1 ? <span className="cj-suave font-medium"> · {nombreSucursal(sucursales.find((b) => b.id === sucursalPara(acceso.rol))?.name ?? "Todas las sucursales")}</span> : null}
+                </p>
+                <button type="button" disabled={ocupado} onClick={() => setEligiendo(true)} className="cj-violeta h-9 shrink-0 text-sm font-semibold disabled:opacity-40">Cambiar</button>
+              </div>
+            ) : null}
             <div className="cj-tarjeta p-4 text-center">
               {resta ? (
                 <>
@@ -242,24 +255,37 @@ export function InvitarPersona({
             </div>
           ) : (
             <>
-              {selectorSucursal}
-              <p className="cj-suave px-1 text-sm">Elegí el tipo de persona que querés sumar.</p>
+              <p className="cj-texto px-1 text-base font-semibold">¿Qué rol va a tener?</p>
+              <div className="space-y-2" role="radiogroup" aria-label="Rol">
               {OPCIONES_INVITACION.map((o: OpcionInvitacion) => {
                 const Icono = ICONOS[o.id];
-                const generando = ocupado && acceso?.rol === o.rol && acceso.puesto === o.puesto;
+                const elegido = acceso?.rol === o.rol && acceso.puesto === o.puesto;
                 return (
-                  <button key={o.id} type="button" disabled={ocupado} onClick={() => void generar({ rol: o.rol, puesto: o.puesto })} className="cj-tarjeta flex w-full items-center gap-3 p-3.5 text-left transition active:scale-[0.99] disabled:opacity-60">
-                    <span className="pr-campo grid h-12 w-12 shrink-0 place-items-center rounded-xl">
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={elegido}
+                    disabled={ocupado}
+                    onClick={() => setAcceso({ rol: o.rol, puesto: o.puesto })}
+                    className={cn("cj-tarjeta flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:scale-[0.99] disabled:opacity-60", elegido && "outline outline-2 outline-violet-500")}
+                  >
+                    <span className="pr-campo grid h-11 w-11 shrink-0 place-items-center rounded-xl">
                       <Icono className="cj-violeta h-6 w-6" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="cj-texto block text-base font-bold">{o.nombre}</span>
-                      <span className="cj-suave block text-sm">{generando ? "Generando invitación…" : o.detalle}</span>
+                      <span className="cj-suave block text-sm">{o.detalle}</span>
                     </span>
-                    <ChevronRight className="cj-suave h-5 w-5 shrink-0" />
+                    <CheckCircle2 className={cn("h-5 w-5 shrink-0", elegido ? "cj-violeta" : "opacity-0")} />
                   </button>
                 );
               })}
+              </div>
+              {acceso ? selectorSucursal : null}
+              <button type="button" disabled={ocupado || !acceso} onClick={() => acceso && void generar(acceso)} className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50">
+                {ocupado ? "Generando…" : "Generar invitación"}
+              </button>
             </>
           )}
         </div>
@@ -269,7 +295,7 @@ export function InvitarPersona({
   );
 }
 
-/** Invitaciones en curso, con aprobación. No muestra nada si no hay ninguna. */
+/** Invitaciones en curso, con aprobación. El historial queda adentro del desplegable. */
 export function ListaInvitaciones({
   businessId,
   sucursalId = null,
@@ -284,7 +310,8 @@ export function ListaInvitaciones({
   onVer: (fila: { id: string; code: string; expires_at: string; role: RolInvitable; job_title: Puesto | null; professional_id: string | null }) => void;
   onIncorporado: () => void;
 }) {
-  const [filas, setFilas] = React.useState<Fila[]>([]);
+  const [filas, setFilas] = React.useState<Fila[] | null>(null);
+  const lista = filas ?? [];
   const [ocupada, setOcupada] = React.useState<string | null>(null);
   const [abierta, setAbierta] = React.useState(false);
   // El historial arranca cerrado y muestra las últimas; así no tapa lo que está en curso.
@@ -293,11 +320,12 @@ export function ListaInvitaciones({
 
   const cargar = React.useCallback(async () => {
     const { data, error } = await rpc("team_invitations_list", { p_business: businessId });
-    const todas = error ? [] : ((data as Fila[] | null) ?? []);
+    if (error) return;
+    const todas = (data as Fila[] | null) ?? [];
     setFilas(sucursalId ? todas.filter((f) => f.branch_id === sucursalId) : todas);
   }, [businessId, sucursalId]);
 
-  const hayEnCurso = filas.some((f) => f.status === "pending" || f.status === "awaiting");
+  const hayEnCurso = lista.some((f) => f.status === "pending" || f.status === "awaiting");
   React.useEffect(() => {
     void cargar();
   }, [cargar, version]);
@@ -319,15 +347,16 @@ export function ListaInvitaciones({
   }
 
   const estadoDe = (f: Fila): EstadoInvitacion => (f.status === "pending" && !tiempoRestante(f.expires_at) ? "expired" : f.status);
-  const enCurso = filas.filter((f) => ["pending", "awaiting"].includes(estadoDe(f)));
-  const anteriores = filas.filter((f) => !enCurso.includes(f));
-  if (filas.length === 0) return null;
+  const enCurso = lista.filter((f) => ["pending", "awaiting"].includes(estadoDe(f)));
+  const anteriores = lista.filter((f) => !enCurso.includes(f));
+  // Hasta saber cuántas hay (o si no se pudieron leer) no se muestra un cero que puede no ser cierto.
+  if (!filas) return null;
 
   return (
     <div className="cj-tarjeta px-3.5">
       <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className="flex h-12 w-full items-center gap-3 text-left">
         <Mail className="h-5 w-5 shrink-0 cj-violeta" />
-        <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">{enCurso.length > 0 ? `Invitaciones pendientes (${enCurso.length})` : "Invitaciones"}</span>
+        <span className="cj-texto min-w-0 flex-1 truncate text-base font-semibold">Invitaciones pendientes ({enCurso.length})</span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 cj-suave transition-transform", abierta && "rotate-180")} />
       </button>
       {abierta ? (

@@ -4611,6 +4611,8 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   ocultarWhatsapp = false,
   ocultarRecurrencia = false,
   ocultarAccionesBloqueo = false,
+  puedeReprogramar = true,
+  puedeCancelar = true,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -4646,6 +4648,9 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
   ocultarRecurrencia?: boolean;
   /** Mi Panel: sin «Cambiar su horario» el bloqueo se ve, pero no se edita ni se libera. */
   ocultarAccionesBloqueo?: boolean;
+  /** Mi Panel: permisos del profesional sobre sus propios turnos (Equipo). */
+  puedeReprogramar?: boolean;
+  puedeCancelar?: boolean;
 }) {
   // El detalle es un Dialog no modal (modal={false}): sin esto la pantalla de atrás sigue scrolleando.
   useBodyScrollLock(open && !!appointment);
@@ -5026,7 +5031,7 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
             status={appointment.status}
             isPast={isPast}
             onChanged={onDepositChanged}
-            onCancelAppointment={(reason) => onCancel(appointment, reason)}
+            onCancelAppointment={puedeCancelar ? (reason) => onCancel(appointment, reason) : undefined}
             businessId={appointment.business_id}
             senasConfig={senasConfigRaw}
             depositStatusHint={appointment.deposit_status}
@@ -5370,27 +5375,29 @@ export const AppointmentDetailDialog = React.memo(function AppointmentDetailDial
                         </div>
                       )}
                     </div>
-                  ) : appointment.status !== "charged" ? (
+                  ) : appointment.status !== "charged" && (puedeCancelar || (puedeReprogramar && !isPast)) ? (
                     <div className="grid grid-cols-2 gap-3">
-                      {!isPast && (
+                      {!isPast && puedeReprogramar && (
                         <button
                           onClick={() => onEdit(appointment)}
-                          className="pr-opcion flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold active:scale-[0.99]"
+                          className={cn("pr-opcion flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold active:scale-[0.99]", !puedeCancelar && "col-span-2")}
                         >
                           <CalendarSync className="h-[18px] w-[18px]" />
                           Reprogramar
                         </button>
                       )}
+                      {puedeCancelar && (
                       <button
                         onClick={() => setConfirmCancel(true)}
                         className={cn(
                           "pr-opcion cj-rojo flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold active:scale-[0.99]",
-                          isPast && "col-span-2",
+                          (isPast || !puedeReprogramar) && "col-span-2",
                         )}
                       >
                         <Trash2 className="h-[18px] w-[18px]" />
                         Cancelar
                       </button>
+                      )}
                     </div>
                   ) : null;
                 })()}

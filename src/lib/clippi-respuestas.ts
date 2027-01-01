@@ -124,7 +124,7 @@ export const CLIPPI_TEMAS: ClippiTema[] = [
   t("equipo-horario", "Horario de un barbero", ["cambiar los dias que trabaja un empleado", "horario de cada profesional", "turno de trabajo de un barbero"],
     "En Configuración → Equipo abrí el profesional → «Días y horarios».", config("equipo", "Ir a Equipo")),
   t("equipo-online", "Que no reserven con un barbero", ["ocultar un barbero de la web", "no aparece el barbero en reservas online", "activar reservas en linea de un profesional"],
-    "En Configuración → Equipo abrí el profesional y activá o apagá «Reservas en línea». Revisá también que tenga horarios y servicios asignados.", config("equipo", "Ir a Equipo")),
+    "En Configuración → Equipo abrí el profesional y activá o apagá «Reservas online». Revisá también que tenga horarios y servicios asignados.", config("equipo", "Ir a Equipo")),
   t("foto-perfil", "Cambiar mi foto", ["como pongo mi foto de perfil", "cambiar la foto de un barbero", "subir foto del profesional"],
     "La foto de cada profesional se cambia en Configuración → Equipo → «Agregar foto». Es la que se ve arriba a la derecha en su cuenta.", config("equipo", "Ir a Equipo")),
   t("atiendo", "Soy dueño y también atiendo", ["quiero atender clientes", "aparecer yo en la agenda", "crear mi perfil de barbero"],

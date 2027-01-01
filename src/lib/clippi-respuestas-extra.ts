@@ -146,7 +146,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("equipo-permisos-turnos", "Permitir agregar o cancelar turnos", "que el barbero no pueda cancelar turnos|que pueda ver el whatsapp del cliente|ocultar el telefono de clientes",
     "En los permisos de la persona podés activar o quitar agregar turnos, cancelar turnos y ver WhatsApp.", config("equipo", "Ir a Equipo")),
   n("equipo-experiencia", "Datos del perfil del barbero", "cambiar el nombre de un barbero|fecha de nacimiento|experiencia del barbero|nacionalidad del profesional",
-    "En Configuración → Equipo abrí el profesional: nombre, foto, fecha de nacimiento y desde cuándo trabaja en el rubro.", config("equipo", "Ir a Equipo")),
+    "En Configuración → Equipo abrí el profesional: nombre, foto, fecha de nacimiento y experiencia.", config("equipo", "Ir a Equipo")),
   n("vacaciones-barbero", "Vacaciones de un barbero", "un empleado se va de vacaciones|no atiende por una semana|licencia de un profesional|barbero enfermo",
     "En la Agenda usá «Horario especial» sobre ese profesional para marcar los días que no trabaja, y reprogramá los turnos que ya tenga.", agenda),
 
@@ -192,7 +192,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("web-antiguedad", "Años de experiencia", "cambiar los años que muestra la pagina|fecha de inicio del negocio",
     "En Configuración → Página de reservas → Información del negocio poné la fecha de inicio; los años se calculan solos.", config("branding", "Ir a Página de reservas")),
   n("web-no-disponible", "No aparecen horarios en la web", "los clientes no pueden reservar|no hay turnos disponibles en la pagina|no sale ningun horario",
-    "Revisá que la página esté «Online», que el servicio se pueda reservar online, que haya un profesional con «Reservas en línea», horarios y ese servicio, y que no sea un día cerrado ni fuera de la anticipación permitida.", config("branding", "Ir a Página de reservas")),
+    "Revisá que la página esté «Online», que el servicio se pueda reservar online, que haya un profesional con «Reservas online», horarios y ese servicio, y que no sea un día cerrado ni fuera de la anticipación permitida.", config("branding", "Ir a Página de reservas")),
   n("cliente-gestiona", "El cliente cambia su turno", "puede el cliente cancelar solo|como reprograma un cliente|link para gestionar el turno|el cliente no puede cancelar",
     "El cliente puede confirmar, reprogramar o cancelar desde el link de su turno que llega por correo, dentro de los plazos que definís en Configuración → Reservas.", config("senas", "Ir a Reservas")),
   n("correo-cliente", "Correos a los clientes", "le llega confirmacion por mail|el cliente no recibio el correo|recordatorio del turno",

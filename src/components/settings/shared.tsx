@@ -361,15 +361,21 @@ export async function processImage(
 export function Toggle({
   on,
   onChange,
+  ariaLabel,
+  disabled,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
+  ariaLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={ariaLabel}
+      disabled={disabled}
       onClick={() => onChange(!on)}
       className={cn(
         // shrink-0: sin esto, dentro de una fila flex angosta (ej. un modal

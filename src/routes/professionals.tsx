@@ -326,7 +326,9 @@ function ProfessionalsPage() {
   const [employeeCanCancelTurnoMap, setEmployeeCanCancelTurnoMap] = useState<
     Record<string, boolean>
   >({});
-  // Mismo switch "Acepta reservas en línea" que Equipo — no hay un estado
+  // Reprogramar sus turnos: permitido salvo que se lo apaguen en Equipo (así funcionaba antes de existir el permiso).
+  const [employeeReprogramarMap, setEmployeeReprogramarMap] = useState<Record<string, boolean>>({});
+  // Mismo switch "Acepta reservas online" que Equipo — no hay un estado
   // "Activo/Inactivo" separado para esto, es literalmente el mismo dato
   // (_publicVisibility.employees, con fallback al key legacy _employeeOnline).
   const [employeeOnlineMap, setEmployeeOnlineMap] = useState<Record<string, boolean>>({});
@@ -338,6 +340,7 @@ function ProfessionalsPage() {
   const isRoleProfessional = profile?.role === "profesional";
   const canAddTurno = canOperateSelectedPanel && (!isProfessionalAccess || !isRoleProfessional || (!!empId && employeeCanAddTurnoMap[empId] === true));
   const canDeleteTurno = canOperateSelectedPanel && (!isProfessionalAccess || !isRoleProfessional || (!!empId && employeeCanCancelTurnoMap[empId] === true));
+  const canReprogramar = !isRoleProfessional || (!!empId && employeeReprogramarMap[empId] !== false);
   // Cambiar o bloquear su propio horario también es un permiso: apagado hasta que se lo den.
   const canEditOwnSchedule = isProfessionalAccess && (!isRoleProfessional || (!!empId && employeeCanEditScheduleMap[empId] === true));
   useEffect(() => {
@@ -386,6 +389,7 @@ function ProfessionalsPage() {
         setEmployeeCanCancelTurnoMap(
           (schedule._employeeAgendaCancel as Record<string, boolean>) ?? {},
         );
+        setEmployeeReprogramarMap((schedule._employeeAgendaReprogramar as Record<string, boolean>) ?? {});
         setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean>) ?? {});
         setEmployeeShowWhatsappMap(
           (schedule._employeeShowWhatsapp as Record<string, boolean>) ?? {},
@@ -700,6 +704,7 @@ function ProfessionalsPage() {
           equipoEnabled={approvalModeEnabled}
           canAddTurno={canAddTurno}
           canDeleteTurno={canDeleteTurno}
+          canReprogramar={canReprogramar}
           canEditOwnSchedule={canEditOwnSchedule}
           dateControl={
             <div className="flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2 rounded-full bg-[#070814]/85 p-1 ring-1 ring-white/10 shadow-[0_0_24px_rgba(0,0,0,0.22)]">
@@ -1111,7 +1116,7 @@ const TURNO_NAME_COLOR = "var(--turno-nombre, #fbffff)";
 const TURNO_SERVICE_COLOR = "var(--turno-servicio, #b1c7da)";
 const statusNeonStyle = (dot: string, border: string, _bg: string) => estiloEstado(dot, border);
 
-function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode, approvalModeEnabled, profile, canOperate, equipoEnabled, canAddTurno, canDeleteTurno, canEditOwnSchedule, dateControl, showWhatsapp = false }: {
+function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode, approvalModeEnabled, profile, canOperate, equipoEnabled, canAddTurno, canDeleteTurno, canReprogramar, canEditOwnSchedule, dateControl, showWhatsapp = false }: {
   businessId: string | null; empId: string | null;
   showWhatsapp?: boolean;
   fromDate: string;
@@ -1123,6 +1128,7 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
   equipoEnabled: boolean;
   canAddTurno: boolean;
   canDeleteTurno: boolean;
+  canReprogramar: boolean;
   // Cuenta Profesional viendo SU propio panel: puede crear/administrar sus
   // propios horarios especiales (nunca los de otro profesional).
   canEditOwnSchedule?: boolean;
@@ -2002,6 +2008,8 @@ function TurnosView({ jornada, businessId, empId, fromDate, toDate, approvalMode
                 refetch();
               }}
               ocultarAccionesBloqueo={!canEditOwnSchedule}
+              puedeReprogramar={canReprogramar}
+              puedeCancelar={canDeleteTurno}
               senasConfigRaw={senasConfigRaw}
               ocultarFicha
               ocultarEmail

@@ -2,6 +2,7 @@ import { ComentariosProfesional } from "@/components/resenas/comentarios-profesi
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { DateClippr } from "@/components/ui/date-clippr";
+import { MesAnioClippr } from "@/components/ui/mes-anio-clippr";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import * as React from "react";
 import { useAuth } from "@/hooks/use-auth";
@@ -566,7 +567,7 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
 
       <label className="block">
         <Label extra={<span className="cj-suave text-xs font-medium">Opcional · {bio.length}/{MAX_BIO}</span>}>Sobre mí</Label>
-        <p className="cj-suave mb-1.5 text-sm">{simplificado ? "Presentate ante tus clientes." : "Se muestra en tu perfil y, si el negocio lo elige, en la página de reservas."}</p>
+        <p className="cj-suave mb-1.5 text-sm">{simplificado ? "Contales a tus clientes sobre vos." : "Se muestra en tu perfil y, si el negocio lo elige, en la página de reservas."}</p>
         <textarea
           value={bio}
           // Una descripción anterior más larga no se recorta sola: se puede acortar, no agrandar.
@@ -578,29 +579,15 @@ export function ProfessionalProfileForm({ userId, defaultName, onDirtyChange, mo
         />
       </label>
 
-      <label className="block">
-        <Label extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Trabajo en el rubro desde</Label>
-        <span className="relative block">
-          {simplificado ? (
-            <DateClippr
-              value={since}
-              onChange={setSince}
-              max={new Date().toLocaleDateString("sv-SE")}
-              elegirAnio
-              conHoy={false}
-              placeholder="Sin indicar"
-              className={since ? "pr-12 text-base font-semibold" : "text-base font-semibold"}
-              icono={<Briefcase className="cj-violeta h-5 w-5 shrink-0" />}
-            />
-          ) : (
-            <>
-          <Briefcase className="cj-violeta pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
-          <input type="date" value={since} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSince(e.target.value)} className={inputCls + (since ? " pr-12" : "")} />
-            </>
-          )}
-          <BorrarFecha visible={!!since} onClick={() => setSince("")} />
-        </span>
-      </label>
+      <div>
+        <Label icon={Briefcase} extra={<span className="cj-suave text-xs font-medium">Opcional</span>}>Experiencia desde</Label>
+        <MesAnioClippr
+          value={since}
+          onChange={setSince}
+          etiqueta="Experiencia desde"
+          botonClassName="pr-campo cj-texto flex h-12 w-full items-center justify-between gap-1.5 rounded-xl px-3.5 text-base font-semibold"
+        />
+      </div>
 
       <div>
         <Label icon={Tag} extra={<span className="cj-suave text-xs font-medium">Opcional · {specialties.length}/{MAX_SPECIALTIES}</span>}>

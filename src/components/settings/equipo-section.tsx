@@ -26,6 +26,7 @@ import {
   DollarSign,
   MessageCircle,
   CalendarDays,
+  CalendarSync,
   Coffee,
   Phone,
   Cake,
@@ -58,6 +59,9 @@ import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
 import { TarjetaSeccion } from "@/components/ui/tarjeta-seccion";
 import { DateClippr } from "@/components/ui/date-clippr";
+import { MesAnioClippr } from "@/components/ui/mes-anio-clippr";
+import { AvisoHorario, OfrecerPerfil, VentanaDesvincular } from "@/components/equipo/ventanas-equipo";
+import { turnosFueraDelCambio, turnosFuturosDe, type TurnoFuturo } from "@/lib/turnos-pendientes";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { MiPerfilContenido } from "@/components/auth/mi-perfil-contenido";
 import type { ApiFormulario } from "@/components/auth/professional-profile-form";
@@ -212,6 +216,7 @@ type PendingProfessional = {
     approvalMode?: "auto" | "manual";
     canAddTurno?: boolean;
     canCancelTurno?: boolean;
+    canReprogramar?: boolean;
     canEditSchedule?: boolean;
     mostrarPerfil?: boolean;
     showWhatsapp?: boolean;
@@ -300,6 +305,7 @@ type NewProForm = {
   approvalMode: "auto" | "manual";
   canAddTurno: boolean;
   canCancelTurno: boolean;
+  canReprogramar: boolean;
   canEditSchedule: boolean;
   mostrarPerfil: boolean;
   // Fichaje obligatorio (por defecto sí). Apagado: puede cobrar sin fichar y no figura como pendiente.
@@ -333,7 +339,8 @@ const NATIONALITY_OPTIONS = [
 
 type Visibilidad = { edad: boolean; bio: boolean; especialidades: boolean; resenas: boolean; experiencia: boolean; nacionalidad: boolean; portafolio: boolean };
 // Todo se muestra por defecto si está cargado.
-const VISIBILIDAD_INICIAL: Visibilidad = { edad: true, bio: true, especialidades: true, resenas: true, experiencia: true, nacionalidad: true, portafolio: true };
+// Edad y nacionalidad arrancan ocultas: se muestran solo si el negocio lo elige.
+const VISIBILIDAD_INICIAL: Visibilidad = { edad: false, bio: true, especialidades: true, resenas: true, experiencia: true, nacionalidad: false, portafolio: true };
 const COLUMNAS_VISIBILIDAD: Record<keyof Visibilidad, string> = {
   edad: "mostrar_edad",
   bio: "mostrar_bio",
@@ -371,6 +378,7 @@ const EMPTY_FORM: NewProForm = {
   approvalMode: "auto",
   canAddTurno: false,
   canCancelTurno: false,
+  canReprogramar: true,
   canEditSchedule: false,
   mostrarPerfil: false,
   fichajeObligatorio: true,
@@ -533,124 +541,95 @@ function DlgSection({
   );
 }
 
-/**
- * Modo de aprobación de cobros de UN profesional. Antes era un switch global
- * para todo el negocio (mismo copy/lógica) — ahora vive por profesional,
- * dentro de su diálogo de edición. Sin lógica de cobro propia: solo define
- * `approvalEnabled`/`approvalMode`, que Mi Agenda ya sabe interpretar.
- */
-function ApprovalModeCard({
-  enabled,
-  mode,
-  onToggleEnabled,
-  onChangeMode,
-  canAddTurno,
-  onToggleCanAddTurno,
-  canCancelTurno,
-  onToggleCanCancelTurno,
-  canEditSchedule,
-  onToggleCanEditSchedule,
-  showWhatsapp,
-  onToggleShowWhatsapp,
-  siemprePor,
-  conFichaje = false,
-  fichajeObligatorio = true,
-  onToggleFichaje,
-}: {
-  conFichaje?: boolean;
-  fichajeObligatorio?: boolean;
-  onToggleFichaje?: (v: boolean) => void;
-  enabled: boolean;
-  mode: "auto" | "manual";
-  onToggleEnabled: (v: boolean) => void;
-  onChangeMode: (v: "auto" | "manual") => void;
-  canAddTurno: boolean;
-  onToggleCanAddTurno: (v: boolean) => void;
-  canCancelTurno: boolean;
-  canEditSchedule: boolean;
-  onToggleCanCancelTurno: (v: boolean) => void;
-  onToggleCanEditSchedule: (v: boolean) => void;
-  showWhatsapp: boolean;
-  onToggleShowWhatsapp: (v: boolean) => void;
-  /** Rol de quien además administra: agenda y horario no dependen de estos interruptores. */
-  siemprePor?: string | null;
-}) {
-  const [modeOpen, setModeOpen] = useState(false);
-  const modeListRef = useRef<HTMLDivElement>(null);
-  // Al abrir, baja el scroll para que se vea la opción de abajo.
-  useEffect(() => {
-    if (modeOpen) modeListRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [modeOpen]);
-  const fila = "flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0";
-  const Fila = ({ icon: Icono, color, titulo, desc, on, onChange }: { icon: React.ComponentType<{ className?: string }>; color: string; titulo: string; desc?: string; on: boolean; onChange: (v: boolean) => void }) => (
-    <div className={fila}>
+// Una opción con su interruptor. Afuera del componente: definida adentro se volvía a crear en cada toque.
+function FilaAjuste({ icon: Icono, color, titulo, desc, on, onChange }: { icon: React.ComponentType<{ className?: string }>; color: string; titulo: string; desc?: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-white/10 py-2.5 first:border-t-0">
       <Icono className={cn("h-5 w-5 shrink-0", color)} />
       <div className="min-w-0 flex-1">
         <div className="text-base font-semibold leading-tight">{titulo}</div>
         {desc ? <div className="text-sm text-white/55">{desc}</div> : null}
       </div>
-      <Toggle on={on} onChange={onChange} />
+      <Toggle on={on} onChange={onChange} ariaLabel={titulo} />
     </div>
   );
+}
+
+// Cómo cobra un profesional. Son los mismos datos de siempre: approvalEnabled (puede cobrar) y approvalMode
+// ("manual" = lo cobra Caja; "auto" = cobra directamente).
+const FORMAS_COBRO = [
+  { id: "no", titulo: "No puede cobrar", desc: "Cobra el local." },
+  { id: "manual", titulo: "Envía el cobro a caja", desc: "Caja lo revisa y lo confirma." },
+  { id: "auto", titulo: "Cobra directamente", desc: "El cobro entra solo en la caja." },
+] as const;
+
+/** Ajustes de un profesional, separados por tema: permisos, control de asistencia y forma de cobro. */
+function AjustesProfesional({
+  form,
+  cambiar,
+  siemprePor,
+  conFichaje,
+}: {
+  form: NewProForm;
+  cambiar: (cambio: Partial<NewProForm>) => void;
+  /** Rol de quien además administra: agenda y horario no dependen de estos interruptores. */
+  siemprePor: string | null;
+  conFichaje: boolean;
+}) {
+  const forma = !form.approvalEnabled ? "no" : form.approvalMode === "manual" ? "manual" : "auto";
   return (
-    <div>
-      {siemprePor ? (
-        <div className={fila}>
-          <CalendarDays className="h-5 w-5 shrink-0 text-sky-300" />
-          <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold leading-tight">Turnos y horario</div>
-            <div className="text-sm text-white/55">Siempre permitido por su acceso de {siemprePor}.</div>
+    <>
+      <TarjetaSeccion icon={ShieldCheck} titulo="Permisos">
+        {siemprePor ? (
+          <div className="flex items-center gap-3 py-2.5">
+            <CalendarDays className="h-5 w-5 shrink-0 text-sky-300" />
+            <div className="min-w-0 flex-1">
+              <div className="text-base font-semibold leading-tight">Turnos y horarios</div>
+              <div className="text-sm text-white/55">Siempre permitido por su acceso de {siemprePor}.</div>
+            </div>
           </div>
-        </div>
-      ) : (
-        <>
-          <Fila icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" desc="Puede crear turnos desde su agenda." on={canAddTurno} onChange={onToggleCanAddTurno} />
-          <Fila icon={Trash2} color="text-rose-300" titulo="Cancelar turnos" desc="Puede cancelar sus propios turnos." on={canCancelTurno} onChange={onToggleCanCancelTurno} />
-          <Fila icon={CalendarDays} color="text-sky-300" titulo="Editar sus horarios" desc="Puede modificar sus horarios de trabajo." on={canEditSchedule} onChange={onToggleCanEditSchedule} />
-        </>
-      )}
-      <Fila icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de clientes" desc="Puede ver el WhatsApp de sus clientes." on={showWhatsapp} onChange={onToggleShowWhatsapp} />
+        ) : (
+          <>
+            <FilaAjuste icon={CalendarPlus} color="text-sky-300" titulo="Agregar turnos" on={form.canAddTurno} onChange={(v) => cambiar({ canAddTurno: v })} />
+            <FilaAjuste icon={CalendarSync} color="text-violet-300" titulo="Reprogramar sus turnos" on={form.canReprogramar} onChange={(v) => cambiar({ canReprogramar: v })} />
+            <FilaAjuste icon={Trash2} color="text-rose-300" titulo="Cancelar sus turnos" on={form.canCancelTurno} onChange={(v) => cambiar({ canCancelTurno: v })} />
+            <FilaAjuste icon={CalendarDays} color="text-sky-300" titulo="Editar sus horarios" on={form.canEditSchedule} onChange={(v) => cambiar({ canEditSchedule: v })} />
+          </>
+        )}
+        <FilaAjuste icon={MessageCircle} color="text-emerald-300" titulo="Ver WhatsApp de sus clientes" on={form.showWhatsapp} onChange={(v) => cambiar({ showWhatsapp: v })} />
+      </TarjetaSeccion>
       {conFichaje ? (
         // Lo decide el negocio por profesional: apagado, cobra sin fichar y no figura como pendiente.
-        <Fila icon={Clock} color="text-amber-300" titulo="Fichar entrada y salida" desc="Debe registrar su entrada y salida." on={fichajeObligatorio} onChange={onToggleFichaje ?? (() => {})} />
+        <TarjetaSeccion icon={Clock} titulo="Control de asistencia">
+          <FilaAjuste icon={UserCheck} color="text-amber-300" titulo="Exigir fichaje de entrada y salida" on={form.fichajeObligatorio} onChange={(v) => cambiar({ fichajeObligatorio: v })} />
+        </TarjetaSeccion>
       ) : null}
-      <Fila icon={Wallet} color="text-emerald-300" titulo="Permitir cobrar" desc="Puede cobrar servicios." on={enabled} onChange={onToggleEnabled} />
-      {enabled && (
-        <div className="pb-1">
-          <button
-            type="button"
-            onClick={() => setModeOpen((v) => !v)}
-            aria-expanded={modeOpen}
-            className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3.5 text-left text-base font-semibold text-white"
-          >
-            {mode === "manual" ? "Un admin aprueba cada cobro" : "Cobra directo en caja"}
-            <svg viewBox="0 0 24 24" className={cn("h-5 w-5 shrink-0 text-white/70 transition-transform", modeOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
-          {modeOpen && (
-            <div ref={modeListRef} className="mt-1.5 space-y-1.5 rounded-xl border border-white/10 bg-[#08070f] p-1.5">
-              {([
-                ["auto", "Cobra directo en caja"],
-                ["manual", "Un admin aprueba cada cobro"],
-              ] as const).filter(([id]) => id !== (mode === "manual" ? "manual" : "auto")).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    onChangeMode(id);
-                    setModeOpen(false);
-                  }}
-                  className="flex h-11 w-full items-center rounded-lg bg-white/[0.06] px-3 text-left text-base font-semibold text-white"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+      <TarjetaSeccion icon={Wallet} titulo="Forma de cobro">
+        <div role="radiogroup" aria-label="Forma de cobro">
+          {FORMAS_COBRO.map((o) => {
+            const elegida = forma === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={elegida}
+                onClick={() => cambiar(o.id === "no" ? { approvalEnabled: false } : { approvalEnabled: true, approvalMode: o.id })}
+                className="flex w-full items-center gap-3 border-t border-white/10 py-2.5 text-left first:border-t-0"
+              >
+                <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", elegida ? "border-violet-500" : "border-white/30")}>
+                  {elegida ? <span className="h-2.5 w-2.5 rounded-full bg-violet-500" /> : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold leading-tight">{o.titulo}</span>
+                  <span className="block text-sm text-white/55">{o.desc}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
-    </div>
+      </TarjetaSeccion>
+    </>
   );
 }
 
@@ -1051,7 +1030,7 @@ function RolConIcono({ rol, className }: { rol: string; className?: string }) {
 // Foto que se muestra cuando la persona no cargó una.
 const AVATAR_PREDETERMINADO = "/avatar-barbero.webp";
 
-// Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «Reservas» solo lo
+// Una sola tarjeta para todo el equipo: mismo tamaño, colores y distribución. El interruptor «Reservas online» solo lo
 // tienen quienes prestan servicios (los que tienen perfil profesional).
 function TarjetaEquipo({
   nombre,
@@ -1094,30 +1073,24 @@ function TarjetaEquipo({
           <div className="cj-suave truncate text-sm leading-tight"><RolConIcono rol={rol} /></div>
         </div>
         {enLinea ? (
-          // Refleja el único switch "Acepta reservas en línea" del perfil (employees.is_active): una sola fuente de
+          // Refleja el único switch «Aceptar reservas online» del perfil (employees.is_active): una sola fuente de
           // verdad para la visibilidad del profesional en la página pública.
-          <button
-            type="button"
-            role="switch"
-            aria-checked={enLinea.on}
-            aria-label="Reservas en línea"
-            title="Activá o desactivá las reservas en línea de este profesional."
-            onClick={() => {
-              enLinea.onToggle();
-              toast.info(
-                enLinea.on
-                  ? `Reservas en línea desactivadas: ${nombre} no aparece en la página de reservas.`
-                  : `Reservas en línea activadas: los clientes pueden reservar con ${nombre}.`,
-              );
-            }}
-            disabled={deshabilitada}
-            className="inline-flex shrink-0 items-center gap-1.5 disabled:opacity-50"
-          >
-            <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", enLinea.on ? "bg-emerald-500/80" : "bg-white/20")}>
-              <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", enLinea.on ? "left-[18px]" : "left-0.5")} />
-            </span>
-            <span className={cn("text-sm font-semibold", enLinea.on ? "cj-verde" : "cj-suave")}>Reservas</span>
-          </button>
+          <div className="flex shrink-0 flex-col items-center gap-1" title="Activá o desactivá las reservas online de este profesional.">
+            <span className="cj-suave text-xs font-medium leading-none">Reservas online</span>
+            <Toggle
+              on={enLinea.on}
+              ariaLabel={`Reservas online de ${nombre}`}
+              disabled={deshabilitada}
+              onChange={() => {
+                enLinea.onToggle();
+                toast.info(
+                  enLinea.on
+                    ? `Reservas online desactivadas: ${nombre} no aparece en la página de reservas.`
+                    : `Reservas online activadas: los clientes pueden reservar con ${nombre}.`,
+                );
+              }}
+            />
+          </div>
         ) : null}
         {onEdit ? (
           <button type="button" onClick={onEdit} disabled={deshabilitada} aria-label={`Editar a ${nombre}`} className="pr-opcion grid h-9 w-9 shrink-0 place-items-center rounded-xl disabled:opacity-50">
@@ -1184,10 +1157,17 @@ function AccessPersonCard({ title, foto, access, onEdit }: { title: string; foto
 
 export function EquipoSection() {
   const { businessId, activeBranchId, branches: sucursalesNegocio, user: authUser, profile: perfilAuth } = useAuth();
+  const navigate = useNavigate();
   const esPropietarioActual = !perfilAuth?.role || perfilAuth.role === "owner" || perfilAuth.role === "admin_general";
   // Rol elegido (Barbero = "profesional"). Barbero siempre atiende clientes; en los demás roles
   // "Atiende clientes" es opcional.
   const atiendeAfterAccessRef = useRef(false);
+  // Turnos reservados que quedan fuera del horario nuevo: se confirma antes de guardar.
+  const [avisoHorario, setAvisoHorario] = useState<TurnoFuturo[] | null>(null);
+  // Integrante que va a empezar a realizar servicios: primero se explica que sigue con la misma cuenta.
+  const [ofrecerPerfil, setOfrecerPerfil] = useState<AccessUser | null>(null);
+  const fichaAbiertaRef = useRef<string | null>(null);
+  const visibilidadLeidaRef = useRef<string | null>(null);
   // Invitación abierta (nueva o ya creada, para volver a ver su QR).
   const [invitando, setInvitando] = useState<{ pedido: PedidoInvitacion; creada?: { id: string; code: string; expires_at: string } } | null>(null);
   const [versionInvitaciones, setVersionInvitaciones] = useState(0);
@@ -1301,6 +1281,8 @@ export function EquipoSection() {
   const [employeeCanAddTurnoMap, setEmployeeCanAddTurnoMap] = useState<
     Record<string, boolean>
   >({});
+  // Sin dato guardado está permitido: así funcionaba antes de existir este permiso.
+  const [employeeReprogramarMap, setEmployeeReprogramarMap] = useState<Record<string, boolean>>({});
   const [employeeCanCancelTurnoMap, setEmployeeCanCancelTurnoMap] = useState<
     Record<string, boolean>
   >({});
@@ -1605,6 +1587,7 @@ export function EquipoSection() {
             : {}
         ) as Record<string, boolean>;
         setEmployeeCanCancelTurnoMap(loadedCanCancelTurno);
+        setEmployeeReprogramarMap((schedule._employeeAgendaReprogramar as Record<string, boolean> | undefined) ?? {});
         setEmployeeCanEditScheduleMap((schedule._employeeScheduleEdit as Record<string, boolean> | undefined) ?? {});
         setEmployeeMostrarPerfilMap((schedule._employeePerfilReserva as Record<string, boolean> | undefined) ?? {});
         setEmployeeSinFichajeMap((schedule._employeeSinFichaje as Record<string, boolean> | undefined) ?? {});
@@ -1740,6 +1723,10 @@ export function EquipoSection() {
                   ...existingCanCancelTurno,
                   [inserted.id]: payload.canCancelTurno === true,
                 },
+                _employeeAgendaReprogramar: {
+                  ...((existingSchedule._employeeAgendaReprogramar ?? {}) as Record<string, boolean>),
+                  [inserted.id]: payload.canReprogramar !== false,
+                },
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
                   [inserted.id]: payload.canEditSchedule === true,
@@ -1865,6 +1852,10 @@ export function EquipoSection() {
                 _employeeAgendaCancel: {
                   ...existingCanCancelTurno,
                   [payload.id]: payload.canCancelTurno === true,
+                },
+                _employeeAgendaReprogramar: {
+                  ...((existingSchedule._employeeAgendaReprogramar ?? {}) as Record<string, boolean>),
+                  [payload.id]: payload.canReprogramar !== false,
                 },
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
@@ -2145,8 +2136,27 @@ if (errorLecturaCfg) {
     );
   }
 
-  async function saveProfessional() {
+  // Horario con que se abrió la ficha: el que rige hoy para ese profesional.
+  const horarioVigente = (id: string) => employeeSchedules[id] ?? EMPTY_FORM.schedule;
+
+  async function saveProfessional(opciones?: { horarioConfirmado?: boolean }) {
     if (!businessId) return;
+    // Cambió el horario: si quedan turnos reservados afuera se avisa antes de guardar nada. Nunca se cancelan.
+    if (editingEmp && !opciones?.horarioConfirmado && !validateEmployeeSchedule(form.schedule) && JSON.stringify(horarioVigente(editingEmp.id)) !== JSON.stringify(form.schedule)) {
+      setSaving(true);
+      try {
+        const fuera = turnosFueraDelCambio(horarioVigente(editingEmp.id), form.schedule, await turnosFuturosDe(businessId, [editingEmp.id]), form.specialDates);
+        if (fuera.length > 0) {
+          setAvisoHorario(fuera);
+          return;
+        }
+      } catch {
+        toast.error("No se pudo revisar si hay turnos reservados. No se guardó nada: probá de nuevo.");
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
     // El propietario edita su perfil dentro de esta ventana: sus datos personales y profesionales se guardan junto con el resto.
     if (esMiPerfilPropietario) {
       setSaving(true);
@@ -2239,7 +2249,8 @@ if (errorLecturaCfg) {
                   nationality: form.nationality.trim() || null,
                   experience_since: form.experienceSince || null,
                 }),
-            ...columnasVisibilidad(form.visible),
+            // Si todavía no se leyó lo guardado, no se pisa con los valores de un perfil nuevo.
+            ...(visibilidadLeidaRef.current === editingEmp.id ? columnasVisibilidad(form.visible) : {}),
             branch_id: form.branchId ?? null,
           })
           .eq("id", editingEmp.id);
@@ -2333,6 +2344,10 @@ if (errorLecturaCfg) {
                   ...existingCanCancelTurno,
                   [editingEmp.id]: form.canCancelTurno,
                 },
+                _employeeAgendaReprogramar: {
+                  ...((existingSchedule._employeeAgendaReprogramar ?? {}) as Record<string, boolean>),
+                  [editingEmp.id]: form.canReprogramar,
+                },
                 _employeeScheduleEdit: {
                   ...existingCanEditSchedule,
                   [editingEmp.id]: form.canEditSchedule,
@@ -2419,6 +2434,7 @@ if (errorLecturaCfg) {
           ...current,
           [editingEmp.id]: form.canCancelTurno,
         }));
+        setEmployeeReprogramarMap((current) => ({ ...current, [editingEmp.id]: form.canReprogramar }));
         setEmployeeCanEditScheduleMap((current) => ({ ...current, [editingEmp.id]: form.canEditSchedule }));
         setEmployeeMostrarPerfilMap((current) => ({ ...current, [editingEmp.id]: form.mostrarPerfil }));
         setEmployeeSinFichajeMap((current) => ({ ...current, [editingEmp.id]: !form.fichajeObligatorio }));
@@ -2589,6 +2605,10 @@ if (errorLecturaCfg) {
                 ...existingCanCancelTurno,
                 [newId]: form.canCancelTurno,
               },
+              _employeeAgendaReprogramar: {
+                ...((existingSchedule._employeeAgendaReprogramar ?? {}) as Record<string, boolean>),
+                [newId]: form.canReprogramar,
+              },
               _employeeScheduleEdit: {
                 ...existingCanEditSchedule,
                 [newId]: form.canEditSchedule,
@@ -2662,6 +2682,7 @@ if (errorLecturaCfg) {
         ...current,
         [newId]: form.canCancelTurno,
       }));
+      setEmployeeReprogramarMap((current) => ({ ...current, [newId]: form.canReprogramar }));
       setEmployeeCanEditScheduleMap((current) => ({ ...current, [newId]: form.canEditSchedule }));
       setEmployeeMostrarPerfilMap((current) => ({ ...current, [newId]: form.mostrarPerfil }));
       setEmployeeShowWhatsappMap((current) => ({
@@ -2852,6 +2873,8 @@ if (errorLecturaCfg) {
 
   const handleEditPro = useCallback(
     (emp: EmployeeRow) => {
+      fichaAbiertaRef.current = emp.id;
+      visibilidadLeidaRef.current = null;
       setEditingEmp(emp);
       setNewPersonAccess(null);
       setForm({
@@ -2872,6 +2895,7 @@ if (errorLecturaCfg) {
         approvalMode: employeeApprovalModeMap[emp.id] === "manual" ? "manual" : "auto",
         canAddTurno: employeeCanAddTurnoMap[emp.id] === true,
         canCancelTurno: employeeCanCancelTurnoMap[emp.id] === true,
+        canReprogramar: employeeReprogramarMap[emp.id] !== false,
         canEditSchedule: employeeCanEditScheduleMap[emp.id] === true,
         mostrarPerfil: employeeMostrarPerfilMap[emp.id] === true,
         fichajeObligatorio: employeeSinFichajeMap[emp.id] !== true,
@@ -2881,7 +2905,7 @@ if (errorLecturaCfg) {
         branchId: emp.branch_id ?? null,
         // El propietario tiene todo permitido: así queda guardado para el resto de las pantallas.
         ...(accessByEmployeeId.get(emp.id)?.role === "admin_general"
-          ? { approvalEnabled: true, approvalMode: "auto" as const, canAddTurno: true, canCancelTurno: true, canEditSchedule: true, showWhatsapp: true }
+          ? { approvalEnabled: true, approvalMode: "auto" as const, canAddTurno: true, canCancelTurno: true, canReprogramar: true, canEditSchedule: true, showWhatsapp: true }
           : {}),
       });
       // Lo visible en la página de reservas se lee aparte: si la base todavía no tiene las columnas, la ficha abre igual.
@@ -2895,6 +2919,8 @@ if (errorLecturaCfg) {
         const v = Object.fromEntries(
           (Object.keys(COLUMNAS_VISIBILIDAD) as (keyof Visibilidad)[]).map((k) => [k, fila[COLUMNAS_VISIBILIDAD[k]] === true]),
         ) as Visibilidad;
+        if (fichaAbiertaRef.current !== emp.id) return;
+        visibilidadLeidaRef.current = emp.id;
         setForm((f) => ({ ...f, visible: v }));
       })();
       setDlgTab("perfil");
@@ -2928,6 +2954,7 @@ if (errorLecturaCfg) {
       employeeApprovalModeMap,
       employeeCanAddTurnoMap,
       employeeCanCancelTurnoMap,
+      employeeReprogramarMap,
       employeeCanEditScheduleMap,
       employeeMostrarPerfilMap,
       employeeCommissionsMap,
@@ -3138,7 +3165,7 @@ if (errorLecturaCfg) {
       }
       const anterior = perfilAnterior(integrante, rows, accessUsers);
       const de = nombreAcceso(integrante.role, integrante.job_title ?? null) ?? ROLE_LABEL_BY_ID[integrante.role];
-      if (!window.confirm(`¿Cambiar el rol de ${integrante.name || "esta persona"} de ${de} a Profesional?\n\nSe activa «Atiende clientes»${anterior ? "" : " (vas a completar su ficha)"} y se le avisa. Su historial no cambia.`)) return false;
+      if (!window.confirm(`¿Cambiar el rol de ${integrante.name || "esta persona"} de ${de} a Profesional?\n\nSe activa «También realiza servicios»${anterior ? "" : " (vas a completar su ficha)"} y se le avisa. Su historial no cambia.`)) return false;
       if (!anterior) {
         rolProfesionalPendienteRef.current = { memberId: integrante.id, permissions: { ...accessPermissionsForm } };
         closeAccessModal();
@@ -3377,6 +3404,18 @@ if (errorLecturaCfg) {
     cancelEditAccessUser();
   }
 
+  // Turnos futuros de una persona en todo el negocio: su ficha y, si tiene, sus perfiles de otras sucursales.
+  async function turnosDePersona(persona: AccessUser): Promise<TurnoFuturo[]> {
+    if (!businessId) return [];
+    const fichas = new Set(persona.employee_id ? [persona.employee_id] : []);
+    if (persona.auth_user_id) {
+      const { data, error } = await supabase.from("employees").select("id").eq("business_id", businessId).eq("user_id", persona.auth_user_id);
+      if (error) throw new Error(error.message);
+      for (const f of data ?? []) fichas.add(f.id as string);
+    }
+    return turnosFuturosDe(businessId, [...fichas]);
+  }
+
   async function removeAccessUser(id: string, profileDeleted = false) {
     if (!businessId) return;
     if (id === principalAdminId) {
@@ -3550,7 +3589,7 @@ if (errorLecturaCfg) {
     clearOverride();
     // Si es el usuario actual, se refresca su perfil para que aparezca/desaparezca "Profesionales".
     window.dispatchEvent(new Event("clippr:profile-link-updated"));
-    toast.success(employeeId ? "Listo: ahora atiende clientes." : "Dejó de atender clientes. Su perfil se conserva.");
+    toast.success(employeeId ? "Listo: ahora también realiza servicios." : "Dejó de realizar servicios. Su perfil se conserva.");
     return true;
   }
 
@@ -3677,11 +3716,11 @@ if (errorLecturaCfg) {
   function accessInfoFor(user: AccessUser, linkedEmployee: boolean): PersonAccessInfo {
     const isPrincipal = user.id === principalAdminId;
     const expired = isInviteExpired(user);
-    // Creó su perfil profesional pero todavía no atiende clientes: el propietario decide si lo autoriza («Atiende clientes» en Editar).
+    // Creó su perfil profesional pero todavía no atiende clientes: el propietario decide si lo autoriza («También realiza servicios» en Editar).
     const pideAtender = user.status === "active" && !linkedEmployee && !!user.auth_user_id && conPerfil.has(user.auth_user_id) && !atiende(user, rows);
     // El propietario principal ya se identifica con su rol: no lleva otra etiqueta.
     const badge = pideAtender
-      ? { label: "Tiene perfil profesional · podés autorizar que atienda", cls: "bg-violet-500/10 text-violet-200 ring-violet-400/25" }
+      ? { label: "Tiene perfil profesional · podés activar «También realiza servicios»", cls: "bg-violet-500/10 text-violet-200 ring-violet-400/25" }
       : isPrincipal
       ? null
       : user.status === "active"
@@ -3725,7 +3764,7 @@ if (errorLecturaCfg) {
     }
     const ficha = rows.find((emp) => emp.id === user.employee_id);
     if (!ficha) return;
-    if (!window.confirm(`¿${user.name || "Esta persona"} deja de atender clientes? No aparecerá en la Agenda ni en las reservas. Su historial y sus reseñas se conservan.`)) return;
+    if (!window.confirm(`¿${user.name || "Esta persona"} deja de realizar servicios? No aparecerá en la Agenda ni en las reservas. Su historial y sus reseñas se conservan.`)) return;
     if (!(await linkAccessToBarber(user, null))) return;
     if (ficha.is_active !== false) await toggleOnline(ficha);
     if (user.auth_user_id) {
@@ -3900,7 +3939,6 @@ if (errorLecturaCfg) {
       const rolEditable = motivoSinCambio === null;
       const rolCambiado = !!personaEditada && (personaEditada.role !== accessForm.role || (personaEditada.job_title ?? null) !== (accessForm.job_title ?? null));
       const atiendeActivo = atiendeEditado ? (atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)) : false;
-      const sinPerfilPropio = !!atiendeEditado && !atiendeActivo && !(atiendeEditado.auth_user_id && conPerfil.has(atiendeEditado.auth_user_id));
       const colorPermiso: Record<string, string> = { dashboard: "text-violet-300", agenda: "text-sky-300", caja_cobro: "text-emerald-300", clientes: "text-cyan-300", configuracion: "text-slate-300", asesor_ia: "text-fuchsia-300" };
       return (
         <div className="space-y-4">
@@ -3965,35 +4003,21 @@ if (errorLecturaCfg) {
               <div className={fila}>
                 <UserCheck className="h-5 w-5 shrink-0 text-emerald-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold leading-tight">Atiende clientes</div>
-                  <div className="flex items-center gap-1 text-sm text-white/55">
-                    {sinPerfilPropio ? (
-                      <button
-                        type="button"
-                        onClick={() => toast.info("Cada integrante puede crear su perfil profesional desde Mi perfil.")}
-                        title="Cada integrante puede crear su perfil profesional desde Mi perfil."
-                        className="inline-flex items-center gap-1 text-left"
-                      >
-                        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        Requiere un perfil profesional
-                      </button>
-                    ) : (
-                      "Autorizar su atención en el negocio."
-                    )}
-                  </div>
+                  <div className="text-base font-semibold leading-tight">También realiza servicios</div>
+                  <div className="text-sm text-white/55">{atiendeActivo ? "Tiene su perfil profesional en esta misma cuenta." : "Suma un perfil profesional a su misma cuenta."}</div>
                 </div>
-                {/* Sin perfil profesional propio no se puede autorizar: cada persona crea el suyo. Apagarlo siempre se puede. */}
-                <div className={sinPerfilPropio ? "pointer-events-none opacity-40" : undefined} aria-disabled={sinPerfilPropio}>
-                  <Toggle
-                    on={atiendeActivo}
-                    onChange={() => {
-                      // La ventana se cierra primero: el cambio puede abrir el alta o la vinculación de un perfil.
-                      closeAccessModal();
-                      setOpen(false);
-                      void cambiarAtiende(atiendeEditado);
-                    }}
-                  />
-                </div>
+                <Toggle
+                  on={atiendeActivo}
+                  ariaLabel="También realiza servicios"
+                  onChange={() => {
+                    // Encender por primera vez: se ofrece completar su perfil y sus horarios. Si ya lo tuvo, se recupera.
+                    if (!atiendeActivo && !perfilAnterior(atiendeEditado, rows, accessUsers)) return setOfrecerPerfil(atiendeEditado);
+                    // La ventana se cierra primero: el cambio puede pedir una confirmación.
+                    closeAccessModal();
+                    setOpen(false);
+                    void cambiarAtiende(atiendeEditado);
+                  }}
+                />
               </div>
             ) : null}
             {fichaConUsuario({ role: accessForm.role, job_title: accessForm.job_title }) && (
@@ -4026,7 +4050,7 @@ if (errorLecturaCfg) {
                   onClick={() => setAccessPermissionsForm({ ...DEFAULT_ROLE_PERMISSIONS[claveRol] })}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300 disabled:opacity-40"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Restablecer
+                  <RotateCcw className="h-3.5 w-3.5" /> Restaurar permisos del rol
                 </button>
               </div>
               <p className="mb-1 px-1 text-sm text-white/50">
@@ -4054,11 +4078,11 @@ if (errorLecturaCfg) {
     return (
       <>
         {atiendeEditado ? (
-          <DlgSection title="Atiende clientes" icon={UserCheck} tone="emerald">
+          <DlgSection title="También realiza servicios" icon={UserCheck} tone="emerald">
             <PermissionToggleRow
               icon={UserCheck}
               tone="emerald"
-              title="Atiende clientes"
+              title="También realiza servicios"
               description="Habilita su perfil profesional, agenda, servicios y reseñas."
               on={atiendeOverride[atiendeEditado.id] ?? atiende(atiendeEditado, rows)}
               onChange={() => {
@@ -4211,21 +4235,21 @@ if (errorLecturaCfg) {
   // Configuración de reservas: aceptar reservas (independiente) y qué datos se ven. Separadores sutiles, sin cajas.
   const seccionReservas = (
     <>
-      <TarjetaSeccion icon={CalendarDays} titulo="Reservas en línea">
+      <TarjetaSeccion icon={CalendarDays} titulo="Reservas online">
         <div className="flex items-center gap-3 py-2.5">
           <Globe className="h-5 w-5 shrink-0 text-sky-300" />
           <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold leading-tight">Aceptar reservas en línea</div>
+            <div className="text-base font-semibold leading-tight">Aceptar reservas online</div>
             <div className="text-sm text-white/55">
               {esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id
                 ? "Permite que los clientes reserven turnos con vos."
                 : "Permite que los clientes reserven con este profesional."}
             </div>
           </div>
-          <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />
+          <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} ariaLabel="Aceptar reservas online" />
         </div>
       </TarjetaSeccion>
-      <TarjetaSeccion icon={Eye} titulo="Visible en la página de reservas" descripcion="Solo se muestra la información cargada y seleccionada.">
+      <TarjetaSeccion icon={Eye} titulo="Perfil público" descripcion="Elegí qué información pueden ver los clientes.">
         <div className="grid grid-cols-2 gap-x-3 py-1.5">
           {OPCIONES_VISIBLES.map(({ k, t }) => (
             <label key={k} className="flex cursor-pointer items-center gap-2 py-1.5 text-sm font-medium text-white/85">
@@ -4239,52 +4263,26 @@ if (errorLecturaCfg) {
             </label>
           ))}
         </div>
+        <p className="pb-2 text-sm text-white/50">Lo que no esté cargado no se muestra.</p>
       </TarjetaSeccion>
     </>
   );
-  const renderConfigProfesional = () => (
-                  <section className="space-y-3">
-                  {editingEmp && accessByEmployeeId.get(editingEmp.id)?.role === "admin_general" ? null : (
-                  <TarjetaSeccion icon={ShieldCheck} titulo="Permisos del profesional" descripcion="Activá lo que este profesional puede hacer desde Mi Panel.">
-                  <ApprovalModeCard
-                    conFichaje={(() => {
-                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
-                      return !acceso || acceso.role === "profesional";
-                    })()}
-                    fichajeObligatorio={form.fichajeObligatorio}
-                    onToggleFichaje={(v) => setForm({ ...form, fichajeObligatorio: v })}
-                    enabled={form.approvalEnabled}
-                    mode={form.approvalMode}
-                    onToggleEnabled={(v) =>
-                      setForm({ ...form, approvalEnabled: v })
-                    }
-                    onChangeMode={(v) => setForm({ ...form, approvalMode: v })}
-                    canAddTurno={form.canAddTurno}
-                    onToggleCanAddTurno={(v) =>
-                      setForm({ ...form, canAddTurno: v })
-                    }
-                    canCancelTurno={form.canCancelTurno}
-                    onToggleCanCancelTurno={(v) =>
-                      setForm({ ...form, canCancelTurno: v })
-                    }
-                    canEditSchedule={form.canEditSchedule}
-                    onToggleCanEditSchedule={(v) =>
-                      setForm({ ...form, canEditSchedule: v })
-                    }
-                    siemprePor={(() => {
-                      const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
-                      return acceso && acceso.role !== "profesional" ? (nombreAcceso(acceso.role, acceso.job_title) ?? ROLE_LABEL_BY_ID[acceso.role]) : null;
-                    })()}
-                    showWhatsapp={form.showWhatsapp}
-                    onToggleShowWhatsapp={(v) =>
-                      setForm({ ...form, showWhatsapp: v })
-                    }
-                  />
-                  </TarjetaSeccion>
-                  )}
-                  {seccionReservas}
-                  </section>
-  );
+  const renderConfigProfesional = () => {
+    const acceso = editingEmp ? accessByEmployeeId.get(editingEmp.id) : undefined;
+    return (
+      <section className="space-y-3">
+        {acceso?.role === "admin_general" ? null : (
+          <AjustesProfesional
+            form={form}
+            cambiar={(cambio) => setForm((f) => ({ ...f, ...cambio }))}
+            siemprePor={acceso && acceso.role !== "profesional" ? (nombreAcceso(acceso.role, acceso.job_title) ?? ROLE_LABEL_BY_ID[acceso.role]) : null}
+            conFichaje={!acceso || acceso.role === "profesional"}
+          />
+        )}
+        {seccionReservas}
+      </section>
+    );
+  };
 
   // El propietario edita su propio perfil desde su tarjeta: la pestaña Perfil es el mismo «Mi perfil» de cualquier cuenta.
   const esMiPerfilPropietario = esPropietarioActual && !!editingEmp && !!authUser?.id && accessByEmployeeId.get(editingEmp.id)?.auth_user_id === authUser.id;
@@ -4443,7 +4441,7 @@ if (errorLecturaCfg) {
               className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-xl font-bold">¿Atiende clientes?</div>
+              <div className="text-xl font-bold">¿También realiza servicios?</div>
               <p className="mt-1 text-sm text-muted-foreground">Habilita su perfil profesional, agenda, servicios y reseñas.</p>
               <div className="mt-5 flex items-center gap-2">
                 <button
@@ -4477,7 +4475,7 @@ if (errorLecturaCfg) {
               className="w-full max-w-sm rounded-3xl bg-[#08070f] p-5 shadow-2xl ring-1 ring-violet-400/30"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-lg font-semibold">Atiende clientes</div>
+              <div className="text-lg font-semibold">También realiza servicios</div>
               <p className="mt-1 text-sm text-muted-foreground">Elegí su perfil profesional o creá uno. Se puede apagar cuando quieras sin perder nada.</p>
               <div className="mt-4 space-y-2">
                 {rows
@@ -4636,54 +4634,50 @@ if (errorLecturaCfg) {
         document.body,
       )}
 
-      {pendingDeleteUser && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[10000] grid place-items-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[oklch(0.11_0.04_275)] ring-1 ring-white/10 shadow-2xl overflow-hidden">
-            <div className="p-6">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="h-10 w-10 rounded-xl grid place-items-center bg-red-500/15 ring-1 ring-red-500/30">
-                  <Trash2 className="h-5 w-5 text-red-300" />
-                </div>
-                <h3 className="text-lg font-semibold">¿Desvincular del equipo?</h3>
-              </div>
-              <p className="text-sm text-muted-foreground mb-3">
-                Se desvincula del equipo a{" "}
-                <span className="text-foreground font-medium">
-                  {pendingDeleteUser.name || pendingDeleteUser.email}
-                </span>
-                : pierde de inmediato el acceso al negocio. Su cuenta personal y los registros históricos se conservan.
-              </p>
-              {pendingDeleteUser.employee_id && (
-                <p className="text-sm text-emerald-300/90 mb-3">
-                  El perfil de barbero y todo su historial (ventas, comisiones y jornadas) se conservan.
-                </p>
-              )}
-              <p className="text-sm text-red-300/90 mb-5">
-                Para volver a entrar necesitará una invitación nueva.
-              </p>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPendingDeleteUser(null)}
-                  disabled={deletingAccess}
-                  className="rounded-xl bg-white/[0.05] hover:bg-white/[0.09] ring-1 ring-white/10 px-4 py-2 text-sm disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeAccessUser(pendingDeleteUser.id)}
-                  disabled={deletingAccess}
-                  className="rounded-xl bg-red-500/90 hover:bg-red-500 text-white font-semibold px-4 py-2 text-sm disabled:opacity-60"
-                >
-                  {deletingAccess ? "Desvinculando…" : "Desvincular"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
+      {pendingDeleteUser && businessId ? (
+        <VentanaDesvincular
+          nombre={pendingDeleteUser.name || pendingDeleteUser.email}
+          ocupado={deletingAccess}
+          buscarTurnos={() => turnosDePersona(pendingDeleteUser)}
+          onConfirmar={() => void removeAccessUser(pendingDeleteUser.id)}
+          onAgenda={() => {
+            setPendingDeleteUser(null);
+            setOpen(false);
+            closeAccessModal();
+            void navigate({ to: "/agenda" as never });
+          }}
+          onClose={() => setPendingDeleteUser(null)}
+        />
+      ) : null}
+
+      {avisoHorario ? (
+        <AvisoHorario
+          turnos={avisoHorario}
+          guardando={saving}
+          onVolver={() => {
+            setAvisoHorario(null);
+            setDlgTab("horarios");
+          }}
+          onGuardar={() => {
+            setAvisoHorario(null);
+            void saveProfessional({ horarioConfirmado: true });
+          }}
+        />
+      ) : null}
+
+      {ofrecerPerfil ? (
+        <OfrecerPerfil
+          nombre={ofrecerPerfil.name || ofrecerPerfil.email}
+          onClose={() => setOfrecerPerfil(null)}
+          onCompletar={() => {
+            const persona = ofrecerPerfil;
+            setOfrecerPerfil(null);
+            closeAccessModal();
+            setOpen(false);
+            void cambiarAtiende(persona);
+          }}
+        />
+      ) : null}
 
       {open && typeof document !== "undefined" && createPortal(
         <div
@@ -4975,23 +4969,8 @@ if (errorLecturaCfg) {
                           onChange={(v) => setForm({ ...form, nationality: v })}
                         />
                       </Field>
-                      <Field label="Trabaja en el rubro desde (opcional)" icon={Briefcase}>
-                        <div className="relative">
-                        <DateClippr
-                          value={form.experienceSince}
-                          onChange={(v) => setForm({ ...form, experienceSince: v })}
-                          max={new Date().toLocaleDateString("sv-SE")}
-                          elegirAnio
-                          conHoy={false}
-                          placeholder="Sin indicar"
-                          className={"text-base font-semibold" + (form.experienceSince ? " pr-11" : "")}
-                        />
-                        {form.experienceSince ? (
-                          <button type="button" aria-label="Borrar fecha" onClick={() => setForm({ ...form, experienceSince: "" })} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/60">
-                            <X className="h-4 w-4" />
-                          </button>
-                        ) : null}
-                        </div>
+                      <Field label="Experiencia desde (opcional)" icon={Briefcase}>
+                        <MesAnioClippr value={form.experienceSince} onChange={(v) => setForm({ ...form, experienceSince: v })} etiqueta="Experiencia desde" />
                       </Field>
                     </div>
 
@@ -5125,7 +5104,7 @@ if (errorLecturaCfg) {
                   real del modal — mismo patrón que el footer de Agregar/
                   Editar servicio en price-catalog-section.tsx. */}
               <button
-                onClick={saveProfessional}
+                onClick={() => void saveProfessional()}
                 disabled={saving}
                 className="inline-flex h-12 w-full flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-4 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
               >

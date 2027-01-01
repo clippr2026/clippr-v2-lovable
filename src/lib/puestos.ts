@@ -49,9 +49,9 @@ export function nombreAcceso(role: string | null | undefined, jobTitle?: string 
 // Opciones de «Invitar al equipo»: cada una define de una vez el rol de acceso y el puesto.
 export const OPCIONES_INVITACION = [
   { id: "socio", nombre: "Socio", rol: "socio", puesto: null, detalle: "Acceso completo, excepto suscripción." },
-  { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado", detalle: "Gestiona el negocio según los permisos asignados." },
-  { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista", detalle: "Gestiona agenda, clientes y caja según permisos." },
-  { id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional", detalle: "Gestiona sus turnos, atenciones, comisiones y reseñas." },
+  { id: "encargado", nombre: "Encargado", rol: "admin_local", puesto: "encargado", detalle: "Administra el negocio según sus permisos." },
+  { id: "recepcionista", nombre: "Recepcionista", rol: "admin_local", puesto: "recepcionista", detalle: "Gestiona turnos, clientes y cobros según sus permisos." },
+  { id: "profesional", nombre: "Profesional", rol: "profesional", puesto: "profesional", detalle: "Gestiona sus turnos, servicios y comisiones." },
 ] as const;
 
 export type OpcionInvitacion = (typeof OPCIONES_INVITACION)[number];
