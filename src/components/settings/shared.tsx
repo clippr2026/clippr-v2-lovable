@@ -36,14 +36,12 @@ export function SuperficieClippr({ id, className, children }: { id?: string; cla
 
 /** Opción seleccionable sin caja propia: la elegida se resalta con el degradé Clippr, suave. */
 export function OpcionClippr({
-  id,
   activa,
   disabled,
   onSelect,
   titulo,
   detalle,
 }: {
-  id?: string;
   activa: boolean;
   disabled?: boolean;
   onSelect: () => void;
@@ -52,7 +50,6 @@ export function OpcionClippr({
 }) {
   return (
     <button
-      id={id}
       type="button"
       role="radio"
       aria-checked={activa}
@@ -75,21 +72,6 @@ export function OpcionClippr({
         <span className="block text-sm font-semibold text-white">{titulo}</span>
         {detalle ? <span className="block text-[13px] leading-snug text-white/70">{detalle}</span> : null}
       </span>
-    </button>
-  );
-}
-
-/** Ícono de información en círculo suave (área táctil de 40 px). */
-export function ChipInfo({ onClick, disabled, label = "Cómo funciona", children }: { onClick: () => void; disabled?: boolean; label?: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={label}
-      className="cj-violeta -my-2 -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-40"
-    >
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-sky-500/25 to-violet-500/25">{children}</span>
     </button>
   );
 }

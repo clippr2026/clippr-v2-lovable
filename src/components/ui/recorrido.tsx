@@ -47,6 +47,8 @@ const BORDE = 16;
 const SEPARACION = 14;
 /** Lo que tarda la luz en pasar de un dato al siguiente. */
 const PASE_MS = 320;
+/** Lo que tarda en desvanecerse al cerrar (igual que `.recorrido-sale`). */
+const CIERRE_MS = 180;
 
 type Caja = { x: number; y: number; w: number; h: number };
 
@@ -109,6 +111,17 @@ export function Recorrido({
 
   const cerrarRef = React.useRef(onCerrar);
   cerrarRef.current = onCerrar;
+  const [saliendo, setSaliendo] = React.useState(false);
+  /** Cierra con un desvanecido; con «reducir movimiento», al instante. */
+  const cerrar = React.useCallback(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) cerrarRef.current();
+    else setSaliendo(true);
+  }, []);
+  React.useEffect(() => {
+    if (!saliendo) return;
+    const t = window.setTimeout(() => cerrarRef.current(), CIERRE_MS);
+    return () => window.clearTimeout(t);
+  }, [saliendo]);
 
   React.useEffect(() => {
     const previo = document.activeElement as HTMLElement | null;
@@ -121,14 +134,14 @@ export function Recorrido({
       if (e.key === "Escape") {
         // Escape cierra la explicación, no la ventana que está detrás.
         e.stopPropagation();
-        cerrarRef.current();
+        cerrar();
       }
       else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, pasos.length - 1));
       else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
     };
     window.addEventListener("keydown", tecla, true);
     return () => window.removeEventListener("keydown", tecla, true);
-  }, [pasos.length]);
+  }, [pasos.length, cerrar]);
 
   // Lleva el dato al centro y sigue su posición en cada cuadro: la luz acompaña el desplazamiento y pasa suave de uno a otro.
   React.useLayoutEffect(() => {
@@ -206,7 +219,7 @@ export function Recorrido({
   }, [paso.clave, raiz, ventana]);
 
   return createPortal(
-    <div className="recorrido" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
+    <div className={cn("recorrido", saliendo && "recorrido-sale")} role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
       <div ref={foco} className="recorrido-foco" />
       <div ref={tarjeta} tabIndex={-1} className="recorrido-tarjeta" style={{ opacity: 0 }}>
         <div className="flex items-start justify-between gap-2">
@@ -215,7 +228,7 @@ export function Recorrido({
           </h4>
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={cerrar}
             aria-label="Cerrar explicación"
             className="recorrido-suave -mr-2 -mt-2 grid size-10 shrink-0 touch-manipulation place-items-center rounded-full"
           >
@@ -368,7 +381,7 @@ export function Recorrido({
             ) : null}
             <button
               type="button"
-              onClick={() => (ultimo ? onCerrar() : setI(i + 1))}
+              onClick={() => (ultimo ? cerrar() : setI(i + 1))}
               className={cn(
                 "recorrido-seguir min-h-10 touch-manipulation rounded-full px-5 text-sm font-semibold",
                 pasos.length === 1 && "min-h-11 w-full",

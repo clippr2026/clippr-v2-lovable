@@ -2667,6 +2667,10 @@ html.modo-claro .panel-tab-ancha { background: #ffffff; border-color: #e4e2ee; }
 
 /* Recorrido paso a paso (ícono de información): el dato explicado queda iluminado y el resto, apagado. */
 .recorrido { position: fixed; inset: 0; z-index: 10030; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+@keyframes recorrido-entra { from { opacity: 0; } }
+.recorrido { animation: recorrido-entra 0.2s ease-out; }
+.recorrido-sale { opacity: 0; pointer-events: none; transition: opacity 0.18s ease-in; }
+@media (prefers-reduced-motion: reduce) { .recorrido { animation: none; } }
 .recorrido-foco {
   position: absolute; top: 0; left: 0; border-radius: 18px; pointer-events: none;
   box-shadow: 0 0 0 2px #8b5cf6, 0 0 24px 2px rgba(139, 92, 246, 0.55), 0 0 0 200vmax rgba(8, 6, 20, 0.74);

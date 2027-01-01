@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { computeCommissionAmount } from "./service-pricing";
 import {
   DEFAULT_COMMISSION_RULE,
-  commissionExample,
+  ejemploComision,
   normalizeCommissionRule,
   type CommissionRule,
 } from "./commission-rule";
@@ -55,15 +55,6 @@ describe("Cálculo de comisiones: regla configurable", () => {
     expect(a.fixedAmount).toBe(3000);
     expect(a.pctAmount).toBe(0);
   });
-
-  it("el ejemplo del panel usa la misma regla y muestra 10.000 / 10.000 / 9.500 por defecto", () => {
-    expect(commissionExample(DEFAULT_COMMISSION_RULE).map((f) => [f.precio, f.comision])).toEqual([
-      [20000, 10000],
-      [21900, 10000],
-      [19000, 9500],
-    ]);
-    expect(commissionExample({ base: "abonado", descuentos: true }).map((f) => f.comision)).toEqual([10000, 10950, 9500]);
-  });
 });
 
 describe("Cálculo de comisiones: precio de lista", () => {
@@ -72,7 +63,6 @@ describe("Cálculo de comisiones: precio de lista", () => {
     const off: CommissionRule = { base: "lista", descuentos: false };
     expect([calc(on, 20000, 0), calc(on, 21900, 0), calc(on, 21900, 2900)]).toEqual([10950, 10950, 9500]);
     expect(calc(off, 21900, 2900)).toBe(10950);
-    expect(commissionExample(on).map((f) => f.comision)).toEqual([10950, 10950, 9500]);
     expect(normalizeCommissionRule({ base: "lista" }).base).toBe("lista");
   });
 });
@@ -95,19 +85,12 @@ describe("Cálculo de comisiones: conexión", () => {
   });
 });
 
-describe("Explicación guiada de comisiones", () => {
-  it("los 5 pasos salen de la misma lógica y dan los importes esperados", async () => {
-    const { pasosExplicacionComision } = await import("./commission-rule");
-    const p = pasosExplicacionComision();
-    expect(p).toHaveLength(5);
-    const c = (n: number) => p[n].filas.map((f) => f.comision);
-    expect(c(0)).toEqual([10000, 10000]);
-    expect(c(1)).toEqual([10950, 10950]);
-    expect(c(2)).toEqual([10000, 10950]);
-    expect(c(3)).toEqual([10000, 10000, 9500]);
-    expect(c(4)).toEqual([10000, 10000, 10000]);
-    expect(p[4].titulo).toBe("Descuentos desactivados");
-    expect(p[4].objetivo).toBe("tour-descuentos");
-    expect(p[3].filas[2].precio).toBe(19000);
+describe("Ejemplos de las explicaciones", () => {
+  it("salen de la misma cuenta que Caja", () => {
+    const e = (base: "efectivo" | "lista" | "abonado", descuentos = true) => Object.values(ejemploComision({ base, descuentos }));
+    expect(e("efectivo")).toEqual([9900, 9900, 8550]);
+    expect(e("lista").slice(0, 2)).toEqual([10800, 10800]);
+    expect(e("abonado").slice(0, 2)).toEqual([9900, 10800]);
+    expect(e("efectivo", false)).toEqual([9900, 9900, 9900]);
   });
 });

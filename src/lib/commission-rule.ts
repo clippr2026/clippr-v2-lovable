@@ -42,57 +42,15 @@ export function commissionBaseForRule(
   return cap != null ? cap : gross;
 }
 
-/** Ejemplo del panel: precio efectivo $20.000, lista $21.900, lista con $2.900 de descuento, comisión 50%. */
-export const COMMISSION_EXAMPLE = { efectivo: 20000, lista: 21900, descuento: 2900, pct: 50 };
+/** Ejemplo de las explicaciones: efectivo $22.000, lista $24.000, promoción que deja el precio en $19.000, comisión 45%. */
+export const COMMISSION_EXAMPLE = { efectivo: 22000, lista: 24000, descuento: 5000, pct: 45 };
 
-export function commissionExample(rule: CommissionRule) {
+export type EjemploComision = { enEfectivo: number; enCredito: number; conPromo: number };
+
+/** Comisión del ejemplo con una regla: los importes salen de la misma cuenta que usa Caja. */
+export function ejemploComision(rule: CommissionRule): EjemploComision {
   const { efectivo, lista, descuento, pct } = COMMISSION_EXAMPLE;
   const calc = (gross: number, disc: number) =>
     Math.round((commissionBaseForRule(rule, gross, disc, efectivo, lista) * pct) / 100);
-  return [
-    { label: "Precio efectivo", precio: efectivo, comision: calc(efectivo, 0) },
-    { label: "Precio lista", precio: lista, comision: calc(lista, 0) },
-    { label: "Precio con descuento", precio: lista - descuento, comision: calc(lista, descuento) },
-  ];
-}
-
-export type PasoComision = {
-  /** id del bloque de la pantalla que se resalta. */
-  objetivo: string;
-  /** Vacíos en los pasos que la opción resaltada ya explica. */
-  titulo: string;
-  frase: string;
-  filas: Array<{ medio: string; precio: number; comision: number }>;
-  nota?: string;
-};
-
-/** Tour guiado de 5 pasos: los importes salen de commissionBaseForRule, igual que el simulador. */
-export function pasosExplicacionComision(): PasoComision[] {
-  const { efectivo, lista, descuento, pct } = COMMISSION_EXAMPLE;
-  const fila = (rule: CommissionRule, medio: string, gross: number, disc = 0) => ({
-    medio,
-    precio: gross - disc,
-    comision: Math.round((commissionBaseForRule(rule, gross, disc, efectivo, lista) * pct) / 100),
-  });
-  const filas = (rule: CommissionRule) => [fila(rule, "Efectivo", efectivo), fila(rule, "Transferencia", lista)];
-  const r = (base: CommissionBase, descuentos = true): CommissionRule => ({ base, descuentos });
-  return [
-    { objetivo: "tour-efectivo", titulo: "", frase: "", filas: filas(r("efectivo")) },
-    { objetivo: "tour-lista", titulo: "", frase: "", filas: filas(r("lista")) },
-    { objetivo: "tour-abonado", titulo: "", frase: "", filas: filas(r("abonado")) },
-    {
-      objetivo: "tour-descuentos",
-      titulo: "Descuentos activados",
-      frase: "Si el cliente paga menos, la comisión puede bajar según el importe abonado.",
-      filas: [...filas(r("efectivo")), fila(r("efectivo"), "Con descuento", lista, descuento)],
-      nota: "Ejemplo con base en efectivo.",
-    },
-    {
-      objetivo: "tour-descuentos",
-      titulo: "Descuentos desactivados",
-      frase: "Los descuentos no reducen la comisión del profesional.",
-      filas: [...filas(r("efectivo", false)), fila(r("efectivo", false), "Con descuento", lista, descuento)],
-      nota: "Ejemplo con base en efectivo.",
-    },
-  ];
+  return { enEfectivo: calc(efectivo, 0), enCredito: calc(lista, 0), conPromo: calc(lista, descuento) };
 }
