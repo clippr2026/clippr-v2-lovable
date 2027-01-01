@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { ElegirImagen } from "@/components/ui/elegir-imagen";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { SERVICE_COMMISSION_KEY, numeroComision } from "@/lib/service-pricing";
-import { ServiceProfessionalsTab, ServiceScheduleTab, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
+import { ServiceProfessionalsTab, ServiceDaysField, ServicePromoTab, prefetchServiceConfig, type TabSaveApi } from "@/components/settings/service-config-tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { guardarConfigActual, leerConfig, leerConfigActual, sucursalSecundaria } from "@/lib/config-sucursal";
@@ -41,7 +41,6 @@ import {
   Package,
   Users,
   Boxes,
-  CalendarDays,
   CalendarClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -757,17 +756,18 @@ function PriceEditorModal({
   guardados?: number;
 }) {
   const [uploadingImg, setUploadingImg] = useState(false);
-  const [tab, setTab] = useState<"datos" | "profesionales" | "horarios" | "promo">("datos");
-  // Servicio nuevo: las cuatro pestañas se completan antes de guardar. Se les asigna de antemano el id
+  const [tab, setTab] = useState<"datos" | "profesionales" | "promo">("datos");
+  // Servicio nuevo: las tres pestañas se completan antes de guardar. Se les asigna de antemano el id
   // que va a tener el servicio, quedan montadas (no pierden lo escrito) y se guardan después de crearlo.
   const [idNuevo, setIdNuevo] = useState("");
   const [visitadas, setVisitadas] = useState<string[]>([]);
-  const [apis, setApis] = useState<Partial<Record<"profesionales" | "horarios" | "promo", TabSaveApi | null>>>({});
+  const [apis, setApis] = useState<Partial<Record<"profesionales" | "dias" | "promo", TabSaveApi | null>>>({});
   const registrar = useMemo(() => {
-    const para = (id: "profesionales" | "horarios" | "promo") => (api: TabSaveApi | null) => setApis((a) => ({ ...a, [id]: api }));
-    return { profesionales: para("profesionales"), horarios: para("horarios"), promo: para("promo") };
+    const para = (id: "profesionales" | "dias" | "promo") => (api: TabSaveApi | null) => setApis((a) => ({ ...a, [id]: api }));
+    return { profesionales: para("profesionales"), dias: para("dias"), promo: para("promo") };
   }, []);
   const [menu, setMenu] = useState(false);
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
   useEffect(() => {
     if (!open) return;
     setTab("datos");
@@ -812,16 +812,28 @@ function PriceEditorModal({
   const esNuevo = isService && mode === "new";
   const tabApi = isService && tab !== "datos" ? apis[tab] ?? null : null;
   const onTab = isService && !esNuevo && tab !== "datos";
-  const tabsConCambios = (["profesionales", "horarios", "promo"] as const).filter((id) => apis[id]?.dirty);
-  const activeDirty = onTab ? !!tabApi?.dirty : dirty;
-  const activeSaving = onTab ? !!tabApi?.saving : saving;
+  const tabsConCambios = (["profesionales", "dias", "promo"] as const).filter((id) => apis[id]?.dirty);
+  // Los días están dentro de Datos pero se guardan aparte: cuentan como un cambio más de esa pestaña.
+  const datosDirty = dirty || !!apis.dias?.dirty;
+  const activeDirty = onTab ? !!tabApi?.dirty : datosDirty;
+  const activeSaving = onTab ? !!tabApi?.saving : saving || guardandoDatos || !!apis.dias?.saving;
   const handleClose = () => {
     if ((dirty || tabsConCambios.length > 0) && !saving && !activeSaving) setConfirmExit(true);
     else onClose();
   };
   const guardar = () => {
     if (onTab) return void tabApi?.save();
-    if (!esNuevo) return void onSave();
+    if (!esNuevo) {
+      const guardarDias = apis.dias?.dirty ? apis.dias.save : null;
+      if (!guardarDias) return void onSave();
+      if (!dirty) return void guardarDias();
+      // Uno después del otro: los dos escriben la misma configuración y a la vez se pisarían.
+      setGuardandoDatos(true);
+      void Promise.resolve(onSave())
+        .then((ok) => (ok ? guardarDias() : undefined))
+        .finally(() => setGuardandoDatos(false));
+      return;
+    }
     // Se toman los guardados de las pestañas antes de que la ventana se cierre.
     const pendientes = tabsConCambios.map((id) => apis[id]!.save);
     const creado = onSave(idNuevo);
@@ -980,12 +992,11 @@ function PriceEditorModal({
         </div>
 
         {isService ? (
-          <div className="cj-menu mx-3 mb-1 grid shrink-0 grid-cols-4 gap-1 rounded-2xl p-1">
+          <div className="cj-menu mx-3 mb-1 grid shrink-0 grid-cols-3 gap-1 rounded-2xl p-1">
             {(
               [
                 ["datos", "Datos", Scissors],
                 ["profesionales", "Equipo", Users],
-                ["horarios", "Días", CalendarDays],
                 ["promo", "Promos", Tag],
               ] as const
             ).map(([id, label, TabIcon]) => (
@@ -994,7 +1005,7 @@ function PriceEditorModal({
                 type="button"
                 aria-pressed={tab === id}
                 onClick={() => {
-                  if (!esNuevo && id !== tab && (tab === "datos" ? dirty : tabApi?.dirty)) return toast.error("Guardá los cambios de esta pestaña antes de cambiar");
+                  if (!esNuevo && id !== tab && (tab === "datos" ? datosDirty : tabApi?.dirty)) return toast.error("Guardá los cambios de esta pestaña antes de cambiar");
                   setTab(id);
                   if (id !== "datos") setVisitadas((v) => (v.includes(id) ? v : [...v, id]));
                   scrollRef.current?.scrollTo(0, 0);
@@ -1020,7 +1031,7 @@ function PriceEditorModal({
           className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 space-y-3 [-webkit-overflow-scrolling:touch]"
         >
           {isService
-            ? (["profesionales", "horarios", "promo"] as const)
+            ? (["profesionales", "promo"] as const)
                 .filter((id) => (esNuevo ? visitadas.includes(id) : tab === id))
                 .map((id) => {
                   const servicio = serviceId ?? idNuevo;
@@ -1035,8 +1046,6 @@ function PriceEditorModal({
                           comisionNueva={{ mode: form.commissionMode, value: form.commissionValue }}
                           onRegister={registrar.profesionales}
                         />
-                      ) : id === "horarios" ? (
-                        <ServiceScheduleTab serviceId={servicio} onRegister={registrar.horarios} />
                       ) : (
                         <ServicePromoTab serviceId={servicio} serviceName={form.name} listPrice={Number(form.price) || 0} onRegister={registrar.promo} />
                       )}
@@ -1044,8 +1053,8 @@ function PriceEditorModal({
                   );
                 })
             : null}
-          {isService && tab !== "datos" ? null : isService ? (
-            <div className="cj-tarjeta px-3.5">
+          {isService && tab !== "datos" && !esNuevo ? null : isService ? (
+            <div className={cn("cj-tarjeta px-3.5", tab !== "datos" && "hidden")}>
               <Bloque titulo="Información principal">
                 <div className="space-y-3">
                   <Campo label="Nombre del servicio">
@@ -1073,6 +1082,10 @@ function PriceEditorModal({
                     </div>
                   </Campo>
                 </div>
+              </Bloque>
+
+              <Bloque titulo="Días disponibles">
+                {serviceId ?? idNuevo ? <ServiceDaysField serviceId={(serviceId ?? idNuevo)!} onRegister={registrar.dias} /> : null}
               </Bloque>
 
               <Bloque titulo="Precios">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elegirComision, faltaCompletar, opcionComision, resumenProfesional, type ProfesionalDelServicio } from "./resumen-servicio";
+import { elegirComision, faltaCompletar, opcionComision, resumenDias, resumenProfesional, type ProfesionalDelServicio } from "./resumen-servicio";
 
 const base: ProfesionalDelServicio = { offers: true, generates: true, ownPrice: false, ownComm: false, commMode: "percent", commValue: "" };
 
@@ -37,4 +37,17 @@ describe("resumen del profesional en un servicio", () => {
     expect(faltaCompletar({ ...pct, ownPrice: true })).toBe("el precio personalizado");
     expect(faltaCompletar({ ...pct, commValue: "", offers: false })).toBeNull();
   });
+});
+
+describe("Días disponibles del servicio en una frase", () => {
+  it.each([
+    [[0, 1, 2, 3, 4, 5, 6], "Disponible todos los días"],
+    [[0, 1, 2, 3, 4, 5], "Disponible de lunes a sábado"],
+    [[1, 2, 3], "Disponible de martes a jueves"],
+    [[0, 1], "Disponible lunes y martes"],
+    [[0, 2, 4], "Disponible lunes, miércoles y viernes"],
+    [[3], "Disponible solo los jueves"],
+    [[5], "Disponible solo los sábados"],
+    [[], "Sin días elegidos: no se va a poder reservar"],
+  ])("%j", (dias, texto) => expect(resumenDias(dias)).toBe(texto));
 });

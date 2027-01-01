@@ -3,10 +3,10 @@ import { toast } from "sonner";
 import { Check, ChevronDown, ChevronRight, Loader2, Minus, Plus, Tag, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
-import { useAuth } from "@/hooks/use-auth";
+import { sucursalSecundariaActiva, useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Toggle, ConfirmDialog } from "@/components/settings/shared";
-import { OPCIONES_COMISION, conPuntos, elegirComision, faltaCompletar, opcionComision, resumenProfesional, type OpcionComision } from "@/lib/resumen-servicio";
+import { OPCIONES_COMISION, conPuntos, elegirComision, faltaCompletar, opcionComision, resumenDias, resumenProfesional, type OpcionComision } from "@/lib/resumen-servicio";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { DAY_KEYS, normalizeSchedule, type DayKey } from "@/lib/availability";
@@ -76,6 +76,8 @@ const money = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 // Cache en memoria: al cambiar de pestaña se muestra lo ya cargado al instante y se revisa en segundo plano.
 const employeesCache = new Map<string, Emp[]>();
 const scheduleCache = new Map<string, Schedule>();
+// Cada sucursal tiene su configuración: la copia en memoria de una nunca se muestra en otra.
+const claveConfig = (businessId: string) => `${businessId}|${sucursalSecundariaActiva() ?? ""}`;
 const promoCache = new Map<string, { schedule: Schedule; names: Record<string, string> }>();
 
 async function fetchEmployees(businessId: string, branchId: string | null): Promise<Emp[]> {
@@ -96,9 +98,10 @@ async function fetchEmployees(businessId: string, branchId: string | null): Prom
 }
 
 async function fetchSchedule(businessId: string): Promise<Schedule> {
+  const clave = claveConfig(businessId);
   const { data, error } = await leerConfigActual(businessId!);
   const schedule = (data?.schedule ?? {}) as Schedule;
-  if (!error) scheduleCache.set(businessId, schedule);
+  if (!error) scheduleCache.set(clave, schedule);
   return schedule;
 }
 
@@ -149,7 +152,7 @@ function useBranchEmployees() {
 
 // Devuelve lo último que se vio al instante (y lo actualiza en segundo plano).
 async function readBusinessSchedule(businessId: string): Promise<Schedule> {
-  const cached = scheduleCache.get(businessId);
+  const cached = scheduleCache.get(claveConfig(businessId));
   if (cached) {
     void fetchSchedule(businessId);
     return cached;
@@ -159,12 +162,13 @@ async function readBusinessSchedule(businessId: string): Promise<Schedule> {
 
 // Lee el horario del negocio justo antes de escribir y solo cambia lo que `mutate` toca.
 async function patchBusinessSchedule(businessId: string, mutate: (schedule: Schedule) => Schedule): Promise<string | null> {
+  const clave = claveConfig(businessId);
   const { data, error: errorLectura } = await leerConfigActual(businessId);
   if (errorLectura) return "no se pudo leer la configuración guardada (no se guardó nada)";
   const existing = (data?.schedule ?? {}) as Schedule;
   const next = mutate({ ...existing });
   const { error } = await guardarConfigActual(businessId!, next);
-  if (!error) scheduleCache.set(businessId, next);
+  if (!error) scheduleCache.set(clave, next);
   return error ? error.message : null;
 }
 
@@ -474,10 +478,12 @@ function DaysPicker({
   value,
   onChange,
   closed,
+  resumen,
 }: {
   value: Partial<Record<DayKey, { enabled: boolean }>>;
   onChange: (k: DayKey, enabled: boolean) => void;
   closed: Set<DayKey>;
+  resumen?: string;
 }) {
   const elegidos = WEEK.filter((k) => !closed.has(k) && (value[k]?.enabled ?? true)).length;
   return (
@@ -503,36 +509,52 @@ function DaysPicker({
         })}
       </div>
       <p className="cj-suave mt-2 text-xs">
-        {elegidos === 1 ? "1 día seleccionado" : `${elegidos} días seleccionados`}
+        {resumen ?? (elegidos === 1 ? "1 día seleccionado" : `${elegidos} días seleccionados`)}
         {closed.size > 0 ? ` · El local no abre: ${WEEK.filter((k) => closed.has(k)).map((k) => DAY_LABEL[k].toLowerCase()).join(", ")}` : ""}
       </p>
     </div>
   );
 }
 
-export function ServiceScheduleTab({ serviceId, onRegister }: { serviceId: string; onRegister?: (api: TabSaveApi | null) => void }) {
-  const { loading, businessId } = useBranchEmployees();
-  const closed = useClosedDays(businessId);
-  const [ready, setReady] = React.useState(false);
+/** «Días disponibles», dentro de Datos. Se guarda con el botón de la ventana. */
+export function ServiceDaysField({ serviceId, onRegister }: { serviceId: string; onRegister?: (api: TabSaveApi | null) => void }) {
+  const { businessId, activeBranchId } = useAuth();
+  const [closed, setClosed] = React.useState<Set<DayKey>>(new Set());
   const [saving, setSaving] = React.useState(false);
   const [svcDays, setSvcDays] = React.useState<ServiceWindowMap>(fullWeek());
   const [snap, setSnap] = React.useState<string | null>(null);
-  const curSnap = JSON.stringify({ svcDays });
+  const curSnap = JSON.stringify(svcDays);
+  const [fallo, setFallo] = React.useState(false);
+  const tocado = React.useRef(false);
 
   React.useEffect(() => {
-    if (!businessId || loading) return;
+    if (!businessId) return;
     let cancelled = false;
-    void readBusinessSchedule(businessId).then((schedule) => {
-      if (cancelled) return;
-      const cfg = normalizeServiceScheduleConfig(schedule);
-      setSvcDays(fullWeek(cfg.service[serviceId]));
-      setSnap(JSON.stringify({ svcDays: fullWeek(cfg.service[serviceId]) }));
-      setReady(true);
+    tocado.current = false;
+    setSnap(null);
+    const mostrar = (schedule: Schedule) => {
+      // Lo que llega en segundo plano nunca pisa lo que ya se tocó.
+      if (cancelled || tocado.current) return;
+      const dias = fullWeek(normalizeServiceScheduleConfig(schedule).service[serviceId]);
+      const local = normalizeSchedule(schedule);
+      setClosed(new Set(DAY_KEYS.filter((k) => !local[k]?.enabled)));
+      setSvcDays(dias);
+      setSnap(JSON.stringify(dias));
+    };
+    const clave = claveConfig(businessId);
+    const enMemoria = scheduleCache.get(clave);
+    if (enMemoria) mostrar(enMemoria);
+    setFallo(false);
+    void fetchSchedule(businessId).then(() => {
+      // Si la lectura falló no hay copia: no se muestran días inventados que después se puedan guardar.
+      const leida = scheduleCache.get(clave);
+      if (leida) mostrar(leida);
+      else if (!cancelled) setFallo(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [businessId, loading, serviceId]);
+  }, [businessId, activeBranchId, serviceId]);
 
   async function save() {
     if (!businessId) return;
@@ -551,19 +573,24 @@ export function ServiceScheduleTab({ serviceId, onRegister }: { serviceId: strin
     setSaving(false);
     if (error) return toast.error("No se pudo guardar: " + error);
     setSnap(curSnap);
-    toast.success("Horarios guardados");
+    toast.success("Días guardados");
   }
 
   useRegisterTab(onRegister, snap !== null && curSnap !== snap, saving, save);
 
-  if (loading || !ready) return <Loading />;
+  if (fallo) return <p className="cj-suave text-sm">No se pudieron cargar los días. Cerrá y volvé a abrir el servicio.</p>;
+  if (snap === null) return <Loading />;
 
   return (
-    <div className={cardCls}>
-      <h4 className="cj-texto text-base font-bold">Días disponibles</h4>
-      <p className="cj-suave mb-3 mt-0.5 text-sm">Elegí qué días se ofrece. Siempre respetando los horarios del local y de cada profesional.</p>
-      <DaysPicker value={svcDays} closed={closed} onChange={(k, enabled) => setSvcDays((d) => ({ ...d, [k]: { ...(d[k] ?? DEFAULT_WINDOW), enabled } }))} />
-    </div>
+    <DaysPicker
+      value={svcDays}
+      closed={closed}
+      resumen={resumenDias(WEEK.filter((k) => !closed.has(k) && svcDays[k]?.enabled !== false).map((k) => WEEK.indexOf(k)))}
+      onChange={(k, enabled) => {
+        tocado.current = true;
+        setSvcDays((d) => ({ ...d, [k]: { ...(d[k] ?? DEFAULT_WINDOW), enabled } }));
+      }}
+    />
   );
 }
 
