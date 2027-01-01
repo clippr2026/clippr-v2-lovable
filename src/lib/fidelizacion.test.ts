@@ -4,6 +4,7 @@ import {
   descripcionRecompensa,
   descuentoEnCaja,
   etiquetaCorta,
+  nombreRecompensa,
   problemaRecompensas,
   proximaRecompensa,
   textoMovimiento,
@@ -41,8 +42,18 @@ const correo: CorreoTarjeta = {
 
 describe("fidelización con recompensas intermedias", () => {
   it("costo de la tarjeta de Auro (5.ª al 50%, 10.ª gratis, corte de $23.000)", () => {
-    expect(costoTarjeta(10, auro, 23000)).toEqual({ facturado: 195500, descuento: 15, promedio: 19550 });
+    expect(costoTarjeta(10, auro, 23000)).toMatchObject({ deLista: 230000, valor: 34500, facturado: 195500, descuento: 15 });
     expect(costoTarjeta(10, [{ visita: 10, tipo: "servicio", valor: null, descripcion: "" }], 23000).descuento).toBe(10);
+    const c = costoTarjeta(10, [{ visita: 6, tipo: "porcentaje", valor: 50, descripcion: "" }, auro[1]], 22000);
+    expect(c.lineas.map((l) => [l.visita, l.texto, l.monto])).toEqual([[6, "50% de descuento", 11000], [10, "Gratis", 22000]]);
+    expect([c.facturado, c.valor, c.descuento]).toEqual([187000, 33000, 15]);
+  });
+  it("el nombre sale solo de lo elegido; el beneficio personalizado se escribe", () => {
+    const r = { valor: null, descripcion: "viejo" };
+    expect(nombreRecompensa({ ...r, tipo: "porcentaje", valor: 40 })).toBe("40% de descuento");
+    expect(nombreRecompensa({ ...r, tipo: "servicio" }, "Corte")).toBe("Corte gratis");
+    expect(nombreRecompensa({ ...r, tipo: "servicio" })).toBe("Servicio gratis");
+    expect(nombreRecompensa({ ...r, tipo: "otro" }, "Corte")).toBe("viejo");
   });
 
   it("la recompensa de la visita k se habilita con k-1 sellos", () => {

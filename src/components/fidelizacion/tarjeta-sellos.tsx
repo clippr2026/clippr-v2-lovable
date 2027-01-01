@@ -1,7 +1,7 @@
 import { Check, Gift } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { descripcionRecompensa, etiquetaCorta, ordinal, type Diseno, type RecompensaConfig } from "@/lib/fidelizacion";
+import { descripcionRecompensa, etiquetaCorta, ordinal, proximaRecompensa, type Diseno, type RecompensaConfig } from "@/lib/fidelizacion";
 import { estiloTarjeta, type EstiloTarjeta } from "@/lib/fidelizacion-disenos";
 
 /**
@@ -143,7 +143,7 @@ export function TarjetaSellos({
           const usada = usadas.includes(r.visita);
           return (
             <div key={r.visita} className="flex items-baseline justify-between gap-3">
-              <span className={cn("min-w-0 truncate font-bold", compacta ? "text-sm" : "text-base")}>
+              <span className={cn("min-w-0 font-bold leading-snug", compacta ? "text-sm" : "text-base")}>
                 {ordinal(r.visita)} · {descripcionRecompensa(r)}
               </span>
               {lista || usada ? (
@@ -159,6 +159,27 @@ export function TarjetaSellos({
             {linea}
           </div>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Próxima recompensa con su avance, con los colores de la tarjeta (la ve el cliente). */
+export function ProximaRecompensa({ sellos, visitas, recompensas, diseno }: { sellos: number; visitas: number; recompensas: RecompensaConfig[]; diseno?: Diseno }) {
+  const p = proximaRecompensa(sellos, visitas, recompensas);
+  if (!p) return null;
+  const e = estiloTarjeta(diseno);
+  return (
+    <div className="rounded-3xl border p-4 sm:p-5" style={{ background: e.fondoCss, borderColor: e.borde, color: e.texto }}>
+      <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: e.suave }}>
+        Próxima recompensa
+      </div>
+      <div className="mt-1 text-xl font-bold leading-tight">{descripcionRecompensa(p.recompensa)}</div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: e.linea }}>
+        <div className="h-full rounded-full" style={{ background: e.acento, width: `${(100 * sellos) / (p.recompensa.visita - 1)}%` }} />
+      </div>
+      <div className="mt-2.5 text-base font-semibold leading-snug" style={{ color: e.acento }}>
+        ¡Te {p.faltan === 1 ? "falta 1 visita" : `faltan ${p.faltan} visitas`} para desbloquear tu recompensa!
       </div>
     </div>
   );

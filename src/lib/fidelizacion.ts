@@ -7,10 +7,10 @@ import { sucursalActiva } from "@/hooks/use-auth";
 
 export type Modalidad = "nuevos" | "todos" | "seleccionados";
 export type TipoRecompensa = "porcentaje" | "monto" | "servicio" | "producto" | "otro";
-export type ModoCorreo = "cada_sello" | "hitos";
+export type ModoCorreo = "cada_sello" | "hitos" | "nunca";
 export type Diseno = { color?: string; fondo?: "oscuro" | "claro"; logo?: boolean; nombre?: string; lema?: string };
 /** Recompensa configurada en una visita de la tarjeta. La de la visita N (la última) es la final. */
-export type RecompensaConfig = { visita: number; tipo: TipoRecompensa; valor: number | null; descripcion: string };
+export type RecompensaConfig = { visita: number; tipo: TipoRecompensa; valor: number | null; descripcion: string; /** «Servicio gratis»: cuál (vacío = el más caro del cobro). */ servicio_id?: string | null };
 
 export type Programa = {
   activo: boolean;
@@ -27,7 +27,7 @@ export type Programa = {
   activado_at: string | null;
 };
 
-export type Recompensa = { id: string; descripcion: string; ganada_at: string; tipo: TipoRecompensa; valor: number | null; posicion: number; final: boolean };
+export type Recompensa = { id: string; descripcion: string; ganada_at: string; tipo: TipoRecompensa; valor: number | null; posicion: number; final: boolean; servicio_id?: string | null };
 export type Movimiento = { tipo: "sello" | "sello_anulado" | "recompensa" | "canje" | "recompensa_revocada" | "activada"; fecha: string; dia?: string; detalle?: string };
 export type Tarjeta = {
   id: string;
@@ -67,14 +67,14 @@ export const PROGRAMA_INICIAL: Programa = {
   servicios: [],
   profesional_tarjeta: "cualquiera",
   modalidad: "nuevos",
-  correo: "cada_sello",
+  correo: "hitos",
   diseno: { color: "#a78bfa", fondo: "oscuro", logo: true },
   activado_at: null,
 };
 
 export const MODALIDADES: Array<{ id: Modalidad; label: string; detalle: string }> = [
-  { id: "nuevos", label: "Clientes nuevos", detalle: "La tarjeta se activa sola cuando un cliente nuevo completa su primera visita." },
   { id: "todos", label: "Todos los clientes", detalle: "Cualquier cliente empieza a sumar sellos desde su próxima visita." },
+  { id: "nuevos", label: "Solo clientes nuevos", detalle: "La tarjeta se activa sola cuando un cliente nuevo completa su primera visita." },
   { id: "seleccionados", label: "Clientes seleccionados", detalle: "Activás la tarjeta a mano desde la ficha de cada cliente." },
 ];
 export const TIPOS_RECOMPENSA: Array<{ id: TipoRecompensa; label: string }> = [
@@ -86,7 +86,8 @@ export const TIPOS_RECOMPENSA: Array<{ id: TipoRecompensa; label: string }> = [
 ];
 export const MODOS_CORREO: Array<{ id: ModoCorreo; label: string }> = [
   { id: "cada_sello", label: "Después de cada sello" },
-  { id: "hitos", label: "Solo al activarla y al habilitar recompensas" },
+  { id: "hitos", label: "Solo al recibir la tarjeta y desbloquear recompensas" },
+  { id: "nunca", label: "No enviar notificaciones" },
 ];
 export const COLORES_TARJETA = ["#7c3aed", "#2563eb", "#0d9488", "#16a34a", "#d97706", "#dc2626", "#db2777", "#0f172a"];
 
@@ -104,6 +105,13 @@ export function descripcionRecompensa(r: Pick<RecompensaConfig, "tipo" | "valor"
   if (r.tipo === "servicio") return "Servicio gratis";
   if (r.tipo === "producto") return "Producto de regalo";
   return "Beneficio especial";
+}
+
+/** Nombre de la recompensa según lo elegido; solo el beneficio personalizado se escribe a mano. */
+export function nombreRecompensa(r: Pick<RecompensaConfig, "tipo" | "valor" | "descripcion">, servicio?: string | null): string {
+  if (r.tipo === "otro") return r.descripcion;
+  if (r.tipo === "servicio" && servicio) return `${servicio} gratis`.slice(0, 80);
+  return descripcionRecompensa({ ...r, descripcion: "" });
 }
 
 /** Etiqueta corta para la casilla de la tarjeta. */
@@ -131,22 +139,19 @@ export function problemaRecompensas(visitas: number, lista: RecompensaConfig[]):
   return null;
 }
 
-/** ¿Cuánto cuesta una tarjeta completa? Precio de referencia por visita (productos y beneficios personalizados no se valoran). */
+/** ¿Cuánto cuesta una tarjeta completa? Todas las visitas al mismo precio (productos y beneficios personalizados no se valoran). */
 export function costoTarjeta(visitas: number, lista: RecompensaConfig[], precio: number) {
-  let facturado = 0;
-  for (let k = 1; k <= visitas; k++) {
-    const r = lista.find((x) => x.visita === k);
-    if (!r) facturado += precio;
-    else if (r.tipo === "porcentaje") facturado += precio * (1 - (r.valor ?? 0) / 100);
-    else if (r.tipo === "monto") facturado += Math.max(0, precio - (r.valor ?? 0));
-    else if (r.tipo !== "servicio") facturado += precio;
-  }
-  const deLista = precio * visitas;
-  return {
-    facturado: Math.round(facturado),
-    descuento: deLista > 0 ? Math.round((100 * (deLista - facturado)) / deLista) : 0,
-    promedio: visitas > 0 ? Math.round(facturado / visitas) : 0,
-  };
+  const lineas = lista
+    .filter((r) => r.visita <= visitas && (r.tipo === "porcentaje" || r.tipo === "monto" || r.tipo === "servicio"))
+    .sort((a, b) => a.visita - b.visita)
+    .map((r) => ({
+      visita: r.visita,
+      texto: r.tipo === "servicio" ? "Gratis" : descripcionRecompensa({ ...r, descripcion: "" }),
+      monto: Math.round(r.tipo === "servicio" ? precio : r.tipo === "monto" ? Math.min(precio, r.valor ?? 0) : (precio * (r.valor ?? 0)) / 100),
+    }));
+  const deLista = Math.round(precio * visitas);
+  const valor = lineas.reduce((a, l) => a + l.monto, 0);
+  return { deLista, lineas, valor, facturado: deLista - valor, descuento: deLista > 0 ? Math.round((1000 * valor) / deLista) / 10 : 0 };
 }
 
 /** Próxima recompensa a habilitar y cuántas visitas faltan (la de la visita k se habilita con k-1 sellos). */
@@ -251,7 +256,7 @@ export type Panel = {
   disponibles: number;
   canjeadas: number;
   visitas: number | null;
-  clientes: Array<{ client_id: string; nombre: string; telefono: string | null; sellos: number; disponibles: number; activada_at: string }>;
+  clientes: Array<{ client_id: string; nombre: string; telefono: string | null; sellos: number; disponibles: number; /** Visitas de su tarjeta (las que había cuando la empezó). */ visitas?: number; activada_at: string }>;
 };
 export const cargarPanel = (business: string, buscar?: string, rama: string | null = sucursalActiva()) =>
   llamar<Panel>("fidelizacion_panel", { p_business: business, p_buscar: buscar ?? null, p_branch: rama });

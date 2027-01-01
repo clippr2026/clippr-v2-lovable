@@ -16611,11 +16611,21 @@ export function NuevaVentaTab({
     isCashMethod && svc.cashPrice != null ? Number(svc.cashPrice) : Number(svc.price);
   // Fidelización: el descuento de la recompensa se calcula sobre el servicio más caro del carrito y
   // viaja como un descuento manual con su propio motivo (misma lógica de Caja y comisiones de siempre).
-  const precioServicioFid = cartItems.reduce((m, { svc }) => (svc.is_catalog ? m : Math.max(m, cartUnitPrice(svc))), 0);
+  // Con un servicio de regalo puntual, sobre ese servicio (si no está en el cobro, no hay descuento).
+  const precioParaRecompensa = (r: RecompensaFid | null) =>
+    cartItems.reduce(
+      (m, { svc }) => (svc.is_catalog || (r?.servicio_id && svc.id !== r.servicio_id && `${svc.name} gratis` !== r.descripcion) ? m : Math.max(m, cartUnitPrice(svc))),
+      0,
+    );
+  const precioServicioFid = precioParaRecompensa(recompensaFid);
   React.useEffect(() => {
     if (!recompensaFid) return;
     const monto = descuentoEnCaja(recompensaFid, precioServicioFid);
-    if (monto == null) return;
+    if (monto == null) {
+      // Se sacó el servicio del cobro: tampoco queda su descuento (y la recompensa no se canjea).
+      if (recompensaFid.tipo !== "producto" && recompensaFid.tipo !== "otro") setManualDiscountAmount("");
+      return;
+    }
     setManualDiscountMode("fixed");
     setManualDiscountAmount(String(monto));
     setManualDiscountReason(motivoRecompensa(recompensaFid));
@@ -18194,8 +18204,8 @@ export function NuevaVentaTab({
             appointmentId={clientId?.startsWith("__pending_client__") ? (pendingCharge?.id ?? null) : null}
             aplicada={recompensaFid?.id ?? null}
             onAplicar={(r) => {
-              if (descuentoEnCaja(r, precioServicioFid) == null && r.tipo !== "producto" && r.tipo !== "otro") {
-                toast.error("Agregá primero el servicio al cobro");
+              if (descuentoEnCaja(r, precioParaRecompensa(r)) == null && r.tipo !== "producto" && r.tipo !== "otro") {
+                toast.error(r.servicio_id ? `Es para «${r.descripcion}»: agregá ese servicio al cobro` : "Agregá primero el servicio al cobro");
                 return false;
               }
               setPromotionId("");

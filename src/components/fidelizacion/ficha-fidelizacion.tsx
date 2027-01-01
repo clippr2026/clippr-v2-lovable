@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { Gift, History, Loader2, Mail } from "lucide-react";
+import { Gift, History, Loader2, Mail, Share2 } from "lucide-react";
 import { Toggle } from "@/components/settings/shared";
 import { SeccionPlegable } from "@/components/advisor/seccion-plegable";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
@@ -10,6 +10,7 @@ import {
   cambiarCorreos,
   canjearRecompensa,
   cargarFicha,
+  enlaceTarjeta,
   enviarTarjeta,
   mensajeError,
   textoMovimiento,
@@ -19,6 +20,20 @@ import {
 } from "@/lib/fidelizacion";
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
+
+/** El enlace personal abre la tarjeta sin código: sirve para los clientes que no tienen correo. Solo muestra, nunca suma sellos. */
+async function compartir(url: string) {
+  if (navigator.share) {
+    await navigator.share({ title: "Tu tarjeta de fidelización", url }).catch(() => undefined);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success("Enlace copiado");
+  } catch {
+    toast.error("No se pudo copiar");
+  }
+}
 
 /** Tarjeta de fidelización dentro de la ficha del cliente (Resumen). No se muestra si el negocio no tiene programa. */
 export function FichaFidelizacionCliente({ clientId }: { clientId: string }) {
@@ -155,9 +170,16 @@ export function FichaFidelizacionCliente({ clientId }: { clientId: string }) {
         ) : (
           <div className="flex items-center gap-3 py-2.5">
             <Mail className="cj-suave size-5 shrink-0" />
-            <div className="cj-suave text-xs leading-snug">Sin correo electrónico. Agregalo con «Editar» para enviarle su tarjeta con todos los sellos.</div>
+            <div className="cj-suave text-xs leading-snug">Sin correo electrónico: compartile el enlace y abre su tarjeta sin ningún código.</div>
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => void compartir(enlaceTarjeta(t.token))}
+          className="pr-agregar mb-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold"
+        >
+          <Share2 className="size-4" /> Compartir su tarjeta
+        </button>
       </div>
 
       <SeccionPlegable titulo={`Historial de la tarjeta · ${t.total_sellos} ${t.total_sellos === 1 ? "sello" : "sellos"}${t.canjeadas ? ` · ${t.canjeadas} canjeada${t.canjeadas === 1 ? "" : "s"}` : ""}`} Icon={History}>

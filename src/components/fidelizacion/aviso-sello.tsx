@@ -52,7 +52,7 @@ export function AvisoSelloFidelizacion() {
   const disponibles = aviso.disponibles?.length ?? 0;
   const vista = vistaTarjeta(aviso.sellos, aviso.visitas, aviso.disponibles ?? [], aviso.usadas ?? []);
   const nombre = (aviso.nombre ?? "").trim().split(/\s+/)[0] || "El cliente";
-  const recibeCorreo = aviso.email && aviso.acepta_correos && (aviso.correo === "cada_sello" || aviso.completo);
+  const recibeCorreo = aviso.email && aviso.acepta_correos && (aviso.correo === "cada_sello" || (aviso.correo === "hitos" && aviso.completo));
 
   async function agregarCorreo() {
     const email = correo.trim().toLowerCase();

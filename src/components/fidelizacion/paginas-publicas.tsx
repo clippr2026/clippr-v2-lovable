@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarPlus, CheckCircle2, Gift, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { TarjetaSellos } from "@/components/fidelizacion/tarjeta-sellos";
+import { ProximaRecompensa, TarjetaSellos } from "@/components/fidelizacion/tarjeta-sellos";
 import { emailValido, limpiarTelefono } from "@/lib/contacto-valido";
 import { textoProgreso, vistaTarjeta, type Diseno, type Negocio, type Recompensa, type RecompensaConfig } from "@/lib/fidelizacion";
 
@@ -55,7 +55,7 @@ const MENSAJES: Record<string, string> = {
   incorrecto: "El código no es correcto.",
   vencido: "El código venció o ya se usó. Pedí uno nuevo.",
   bloqueado: "Demasiados intentos. Pedí un código nuevo.",
-  inactivo: "El programa no está disponible por ahora.",
+  inactivo: "El programa está pausado: por ahora no se entregan tarjetas nuevas.",
   sin_tarjeta: "Tu tarjeta se activa en el local. Pedila en tu próxima visita.",
   sin_ficha: "Este programa es para clientes invitados por el negocio. Consultá en el local.",
   telefono_existente: "Ya hay una ficha con ese teléfono. Pedí en el local que agreguen tu correo y vas a poder ver tu tarjeta.",
@@ -127,7 +127,7 @@ export function ProgramaPublico({ slug }: { slug: string }) {
   if (datos === null) return <Cargando />;
   if (datos === "error") return <Pantalla><Aviso titulo="No pudimos abrir el programa." texto="Probá de nuevo en un rato." /></Pantalla>;
   const p = datos?.programa;
-  if (!datos || !p || !p.activo)
+  if (!datos || !p)
     return (
       <Pantalla>
         <Aviso titulo={datos?.negocio?.nombre ?? "Programa de fidelización"} texto="El programa de fidelización no está disponible por ahora." />
@@ -139,9 +139,9 @@ export function ProgramaPublico({ slug }: { slug: string }) {
       <div className="text-center">
         <Gift className="mx-auto size-9 text-violet-300" />
         <h1 className="mt-2 text-2xl font-bold">Tarjeta de fidelización</h1>
-        <p className="mt-1 text-white/65">Cada visita a {datos.negocio.nombre} suma un sello y tiene premio.</p>
+        <p className="mt-1 text-white/65">{p.activo ? `Cada visita a ${datos.negocio.nombre} suma un sello y tiene premio.` : "El programa está pausado. Si ya tenés tu tarjeta, podés verla: tus sellos se conservan."}</p>
       </div>
-      <TarjetaSellos nombre={datos.negocio.nombre} sucursal={datos.negocio.sucursal} logo={datos.negocio.logo} visitas={p.visitas} marcados={0} recompensas={p.recompensas ?? []} linea="Los sellos se suman solos al pagar." diseno={p.diseno} />
+      <TarjetaSellos nombre={datos.negocio.nombre} sucursal={datos.negocio.sucursal} logo={datos.negocio.logo} visitas={p.visitas} marcados={0} recompensas={p.recompensas ?? []} linea={p.activo ? "Los sellos se suman solos al pagar." : undefined} diseno={p.diseno} />
 
       <div className="rounded-3xl border border-white/10 bg-[#121019] p-5">
         {paso === "inicio" ? (
@@ -267,9 +267,10 @@ export function TarjetaPublica({ token, baja }: { token: string; baja: boolean }
         listas={vista.listas}
         usadas={vista.usadas}
         recompensas={recompensas}
-        linea={textoProgreso(t.sellos, t.programa.visitas, recompensas, t.disponibles, "cliente")}
+        linea={disponibles ? textoProgreso(t.sellos, t.programa.visitas, recompensas, t.disponibles, "cliente") : undefined}
         diseno={t.programa.diseno}
       />
+      {!disponibles ? <ProximaRecompensa sellos={t.sellos} visitas={t.programa.visitas} recompensas={recompensas} diseno={t.programa.diseno} /> : null}
       {t.profesional ? <p className="text-center text-sm text-white/60">Sumás sellos atendiéndote con {t.profesional}.</p> : null}
       {disponibles ? (
         <div className="flex items-start gap-3 rounded-3xl border border-emerald-400/35 bg-emerald-400/[0.08] p-4">
