@@ -6,7 +6,7 @@ import { guardarConfigActual, leerConfigActual } from "@/lib/config-sucursal";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Toggle, ConfirmDialog } from "@/components/settings/shared";
-import { resumenProfesional } from "@/lib/resumen-servicio";
+import { OPCIONES_COMISION, conPuntos, elegirComision, faltaCompletar, opcionComision, resumenProfesional, type OpcionComision } from "@/lib/resumen-servicio";
 import { SelectClippr } from "@/components/ui/select-clippr";
 import { DateClippr } from "@/components/ui/date-clippr";
 import { DAY_KEYS, normalizeSchedule, type DayKey } from "@/lib/availability";
@@ -39,9 +39,6 @@ const DAY_LABEL: Record<DayKey, string> = {
   sun: "Domingo",
 };
 const WEEK: DayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-// Puntos de miles solo para mostrar: el estado y lo guardado siguen siendo dígitos.
-const conPuntos = (v: string) => (/^\d+$/.test(v) ? Number(v).toLocaleString("es-AR") : v);
 
 const inputCls = "pr-campo h-11 w-full min-w-0 rounded-xl px-3 text-base font-semibold outline-none";
 const cardCls = "cj-tarjeta p-3.5";
@@ -210,7 +207,7 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
   const [ready, setReady] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [comisionGuardada, setServiceComm] = React.useState("");
-  const serviceComm = comisionNueva ? (comisionNueva.value.trim() ? (comisionNueva.mode === "fixed" ? `$${comisionNueva.value}` : `${comisionNueva.value}%`) : "") : comisionGuardada;
+  const serviceComm = comisionNueva ? (comisionNueva.value.trim() ? (comisionNueva.mode === "fixed" ? `$${conPuntos(comisionNueva.value.trim())}` : `${comisionNueva.value}%`) : "") : comisionGuardada;
   // Un solo profesional desplegado a la vez.
   const [abierto, setAbierto] = React.useState<string | null>(null);
   const [snap, setSnap] = React.useState<string | null>(null);
@@ -221,7 +218,7 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
     void readBusinessSchedule(businessId).then((schedule) => {
       if (cancelled) return;
       const star = (schedule._employeeCommissions ?? {})["*"]?.[serviceId];
-      setServiceComm(star && String(star.value ?? "").trim() ? (star.mode === "fixed" ? `$${star.value}` : `${star.value}%`) : "");
+      setServiceComm(star && String(star.value ?? "").trim() ? (star.mode === "fixed" ? `$${conPuntos(String(star.value).trim())}` : `${star.value}%`) : "");
       const overrides = (schedule._employeeServiceOverrides ?? {}) as Record<string, Record<string, ServiceOverrideConfig>>;
       const commissions = (schedule._employeeCommissions ?? {}) as Record<string, Record<string, { mode?: string; value?: string }>>;
       const next: Record<string, StaffDraft> = {};
@@ -236,7 +233,8 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
           price: ov?.price ?? "",
           effPrice: ov && ov.useStandardEffectivePrice === false ? ov.effectivePrice ?? "" : "",
           commMode: cm?.mode === "fixed" && String(cm?.value ?? "").trim() !== "" ? "fixed" : "percent",
-          commValue: cm?.value ?? "",
+          // El «0» que se guarda con «Sin comisión» no es un valor elegido.
+          commValue: (cm as { noCommission?: boolean } | undefined)?.noCommission ? "" : String(cm?.value ?? ""),
           ownComm: !(cm as { noCommission?: boolean } | undefined)?.noCommission && String(cm?.value ?? "").trim() !== "",
         };
       }
@@ -253,6 +251,18 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
 
   async function save() {
     if (!businessId) return;
+    // Solo se escribe lo que se tocó: el resto del equipo conserva su configuración tal como está guardada.
+    const original = JSON.parse(snap ?? "{}") as Record<string, StaffDraft>;
+    const cambio = (id: string, campos: Array<keyof StaffDraft>) => !original[id] || campos.some((c) => original[id][c] !== draft[id][c]);
+    const tocados = employees.filter((e) => draft[e.id] && cambio(e.id, Object.keys(draft[e.id]) as Array<keyof StaffDraft>));
+    for (const e of tocados) {
+      const falta = faltaCompletar(draft[e.id]);
+      if (falta) {
+        setAbierto(e.id);
+        toast.error(`${e.name}: falta ${falta}`);
+        return;
+      }
+    }
     setSaving(true);
     const needsAll = employees.some((e) => !e.commissionEnabled && draft[e.id]?.offers && draft[e.id]?.generates);
     const otherServiceIds: string[] = needsAll
@@ -261,9 +271,8 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
     const error = await patchBusinessSchedule(businessId, (schedule) => {
       const overrides = { ...(schedule._employeeServiceOverrides ?? {}) } as Record<string, Record<string, ServiceOverrideConfig>>;
       const commissions = { ...(schedule._employeeCommissions ?? {}) } as Record<string, Record<string, unknown>>;
-      for (const e of employees) {
+      for (const e of tocados) {
         const d = draft[e.id];
-        if (!d) continue;
         const prevOv = overrides[e.id]?.[serviceId] ?? DEFAULT_OVERRIDE;
         overrides[e.id] = {
           ...(overrides[e.id] ?? {}),
@@ -276,6 +285,7 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
             effectivePrice: d.offers && d.ownPrice ? d.effPrice.trim() : "",
           },
         };
+        if (!cambio(e.id, ["offers", "generates", "ownComm", "commMode", "commValue"])) continue;
         const empCommissions = { ...(commissions[e.id] ?? {}) };
         if (d.offers && !d.generates) empCommissions[serviceId] = { enabled: true, mode: "fixed", value: "0", noCommission: true };
         else if (d.offers && d.ownComm && d.commValue.trim() !== "") empCommissions[serviceId] = { enabled: true, mode: d.commMode, value: d.commValue.trim() };
@@ -325,29 +335,36 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
       {employees.map((e) => {
         const d = draft[e.id];
         if (!d) return null;
-        const expandido = d.offers && abierto === e.id;
+        const expandido = abierto === e.id;
         return (
           <div key={e.id} className="cj-linea border-t">
             <div className="flex items-center gap-2.5 py-2.5">
-              <button type="button" disabled={!d.offers} aria-expanded={expandido} onClick={() => setAbierto(expandido ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <button type="button" aria-expanded={expandido} onClick={() => setAbierto(expandido ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 <img src={e.avatarUrl || "/avatar-barbero.webp"} alt="" className={cn("h-10 w-10 shrink-0 rounded-full object-cover", !d.offers && "opacity-50")} />
                 <span className="min-w-0 flex-1">
                   <span className="cj-texto block truncate text-base font-bold leading-tight">{e.name}</span>
                   <span className="cj-suave block text-xs leading-snug">{resumenProfesional(d, serviceComm)}</span>
                 </span>
+                {!expandido ? (
+                  <>
+                    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold", d.offers ? "cj-verde bg-emerald-500/15" : "cj-suave bg-zinc-500/15")}>
+                      {d.offers ? "Habilitado" : "No habilitado"}
+                    </span>
+                    <ChevronDown className="cj-violeta h-4 w-4 shrink-0" />
+                  </>
+                ) : null}
               </button>
-              <Toggle on={d.offers} onChange={(v) => { update(e.id, { offers: v }); if (!v && abierto === e.id) setAbierto(null); }} />
-              <button type="button" disabled={!d.offers} aria-label={`Configurar a ${e.name}`} onClick={() => setAbierto(expandido ? null : e.id)} className="cj-violeta grid h-9 w-6 shrink-0 place-items-center disabled:opacity-30">
-                <ChevronDown className={cn("h-4 w-4 transition-transform", expandido && "rotate-180")} />
-              </button>
+              {/* Único interruptor: si el profesional realiza el servicio. */}
+              {expandido ? <Toggle on={d.offers} onChange={(v) => update(e.id, { offers: v })} /> : null}
             </div>
-            {expandido ? (
+            {expandido && d.offers ? (
               <div className="pb-3">
                 <Bloque titulo="Precio">
                   <SelectClippr
+                    ariaLabel="Precio"
                     opciones={[
                       { id: "servicio", label: "Precio del servicio" },
-                      { id: "propio", label: "Precio propio" },
+                      { id: "propio", label: "Precio personalizado" },
                     ]}
                     valor={d.ownPrice ? "propio" : "servicio"}
                     onChange={(v) => update(e.id, { ownPrice: v === "propio" })}
@@ -388,49 +405,31 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
                     </p>
                   )}
                 </Bloque>
-                <Bloque titulo="Genera comisión" derecha={
-                    // En la misma columna que el interruptor del profesional (flecha de 24 px + separación de 10 px).
-                    <div className="mr-[34px] flex">
-                      <Toggle on={d.generates} onChange={(v) => update(e.id, { generates: v })} />
-                    </div>
-                  }>
-                  {d.generates ? (
-                    <>
-                      <SelectClippr
-                        opciones={[
-                          { id: "servicio", label: "Comisión del servicio" },
-                          { id: "propia", label: "Comisión propia" },
-                        ]}
-                        valor={d.ownComm ? "propia" : "servicio"}
-                        onChange={(v) => update(e.id, { ownComm: v === "propia" })}
+                <Bloque titulo="Comisión">
+                  <SelectClippr
+                    ariaLabel="Comisión"
+                    opciones={OPCIONES_COMISION}
+                    valor={opcionComision(d)}
+                    onChange={(v) => update(e.id, elegirComision(d, v as OpcionComision))}
+                  />
+                  {!d.generates ? null : d.ownComm ? (
+                    <div className="relative mt-2">
+                      {d.commMode === "fixed" ? <span className="cj-suave pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">$</span> : null}
+                      <input
+                        inputMode="decimal"
+                        aria-label={d.commMode === "fixed" ? "Importe de la comisión" : "Porcentaje de la comisión"}
+                        value={d.commMode === "fixed" ? conPuntos(d.commValue) : d.commValue}
+                        onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(d.commMode === "fixed" ? /\D/g : /[^\d.,]/g, "") })}
+                        placeholder={d.commMode === "fixed" ? "Ej.: 5.000" : "Ej.: 50"}
+                        className={cn(inputCls, d.commMode === "fixed" ? "pl-7" : "pr-8")}
                       />
-                      {d.ownComm ? (
-                        <div className="mt-2 grid grid-cols-[110px_minmax(0,1fr)] gap-2">
-                          <SelectClippr
-                            opciones={[
-                              { id: "percent", label: "%" },
-                              { id: "fixed", label: "$ fijo" },
-                            ]}
-                            valor={d.commMode}
-                            onChange={(v) => update(e.id, { commMode: v === "fixed" ? "fixed" : "percent" })}
-                          />
-                          <input
-                            inputMode="decimal"
-                            value={d.commMode === "fixed" ? conPuntos(d.commValue) : d.commValue}
-                            onChange={(ev) => update(e.id, { commValue: ev.target.value.replace(d.commMode === "fixed" ? /\D/g : /[^\d.,]/g, "") })}
-                            placeholder={d.commMode === "fixed" ? "Ej: 5.000" : "Ej: 50"}
-                            className={inputCls}
-                          />
-                        </div>
-                      ) : serviceComm ? (
-                        <p className="cj-suave mt-1.5 text-sm">{serviceComm}</p>
-                      ) : (
-                        <p className="cj-amarillo mt-1.5 text-sm">
-                          El servicio no tiene comisión: este profesional no gana nada hasta que la cargues en Datos o elijas Propia.
-                        </p>
-                      )}
-                    </>
-                  ) : null}
+                      {d.commMode === "percent" ? <span className="cj-suave pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm">%</span> : null}
+                    </div>
+                  ) : serviceComm ? (
+                    <p className="cj-suave mt-1.5 text-sm">{serviceComm}</p>
+                  ) : (
+                    <p className="cj-amarillo mt-1.5 text-sm">El servicio no tiene comisión cargada: este profesional no gana nada hasta que la cargues en Datos o elijas una personalizada.</p>
+                  )}
                 </Bloque>
               </div>
             ) : null}
