@@ -388,7 +388,12 @@ export function ServiceProfessionalsTab({ serviceId, listPrice, cashPrice, comis
                     </p>
                   )}
                 </Bloque>
-                <Bloque titulo="Genera comisión" derecha={<Toggle on={d.generates} onChange={(v) => update(e.id, { generates: v })} />}>
+                <Bloque titulo="Genera comisión" derecha={
+                    // En la misma columna que el interruptor del profesional (flecha de 24 px + separación de 10 px).
+                    <div className="mr-[34px] flex">
+                      <Toggle on={d.generates} onChange={(v) => update(e.id, { generates: v })} />
+                    </div>
+                  }>
                   {d.generates ? (
                     <>
                       <SelectClippr
