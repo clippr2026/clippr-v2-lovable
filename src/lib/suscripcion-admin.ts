@@ -14,6 +14,12 @@ export type Suscripcion = {
   cupos: Record<PlanClave, number>;
   bruto: number;
   descuento: number;
+  /** Descuento vigente (porcentaje o monto fijo) y hasta cuándo dura; null si no tiene o no vence. */
+  descuento_pct?: number | null;
+  descuento_monto?: number | null;
+  descuento_hasta?: string | null;
+  /** Hasta cuándo dura la bonificación del 100% (null = sin fecha). */
+  bonificada_hasta?: string | null;
   monto_mensual: number;
   prueba_hasta: string;
   pagado_hasta: string | null;
@@ -28,7 +34,7 @@ export type Suscripcion = {
 export type PlanClave = "individual" | "equipo" | "negocio";
 export const PLANES: Record<PlanClave, string> = { individual: "Individual", equipo: "Equipo", negocio: "Negocio" };
 /** Plan de cada sucursal (elegido por el negocio) y lugares reservados (planes contratados de más, sin sucursal todavía). */
-export type SucursalPlan = { id: string | null; nombre: string; principal: boolean; integrantes: number; plan: PlanClave; precio: number; nueva: boolean; reservado?: boolean; excede?: boolean };
+export type SucursalPlan = { id: string | null; nombre: string; principal: boolean; integrantes: number; invitados?: number; plan: PlanClave; precio: number; nueva: boolean; reservado?: boolean; excede?: boolean };
 export const textoIntegrantes = (plan: PlanClave, planes: Suscripcion["planes"]) =>
   plan === "individual" ? `${planes.individual.max} integrante` : plan === "equipo" ? `Hasta ${planes.equipo.max} integrantes` : "Integrantes ilimitados";
 

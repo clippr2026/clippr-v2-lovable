@@ -65,6 +65,21 @@ export async function porcentajePredeterminado(): Promise<number | null> {
   return error || data == null ? null : Number(data);
 }
 
+/** Condiciones vigentes del programa (las configura Clippr). null si no se pudieron leer. */
+export type ProgramaEmbajador = { dias_retencion: number; dia_pago: number; minimo: number; iva_pct: number; planes: Record<"individual" | "equipo" | "negocio", number> };
+export async function programaEmbajador(): Promise<ProgramaEmbajador | null> {
+  const { data, error } = await rpc("embajador_programa_v1");
+  return error || !data ? null : (data as ProgramaEmbajador);
+}
+
+/**
+ * Comisión mensual estimada: misma cuenta que el servidor (_embajador_comision_por_cobro), sobre el importe sin IVA.
+ * No incluye el costo del medio de pago, que solo se conoce en cada cobro.
+ */
+export function comisionEstimada(negocios: number, precio: number, porcentaje: number, ivaPct: number) {
+  return Math.round(((negocios * precio) / (1 + ivaPct / 100)) * porcentaje) / 100;
+}
+
 export async function guardarDatosCobro(input: { titular: string; cuenta: string; cuit?: string }) {
   const { error } = await rpc("embajador_guardar_datos_cobro_v1", { p_titular: input.titular, p_cbu_alias: input.cuenta, p_cuit: input.cuit || null });
   if (error) throw new Error(error.message || "No se pudo guardar.");

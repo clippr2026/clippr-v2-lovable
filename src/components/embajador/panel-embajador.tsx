@@ -2,7 +2,7 @@
 // registro público (bienvenida), Configuración y Mi Panel. No depende del rol ni de los permisos de la persona en un negocio.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Banknote, Check, ChevronRight, Copy, FileText, Gift, History, Link2, ListChecks, Store, X } from "lucide-react";
+import { Banknote, Calculator, Check, ChevronRight, Copy, Gift, History, Info, ListChecks, MessageCircle, Share2, Store, WalletMinimal, X } from "lucide-react";
 import {
   enlaceDeCodigo,
   guardarDatosCobro,
@@ -13,11 +13,16 @@ import {
   misComisiones,
   type ComisionEmbajador,
   sumarmeComoEmbajador,
+  comisionEstimada,
+  programaEmbajador,
   type PanelEmbajadorDatos,
+  type ProgramaEmbajador,
 } from "@/lib/embajador";
 
-const BOTON = "h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50";
+const BOTON = "h-12 w-full rounded-full pr-guardar text-base font-semibold disabled:opacity-50";
 const CAMPO = "h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-base outline-none focus:border-violet-400/60";
+/** Una fecha sin hora se lee al mediodía: así no retrocede un día. */
+const aFecha = (f: string) => new Date(f.length === 10 ? `${f}T12:00:00` : f);
 const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit" });
 const ESTADO_RECOMENDADO = {
   en_prueba: { texto: "En prueba", clase: "bg-sky-400/15 text-sky-300 ring-sky-300/30" },
@@ -64,7 +69,58 @@ function Ventana({ titulo, onCerrar, pie, children }: { titulo: string; onCerrar
   );
 }
 
-function Sumarse({ onListo }: { onListo: () => void }) {
+const PLANES_SIM = [
+  ["individual", "Individual"],
+  ["equipo", "Equipo"],
+  ["negocio", "Negocio"],
+] as const;
+
+/** ¿Cuánto podrías ganar?: con los precios, el porcentaje y los impuestos vigentes. */
+function Simulador({ programa, porcentaje }: { programa: ProgramaEmbajador; porcentaje: number }) {
+  const [negocios, setNegocios] = React.useState(5);
+  const [plan, setPlan] = React.useState<(typeof PLANES_SIM)[number][0]>("negocio");
+  const mes = comisionEstimada(negocios, programa.planes[plan], porcentaje, programa.iva_pct);
+  return (
+    <section className="cj-tarjeta rounded-2xl px-4 py-4">
+      <h3 className="flex items-center gap-2 font-display text-lg font-bold">
+        <Calculator className="h-5 w-5 shrink-0 text-violet-300" /> ¿Cuánto podrías ganar?
+      </h3>
+      <label className="mt-3 block">
+        <span className="flex items-baseline justify-between text-base">
+          <span>Negocios recomendados</span>
+          <span className="font-display text-xl font-bold tabular-nums">{negocios}</span>
+        </span>
+        <input type="range" min={1} max={30} value={negocios} onChange={(e) => setNegocios(Number(e.target.value))} className="mt-2 h-8 w-full accent-[#6d3fd1]" />
+      </label>
+      <div className="mt-1 text-sm text-white/60">Plan contratado por negocio</div>
+      <div role="radiogroup" aria-label="Plan contratado por negocio" className="mt-1.5 grid grid-cols-3 gap-2">
+        {PLANES_SIM.map(([clave, nombre]) => (
+          <button
+            key={clave}
+            type="button"
+            role="radio"
+            aria-checked={plan === clave}
+            onClick={() => setPlan(clave)}
+            className={`rounded-2xl border px-1 py-2 text-center ${plan === clave ? "su-ubicacion border-violet-400" : "border-white/10"}`}
+          >
+            <span className="block text-sm font-semibold">{nombre}</span>
+            <span className="block text-sm tabular-nums text-white/60">{pesos(programa.planes[clave])}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 rounded-2xl bg-emerald-400/10 px-3 py-3 text-center">
+        <div className="text-sm text-white/60">Comisión mensual estimada</div>
+        <div className="font-display text-4xl font-bold tabular-nums text-emerald-300">{pesos(mes)}</div>
+        <div className="text-base font-semibold tabular-nums text-emerald-300">Al año: {pesos(mes * 12)}</div>
+      </div>
+      <p className="mt-2 text-sm text-white/60">
+        Con una sucursal por negocio que paga todos los meses.{programa.iva_pct > 0 ? " Ya descuenta el IVA." : ""} Puede variar por el costo del medio de pago.
+      </p>
+    </section>
+  );
+}
+
+function Sumarse({ programa, onListo }: { programa: ProgramaEmbajador | null; onListo: () => void }) {
   const [acepto, setAcepto] = React.useState(false);
   const [enviando, setEnviando] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -90,77 +146,160 @@ function Sumarse({ onListo }: { onListo: () => void }) {
 
   // Corta y vendedora: cuánto se gana y sumarse en segundos. Las aclaraciones quedan en las condiciones.
   return (
-    <div className="cj-tarjeta space-y-4 rounded-2xl px-4 py-5">
-      <div className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-violet-500/20 text-violet-300 ring-1 ring-violet-300/25">
-        <Gift className="h-7 w-7" />
+    <div className="space-y-4">
+      <div className="cj-tarjeta space-y-4 rounded-2xl px-4 py-5">
+        <Beneficio porcentaje={porcentaje} />
+        <ul className="space-y-2 border-t border-white/10 pt-4 text-base">
+          {["Tu propio código de recomendación.", "Comisiones mensuales recurrentes.", "Sin costo y con tu misma cuenta."].map((t) => (
+            <li key={t} className="flex items-start gap-2">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+        <label className="flex items-start gap-2 text-sm text-white/65">
+          <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-1" />
+          <span>
+            Acepto las{" "}
+            <button type="button" onClick={() => setCondiciones(true)} className="font-semibold text-violet-300 underline">
+              condiciones del programa
+            </button>
+            .
+          </span>
+        </label>
+        {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+        <button type="button" disabled={!acepto || enviando} onClick={() => void sumarme()} className={BOTON}>
+          {enviando ? "Activando…" : "Quiero participar"}
+        </button>
+        {condiciones ? <Condiciones porcentaje={porcentaje ?? undefined} programa={programa} onCerrar={() => setCondiciones(false)} /> : null}
       </div>
-      <div className="text-center">
-        <div className="font-display text-2xl font-bold leading-tight">Recomendá y ganá</div>
-        <p className="mt-1 text-base text-white/65">Recomendá Clippr y ganá dinero todos los meses.</p>
-      </div>
-      {porcentaje != null ? (
-        <div className="text-center">
-          <div className="font-display text-5xl font-bold text-emerald-300 tabular-nums">{porcentajeTexto(porcentaje)}</div>
-          <p className="mt-1 text-sm text-white/65">Sobre cada suscripción neta abonada por los negocios que recomiendes.</p>
-        </div>
-      ) : null}
-      <ul className="space-y-2 border-t border-white/10 pt-4 text-base">
-        {["Tu propio código de recomendación.", "Comisiones mensuales recurrentes.", "Sin costo y con tu misma cuenta."].map((t) => (
-          <li key={t} className="flex items-start gap-2">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-            <span>{t}</span>
-          </li>
-        ))}
-      </ul>
-      <label className="flex items-start gap-2 text-sm text-white/65">
-        <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-1" />
-        <span>
-          Acepto las{" "}
-          <button type="button" onClick={() => setCondiciones(true)} className="font-semibold text-violet-300 underline">
-            condiciones del programa
-          </button>
-          .
-        </span>
-      </label>
-      {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-      <button type="button" disabled={!acepto || enviando} onClick={() => void sumarme()} className={BOTON}>
-        {enviando ? "Activando…" : "Quiero participar"}
-      </button>
-      {condiciones ? <Condiciones porcentaje={porcentaje ?? undefined} onCerrar={() => setCondiciones(false)} /> : null}
+      {programa && porcentaje ? <Simulador programa={programa} porcentaje={porcentaje} /> : null}
     </div>
   );
 }
 
-function Condiciones({ onCerrar, porcentaje }: { onCerrar: () => void; porcentaje?: number }) {
+/** Lo primero que se ve: cuánto se gana. */
+function Beneficio({ porcentaje }: { porcentaje: number | null }) {
+  return (
+    <div className="text-center">
+      <Gift className="mx-auto h-9 w-9 text-violet-300" />
+      <div className="text-balance mt-2 font-display text-3xl font-bold leading-tight text-violet-300">
+        {porcentaje != null ? `Ganá un ${porcentajeTexto(porcentaje)} cada mes` : "Ganá todos los meses"}
+      </div>
+      <p className="mx-auto mt-1.5 max-w-xs text-base text-white/70">Recomendá Clippr y ganá una comisión mientras los negocios que invites sigan pagando su suscripción.</p>
+    </div>
+  );
+}
+
+/** Resumen en tres pasos y los plazos vigentes; las condiciones completas quedan a un toque. */
+function ComoFunciona({
+  porcentaje,
+  programa,
+  onCondiciones,
+  onCerrar,
+}: {
+  porcentaje: number;
+  programa: ProgramaEmbajador | null;
+  onCondiciones: () => void;
+  onCerrar: () => void;
+}) {
+  const pasos = [
+    [Share2, "Compartí tu enlace", "Invitá a otros negocios a usar Clippr."],
+    [Store, "Se suscriben", "El negocio se registra con tu código y paga su suscripción."],
+    [WalletMinimal, "Ganás todos los meses", `Recibís el ${porcentajeTexto(porcentaje)} del importe neto mientras siga pagando.`],
+  ] as const;
+  return (
+    <Ventana
+      titulo="¿Cómo funciona?"
+      onCerrar={onCerrar}
+      pie={
+        <button type="button" onClick={onCondiciones} className="h-12 w-full rounded-full border border-violet-400/45 text-base font-semibold">
+          Ver condiciones completas
+        </button>
+      }
+    >
+      <div>
+        {pasos.map(([Icono, titulo, texto]) => (
+          <div key={titulo} className="flex items-start gap-3 border-t border-white/10 py-3 first:border-t-0 first:pt-0">
+            <Icono className="mt-0.5 h-6 w-6 shrink-0 text-violet-300" />
+            <div>
+              <div className="text-base font-semibold">{titulo}</div>
+              <p className="text-sm text-white/65">{texto}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      {programa ? (
+        <div className="cj-tarjeta rounded-2xl px-3.5 py-1">
+          {[
+            ["Se libera", `A los ${programa.dias_retencion} días del pago`],
+            ["Transferencias", `El día ${programa.dia_pago} de cada mes`],
+            ["Mínimo para cobrar", pesos(programa.minimo)],
+          ].map(([t, v]) => (
+            <div key={t} className="flex items-baseline justify-between gap-3 border-t border-white/10 py-2.5 first:border-t-0">
+              <span className="text-sm text-white/65">{t}</span>
+              <span className="text-right text-base font-semibold">{v}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Ventana>
+  );
+}
+
+function Condiciones({ onCerrar, porcentaje, programa }: { onCerrar: () => void; porcentaje?: number; programa?: ProgramaEmbajador | null }) {
   const apartados: [string, string[]][] = [
-    ["Cómo participar", [
-      "Participás con tu misma cuenta y tenés un único código y enlace de recomendación.",
-      "Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.",
-      "Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.",
-    ]],
-    ["Cómo funcionan las recomendaciones", [
-      "Un negocio queda asociado a tu código solo si lo ingresa al registrarse o entra con tu enlace.",
-      "La recomendación vale para todas sus sucursales, actuales y futuras.",
-      "No podés recomendar un negocio propio ni uno del que formes parte. Si después te sumás a su equipo, la recomendación queda en revisión.",
-    ]],
-    ["Cómo se calculan las comisiones", [
-      `Ganás un porcentaje${porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} de lo que paga cada negocio recomendado por su suscripción, todos los meses mientras siga suscripto.`,
-      "Solo se descuentan el costo real del medio de pago y los impuestos aplicables, si corresponden. Nunca gastos de Clippr. Sin descuentos, se calcula sobre el total.",
-      "Cada comisión muestra su desglose en Mis comisiones.",
-    ]],
-    ["Cuándo y cómo cobrás", [
-      "Cada comisión queda pendiente un plazo antes de estar disponible para cobrar.",
-      "Clippr transfiere una vez por mes a tus datos bancarios cuando lo disponible alcanza el mínimo. Si no llega, se acumula para el mes siguiente.",
-    ]],
-    ["Devoluciones y ajustes", [
-      "No hay comisión por períodos de prueba ni por pagos pendientes o rechazados.",
-      "Si un pago se anula o se devuelve, se descuenta la comisión correspondiente.",
-    ]],
-    ["Privacidad y restricciones", [
-      "De tus recomendados solo ves el nombre del negocio, la cantidad de sucursales y el estado de su suscripción.",
-      "Tus datos bancarios son privados y se usan solo para transferirte.",
-      "Clippr puede corregir recomendaciones y suspender códigos ante errores, fraude o abuso.",
-    ]],
+    [
+      "Cómo participar",
+      [
+        "Participás con tu misma cuenta y tenés un único código y enlace de recomendación.",
+        "Participar no te da acceso a la información de los negocios que recomendás ni cambia tu trabajo ni tus permisos.",
+        "Conservás tu código y tus recomendados aunque después crees un negocio o te sumes a un equipo.",
+      ],
+    ],
+    [
+      "Cómo funcionan las recomendaciones",
+      [
+        "Un negocio queda asociado a tu código solo si lo ingresa al registrarse o entra con tu enlace.",
+        "La recomendación vale para todas sus sucursales, actuales y futuras.",
+        "No podés recomendar un negocio propio ni uno del que formes parte. Si después te sumás a su equipo, la recomendación queda en revisión.",
+      ],
+    ],
+    [
+      "Cómo se calculan las comisiones",
+      [
+        `Ganás un porcentaje${porcentaje !== undefined ? ` (hoy ${porcentajeTexto(porcentaje)})` : ""} de lo que paga cada negocio recomendado por su suscripción, todos los meses mientras siga suscripto.`,
+        `Se calcula sobre el importe neto: lo que pagó el negocio${programa && programa.iva_pct > 0 ? " sin el IVA incluido y" : ","} sin el costo real del medio de pago. Nunca se descuentan gastos de Clippr.`,
+        "Cada comisión muestra su desglose en Mis comisiones.",
+      ],
+    ],
+    [
+      "Cuándo y cómo cobrás",
+      [
+        programa
+          ? `Cada comisión queda pendiente ${programa.dias_retencion} días desde el pago y después está disponible para cobrar.`
+          : "Cada comisión queda pendiente un plazo antes de estar disponible para cobrar.",
+        programa
+          ? `Clippr transfiere el día ${programa.dia_pago} de cada mes a tus datos para cobrar, si lo disponible llega a ${pesos(programa.minimo)}. Si no llega, se acumula para el mes siguiente.`
+          : "Clippr transfiere una vez por mes a tus datos para cobrar cuando lo disponible alcanza el mínimo. Si no llega, se acumula para el mes siguiente.",
+        "Los datos para cobrar los podés cargar cuando quieras: no hacen falta para empezar a recomendar.",
+      ],
+    ],
+    [
+      "Devoluciones y ajustes",
+      [
+        "No hay comisión por períodos de prueba, suscripciones bonificadas al 100% ni pagos pendientes o rechazados.",
+        "Si un pago se anula o se devuelve, se descuenta la comisión correspondiente.",
+      ],
+    ],
+    [
+      "Privacidad y restricciones",
+      [
+        "De tus recomendados solo ves el nombre del negocio, la cantidad de sucursales y el estado de su suscripción.",
+        "Tus datos para cobrar son privados y se usan solo para transferirte.",
+        "Clippr puede corregir recomendaciones y suspender códigos ante errores, fraude o abuso.",
+      ],
+    ],
   ];
   return (
     <Ventana titulo="Condiciones del programa" onCerrar={onCerrar}>
@@ -200,7 +339,7 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
 
   return (
     <Ventana
-      titulo="Mis datos bancarios"
+      titulo="Datos para cobrar"
       onCerrar={onCerrar}
       pie={
         <button type="button" disabled={guardando || !titular.trim() || !cuenta.trim()} onClick={() => void guardar()} className={BOTON}>
@@ -211,7 +350,10 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
       {datos ? (
         <div className="cj-tarjeta rounded-2xl px-3.5 py-3 text-base">
           <div className="font-semibold">{datos.titular}</div>
-          <div className="text-sm text-white/55">{datos.cuenta}{datos.cuit_cargado ? " · CUIT/CUIL cargado" : ""}</div>
+          <div className="text-sm text-white/55">
+            {datos.cuenta}
+            {datos.cuit_cargado ? " · CUIT/CUIL cargado" : ""}
+          </div>
         </div>
       ) : null}
       <p className="text-sm text-white/65">Utilizamos estos datos únicamente para transferirte tus comisiones.</p>
@@ -221,7 +363,13 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
       </label>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold">CBU, CVU o alias</span>
-        <input value={cuenta} onChange={(e) => setCuenta(e.target.value)} autoComplete="off" placeholder={datos ? "Escribilo de nuevo para cambiarlo" : "22 números o alias"} className={CAMPO} />
+        <input
+          value={cuenta}
+          onChange={(e) => setCuenta(e.target.value)}
+          autoComplete="off"
+          placeholder={datos ? "Escribilo de nuevo para cambiarlo" : "22 números o alias"}
+          className={CAMPO}
+        />
       </label>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold">CUIT/CUIL (opcional)</span>
@@ -232,13 +380,17 @@ function DatosCobro({ datos, onCerrar, onGuardado }: { datos: PanelEmbajadorDato
   );
 }
 
-type VentanaId = null | "comisiones" | "liquidaciones" | "cobro" | "condiciones";
+type VentanaId = null | "comisiones" | "liquidaciones" | "cobro" | "como" | "condiciones";
 
 export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
   const [datos, setDatos] = React.useState<PanelEmbajadorDatos | null | undefined>(undefined);
   const [error, setError] = React.useState("");
   const [ventana, setVentana] = React.useState<VentanaId>(null);
   const [aviso, setAviso] = React.useState("");
+  const [programa, setPrograma] = React.useState<ProgramaEmbajador | null>(null);
+  React.useEffect(() => {
+    void programaEmbajador().then(setPrograma);
+  }, []);
 
   const cargar = React.useCallback(() => {
     setError("");
@@ -261,16 +413,8 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
       avisar("No se pudo copiar");
     }
   }
-  async function compartir(enlace: string, codigo: string) {
+  function compartir(enlace: string, codigo: string) {
     const texto = `Te recomiendo Clippr para gestionar tu negocio. Registrate con mi código ${codigo}: ${enlace}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Clippr", text: texto, url: enlace });
-        return;
-      } catch {
-        return;
-      }
-    }
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   }
 
@@ -288,7 +432,9 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         {encabezado}
         <div className="cj-tarjeta space-y-3 rounded-2xl px-3.5 py-4 text-center">
           <p className="text-base">No se pudo cargar el programa.</p>
-          <button type="button" onClick={cargar} className={BOTON}>Reintentar</button>
+          <button type="button" onClick={cargar} className={BOTON}>
+            Reintentar
+          </button>
         </div>
       </div>
     );
@@ -305,13 +451,14 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
     return (
       <div className="space-y-4 pb-24">
         {encabezado}
-        <Sumarse onListo={cargar} />
+        <Sumarse programa={programa} onListo={cargar} />
       </div>
     );
   }
 
   const enlace = enlaceDeCodigo(datos.codigo);
-  const enlaceVisible = enlace.replace(/^https?:\/\//, "");
+  const simulador = programa ? <Simulador programa={programa} porcentaje={datos.porcentaje} /> : null;
+  const sinRecomendados = datos.recomendados.length === 0;
 
   return (
     <div className="space-y-4 pb-24">
@@ -323,31 +470,29 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         </div>
       ) : null}
 
-      {/* 1. Mi código */}
-      <div className="cj-tarjeta space-y-3 rounded-2xl px-4 py-4">
-        {/* El código nunca se corta: si no entra al lado, el porcentaje pasa abajo. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="min-w-0">
-            <div className="text-sm text-white/55">Mi código</div>
-            <div className="whitespace-nowrap font-display text-3xl font-bold tracking-wide">{datos.codigo}</div>
-          </div>
-          <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-400/15 px-3 py-1 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-300/25">
-            {porcentajeTexto(datos.porcentaje)} de comisión
-          </span>
+      {/* 1. El beneficio y el código para compartir */}
+      <div className="cj-tarjeta space-y-4 rounded-2xl px-4 py-5">
+        <Beneficio porcentaje={datos.porcentaje} />
+        <div className="text-center">
+          <div className="text-sm text-white/60">Mi código</div>
+          <div className="whitespace-nowrap font-display text-3xl font-bold tracking-wide">{datos.codigo}</div>
         </div>
-        <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-3 text-base">
-          <Link2 className="h-4 w-4 shrink-0 text-white/70" />
-          <span className="min-w-0 flex-1 truncate">{enlaceVisible}</span>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => void copiar(enlace)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-white/25 text-sm font-semibold">
-            <Copy className="h-4 w-4" /> {aviso || "Copiar enlace"}
+        <div className="space-y-2">
+          <button type="button" onClick={() => compartir(enlace, datos.codigo)} className={`inline-flex items-center justify-center gap-2 ${BOTON}`}>
+            <MessageCircle className="h-5 w-5" /> Compartir por WhatsApp
           </button>
-          <button type="button" onClick={() => void compartir(enlace, datos.codigo)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-violet-600 text-base font-bold text-white">
-            Compartir
+          <button
+            type="button"
+            onClick={() => void copiar(enlace)}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-violet-400/45 text-base font-semibold"
+          >
+            <Copy className="h-4 w-4" /> {aviso || "Copiar enlace"}
           </button>
         </div>
       </div>
+
+      {/* Quien recién empieza ve primero cuánto podría ganar; con recomendados, primero lo que ya ganó. */}
+      {sinRecomendados ? simulador : null}
 
       {/* 2. Mis ganancias: tocar un saldo abre el detalle. */}
       <div className="cj-tarjeta rounded-2xl px-4 py-4">
@@ -358,14 +503,23 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         </button>
         <div className="mt-3 grid grid-cols-2 border-t border-white/10 pt-3 text-center">
           <button type="button" onClick={() => setVentana("comisiones")}>
-            <span className="block text-sm text-white/60">Pendiente</span>
+            <span className="block text-sm text-white/60">Pendiente de liberación</span>
             <span className="block font-display text-2xl font-bold tabular-nums text-amber-300">{pesos(datos.saldos.pendiente)}</span>
           </button>
           <button type="button" onClick={() => setVentana("liquidaciones")}>
-            <span className="block text-sm text-white/60">Cobrado</span>
+            <span className="block text-sm text-white/60">Total cobrado</span>
             <span className="block font-display text-2xl font-bold tabular-nums text-sky-300">{pesos(datos.saldos.liquidado)}</span>
           </button>
         </div>
+        {!datos.datos_cobro && datos.saldos.disponible > 0 ? (
+          <button
+            type="button"
+            onClick={() => setVentana("cobro")}
+            className="mt-3 block w-full rounded-2xl bg-amber-400/10 px-3 py-2.5 text-left text-sm font-semibold text-amber-300"
+          >
+            Cargá tus datos para cobrar y te transferimos lo disponible.
+          </button>
+        ) : null}
       </div>
 
       {/* 3. Negocios recomendados */}
@@ -386,7 +540,7 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
                   <span className="block truncate text-base font-semibold leading-tight">{r.nombre}</span>
                   <span className="block truncate text-sm text-white/55">
                     {r.sucursales} {r.sucursales === 1 ? "sucursal" : "sucursales"} ·{" "}
-                    {r.estado === "en_prueba" ? `Prueba hasta el ${FECHA.format(new Date(r.prueba_hasta))}` : `Desde el ${FECHA.format(new Date(r.registrado))}`}
+                    {r.estado === "en_prueba" ? `Prueba hasta el ${FECHA.format(aFecha(r.prueba_hasta))}` : `Desde el ${FECHA.format(aFecha(r.registrado))}`}
                   </span>
                 </span>
                 {r.en_revision ? (
@@ -401,17 +555,17 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
         )}
       </div>
 
+      {sinRecomendados ? null : simulador}
+
       {/* 4. Accesos */}
       <div className="cj-tarjeta rounded-2xl px-4">
         <Fila icono={ListChecks} titulo="Mis comisiones" onClick={() => setVentana("comisiones")} />
         <Fila icono={History} titulo="Historial de cobros" onClick={() => setVentana("liquidaciones")} />
-        <Fila icono={Banknote} titulo="Mis datos bancarios" onClick={() => setVentana("cobro")} />
-        <Fila icono={FileText} titulo="Condiciones del programa" onClick={() => setVentana("condiciones")} />
+        <Fila icono={Banknote} titulo="Datos para cobrar" onClick={() => setVentana("cobro")} />
+        <Fila icono={Info} titulo="Cómo funciona" onClick={() => setVentana("como")} />
       </div>
 
-      {ventana === "comisiones" || ventana === "liquidaciones" ? (
-        <DetalleDinero vista={ventana} onCerrar={() => setVentana(null)} />
-      ) : null}
+      {ventana === "comisiones" || ventana === "liquidaciones" ? <DetalleDinero vista={ventana} onCerrar={() => setVentana(null)} /> : null}
       {ventana === "cobro" ? (
         <DatosCobro
           datos={datos.datos_cobro}
@@ -422,7 +576,10 @@ export function PanelEmbajador({ titulo = true }: { titulo?: boolean }) {
           }}
         />
       ) : null}
-      {ventana === "condiciones" ? <Condiciones porcentaje={datos.porcentaje} onCerrar={() => setVentana(null)} /> : null}
+      {ventana === "como" ? (
+        <ComoFunciona porcentaje={datos.porcentaje} programa={programa} onCondiciones={() => setVentana("condiciones")} onCerrar={() => setVentana(null)} />
+      ) : null}
+      {ventana === "condiciones" ? <Condiciones porcentaje={datos.porcentaje} programa={programa} onCerrar={() => setVentana("como")} /> : null}
     </div>
   );
 }
@@ -434,7 +591,9 @@ const ESTADO_COMISION: Record<ComisionEmbajador["estado"], string> = { en_revisi
 function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidaciones"; onCerrar: () => void }) {
   const [d, setD] = React.useState<Awaited<ReturnType<typeof misComisiones>> | undefined>(undefined);
   React.useEffect(() => {
-    misComisiones().then(setD).catch(() => setD(null));
+    misComisiones()
+      .then(setD)
+      .catch(() => setD(null));
   }, []);
   const hoy = new Date().toISOString().slice(0, 10);
   if (vista === "comisiones") {
@@ -465,11 +624,30 @@ function DetalleDinero({ vista, onCerrar }: { vista: "comisiones" | "liquidacion
               </div>
               {/* Desglose completo del cálculo, siempre visible. */}
               <div className="space-y-0.5 rounded-lg bg-white/[0.03] px-2.5 py-2 text-xs text-white/60 tabular-nums">
-                <div className="flex justify-between"><span>Importe cobrado</span><span>{pesos(c.bruto)}</span></div>
-                {c.costo_medio !== 0 ? <div className="flex justify-between"><span>− Costo del medio de pago</span><span>{pesos(c.costo_medio)}</span></div> : null}
-                {c.iva !== 0 ? <div className="flex justify-between"><span>− Impuestos aplicables (IVA)</span><span>{pesos(c.iva)}</span></div> : null}
-                <div className="flex justify-between border-t border-white/10 pt-0.5"><span>Base de cálculo</span><span>{pesos(c.neto)}</span></div>
-                <div className="flex justify-between font-semibold text-white/80"><span>Comisión {porcentajeTexto(c.porcentaje)}</span><span>{pesos(c.monto)}</span></div>
+                <div className="flex justify-between">
+                  <span>Importe cobrado</span>
+                  <span>{pesos(c.bruto)}</span>
+                </div>
+                {c.costo_medio !== 0 ? (
+                  <div className="flex justify-between">
+                    <span>− Costo del medio de pago</span>
+                    <span>{pesos(c.costo_medio)}</span>
+                  </div>
+                ) : null}
+                {c.iva !== 0 ? (
+                  <div className="flex justify-between">
+                    <span>− Impuestos aplicables (IVA)</span>
+                    <span>{pesos(c.iva)}</span>
+                  </div>
+                ) : null}
+                <div className="flex justify-between border-t border-white/10 pt-0.5">
+                  <span>Base de cálculo</span>
+                  <span>{pesos(c.neto)}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-white/80">
+                  <span>Comisión {porcentajeTexto(c.porcentaje)}</span>
+                  <span>{pesos(c.monto)}</span>
+                </div>
               </div>
             </div>
           );

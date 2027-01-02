@@ -81,6 +81,7 @@ import { PromotionsSection } from "@/components/settings/promotions-section";
 import { SenasSection } from "@/components/settings/senas-section";
 import { MediosPagoSection } from "@/components/settings/medios-pago-section";
 import { CalculoComisionesSection } from "@/components/settings/calculo-comisiones-section";
+import { useSubpantallaActual } from "@/lib/ajuste-subpantalla";
 import { SeguridadSection } from "@/components/settings/seguridad-section";
 import { MiSuscripcionSection } from "@/components/settings/mi-suscripcion-section";
 import { PanelEmbajador } from "@/components/embajador/panel-embajador";
@@ -370,6 +371,7 @@ function SettingsContent() {
     requestSectionChange(it.id);
   }
 
+  const subpantalla = useSubpantallaActual();
   function goBackToList() {
     guardLeave(() => {
       saveCurrentSection();
@@ -569,14 +571,14 @@ function SettingsContent() {
                 <div className="flex items-center gap-2 lg:hidden">
                   <button
                     type="button"
-                    onClick={goBackToList}
+                    onClick={subpantalla ? subpantalla.volver : goBackToList}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-foreground/80 transition hover:bg-white/[0.06] active:scale-95"
-                    aria-label="Volver a Configuración"
+                    aria-label={subpantalla ? `Volver a ${activeItem?.label ?? "Configuración"}` : "Volver a Configuración"}
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <h1 className="text-lg font-semibold text-foreground">
-                    {activeItem?.label ?? "Configuración"}
+                    {subpantalla?.titulo ?? activeItem?.label ?? "Configuración"}
                   </h1>
                   {/* Cada sección puede sumar acá una acción (ej. el ojo de Página de reservas). */}
                   <div id="ajuste-accion" className="ml-auto flex" />

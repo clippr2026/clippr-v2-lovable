@@ -96,7 +96,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("cierre-detalle", "Ver el detalle de un cierre", "que se vendio un dia|ver servicios cobrados de un cierre|filtrar movimientos por barbero|ver por medio de pago",
     "En Caja → Cierres abrí el día: ves servicios, productos, gastos, retiros, adelantos y la conciliación por medio de pago, con filtros por profesional y medio.", caja("cierres", "Ver cierres")),
   n("autorizacion-motivo", "Me pide contraseña en Caja", "que contraseña pide para anular|no tengo la clave de autorizacion|me pide motivo para corregir",
-    "Corregir cobros y anular ventas pide una contraseña de autorización y un motivo. La define el dueño o administrador general en Configuración → Seguridad.", caja("resumen")),
+    "Corregir cobros y anular ventas pide la clave de autorización y un motivo. La define el propietario en Configuración → Seguridad.", caja("resumen")),
   n("restablecer-venta", "Restablecer una venta anulada", "anule por error|recuperar una venta borrada|volver a activar un cobro",
     "Buscá la venta anulada en los movimientos de Caja y usá «Restablecer venta». Si ya se había compensado en una liquidación, revisá el saldo del profesional.", caja("resumen")),
   n("ultimos-movimientos", "Ver los últimos movimientos", "historial de movimientos de caja|buscar un movimiento|que se cargo hace un rato",

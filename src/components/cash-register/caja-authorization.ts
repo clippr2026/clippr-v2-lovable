@@ -23,27 +23,40 @@ export async function hasCajaAuthorizationPassword(
     p_business_id: businessId,
     p_action_type: actionType,
   });
-  if (error) throw new Error(rpcErrorMessage(error, "No se pudo consultar la contraseña de autorización"));
+  if (error) throw new Error(rpcErrorMessage(error, "No se pudo consultar la clave de autorización"));
   return Boolean(data);
 }
 
-/** Desactiva la protección (borra la contraseña). Quien lo pide ya confirmó su identidad en pantalla. */
-export async function disableCajaAuthorization(businessId: string, actionType: CajaAuthorizationActionType): Promise<void> {
-  const { error } = await supabase.rpc("disable_caja_authorization" as any, { p_business_id: businessId, p_action_type: actionType });
-  if (error) throw new Error(rpcErrorMessage(error, "No se pudo desactivar la protección"));
+// ── Clave de autorización (Configuración → Seguridad): una sola para todo el negocio, con un interruptor por operación ──
+export type EstadoSeguridad = Record<CajaAuthorizationActionType, boolean> & { clave: boolean; actualizada: string | null };
+
+export async function estadoSeguridad(businessId: string): Promise<EstadoSeguridad> {
+  const { data, error } = await supabase.rpc("seguridad_estado_v1" as any, { p_business: businessId });
+  if (error || !data) throw new Error(rpcErrorMessage(error, "No se pudo leer la configuración de Seguridad"));
+  return data as unknown as EstadoSeguridad;
 }
 
-export async function setCajaAuthorizationPassword(
-  businessId: string,
-  actionType: CajaAuthorizationActionType,
-  newPassword: string,
-): Promise<void> {
-  const { error } = await supabase.rpc("set_caja_authorization_password" as any, {
-    p_business_id: businessId,
-    p_action_type: actionType,
-    p_new_password: newPassword,
-  });
-  if (error) throw new Error(rpcErrorMessage(error, "No se pudo configurar la contraseña de autorización"));
+const MOTIVO_SEGURIDAD: Record<string, string> = {
+  identidad: "La contraseña de tu cuenta no es correcta.",
+  bloqueada: "Demasiados intentos. Probá de nuevo en unos minutos.",
+  igual: "La clave tiene que ser distinta de la contraseña de tu cuenta.",
+  sin_clave: "Primero creá la clave de autorización.",
+};
+function exigirOk(data: unknown, error: { message?: string } | null, fallback: string) {
+  if (error) throw new Error(rpcErrorMessage(error, fallback));
+  if (data !== "ok") throw new Error(MOTIVO_SEGURIDAD[String(data)] ?? fallback);
+}
+
+/** Crea o cambia la clave. El servidor confirma la identidad con la contraseña de la cuenta. */
+export async function guardarClaveAutorizacion(businessId: string, clave: string, contrasena: string): Promise<void> {
+  const { data, error } = await supabase.rpc("seguridad_guardar_clave_v1" as any, { p_business: businessId, p_clave: clave, p_contrasena: contrasena });
+  exigirOk(data, error, "No se pudo guardar la clave");
+}
+
+/** Activa o desactiva la protección de una operación. Para desactivar hace falta la contraseña de la cuenta. */
+export async function cambiarProteccion(businessId: string, accion: CajaAuthorizationActionType, activar: boolean, contrasena?: string): Promise<void> {
+  const { data, error } = await supabase.rpc("seguridad_proteccion_v1" as any, { p_business: businessId, p_accion: accion, p_activar: activar, p_contrasena: contrasena ?? null });
+  exigirOk(data, error, "No se pudo cambiar la protección");
 }
 
 export type VoidPaymentAuthorizedInput = {

@@ -81,7 +81,7 @@ export function AuthorizationModal({
 
   async function handleConfirm() {
     if (requierePassword && !password.trim()) {
-      setError("Ingresá la contraseña de autorización.");
+      setError("Ingresá la clave de autorización.");
       return;
     }
     if (!reason.trim()) {
@@ -129,7 +129,7 @@ export function AuthorizationModal({
 
         <div className="space-y-4 px-5 py-4">
           {requierePassword ? <div>
-            <label className="mb-1.5 block text-sm font-semibold text-white">Contraseña de autorización</label>
+            <label className="mb-1.5 block text-sm font-semibold text-white">Clave de autorización</label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -145,7 +145,7 @@ export function AuthorizationModal({
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-label={showPassword ? "Ocultar clave" : "Mostrar clave"}
                 className="absolute inset-y-0 right-0 grid w-12 place-items-center text-white/50 transition hover:text-white"
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

@@ -45,7 +45,7 @@ export function CancelarDeuda({
 
   async function confirmar() {
     if (!motivo.trim()) return setError("Escribí el motivo.");
-    if (pideClave && !clave.trim()) return setError("Ingresá la contraseña de autorización.");
+    if (pideClave && !clave.trim()) return setError("Ingresá la clave de autorización.");
     setEnviando(true);
     setError(null);
     try {
@@ -101,14 +101,14 @@ export function CancelarDeuda({
             autoComplete="off"
             value={clave}
             onChange={(e) => setClave(e.target.value)}
-            placeholder="Contraseña de autorización"
-            aria-label="Contraseña de autorización"
+            placeholder="Clave de autorización"
+            aria-label="Clave de autorización"
             className={`${campo} pr-12`}
           />
           <button
             type="button"
             onClick={() => setVerClave((v) => !v)}
-            aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}
+            aria-label={verClave ? "Ocultar clave" : "Mostrar clave"}
             className="cj-suave absolute inset-y-0 right-0 grid w-12 place-items-center"
           >
             {verClave ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

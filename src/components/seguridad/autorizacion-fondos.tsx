@@ -68,7 +68,7 @@ export function AutorizacionFondosAnfitrion() {
   const { pedido, resolver } = actual;
 
   async function confirmar() {
-    if (!clave.trim()) return setError("Ingresá la contraseña.");
+    if (!clave.trim()) return setError("Ingresá la clave.");
     setValidando(true);
     setError(null);
     try {
@@ -76,7 +76,7 @@ export function AutorizacionFondosAnfitrion() {
       resolver(true);
       siguiente();
     } catch (e) {
-      setError((e as Error).message || "No se pudo validar la contraseña.");
+      setError((e as Error).message || "No se pudo validar la clave.");
     } finally {
       setValidando(false);
     }
@@ -91,10 +91,10 @@ export function AutorizacionFondosAnfitrion() {
       <p className="flex items-start gap-2 text-sm text-white/70">
         <Lock className="mt-0.5 size-4 shrink-0 text-violet-300" />
         <span>
-          {pedido.concepto} · <b className="text-white">{pesos(pedido.importe)}</b>. Ingresá la contraseña para usar los fondos del negocio.
+          {pedido.concepto} · <b className="text-white">{pesos(pedido.importe)}</b>. Ingresá la clave para usar los fondos del negocio.
         </span>
       </p>
-      <CampoClave placeholder="Contraseña de autorización" icono={Lock} valor={clave} onChange={setClave} autoComplete="off" />
+      <CampoClave placeholder="Clave de autorización" icono={Lock} valor={clave} onChange={setClave} autoComplete="off" />
       {error ? <p className="text-sm font-semibold text-rose-300">{error}</p> : null}
     </Ventana>
   );
