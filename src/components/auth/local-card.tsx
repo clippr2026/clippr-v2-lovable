@@ -5,16 +5,6 @@ import { Clock, MapPin, Store, Star } from "lucide-react";
 import { startCardCls, startCardStyle } from "@/components/auth/start-shell";
 import { formatKm } from "@/lib/geo";
 
-export function Badge({ compact }: { compact?: boolean } = {}) {
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1b1245] font-semibold text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,.8)] ring-1 ring-violet-300/60 ${compact ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm"}`}>
-      <img src="/clippr-logo-login.webp" alt="" className={compact ? "h-3.5 w-3.5 object-contain" : "h-4 w-4 object-contain"} />
-      Usa Clippr
-    </span>
-  );
-}
-
-
 export function yearsOf(date?: string | null): number | null {
   if (!date) return null;
   const y = Math.floor((Date.now() - new Date(date).getTime()) / (365.25 * 24 * 3600 * 1000));
@@ -63,9 +53,6 @@ export function LocalCard({ l, footer }: { l: Local; footer?: React.ReactNode })
             <Store className="h-4 w-4 text-violet-200" />
             Negocio
           </span>
-        </div>
-        <div className="absolute right-3 top-3">
-          <Badge />
         </div>
       </div>
       <div className="-mt-7 flex items-start gap-3 px-4">
