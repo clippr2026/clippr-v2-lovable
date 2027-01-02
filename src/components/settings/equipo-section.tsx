@@ -3707,26 +3707,6 @@ if (errorLecturaCfg) {
     await loadTeamMembers();
   }
 
-  // Si llegó desde la Bolsa de trabajo con "Aceptar", abre el alta de barbero con los datos de esa persona.
-  useEffect(() => {
-    if (loading || !businessId) return;
-    let raw: string | null = null;
-    try {
-      raw = sessionStorage.getItem("clippr:accept-join");
-      if (raw) sessionStorage.removeItem("clippr:accept-join");
-    } catch {
-      raw = null;
-    }
-    if (raw) {
-      try {
-        void acceptJoinRequest(JSON.parse(raw) as JoinRequest);
-      } catch {
-        /* sin datos válidos */
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, businessId]);
-
   // Etiqueta de acceso de una persona para la lista unificada.
   function accessInfoFor(user: AccessUser, linkedEmployee: boolean): PersonAccessInfo {
     const isPrincipal = user.id === principalAdminId;

@@ -1,14 +1,15 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Armchair, Briefcase, Clock, ExternalLink, Pencil, Plus, Trash2, Users, Wallet } from "lucide-react";
+import { Armchair, Briefcase, ChevronRight, Clock, ExternalLink, MapPin, Pencil, Percent, Plus, Trash2, Users, Wallet } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useIdentidadComercial } from "@/hooks/use-identidad";
-import { Toggle } from "@/components/settings/shared";
+import { confirmarClippr } from "@/components/ui/dialogos-clippr";
+import { SelectClippr } from "@/components/ui/select-clippr";
+import { identidadSucursal, leerConfig, sucursalSecundaria } from "@/lib/config-sucursal";
+import { escribirAlquiler, escribirPago, leerAlquiler, leerPago, MODOS_PAGO, PERIODOS, pesos, solicitudesPorAviso, type ModoPago, type Periodo, type Solicitud } from "@/lib/bolsa";
 import { cn } from "@/lib/utils";
-import { BolsaTabs, type BolsaTab } from "@/components/settings/bolsa-tabs";
 
 type Posting = {
   id: string;
@@ -17,131 +18,132 @@ type Posting = {
   schedule: string | null;
   is_active: boolean;
   kind: "empleo" | "alquiler";
+  /** Alquiler: «$150.000 por mes». Empleo: cómo se paga («Comisión del 50%»). */
   price: string | null;
+  branch_id: string | null;
 };
 
+const EMPTY = {
+  kind: "empleo" as "empleo" | "alquiler",
+  price: "",
+  period: "mes" as Periodo,
+  modo: "" as ModoPago,
+  comision: "",
+  sueldo: "",
+  title: "",
+  schedule: "",
+  description: "",
+  branchId: "",
+};
 
-type Period = "mes" | "semana" | "dia";
-const EMPTY = { kind: "empleo" as "empleo" | "alquiler", price: "", period: "mes" as Period, title: "", schedule: "", description: "" };
-
-// El precio se guarda como texto ("$150.000 por mes"): se separa el monto del período para el formulario.
-function splitPrice(text: string | null): { price: string; period: Period } {
-  const t = (text ?? "").trim();
-  const m = t.match(/^(.*?)\s*por\s+(mes|semana|d[ií]a)$/i);
-  const amount = (m ? m[1] : t).replace(/^\$\s*/, "");
-  return { price: amount.replace(/\D/g, ""), period: !m ? "mes" : /^d/i.test(m[2]) ? "dia" : m[2].toLowerCase() === "semana" ? "semana" : "mes" };
+// Nombre comercial con el que se publica: el de la sucursal elegida.
+async function nombreDeSucursal(businessId: string, secundaria: string | null): Promise<string> {
+  const [neg, cfg] = await Promise.all([
+    supabase.from("businesses").select("name").eq("id", businessId).maybeSingle(),
+    secundaria ? leerConfig(businessId, secundaria) : Promise.resolve(null),
+  ]);
+  return identidadSucursal(neg.data as never, (cfg?.schedule?._branding ?? null) as Record<string, unknown> | null, !!secundaria).nombre;
 }
 
-function joinPrice(price: string, period: Period): string | null {
-  const digits = price.replace(/\D/g, "");
-  if (!digits) return null;
-  return `$${Number(digits).toLocaleString("es-AR")} por ${period === "dia" ? "día" : period}`;
-}
-
-// Avisos del negocio (personal o alquiler de puestos): crear, pausar, editar, borrar.
-export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTab, inline = false }: { open?: boolean; onClose?: () => void; onSelectTab: (t: BolsaTab) => void; inline?: boolean }) {
-  const { businessId, activeBranchId } = useAuth();
-  // Cada sucursal publica sus propios avisos, con su nombre comercial.
-  const identidad = useIdentidadComercial();
-  const setOpen = (v: boolean) => {
-    if (!v) onClose();
-  };
-  const wrap = (n: React.ReactNode, _t?: unknown) => (inline ? n : createPortal(n, document.body));
+// Avisos del negocio (personal o alquiler de puestos): publicar, pausar, editar y borrar.
+export function AvisosBolsa({ solicitudes, onVerSolicitudes, onCambio }: { solicitudes: Solicitud[] | null; onVerSolicitudes: () => void; onCambio: () => void }) {
+  const { businessId, activeBranchId, branches } = useAuth();
   const [rows, setRows] = React.useState<Posting[]>([]);
-  const [loading, setLoading] = React.useState(false);
-  const [editing, setEditing] = React.useState<string | "new" | null>(null);
+  const [estado, setEstado] = React.useState<"cargando" | "listo" | "error">("cargando");
+  const [editing, setEditing] = React.useState<Posting | "new" | null>(null);
   const [form, setForm] = React.useState(EMPTY);
   const [saving, setSaving] = React.useState(false);
   const [askKind, setAskKind] = React.useState(false);
-  // Hueco del encabezado de Configuración (celular): ahí va «+ Nuevo», igual que «Invitar» en Equipo.
+  const cuentas = React.useMemo(() => solicitudesPorAviso(solicitudes ?? []), [solicitudes]);
+  const principal = branches.find((b) => b.is_principal)?.id ?? branches[0]?.id ?? "";
+  const nombreSucursal = (id: string | null) => branches.find((b) => b.id === (id ?? principal))?.name ?? "";
+  // Hueco del encabezado de Configuración (celular): ahí va «+ Publicar», igual que «Invitar» en Equipo.
   const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
-  React.useEffect(() => setHuecoAccion(inline ? document.getElementById("ajuste-accion") : null), [inline]);
+  React.useEffect(() => setHuecoAccion(document.getElementById("ajuste-accion")), []);
 
   const load = React.useCallback(async () => {
     if (!businessId) return;
-    setLoading(true);
-    const { data } = await (supabase as any)
+    const { data, error } = await (supabase as any)
       .from("job_postings")
-      .select("id,title,description,schedule,is_active,kind,price")
+      .select("id,title,description,schedule,is_active,kind,price,branch_id")
       .eq("business_id", businessId)
       .match(activeBranchId ? { branch_id: activeBranchId } : {})
       .order("created_at", { ascending: false });
-    setRows((data as Posting[] | null) ?? []);
-    setLoading(false);
+    if (!error) setRows((data as Posting[] | null) ?? []);
+    setEstado(error ? "error" : "listo");
   }, [businessId, activeBranchId]);
-
   React.useEffect(() => {
-    if (open || inline) void load();
-  }, [open, inline, load]);
-
-  // Solicitudes recibidas sin resolver (postulaciones y alquileres): contador en la pestaña Postulaciones.
-  const [pendientes, setPendientes] = React.useState(0);
-  React.useEffect(() => {
-    if (!businessId || !(open || inline)) return;
-    void (async () => {
-      const [a, b] = await Promise.all([
-        (supabase as any).rpc("business_join_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
-        (supabase as any).rpc("business_rental_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
-      ]);
-      const contar = (x: { data: unknown }) => ((x.data as { status: string }[] | null) ?? []).filter((r) => r.status === "pending").length;
-      setPendientes(contar(a) + contar(b));
-    })();
-  }, [businessId, activeBranchId, open, inline]);
+    void load();
+  }, [load]);
 
   function startEdit(p: Posting | null) {
-    setEditing(p ? p.id : "new");
+    setEditing(p ?? "new");
     setAskKind(!p);
     setForm(
       p
-        ? { kind: p.kind, ...splitPrice(p.price), title: p.title, schedule: p.schedule ?? "", description: p.description ?? "" }
-        : EMPTY,
+        ? {
+            kind: p.kind,
+            ...(p.kind === "alquiler" ? { ...leerAlquiler(p.price), modo: "" as ModoPago, comision: "", sueldo: "" } : { price: "", period: "mes" as Periodo, ...leerPago(p.price) }),
+            title: p.title,
+            schedule: p.schedule ?? "",
+            description: p.description ?? "",
+            branchId: p.branch_id ?? principal,
+          }
+        : { ...EMPTY, branchId: activeBranchId ?? principal },
     );
   }
 
   async function save() {
-    if (!businessId) return;
-    if (!form.title.trim()) return toast.error("Ingresá un título");
+    if (!businessId || !editing || saving) return;
+    if (!form.title.trim()) return toast.error("Escribí el título del aviso.");
+    if (Number(form.comision) > 100) return toast.error("La comisión no puede ser mayor al 100%.");
     setSaving(true);
+    const sucursal = form.branchId || null;
+    const anterior = editing === "new" ? null : editing;
+    const cambiaSucursal = !anterior || (anterior.branch_id ?? principal) !== (sucursal ?? "");
     const payload = {
       kind: form.kind,
-      price: form.kind === "alquiler" ? joinPrice(form.price, form.period) : null,
+      price: form.kind === "alquiler" ? escribirAlquiler(form.price, form.period) : escribirPago(form),
       title: form.title.trim(),
       schedule: form.schedule.trim() || null,
       description: form.description.trim() || null,
+      ...(cambiaSucursal ? { branch_id: sucursal, business_name: await nombreDeSucursal(businessId, sucursalSecundaria(branches, sucursal)) } : {}),
     };
-    let error: unknown = null;
-    if (editing === "new") {
-      const { data: biz } = await supabase.from("businesses").select("name").eq("id", businessId).maybeSingle();
-      ({ error } = await (supabase as any).from("job_postings").insert({
-        ...payload,
-        business_id: businessId,
-        branch_id: activeBranchId ?? null,
-        business_name: identidad?.nombre || (biz as { name?: string } | null)?.name || "Barbería",
-      }));
-    } else {
-      ({ error } = await (supabase as any).from("job_postings").update(payload).eq("id", editing));
-    }
+    const tabla = (supabase as any).from("job_postings");
+    const { data, error } = anterior
+      ? await tabla.update(payload).eq("id", anterior.id).select("id")
+      : await tabla.insert({ ...payload, business_id: businessId }).select("id");
     setSaving(false);
-    if (error) return toast.error("No se pudo guardar el aviso");
-    toast.success("Aviso guardado");
+    if (error || !data?.length) return toast.error("No se pudo guardar el aviso. Probá de nuevo.");
+    const enOtra = activeBranchId && sucursal && sucursal !== activeBranchId;
+    toast.success(`${anterior ? "Aviso guardado" : "Aviso publicado"}${enOtra ? ` en ${nombreSucursal(sucursal)}` : ""}.`);
     setEditing(null);
     void load();
+    if (anterior && cambiaSucursal) onCambio();
   }
 
-  async function toggleActive(p: Posting, v: boolean) {
+  async function toggleActive(p: Posting) {
+    const v = !p.is_active;
     setRows((cur) => cur.map((r) => (r.id === p.id ? { ...r, is_active: v } : r)));
-    const { error } = await (supabase as any).from("job_postings").update({ is_active: v }).eq("id", p.id);
-    if (error) {
-      toast.error("No se pudo cambiar el aviso");
+    const { data, error } = await (supabase as any).from("job_postings").update({ is_active: v }).eq("id", p.id).select("id");
+    if (error || !data?.length) {
+      toast.error("No se pudo cambiar el aviso. Probá de nuevo.");
       void load();
     }
   }
 
   async function remove(p: Posting) {
-    if (!window.confirm(`¿Borrar el aviso "${p.title}"?`)) return;
-    const { error } = await (supabase as any).from("job_postings").delete().eq("id", p.id);
-    if (error) return toast.error("No se pudo borrar el aviso");
+    const n = cuentas[p.id]?.total ?? 0;
+    // Las solicitudes de alquiler pertenecen al aviso y se borran con él; las de empleo quedan.
+    const texto =
+      p.kind === "alquiler" && n > 0
+        ? `También se ${n === 1 ? "borra la solicitud que recibió" : `borran las ${n} solicitudes que recibió`}. No se puede deshacer. Si solo querés ocultarlo, pausalo.`
+        : "No se puede deshacer. Si solo querés ocultarlo, pausalo.";
+    if (!(await confirmarClippr({ titulo: "¿Eliminar este aviso?", texto: `«${p.title}». ${texto}`, confirmar: "Eliminar", destructivo: true }))) return;
+    const { data, error } = await (supabase as any).from("job_postings").delete().eq("id", p.id).select("id");
+    if (error || !data?.length) return toast.error("No se pudo eliminar el aviso. Probá de nuevo.");
     setRows((cur) => cur.filter((r) => r.id !== p.id));
+    onCambio();
   }
 
   useBodyScrollLock(editing !== null);
@@ -150,7 +152,13 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
     "h-11 w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
   const rotulo = "mb-1 flex items-center justify-between px-0.5 text-sm font-semibold text-white/80";
   const contador = "text-xs font-medium text-white/45";
-  const precioVisible = form.price ? `$${Number(form.price).toLocaleString("es-AR")}` : "";
+  const botonCampo = "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-left text-base font-semibold text-white";
+  const monto = (valor: string, poner: (v: string) => void, placeholder: string, label?: string) => (
+    <span className="relative block">
+      <Wallet className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-300" />
+      <input inputMode="numeric" aria-label={label} value={pesos(valor)} onChange={(e) => poner(e.target.value.replace(/\D/g, "").slice(0, 9))} placeholder={placeholder} className={cn(campo, "pl-10")} />
+    </span>
+  );
   const ventanaEdicion =
     editing !== null && typeof document !== "undefined"
       ? createPortal(
@@ -160,11 +168,11 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
             onClick={() => !saving && setEditing(null)}
           >
             <div
-              className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+              className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/25 bg-[#0c0a14] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/10 py-2 pl-5 pr-2">
-                <h3 className="font-display text-lg font-semibold text-white">{editing === "new" ? "Nuevo aviso" : "Editar aviso"}</h3>
+                <h3 className="font-display text-lg font-semibold text-white">{askKind ? "Nuevo aviso" : editing !== "new" ? "Editar aviso" : esAlquiler ? "Alquilo un puesto" : "Busco personal"}</h3>
                 <button type="button" onClick={() => setEditing(null)} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-white/80">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
                     <path d="M6 6l12 12M18 6L6 18" />
@@ -175,7 +183,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                 {askKind ? (
                   <div className="space-y-2">
                     <div className="pb-1 text-base font-semibold text-white">¿Qué querés publicar?</div>
-                    {([["empleo", "Busco personal", "Para sumar a alguien a tu equipo", Users, "text-violet-300"], ["alquiler", "Alquilo un puesto", "Un lugar de trabajo en tu local", Armchair, "text-emerald-300"]] as const).map(([id, label, hint, Icono, color]) => (
+                    {([["empleo", "Busco personal", "Sumá profesionales a tu equipo.", Users, "text-violet-300"], ["alquiler", "Alquilo un puesto", "Ofrecé un espacio de trabajo en tu negocio.", Armchair, "text-emerald-300"]] as const).map(([id, label, hint, Icono, color]) => (
                       <button
                         key={id}
                         type="button"
@@ -186,40 +194,37 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                         className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-left transition active:scale-[0.99]"
                       >
                         <Icono className={cn("h-5 w-5 shrink-0", color)} />
-                        <span className="min-w-0">
+                        <span className="min-w-0 flex-1">
                           <span className="block text-base font-semibold text-white">{label}</span>
                           <span className="block text-sm text-white/55">{hint}</span>
                         </span>
+                        <ChevronRight className="h-5 w-5 shrink-0 text-white/40" />
                       </button>
                     ))}
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-base font-semibold text-white">
-                      {esAlquiler ? <Armchair className="h-5 w-5 text-emerald-300" /> : <Users className="h-5 w-5 text-violet-300" />}
-                      {esAlquiler ? "Alquilo un puesto" : "Busco personal"}
-                    </div>
                     <label className="block">
                       <span className={rotulo}>
-                        Título<span className={contador}>{form.title.length}/36</span>
+                        Título del aviso<span className={contador}>{form.title.length}/36</span>
                       </span>
                       <input
                         value={form.title}
                         maxLength={36}
                         onChange={(e) => setForm({ ...form, title: e.target.value })}
-                        placeholder={esAlquiler ? "Ej: Puesto de trabajo disponible" : "Ej: Busco profesional turno tarde"}
+                        placeholder={esAlquiler ? "Ej: Alquilo puesto de trabajo" : "Ej: Busco barbero"}
                         className={campo}
                       />
                     </label>
                     <label className="block">
-                      <span className={rotulo}>Horario</span>
+                      <span className={rotulo}>{esAlquiler ? "Días y horarios disponibles" : "Días y horarios"}</span>
                       <span className="relative block">
                         <Clock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-sky-300" />
                         <input
                           value={form.schedule}
                           maxLength={80}
                           onChange={(e) => setForm({ ...form, schedule: e.target.value })}
-                          placeholder="Ej: Lunes a sábado de 10 a 19 h"
+                          placeholder={esAlquiler ? "Ej: De lunes a viernes" : "Ej: Lunes a sábado de 11 a 20 hs"}
                           className={cn(campo, "pl-10")}
                         />
                       </span>
@@ -228,22 +233,14 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                       <div className="space-y-2">
                         <label className="block">
                           <span className={rotulo}>Precio del alquiler</span>
-                          <span className="relative block">
-                            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-300" />
-                            <input
-                              inputMode="numeric"
-                              value={precioVisible}
-                              onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "").slice(0, 10) })}
-                              placeholder="Ej: $150.000"
-                              className={cn(campo, "pl-10")}
-                            />
-                          </span>
+                          {monto(form.price, (v) => setForm({ ...form, price: v }), "Ej: $150.000")}
                         </label>
                         <div className="flex gap-1.5">
-                          {([["dia", "Diario"], ["semana", "Semanal"], ["mes", "Mensual"]] as const).map(([id, label]) => (
+                          {PERIODOS.map(({ id, label }) => (
                             <button
                               key={id}
                               type="button"
+                              aria-pressed={form.period === id}
                               onClick={() => setForm({ ...form, period: id })}
                               className={cn(
                                 "h-10 flex-1 rounded-xl text-sm font-semibold ring-1 transition",
@@ -256,6 +253,40 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                         </div>
                       </div>
                     )}
+                    {esAlquiler ? null : (
+                      <div className="space-y-2">
+                        <span className={rotulo}>
+                          Modalidad de pago<span className={contador}>Opcional</span>
+                        </span>
+                        <SelectClippr
+                          ariaLabel="Modalidad de pago"
+                          botonClassName={botonCampo}
+                          opciones={[...MODOS_PAGO]}
+                          valor={form.modo || "ninguno"}
+                          onChange={(v) => setForm({ ...form, modo: v === "ninguno" ? "" : (v as ModoPago) })}
+                        />
+                        {form.modo === "sueldo" || form.modo === "mixto" ? monto(form.sueldo, (v) => setForm({ ...form, sueldo: v }), "Sueldo por mes (opcional)", "Sueldo") : null}
+                        {form.modo === "comision" || form.modo === "mixto" ? (
+                          <span className="relative block">
+                            <Percent className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-300" />
+                            <input
+                              inputMode="numeric"
+                              aria-label="Porcentaje de comisión"
+                              value={form.comision}
+                              onChange={(e) => setForm({ ...form, comision: e.target.value.replace(/\D/g, "").slice(0, 3) })}
+                              placeholder="Porcentaje, ej: 50 (opcional)"
+                              className={cn(campo, "pl-10")}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                    {branches.length > 1 ? (
+                      <div>
+                        <span className={rotulo}>Sucursal</span>
+                        <SelectClippr ariaLabel="Sucursal" botonClassName={botonCampo} opciones={branches.map((b) => ({ id: b.id, label: b.name }))} valor={form.branchId} onChange={(v) => setForm({ ...form, branchId: v })} />
+                      </div>
+                    ) : null}
                     <label className="block">
                       <span className={rotulo}>
                         Descripción<span className={contador}>Opcional · {form.description.length}/300</span>
@@ -264,7 +295,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                         value={form.description}
                         onChange={(e) => setForm({ ...form, description: e.target.value.slice(0, 300) })}
                         rows={3}
-                        placeholder={esAlquiler ? "Contá qué incluye el alquiler." : "Ej: comisión, beneficios y qué perfil buscás."}
+                        placeholder={esAlquiler ? "Contá qué incluye el alquiler." : "Contá qué perfil estás buscando."}
                         className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
                       />
                     </label>
@@ -277,7 +308,7 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
                     type="button"
                     onClick={() => void save()}
                     disabled={saving}
-                    className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white shadow-[0_6px_22px_-4px_rgba(124,92,255,0.9)] transition active:scale-95 disabled:opacity-50"
+                    className="pr-guardar h-12 w-full rounded-full text-base font-bold transition active:scale-95 disabled:opacity-50"
                   >
                     {saving ? "Guardando…" : editing === "new" ? "Publicar aviso" : "Guardar cambios"}
                   </button>
@@ -289,112 +320,73 @@ export function JobPostingsButton({ open = false, onClose = () => {}, onSelectTa
         )
       : null;
 
-  const botonNuevo = (
-    <button
-      type="button"
-      onClick={() => startEdit(null)}
-      className="pr-guardar inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold"
-    >
-      <Plus className="h-4 w-4" /> Nuevo
+  const botonPublicar = (
+    <button type="button" onClick={() => startEdit(null)} className="pr-guardar inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold">
+      <Plus className="h-4 w-4" /> Publicar
     </button>
   );
 
   return (
     <>
       {ventanaEdicion}
-      {inline ? (
-        <>
-          {huecoAccion ? createPortal(<div className="lg:hidden">{botonNuevo}</div>, huecoAccion) : null}
-          <div className="hidden items-center justify-between gap-3 pb-2 lg:flex">
-            <h2 className="font-display text-xl font-semibold">Bolsa de trabajo</h2>
-            {botonNuevo}
-          </div>
-        </>
+      {huecoAccion ? createPortal(<div className="lg:hidden">{botonPublicar}</div>, huecoAccion) : null}
+      <div className="hidden justify-end lg:flex">{botonPublicar}</div>
+      <div className="flex justify-end">
+        <a href="/bolsa-de-trabajo" target="_blank" rel="noreferrer" className="cj-violeta inline-flex items-center gap-1 py-1 text-sm font-semibold">
+          Explorar bolsa de trabajo <ExternalLink className="h-3.5 w-3.5" />
+        </a>
+      </div>
+      {estado === "cargando" ? <div className="cj-suave py-8 text-center">Cargando…</div> : null}
+      {estado === "error" ? (
+        <div className="cj-suave py-8 text-center text-base">
+          No se pudieron cargar los avisos.
+          <button type="button" onClick={() => void load()} className="cj-violeta mx-auto mt-2 block font-semibold">
+            Reintentar
+          </button>
+        </div>
       ) : null}
-
-      {(open || inline) &&
-        typeof document !== "undefined" &&
-        wrap(
-          <div
-            className={inline ? "" : "fixed inset-0 z-[9999] flex items-start justify-center overflow-hidden bg-black/85 p-4 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] lg:pb-4"}
-            onClick={() => !saving && setOpen(false)}
-          >
-            <div
-              className={inline ? "flex w-full flex-col" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className={cn("shrink-0 items-center justify-between border-b border-white/5 px-5 py-4", inline ? "hidden" : "flex")}>
-                <h3 className="font-display text-lg font-semibold">Bolsa de trabajo</h3>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Cerrar"
-                  className="-mr-2 grid h-12 w-12 place-items-center rounded-full text-white/80"
-                >
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
+      {estado === "listo" && rows.length === 0 ? <div className="cj-suave py-8 text-center text-base">Todavía no publicaste avisos.</div> : null}
+      {estado !== "error" &&
+        rows.map((p) => {
+          const alquiler = p.kind === "alquiler";
+          const n = cuentas[p.id] ?? { total: 0, pendientes: 0 };
+          return (
+            <div key={p.id} className="cj-tarjeta rounded-2xl px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
+                  {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
+                  {alquiler ? "Alquiler de puesto" : "Empleo"}
+                </span>
+                <button type="button" role="switch" aria-checked={p.is_active} aria-label={`Publicar «${p.title}»`} onClick={() => void toggleActive(p)} className="inline-flex h-9 shrink-0 items-center gap-2">
+                  <span className={cn("text-sm font-semibold", p.is_active ? "cj-verde" : "cj-suave")}>{p.is_active ? "Publicado" : "Pausado"}</span>
+                  <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", p.is_active ? "bg-emerald-500/80" : "bg-slate-400/50")}>
+                    <span className={cn("absolute top-0.5 h-4 w-4 rounded-full transition-all", p.is_active ? "left-[18px]" : "left-0.5")} style={{ background: "#ffffff" }} />
+                  </span>
                 </button>
               </div>
-
-              <BolsaTabs active="avisos" onSelect={onSelectTab} pending={pendientes} />
-              <div className={inline ? "pt-2" : "min-h-0 flex-1 overflow-y-auto px-3.5 py-3"}>
-                {(
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-end gap-3">
-                      {inline ? null : botonNuevo}
-                      <a href="/bolsa-de-trabajo" target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-violet-300">
-                        Ver bolsa de trabajo <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                    {loading && <div className="cj-suave py-8 text-center">Cargando…</div>}
-                    {!loading && rows.length === 0 && <div className="cj-suave py-8 text-center text-base">Todavía no publicaste avisos.</div>}
-                    {rows.map((p) => {
-                      const alquiler = p.kind === "alquiler";
-                      const detalle = alquiler ? (p.price ?? "").replace(/\s+por\s+/i, " / ") : p.schedule ?? "";
-                      return (
-                        <div key={p.id} className="cj-tarjeta rounded-2xl px-3 py-2.5">
-                          <div className="flex items-center justify-between gap-3">
-                            <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
-                              {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
-                              {alquiler ? "Alquiler" : "Empleo"}
-                            </span>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={p.is_active}
-                              aria-label="Publicado"
-                              onClick={() => void toggleActive(p, !p.is_active)}
-                              className="inline-flex shrink-0 items-center gap-1.5"
-                            >
-                              <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", p.is_active ? "bg-emerald-500/80" : "bg-white/20")}>
-                                <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", p.is_active ? "left-[18px]" : "left-0.5")} />
-                              </span>
-                              <span className={cn("text-sm font-semibold", p.is_active ? "cj-verde" : "cj-suave")}>{p.is_active ? "Publicado" : "No publicado"}</span>
-                            </button>
-                          </div>
-                          <div className="mt-1.5 flex items-center gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className={cn("truncate text-base font-semibold leading-tight", p.is_active ? "cj-texto" : "cj-suave")}>{p.title}</div>
-                              {detalle ? <div className="cj-suave truncate text-sm">{detalle}</div> : null}
-                            </div>
-                            <button type="button" onClick={() => startEdit(p)} aria-label={`Editar ${p.title}`} className="pr-opcion grid h-9 w-9 shrink-0 place-items-center rounded-full">
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button type="button" onClick={() => void remove(p)} aria-label="Borrar aviso" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-red-400 ring-1 ring-red-400/30">
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+              <div className={cn("mt-1 text-lg font-bold leading-tight", p.is_active ? "cj-texto" : "cj-suave")}>{p.title}</div>
+              {p.price ? <div className="cj-texto mt-1 text-base font-semibold">{p.price}</div> : null}
+              {p.schedule ? <div className="cj-suave mt-0.5 text-sm">{p.schedule}</div> : null}
+              {!activeBranchId && branches.length > 1 ? (
+                <div className="cj-suave mt-0.5 flex items-center gap-1 text-sm">
+                  <MapPin className="h-3.5 w-3.5" /> {nombreSucursal(p.branch_id)}
+                </div>
+              ) : null}
+              <div className="mt-2.5 flex items-center gap-2 border-t border-slate-400/20 pt-2">
+                <button type="button" onClick={onVerSolicitudes} disabled={n.total === 0} className="cj-suave min-h-9 min-w-0 flex-1 text-left text-sm font-semibold">
+                  {solicitudes ? `${n.total} ${n.total === 1 ? "solicitud" : "solicitudes"}` : ""}
+                  {n.pendientes > 0 ? <span className="cj-violeta"> · {n.pendientes} sin responder</span> : null}
+                </button>
+                <button type="button" onClick={() => startEdit(p)} aria-label={`Editar ${p.title}`} className="cj-violeta grid h-10 w-10 shrink-0 place-items-center rounded-full">
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => void remove(p)} aria-label={`Eliminar ${p.title}`} className="cj-rojo grid h-10 w-10 shrink-0 place-items-center rounded-full">
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
-
             </div>
-          </div>,
-        )}
+          );
+        })}
     </>
   );
 }

@@ -2,9 +2,8 @@ import { ComentariosProfesional } from "@/components/resenas/comentarios-profesi
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import * as React from "react";
-import { fmtRating } from "@/lib/rating";
 import { createPortal } from "react-dom";
-import { Armchair, Briefcase, Cake, ChevronRight, Instagram, Lock, MapPin, MessageCircle, Star, UserCheck, X } from "lucide-react";
+import { Armchair, Briefcase, Cake, Lock, MapPin, UserCheck, X } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { RefItem, monthLabel, type RefRow } from "@/components/auth/reference-item";
 import { SectionTitle } from "@/components/auth/section-title";
 import { countryFlag } from "@/lib/countries";
-import { BolsaTabs, type BolsaTab } from "@/components/settings/bolsa-tabs";
+import type { Solicitud } from "@/lib/bolsa";
 
 export type JoinRequest = {
   id: string;
@@ -100,42 +99,48 @@ function yearsSince(date: string | null): number | null {
 }
 
 
-// Solicitud recibida: vista previa corta y "Ver más" con el resto. Los datos de contacto y las referencias solo se
-// muestran cuando ambas partes ya aceptaron (cuando la persona aceptó una invitación del negocio).
-function PendingCard({
-  r, busy, businessId, onAccept, onDecide, label, accepted, canBlock = true, hideActions = false,
+const PILDORA: Record<Solicitud["estado"], { label: string; clase: string }> = {
+  pendiente: { label: "Pendiente", clase: "cj-ambar bg-amber-500/15" },
+  aceptada: { label: "Aceptada", clase: "cj-verde bg-emerald-500/15" },
+  rechazada: { label: "Rechazada", clase: "cj-rojo bg-rose-500/15" },
+  bloqueada: { label: "Bloqueada", clase: "cj-suave bg-slate-500/15" },
+};
+
+// Solicitud de empleo o de alquiler con su estado. El contacto y las referencias completas solo se ven si las dos
+// partes aceptaron; aceptar habilita el contacto, no suma a nadie al equipo.
+function TarjetaSolicitud({
+  r, busy, businessId, onAceptar, onDecidir,
 }: {
-  r: JoinRequest;
+  r: Solicitud;
   busy: boolean;
   businessId: string | null;
-  onAccept?: () => void;
-  onDecide?: (a: "reject" | "block") => void;
-  label?: string;
-  accepted?: boolean;
-  canBlock?: boolean;
-  hideActions?: boolean;
+  onAceptar: () => void;
+  onDecidir: (a: "reject" | "block") => void;
 }) {
   const [perfil, setPerfil] = React.useState(false);
   const [askCancel, setAskCancel] = React.useState(false);
   const years = yearsSince(r.experience_since);
-  const bothAccepted = accepted ?? (r.status === "accepted" || r.initiated_by === "business");
-  const alquiler = !!label;
-  const tipo = label ?? (bothAccepted ? "Postulación aceptada" : "Postulación");
+  const bothAccepted = r.estado === "aceptada";
+  const responder = r.direccion === "recibida" && r.estado === "pendiente";
+  const alquiler = r.tipo === "alquiler";
+  const canBlock = !alquiler;
+  const tipo = r.aviso ?? (r.direccion === "enviada" ? "Invitación a tu equipo" : alquiler ? "Alquiler de puesto" : "Empleo");
+  const pildora = PILDORA[r.estado];
   const whatsapp = bothAccepted && r.whatsapp ? r.whatsapp.replace(/\D/g, "") : "";
   return (
-    <div className="cj-tarjeta space-y-2 rounded-2xl px-3 py-2.5">
+    <div className="cj-tarjeta space-y-2 rounded-2xl px-3.5 py-3">
       <button type="button" onClick={() => setPerfil(true)} className="flex w-full items-center gap-3 text-left">
         <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-base font-semibold ring-1 ring-violet-400/40">
           {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
           <span className="cj-texto block truncate text-base font-semibold leading-tight">{r.full_name}</span>
-          {/* Tipo y estado: ícono lineal con color suave, sin etiqueta grande. */}
-          <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
-            {alquiler ? <Armchair className="h-4 w-4" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4" strokeWidth={1.75} />}
-            {tipo}
+          <span className={cn("flex min-w-0 items-center gap-1.5 text-sm font-semibold", alquiler ? "cj-verde" : "cj-violeta")}>
+            {alquiler ? <Armchair className="h-4 w-4 shrink-0" strokeWidth={1.75} /> : <Briefcase className="h-4 w-4 shrink-0" strokeWidth={1.75} />}
+            <span className="truncate">{tipo}</span>
           </span>
         </span>
+        <span className={cn("shrink-0 self-start rounded-full px-2.5 py-1 text-xs font-bold", pildora.clase)}>{pildora.label}</span>
       </button>
       <div className="cj-suave flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
         {r.zone && (
@@ -161,12 +166,12 @@ function PendingCard({
             <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} /> WhatsApp
           </a>
         ) : null}
-        {!hideActions && !bothAccepted ? (
+        {responder ? (
           <>
-            <button type="button" disabled={busy} onClick={onAccept} className="h-10 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-sm font-bold text-white disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={onAceptar} className="pr-guardar h-10 flex-1 rounded-full text-sm font-bold disabled:opacity-50">
               Aceptar
             </button>
-            <button type="button" disabled={busy} onClick={() => setAskCancel(true)} aria-label="Cancelar solicitud" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-red-400 ring-1 ring-red-400/30 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => setAskCancel(true)} aria-label={`Rechazar a ${r.full_name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-red-400 ring-1 ring-red-400/30 disabled:opacity-50">
               <X className="h-4 w-4" />
             </button>
           </>
@@ -181,17 +186,18 @@ function PendingCard({
           bothAccepted={bothAccepted}
           businessId={businessId}
           onClose={() => setPerfil(false)}
+          puedeResponder={responder}
           acciones={
-            !hideActions && !bothAccepted ? (
+            responder ? (
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => {
                     setPerfil(false);
-                    onAccept?.();
+                    onAceptar();
                   }}
-                  className="h-11 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+                  className="pr-guardar h-11 flex-1 rounded-full text-base font-bold disabled:opacity-50"
                 >
                   Aceptar
                 </button>
@@ -204,7 +210,7 @@ function PendingCard({
                   }}
                   className="h-11 flex-1 rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10 disabled:opacity-50"
                 >
-                  Cancelar
+                  Rechazar
                 </button>
               </div>
             ) : whatsapp ? (
@@ -219,18 +225,18 @@ function PendingCard({
       {askCancel &&
         createPortal(
           <div className="fixed inset-0 z-[10010] grid place-items-center bg-black/70 p-5" onClick={() => setAskCancel(false)}>
-            <div className="w-full max-w-sm space-y-3 rounded-2xl border border-violet-400/30 p-5 shadow-2xl" style={{ ...cardStyle, backgroundColor: "#0b0818" }} onClick={(e) => e.stopPropagation()}>
+            <div className="w-full max-w-sm space-y-3 rounded-2xl border border-violet-400/25 bg-[#0c0a14] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="text-lg font-semibold text-white">{r.full_name}</div>
-              <p className="text-base text-white/70">¿Qué querés hacer con esta solicitud?</p>
-              <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("reject"); }} className="h-11 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-semibold text-white disabled:opacity-60">
-                Eliminar solicitud
+              <p className="text-base text-white/70">¿Querés rechazar esta solicitud?</p>
+              <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecidir("reject"); }} className="pr-guardar h-11 w-full rounded-full text-base font-semibold disabled:opacity-60">
+                Rechazar
               </button>
               {canBlock && (
                 <>
-                  <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecide?.("block"); }} className="h-11 w-full rounded-full bg-rose-500/15 text-base font-semibold text-rose-200 ring-1 ring-rose-400/40 disabled:opacity-60">
-                    Eliminar y bloquear
+                  <button type="button" disabled={busy} onClick={() => { setAskCancel(false); onDecidir("block"); }} className="h-11 w-full rounded-full bg-rose-500/15 text-base font-semibold text-rose-200 ring-1 ring-rose-400/40 disabled:opacity-60">
+                    Rechazar y bloquear
                   </button>
-                  <p className="text-xs text-white/45">Si bloqueás, no va a poder volver a pedir unirse.</p>
+                  <p className="text-xs text-white/45">Si bloqueás, no va a poder volver a postularse.</p>
                 </>
               )}
               <button type="button" onClick={() => setAskCancel(false)} className="h-11 w-full rounded-full bg-white/5 text-base font-semibold text-white/80 ring-1 ring-white/10">
@@ -251,14 +257,16 @@ function PerfilPostulante({
   tipo,
   alquiler,
   bothAccepted,
+  puedeResponder,
   businessId,
   onClose,
   acciones,
 }: {
-  r: JoinRequest;
+  r: Solicitud;
   tipo: string;
   alquiler: boolean;
   bothAccepted: boolean;
+  puedeResponder: boolean;
   businessId: string | null;
   onClose: () => void;
   acciones: React.ReactNode;
@@ -279,7 +287,7 @@ function PerfilPostulante({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/45 bg-[#08070f] text-white shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-18px_rgba(139,92,246,0.55)] [background-image:radial-gradient(120%_45%_at_85%_0%,rgba(79,125,255,0.20),transparent_60%),radial-gradient(110%_50%_at_0%_100%,rgba(139,92,246,0.22),transparent_62%)]"
+        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-violet-400/25 bg-[#0c0a14] text-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-white/10 py-2 pl-4 pr-2">
@@ -349,9 +357,9 @@ function PerfilPostulante({
                 <InstagramIcon className="h-4 w-4" />@{r.instagram}
               </a>
             ) : null
-          ) : (
+          ) : !puedeResponder ? null : (
             <div className="flex items-center gap-2 rounded-xl bg-white/[0.04] p-3 text-sm text-white/65 ring-1 ring-white/10">
-              <Lock className="h-4 w-4 shrink-0" /> Si aceptás, se podrán contactar.
+              <Lock className="h-4 w-4 shrink-0" /> Si aceptás, se habilita el contacto. No se suma a tu equipo.
             </div>
           )}
         </div>
@@ -370,197 +378,60 @@ function PerfilPostulante({
   );
 }
 
-// Panel "Postulaciones" de la Bolsa de trabajo: quienes se postularon o aceptaron una solicitud.
-type RentalReq = {
-  id: string; posting_title: string; status: string; user_id: string; full_name: string; avatar_url: string | null;
-  whatsapp: string | null; instagram?: string | null; reviews_count: number; reviews_avg: number | null;
-  zone?: string | null; experience_since?: string | null; nationality?: string | null; birth_date?: string | null;
-  specialties?: string[] | null; bio?: string | null; photos?: string[] | null; created_at?: string;
-};
-
-// Pedido de alquiler: misma tarjeta que una postulación, con la etiqueta "Quiere alquilar".
-function RentalCards({ rows, busy, onDecide }: { rows: RentalReq[]; busy: boolean; onDecide?: (id: string, a: "accept" | "reject") => void }) {
+// Pestaña «Solicitudes»: Recibidas y Enviadas; cada una muestra su estado.
+export function SolicitudesBolsa({ solicitudes, recargar }: { solicitudes: Solicitud[] | null | undefined; recargar: () => Promise<void> }) {
   const { businessId } = useAuth();
-  return (
-    <>
-      {rows.map((r) => (
-        <PendingCard
-          key={r.id}
-          r={{
-            id: r.id, user_id: r.user_id, initiated_by: "professional", status: r.status, created_at: r.created_at ?? "",
-            full_name: r.full_name, avatar_url: r.avatar_url, zone: r.zone ?? null, experience_since: r.experience_since ?? null,
-            specialties: r.specialties ?? null, bio: r.bio ?? null, instagram: r.instagram ?? null, nationality: r.nationality ?? null,
-            photos: r.photos ?? null, whatsapp: r.whatsapp, birth_date: r.birth_date ?? null,
-            reviews_count: r.reviews_count, reviews_avg: r.reviews_avg,
-          }}
-          busy={busy}
-          businessId={businessId}
-          label={onDecide ? "Solicitud de alquiler" : "Solicitud aceptada · Alquiler"}
-          accepted={!onDecide}
-          canBlock={false}
-          hideActions={!onDecide}
-          onAccept={() => onDecide?.(r.id, "accept")}
-          onDecide={() => onDecide?.(r.id, "reject")}
-        />
-      ))}
-    </>
-  );
-}
-
-export function PostulacionesPanel({
-  onAccept,
-  refreshKey,
-  open = false,
-  onClose = () => {},
-  onSelectTab,
-  inline = false,
-}: {
-  onAccept: (req: JoinRequest) => void;
-  refreshKey: number;
-  open?: boolean;
-  onClose?: () => void;
-  onSelectTab: (t: BolsaTab) => void;
-  inline?: boolean;
-}) {
-  const { businessId, activeBranchId } = useAuth();
-  const [rows, setRows] = React.useState<JoinRequest[]>([]);
-  const [rentals, setRentals] = React.useState<RentalReq[]>([]);
   const [busy, setBusy] = React.useState(false);
-  const setOpen = (v: boolean) => {
-    if (!v) onClose();
-  };
-  const wrap = (n: React.ReactNode, _t?: unknown) => (inline ? n : createPortal(n, document.body));
+  const [direccion, setDireccion] = React.useState<Solicitud["direccion"]>("recibida");
 
-  const load = React.useCallback(async () => {
-    if (!businessId) return;
-    const [a, b] = await Promise.all([
-      (supabase as any).rpc("business_join_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
-      (supabase as any).rpc("business_rental_requests", { p_business: businessId, p_branch: activeBranchId ?? null }),
-    ]);
-    setRows((a.data as JoinRequest[] | null) ?? []);
-    setRentals((b.data as RentalReq[] | null) ?? []);
-  }, [businessId, activeBranchId]);
-  React.useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
-
-  async function decideRental(id: string, action: "accept" | "reject") {
+  async function decidir(r: Solicitud, action: "accept" | "reject" | "block" | "unblock") {
     setBusy(true);
-    const { error } = await (supabase as any).rpc("decide_rental_request", { p_id: id, p_action: action });
+    const { error } = await (supabase as any).rpc(r.tipo === "alquiler" ? "decide_rental_request" : "decide_join_request", { p_id: r.id, p_action: action });
+    await recargar();
     setBusy(false);
-    if (error) return toast.error("No se pudo completar la acción");
-    void load();
+    if (error) return toast.error(String(error.message ?? "").includes("ya_resuelta") ? "Esta solicitud ya estaba respondida." : "No se pudo completar la acción. Probá de nuevo.");
+    if (action === "accept") toast.success(r.tipo === "alquiler" ? "Solicitud aceptada. Ya se pueden contactar." : "Solicitud aceptada. Ya se pueden contactar; para sumar a esta persona, invitala desde Equipo.");
   }
 
-  // Aceptar habilita el contacto; no suma a la persona al equipo (eso se hace con la invitación por QR o código).
-  async function acceptJob(id: string) {
-    setBusy(true);
-    const { error } = await (supabase as any).rpc("decide_join_request", { p_id: id, p_action: "accept" });
-    setBusy(false);
-    if (error) return toast.error("No se pudo aceptar la postulación");
-    toast.success("Postulación aceptada. Para sumarla al equipo, invitala desde Equipo con QR o código.");
-    void load();
-  }
-
-  async function decide(id: string, action: "reject" | "block" | "unblock") {
-    setBusy(true);
-    const { error } = await (supabase as any).rpc("decide_join_request", { p_id: id, p_action: action });
-    setBusy(false);
-    if (error) return toast.error("No se pudo completar la acción");
-    void load();
-  }
-
-  const pending = rows.filter((r) => r.status === "pending");
-  const blocked = rows.filter((r) => r.status === "blocked");
-  const invited = rows.filter((r) => r.status === "invited");
-  const accepted = rows.filter((r) => r.status === "accepted");
-  const rentalPending = rentals.filter((r) => r.status === "pending");
-  const rentalAccepted = rentals.filter((r) => r.status === "accepted");
-  const [filter, setFilter] = React.useState<"recibidas" | "enviadas" | "aceptadas">("recibidas");
-
+  const lista = (solicitudes ?? []).filter((s) => s.direccion === direccion && s.estado !== "bloqueada");
+  const bloqueadas = direccion === "recibida" ? (solicitudes ?? []).filter((s) => s.estado === "bloqueada") : [];
   return (
     <>
-      {(open || inline) &&
-        typeof document !== "undefined" &&
-        wrap(
-          <div
-            className={inline ? "" : "fixed inset-0 z-[9999] flex items-start justify-center overflow-hidden bg-black/85 p-4 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] lg:pb-4"}
-            onClick={() => setOpen(false)}
-          >
-            <div
-              className={inline ? "flex w-full flex-col" : "relative flex max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-0.25rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-[oklch(0.12_0.02_275)] shadow-2xl ring-1 ring-white/10"}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className={inline ? "hidden" : "flex shrink-0 items-center justify-between border-b border-white/5 px-5 py-4"}>
-                <h3 className="font-display text-lg font-semibold">Bolsa de trabajo</h3>
-                <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="-mr-2 grid h-12 w-12 place-items-center rounded-full text-white/80">
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
-              </div>
-              <BolsaTabs active="postulaciones" onSelect={onSelectTab} pending={pending.length + rentalPending.length} />
-              <div className={cn("flex shrink-0 gap-1.5 pb-3 pt-2", inline ? "" : "px-4")}>
-                {([["recibidas", "Recibidas", pending.length + rentalPending.length], ["enviadas", "Enviadas", invited.length], ["aceptadas", "Aceptadas", accepted.length + rentalAccepted.length]] as const).map(([id, label, n]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setFilter(id)}
-                    className={cn("h-10 flex-1 rounded-full text-base font-semibold transition", filter === id ? "bg-violet-500/30 text-white ring-1 ring-violet-300/50" : "bg-white/[0.06] text-white/65")}
-                  >
-                    {label}{n > 0 ? ` ${n}` : ""}
-                  </button>
-                ))}
-              </div>
-              <div className={inline ? "space-y-3 py-1" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-3"}>
-                {filter === "recibidas" && pending.length === 0 && rentalPending.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía nadie te envió una solicitud.</div>}
-                {filter === "enviadas" && invited.length === 0 && <div className="py-10 text-center text-lg text-white/60">No tenés solicitudes enviadas esperando respuesta.</div>}
-                {filter === "aceptadas" && accepted.length === 0 && rentalAccepted.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no aceptaste a nadie.</div>}
-                {filter === "recibidas" && pending.map((r) => (
-                  <PendingCard key={r.id} r={r} busy={busy} businessId={businessId} onAccept={() => void acceptJob(r.id)} onDecide={(action) => void decide(r.id, action)} />
-                ))}
-
-                {filter === "enviadas" && invited.length > 0 && (
-                  <div className="pt-2">
-                    <div className="mb-2 text-base font-semibold text-white/60">Esperando respuesta</div>
-                    {invited.map((r) => (
-                      <div key={r.id} className="mb-2 flex items-center justify-between gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-3">
-                        <span className="min-w-0 truncate text-base font-semibold">{r.full_name}</span>
-                        <span className="shrink-0 rounded-full bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-200 ring-1 ring-amber-300/30">Enviada</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {filter === "recibidas" && <RentalCards rows={rentalPending} busy={busy} onDecide={(id, a) => void decideRental(id, a)} />}
-                {filter === "aceptadas" && <RentalCards rows={rentalAccepted} busy={busy} />}
-
-                {filter === "aceptadas" && accepted.map((r) => (
-                  <PendingCard key={r.id} r={r} busy={busy} businessId={businessId} accepted hideActions />
-                ))}
-
-                {filter === "recibidas" && blocked.length > 0 && (
-                  <div className="pt-2">
-                    <div className="mb-2 text-base font-semibold text-white/60">Bloqueados</div>
-                    {blocked.map((r) => (
-                      <div key={r.id} className={cn("mb-2 flex items-center justify-between gap-3 superficie-clippr rounded-2xl bg-white/[0.04] p-3")}>
-                        <span className="min-w-0 truncate text-base font-semibold">{r.full_name}</span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void decide(r.id, "unblock")}
-                          className="h-10 shrink-0 rounded-full bg-white/5 px-4 text-sm font-semibold text-white/80 ring-1 ring-white/10"
-                        >
-                          Desbloquear
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+      <div className="flex gap-2">
+        {([["recibida", "Recibidas"], ["enviada", "Enviadas"]] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={direccion === id} onClick={() => setDireccion(id)} className="pr-opcion h-10 flex-1 rounded-full text-base font-semibold">
+            {label}
+          </button>
+        ))}
+      </div>
+      {solicitudes === undefined ? (
+        <div className="cj-suave py-8 text-center">Cargando…</div>
+      ) : solicitudes === null ? (
+        <div className="cj-suave py-8 text-center text-base">
+          No se pudieron cargar las solicitudes.
+          <button type="button" onClick={() => void recargar()} className="cj-violeta mx-auto mt-2 block font-semibold">
+            Reintentar
+          </button>
+        </div>
+      ) : lista.length === 0 ? (
+        <div className="cj-suave py-8 text-center text-base">{direccion === "recibida" ? "No tenés solicitudes recibidas." : "No tenés solicitudes enviadas."}</div>
+      ) : null}
+      {lista.map((r) => (
+        <TarjetaSolicitud key={r.id} r={r} busy={busy} businessId={businessId} onAceptar={() => void decidir(r, "accept")} onDecidir={(a) => void decidir(r, a)} />
+      ))}
+      {bloqueadas.length > 0 ? (
+        <div className="space-y-2 pt-2">
+          <div className="cj-suave text-base font-semibold">Bloqueados</div>
+          {bloqueadas.map((r) => (
+            <div key={r.id} className="cj-tarjeta flex items-center justify-between gap-3 rounded-2xl p-3">
+              <span className="cj-texto min-w-0 truncate text-base font-semibold">{r.full_name}</span>
+              <button type="button" disabled={busy} onClick={() => void decidir(r, "unblock")} className="pr-opcion h-10 shrink-0 rounded-full px-4 text-sm font-semibold">
+                Desbloquear
+              </button>
             </div>
-          </div>,
-        )}
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -618,7 +489,7 @@ export function SolicitudesPendientes({ onAccept, refreshKey }: { onAccept: (req
                   onClick={() => onAccept(r)}
                   className="h-11 flex-1 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
                 >
-                  Aceptar
+                  Sumar al equipo
                 </button>
                 <button
                   type="button"

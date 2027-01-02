@@ -2611,6 +2611,12 @@ html.modo-claro .cli-panel .cj-tarjeta { background: #ffffff; border-color: #ece
 /* Editar promoción: apartados lisos, sin degradados ni sombras. */
 html:not(.modo-claro) .promo-editor .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.09); box-shadow: none; }
 html.modo-claro .promo-editor .cj-tarjeta { background: #ffffff; border-color: #e3e0ee; box-shadow: none; }
+/* Bolsa de trabajo (Configuración): tarjetas sin brillo. */
+html:not(.modo-claro) .bolsa-panel .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
+html.modo-claro .bolsa-panel .cj-tarjeta { background: #ffffff; border-color: #ecebf3; box-shadow: none; }
+html .bolsa-panel .cj-menu, html .bolsa-panel .cj-menu .cj-chip[aria-pressed="true"] { box-shadow: none; }
+html:not(.modo-claro) .bolsa-panel .cj-ambar { color: #fcd34d; }
+html.modo-claro .bolsa-panel .cj-ambar { color: #92400e; }
 /* Asesor IA → detalles: tarjetas casi lisas; el violeta destaca solo el dato principal. */
 html:not(.modo-claro) .adv-detalle .cj-tarjeta { background: #16141f; border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 html.modo-claro .adv-detalle .cj-tarjeta { background: #ffffff; border-color: #ecebf3; box-shadow: none; }

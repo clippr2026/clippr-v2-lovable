@@ -90,7 +90,7 @@ function PostingHeader({ p }: { p: Posting }) {
         </div>
       </div>
       <div className="truncate px-4 pt-2 text-xl font-semibold leading-tight">{p.title}</div>
-      {p.kind === "alquiler" && p.price && <div className="px-4 pt-0.5 text-lg font-semibold text-emerald-300">{p.price}</div>}
+      {p.price && <div className="px-4 pt-0.5 text-lg font-semibold text-emerald-300">{p.price}</div>}
     </div>
   );
 }
@@ -442,7 +442,7 @@ function BolsaPublicaPage() {
                     showAction
                     disabled={sent || busy === p.id}
                     askText="para postularte"
-                    label={p.request_status === "accepted" ? "Ya sos parte" : sent ? "Postulación enviada" : busy === p.id ? "Enviando…" : "Postularme"}
+                    label={p.request_status === "accepted" ? "Postulación aceptada" : sent ? "Postulación enviada" : busy === p.id ? "Enviando…" : "Postularme"}
                     onSend={() => (isPro ? void apply(p) : toast.info("Para postularte necesitás una cuenta de profesional."))}
                   />
                   </div>

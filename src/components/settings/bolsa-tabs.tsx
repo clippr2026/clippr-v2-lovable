@@ -1,22 +1,19 @@
 import { ClipboardList, Users } from "lucide-react";
 import { SegmentadoClippr } from "@/components/settings/shared";
 
-export type BolsaTab = "avisos" | "postulaciones";
+export type BolsaTab = "avisos" | "solicitudes";
 
-// Pestañas de la Bolsa de trabajo del negocio: Mis avisos (lo que publica el local) y Postulaciones (postulaciones y
-// solicitudes de alquiler que llegan de profesionales). Mismo segmentado que las pestañas de Página pública.
+// Pestañas de la Bolsa de trabajo del negocio: Mis avisos (lo que publica el local) y Solicitudes (de empleo y de alquiler).
 export function BolsaTabs({ active, onSelect, pending }: { active: BolsaTab; onSelect: (t: BolsaTab) => void; pending?: number }) {
   return (
-    <div className="shrink-0 pb-1">
-      <SegmentadoClippr<BolsaTab>
-        size="lg"
-        valor={active}
-        onChange={onSelect}
-        opciones={[
-          { id: "avisos", label: "Mis avisos", icono: ClipboardList },
-          { id: "postulaciones", label: "Postulaciones", icono: Users, badge: pending },
-        ]}
-      />
-    </div>
+    <SegmentadoClippr<BolsaTab>
+      size="lg"
+      valor={active}
+      onChange={onSelect}
+      opciones={[
+        { id: "avisos", label: "Mis avisos", icono: ClipboardList },
+        { id: "solicitudes", label: "Solicitudes", icono: Users, badge: pending },
+      ]}
+    />
   );
 }

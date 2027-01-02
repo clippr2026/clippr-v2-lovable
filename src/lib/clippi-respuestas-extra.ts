@@ -202,7 +202,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
   n("resena-aprobar", "La reseña no aparece", "la reseña no aparece en mi pagina|reseñas pendientes|denunciar una reseña",
     "Revisá en Configuración → Reseñas y reputación que la reputación esté visible y que no figure como pendiente. Si una reseña incumple las normas, usá «Denunciar reseña» y la revisa Clippr.", config("resenas", "Ir a Reseñas y reputación")),
   n("bolsa-solicitudes", "Solicitudes de la bolsa de trabajo", "ver quien se postulo|aceptar un candidato|perfil profesional de un postulante",
-    "En Configuración → Bolsa de trabajo ves las solicitudes; al aceptar una podés sumar a esa persona al equipo.", config("bolsa", "Ir a Bolsa de trabajo")),
+    "En Configuración → Bolsa de trabajo → Solicitudes ves las recibidas y las enviadas, con su estado. Aceptar una habilita el contacto; para sumar a esa persona, invitala desde Equipo.", config("bolsa", "Ir a Bolsa de trabajo")),
 
   // ───── Sucursales, cuenta y app ─────
   n("sucursal-principal", "Sucursal principal y archivo", "marcar sucursal principal|no puedo eliminar una sucursal|ocultar una sucursal de la web|cerrar un local",

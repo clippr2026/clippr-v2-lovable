@@ -594,18 +594,7 @@ function SettingsContent() {
                 {active === "fidelizacion" && <FidelizacionSection />}
 
                 {active === "equipo" && <EquipoSection />}
-                {active === "bolsa" && (
-                  <BolsaSection
-                    onAccept={(req) => {
-                      try {
-                        sessionStorage.setItem("clippr:accept-join", JSON.stringify(req));
-                      } catch {
-                        /* sin sessionStorage */
-                      }
-                      requestSectionChange("equipo");
-                    }}
-                  />
-                )}
+                {active === "bolsa" && <BolsaSection />}
                 {active === "servicios" && <ServiciosSection />}
 
                 {active === "catalogo" && <CatalogoSection />}
