@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/clima-aviso")({
               app: "clippr",
               userId,
               payload: {
-                title: "Se esperan lluvias mañana",
+                title: "🌧️ Se esperan lluvias mañana",
                 body: a.sucursal ? `${a.sucursal}\n${a.texto}` : a.texto,
                 url: `/agenda?date=${a.fecha}`,
               },

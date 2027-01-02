@@ -223,9 +223,9 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
     })(),
   );
 
-  // Mañana llueve al menos la mitad del horario de atención de la sucursal. Lo
-  // genera la base sola a las 19 h, una vez por sucursal y jornada.
-  if (soloDe == null && (esDueno || puede("agenda"))) {
+  // Mañana llueve el 70% o más del horario de atención de la sucursal. Lo genera
+  // la base sola a las 19 h, una vez por sucursal y jornada. Solo el propietario.
+  if (soloDe == null && esDueno) {
     tareas.push(
       seguro(async () => {
         const { data, error } = await (supabase.rpc as any)("clima_alertas_v1", { p_business: businessId, p_branch: branchId });
