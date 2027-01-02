@@ -53,7 +53,7 @@ import {
   Store,
 } from "lucide-react";
 import { NOMBRE_ROL, fichaConUsuario, nombreAcceso, nombrePuesto, puestoDe, PUESTOS, type Puesto } from "@/lib/puestos";
-import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo } from "@/lib/atiende-clientes";
+import { atiende, esPerfilApagado, perfilAnterior, personaConCorreo, recibeReservas } from "@/lib/atiende-clientes";
 import { InvitarPersona, ListaInvitaciones, type PedidoInvitacion } from "@/components/equipo/invitaciones";
 import { usePerfilPropio } from "@/hooks/use-perfil-propio";
 import { alActualizarPerfil } from "@/lib/perfil-profesional";
@@ -188,6 +188,8 @@ type EmployeeRow = {
   full_name?: string | null;
   avatar_url?: string | null;
   is_active?: boolean | null;
+  accepts_online_booking?: boolean | null;
+  perfil_publico?: boolean | null;
   commission_pct?: number | null;
   commission_enabled?: boolean | null;
   role?: string | null;
@@ -281,6 +283,8 @@ type NewProForm = {
   // saveProfessional) para que las páginas públicas y el RPC de reserva que
   // todavía leen ese campo legado queden sincronizados con un solo switch.
   isActive: boolean;
+  /** Con las reservas online apagadas, su perfil se sigue viendo en la página. */
+  perfilPublico: boolean;
   color: string;
   schedule: ScheduleMap;
   publicName: string;
@@ -359,6 +363,7 @@ const EMPTY_FORM: NewProForm = {
   phone: "",
   role: "Barbero",
   isActive: true,
+  perfilPublico: true,
   color: AGENDA_COLORS[0],
   schedule: DEFAULT_SCHEDULE,
   publicName: "",
@@ -1073,8 +1078,7 @@ function TarjetaEquipo({
           <div className="cj-suave truncate text-sm leading-tight"><RolConIcono rol={rol} /></div>
         </div>
         {enLinea ? (
-          // Refleja el único switch «Aceptar reservas online» del perfil (employees.is_active): una sola fuente de
-          // verdad para la visibilidad del profesional en la página pública.
+          // Refleja el único switch «Aceptar reservas online» del perfil (employees.accepts_online_booking).
           <div className="flex shrink-0 flex-col items-center gap-1" title="Activá o desactivá las reservas online de este profesional.">
             <span className="cj-suave text-xs font-medium leading-none">Reservas online</span>
             <Toggle
@@ -1085,7 +1089,7 @@ function TarjetaEquipo({
                 enLinea.onToggle();
                 toast.info(
                   enLinea.on
-                    ? `Reservas online desactivadas: ${nombre} no aparece en la página de reservas.`
+                    ? `Reservas online desactivadas: los clientes no pueden reservar con ${nombre}.`
                     : `Reservas online activadas: los clientes pueden reservar con ${nombre}.`,
                 );
               }}
@@ -1386,7 +1390,7 @@ export function EquipoSection() {
     // ...) de siempre. Con activeBranchId en null el filtro no se aplica.
     let employeesQuery = supabase
       .from("employees")
-      .select("id,full_name,avatar_url,is_active,commission_pct,commission_enabled,branch_id,birth_date,nationality,experience_since,user_id")
+      .select("id,full_name,avatar_url,is_active,accepts_online_booking,perfil_publico,commission_pct,commission_enabled,branch_id,birth_date,nationality,experience_since,user_id")
       .eq("business_id", businessId);
     if (activeBranchId) employeesQuery = employeesQuery.eq("branch_id", activeBranchId);
     employeesQuery = employeesQuery.order("full_name", { ascending: true });
@@ -2236,7 +2240,10 @@ if (errorLecturaCfg) {
         const { error: empUpdateError } = await supabase
           .from("employees")
           .update({
-            is_active: form.isActive,
+            // Apagar las reservas online no lo saca del equipo; encenderlas lo activa si todavía no lo estaba.
+            is_active: form.isActive || editingEmp.is_active !== false,
+            accepts_online_booking: form.isActive,
+            perfil_publico: form.perfilPublico,
             commission_pct: commission,
             commission_enabled: form.commissionsEnabled,
             // Con cuenta propia, los datos personales no se pisan desde acá: salen de «Mi perfil».
@@ -2377,7 +2384,7 @@ if (errorLecturaCfg) {
                   employees: {
                     ...employeesVisibility,
                     // Mismo valor que el switch único "Acepta reservas en
-                    // línea" (employees.is_active) — se espeja acá para que
+                    // línea" (employees.accepts_online_booking) — se espeja acá para que
                     // páginas públicas viejas (negocio/$slug.tsx) y el RPC de
                     // reserva, que todavía leen este campo, queden en el
                     // mismo estado sin depender de un segundo switch.
@@ -2401,7 +2408,9 @@ if (errorLecturaCfg) {
               ? {
                   ...emp,
                   full_name: name,
-                  is_active: form.isActive,
+                  is_active: form.isActive || emp.is_active !== false,
+                  accepts_online_booking: form.isActive,
+                  perfil_publico: form.perfilPublico,
                   commission_pct: commission,
                   commission_enabled: form.commissionsEnabled,
                   avatar_url: form.avatarUrl || null,
@@ -2504,7 +2513,9 @@ if (errorLecturaCfg) {
         .insert({
           business_id: businessId,
           full_name: name,
-          is_active: form.isActive,
+          is_active: true,
+          accepts_online_booking: form.isActive,
+          perfil_publico: form.perfilPublico,
           commission_pct: commission,
           commission_enabled: form.commissionsEnabled,
           avatar_url: form.avatarUrl || null,
@@ -2656,7 +2667,9 @@ if (errorLecturaCfg) {
           full_name: name,
           avatar_url: form.avatarUrl || null,
           role: form.role.trim() || "Profesional",
-          is_active: form.isActive,
+          is_active: true,
+          accepts_online_booking: form.isActive,
+          perfil_publico: form.perfilPublico,
           commission_pct: commission,
           commission_enabled: form.commissionsEnabled,
           branch_id: form.branchId ?? activeBranchId ?? null,
@@ -2766,7 +2779,9 @@ if (errorLecturaCfg) {
             full_name: name,
             avatar_url: form.avatarUrl || null,
             role: form.role.trim() || "Profesional",
-            is_active: form.isActive,
+            is_active: true,
+            accepts_online_booking: form.isActive,
+            perfil_publico: form.perfilPublico,
             commission_pct: commission,
             commission_enabled: form.commissionsEnabled,
             branch_id: form.branchId ?? activeBranchId ?? null,
@@ -2788,31 +2803,28 @@ if (errorLecturaCfg) {
     }
   }
 
-  // Alterna "Acepta reservas en línea" directamente desde la tarjeta — mismo
-  // switch único del perfil (form.isActive/employees.is_active, ver
-  // handleEditPro/guardado). employees.is_active es la escritura principal
-  // (es el campo que realmente filtra public_booking_employees); el espejo
-  // en business_settings.schedule._publicVisibility.employees es best-effort,
-  // para páginas públicas/RPC legadas que todavía lo leen.
+  // Sin modo: el interruptor «Reservas online» (solo cambia accepts_online_booking; sigue en el equipo y en la Agenda).
+  // "apagar" / "encender": la persona deja de trabajar en el negocio o vuelve (también is_active).
+  // El servidor no deja reservar con quien lo tiene apagado; _publicVisibility.employees es el espejo que también lee.
   const toggleOnline = useCallback(
-    async (emp: EmployeeRow) => {
+    async (emp: EmployeeRow, modo?: "apagar" | "encender") => {
       if (!businessId) return;
-      const nextOnline = !(emp.is_active !== false);
-      setEmployeeOnlineMap((current) => ({ ...current, [emp.id]: nextOnline }));
-      setRows((current) =>
-        current.map((e) => (e.id === emp.id ? { ...e, is_active: nextOnline } : e)),
-      );
+      const nextOnline = modo ? modo === "encender" : !recibeReservas(emp);
+      const cambio = {
+        accepts_online_booking: nextOnline,
+        ...(modo === "apagar" ? { is_active: false } : nextOnline ? { is_active: true } : {}),
+      };
+      const anterior = { is_active: emp.is_active, accepts_online_booking: emp.accepts_online_booking };
+      const pintar = (valor: Partial<EmployeeRow>, online: boolean) => {
+        setEmployeeOnlineMap((current) => ({ ...current, [emp.id]: online }));
+        setRows((current) => current.map((e) => (e.id === emp.id ? { ...e, ...valor } : e)));
+      };
+      pintar(cambio, nextOnline);
 
-      const { error: empError } = await supabase
-        .from("employees")
-        .update({ is_active: nextOnline })
-        .eq("id", emp.id);
+      const { error: empError } = await supabase.from("employees").update(cambio as never).eq("id", emp.id);
       if (empError) {
-        setEmployeeOnlineMap((current) => ({ ...current, [emp.id]: !nextOnline }));
-        setRows((current) =>
-          current.map((e) => (e.id === emp.id ? { ...e, is_active: !nextOnline } : e)),
-        );
-        return toast.error("No se pudo actualizar el estado online. Probá de nuevo.");
+        pintar(anterior, recibeReservas(emp));
+        return toast.error("No se pudieron cambiar las reservas online. Probá de nuevo.");
       }
 
       const { data: existingRow, error: fetchError } = await supabase
@@ -2820,13 +2832,14 @@ if (errorLecturaCfg) {
         .select("schedule")
         .eq("business_id", businessId)
         .maybeSingle();
-      if (fetchError) return;
+      const noQuedo = "El cambio quedó a medias. Abrí la ficha del profesional y tocá «Guardar cambios».";
+      if (fetchError) return toast.error(noQuedo);
       const existingSchedule = (existingRow?.schedule ?? {}) as Record<string, unknown>;
       const visibility = getPublicVisibility(existingSchedule);
       const employeesVisibility = normalizePublicBooleanMap(
         visibility.employees ?? existingSchedule._employeeOnline,
       );
-      await supabase.from("business_settings").upsert(
+      const { error: espejoError } = await supabase.from("business_settings").upsert(
         {
           business_id: businessId,
           schedule: {
@@ -2839,8 +2852,9 @@ if (errorLecturaCfg) {
         },
         { onConflict: "business_id" },
       );
+      if (espejoError) toast.error(noQuedo);
     },
-    [businessId, employeeOnlineMap],
+    [businessId],
   );
 
   const remove = useCallback(async (emp: EmployeeRow) => {
@@ -2888,7 +2902,8 @@ if (errorLecturaCfg) {
         commissionPct: String(emp.commission_pct ?? ""),
         commissionsEnabled: emp.commission_enabled !== false,
         role: emp.role ?? "Barbero",
-        isActive: emp.is_active !== false,
+        isActive: recibeReservas(emp),
+        perfilPublico: emp.perfil_publico !== false,
         schedule: employeeSchedules[emp.id] ?? EMPTY_FORM.schedule,
         specialDates: employeeSpecialDates[emp.id] ?? {},
         approvalEnabled: employeeApprovalEnabledMap[emp.id] === true,
@@ -3005,7 +3020,7 @@ if (errorLecturaCfg) {
     const info = removeInfo;
     if (!info) return;
     setRemoveInfo(null);
-    if (info.emp.is_active !== false) await toggleOnline(info.emp);
+    if (info.emp.is_active !== false) await toggleOnline(info.emp, "apagar");
     if (editingEmp?.id === info.emp.id) setForm((f) => ({ ...f, isActive: false }));
     toast.success("Perfil desactivado. Su historial se conserva.");
   }
@@ -3175,7 +3190,7 @@ if (errorLecturaCfg) {
         return false;
       }
       fichaProfesional = anterior;
-      if (anterior.is_active === false) await toggleOnline(anterior);
+      if (anterior.is_active === false) await toggleOnline(anterior, "encender");
     }
     if (accessForm.role === "profesional" && !fichaProfesional) {
       toast.error("Debés seleccionar un profesional para este acceso.");
@@ -3474,7 +3489,7 @@ if (errorLecturaCfg) {
         /* si no se puede revisar, queda como estaba: la ficha se conserva */
       }
       // La ficha que se conserva deja de aceptar reservas en línea (igual que cuando la persona se desvincula sola).
-      if (!eliminada && ficha.is_active !== false) await toggleOnline(ficha);
+      if (!eliminada && ficha.is_active !== false) await toggleOnline(ficha, "apagar");
     }
     if (aviso) toast.info(mensaje, { duration: 8000 });
     else toast.success(mensaje);
@@ -3541,9 +3556,9 @@ if (errorLecturaCfg) {
         key={emp.id}
         emp={emp}
         deleting={deletingId === emp.id}
-        online={emp.is_active !== false}
+        online={recibeReservas(emp)}
         onEdit={handleEditPro}
-        onToggleOnline={toggleOnline}
+        onToggleOnline={(e) => void toggleOnline(e)}
         access={user ? accessInfoFor(user, true) : null}
         onInvite={(p) => invitarProfesional(p)}
       />
@@ -3757,7 +3772,7 @@ if (errorLecturaCfg) {
         return;
       }
       if (await linkAccessToBarber(user, anterior.id)) {
-        if (anterior.is_active === false) await toggleOnline(anterior);
+        if (anterior.is_active === false) await toggleOnline(anterior, "encender");
         await load();
       }
       return;
@@ -3766,7 +3781,7 @@ if (errorLecturaCfg) {
     if (!ficha) return;
     if (!window.confirm(`¿${user.name || "Esta persona"} deja de realizar servicios? No aparecerá en la Agenda ni en las reservas. Su historial y sus reseñas se conservan.`)) return;
     if (!(await linkAccessToBarber(user, null))) return;
-    if (ficha.is_active !== false) await toggleOnline(ficha);
+    if (ficha.is_active !== false) await toggleOnline(ficha, "apagar");
     if (user.auth_user_id) {
       const { error } = await supabase.from("employees").update({ user_id: user.auth_user_id }).eq("id", ficha.id);
       if (error) toast.error("No se pudo guardar el vínculo con su perfil");
@@ -4248,6 +4263,9 @@ if (errorLecturaCfg) {
           </div>
           <Toggle on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} ariaLabel="Aceptar reservas online" />
         </div>
+        {form.isActive || (editingEmp && editingEmp.is_active === false) ? null : (
+          <FilaAjuste icon={Eye} color="text-violet-300" titulo="Seguir mostrando su perfil" desc="Los clientes lo ven, pero no pueden reservar." on={form.perfilPublico} onChange={(v) => setForm((f) => ({ ...f, perfilPublico: v }))} />
+        )}
       </TarjetaSeccion>
       <TarjetaSeccion icon={Eye} titulo="Perfil público" descripcion="Elegí qué información pueden ver los clientes.">
         <div className="grid grid-cols-2 gap-x-3 py-1.5">

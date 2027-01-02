@@ -3,6 +3,7 @@ import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { SelectorEnlaces, VentanaEnlaces, type EnlaceReserva } from "@/components/equipo/selector-enlaces";
+import { recibeReservas } from "@/lib/atiende-clientes";
 import { enlacePerfil } from "@/lib/enlace-perfil";
 import { enlaceCortoProfesional, enlaceNegocio, puedeEnlaceCorto } from "@/lib/enlaces-publicos";
 
@@ -19,17 +20,17 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
     void (async () => {
       const [negocio, ficha, corto, ramas] = await Promise.all([
         supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
-        supabase.from("employees").select("branch_id,is_active").eq("id", employeeId).maybeSingle(),
+        supabase.from("employees").select("branch_id,is_active,accepts_online_booking").eq("id", employeeId).maybeSingle(),
         (supabase.from("clippr_enlaces" as never) as any).select("slug").eq("professional_id", employeeId).eq("principal", true).maybeSingle(),
         // La lista pública, la misma que ve quien reserva: por permisos, cada profesional lee solo su sucursal en `branches`.
         (supabase.from("public_booking_branches" as never) as any).select("id,name,slug").eq("business_id", businessId),
       ]);
       if (!vigente) return;
-      const f = ficha.data as { branch_id?: string | null; is_active?: boolean | null } | null;
+      const f = ficha.data as { branch_id?: string | null; is_active?: boolean | null; accepts_online_booking?: boolean | null } | null;
       setDatos({
         slug: ((negocio.data as { slug?: string } | null)?.slug ?? "").trim(),
         sucursal: f?.branch_id ?? null,
-        visible: f?.is_active !== false,
+        visible: !f || recibeReservas(f),
         nombre: (corto.data as { slug?: string } | null)?.slug ?? null,
         sucursales: ((ramas.data ?? []) as Array<{ id: string; name: string; slug: string | null }>).filter((b) => b.slug),
       });
@@ -70,7 +71,7 @@ export function PerfilWwwMenu({ employeeId }: { employeeId: string }) {
       aviso={
         datos && !datos.visible ? (
           <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-200 ring-1 ring-amber-400/30">
-            Tu perfil todavía no aparece en la reserva online. Pedile al negocio que lo active.
+            Los clientes todavía no pueden reservar online con vos. Pedile al negocio que lo active.
           </p>
         ) : null
       }

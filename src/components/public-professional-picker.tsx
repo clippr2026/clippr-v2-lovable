@@ -21,6 +21,8 @@ export type ProfessionalPickerItem = {
   experienceYears?: number | null;
   // «Mi perfil» de cada profesional.
   perfil?: PerfilTrabajo | null;
+  /** Se ve su perfil, pero no acepta reservas online. */
+  sinReservas?: boolean;
 };
 
 export type ProfessionalRating = { avg: number; count: number };
@@ -128,7 +130,7 @@ export function PublicProfessionalPicker({
   // Mismos recuadros de precio que la lista de servicios: título chico arriba, monto abajo, letras
   // blancas y borde neón (lista con el color principal, efectivo/promo con el de acento).
   const priceBlock = (item: ProfessionalPickerItem, big: boolean) => {
-    if (!hasServices) return null;
+    if (!hasServices || item.sinReservas) return null;
     const chip = (label: string, value: string, kind: "list" | "accent") => (
       <span
         key={label}
@@ -321,9 +323,14 @@ export function PublicProfessionalPicker({
                 </div>
               ) : null;
             })()}
-            {hasServices ? (
+            {hasServices && !open.sinReservas ? (
               <p className="mt-2 text-xs" style={solid(fgMuted)}>🕒 {open.duration} min</p>
             ) : null}
+            {open.sinReservas ? (
+              <p className="mt-3 rounded-2xl border px-3 py-2.5 text-sm font-semibold" style={{ ...solid(fg), borderColor: `color-mix(in oklch, ${accent} 45%, transparent)` }}>
+                Por ahora no recibe reservas online.
+              </p>
+            ) : (
             <button
               type="button"
               onClick={() => onChoose(open.id)}
@@ -332,6 +339,7 @@ export function PublicProfessionalPicker({
             >
               {hasServices ? "Elegir profesional" : "Elegir servicios"} <ArrowRight className="h-4 w-4" />
             </button>
+            )}
           </div>
 
           {open.perfil ? (
@@ -454,7 +462,9 @@ export function PublicProfessionalPicker({
                       ) : null}
                     </span>
                   </span>
-                  {hasServices ? (
+                  {item.sinReservas ? (
+                    <span className="text-xs font-semibold text-white/60">Sin reservas online</span>
+                  ) : hasServices ? (
                     // Dos columnas compartidas: los títulos quedan centrados en el ancho de "Efectivo"
                     // (así "Lista" no queda pegado a la izquierda con un hueco) y los montos a la derecha.
                     <span className="grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1">
@@ -475,7 +485,7 @@ export function PublicProfessionalPicker({
               );
             })}
           </div>
-          {multi ? null : <button
+          {multi || items.every((i) => i.sinReservas) ? null : <button
             type="button"
             onClick={onAny}
             className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-3xl border border-white/10 bg-white/[0.04] p-2.5 text-sm font-semibold transition hover:bg-white/[0.055]"

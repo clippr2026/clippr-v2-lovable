@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AcquisitionSourceField } from "@/components/acquisition-source-field";
 import { acquisitionChannelRequiresText } from "@/lib/acquisition-channels";
+import { recibeReservas } from "@/lib/atiende-clientes";
 import { cn } from "@/lib/utils";
 import {
   type Appointment,
@@ -129,6 +130,7 @@ type Employee = {
   full_name: string;
   avatar_url?: string | null;
   is_active?: boolean | null;
+  accepts_online_booking?: boolean | null;
   role?: string | null;
 };
 
@@ -325,6 +327,8 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
   // Nombre de la sucursal cuando el cliente ya la traía elegida: se muestra fija, sin volver a preguntar.
   const [sucursalYaElegida, setSucursalYaElegida] = React.useState<string | null>(null);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
+  // Se ve su perfil pero no acepta reservas online: nunca entran en los horarios ni en «Sin preferencia».
+  const [soloPerfil, setSoloPerfil] = React.useState<Employee[]>([]);
   // Promedio de estrellas por profesional (vista pública public_review_stats).
   const [proRatings, setProRatings] = React.useState<Record<string, ProfessionalRating>>({});
   // Profesional abierto en el paso "Profesional" ("Volver" lo cierra antes de volver al paso anterior).
@@ -552,6 +556,11 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           ),
     [employees, selectedServiceIds, employeeServiceOverrides],
   );
+  // Perfiles que se pueden ver sin reservar: los que ofrecen lo elegido y el que esté abierto (por su enlace).
+  const perfilesParaMostrar = soloPerfil.filter(
+    (employee) => employee.id === proOpenId || selectedServiceIds.every((id) => isServiceOfferedByEmployee(id, employee.id, employeeServiceOverrides)),
+  );
+  const perfilSinReservasAbierto = soloPerfil.some((employee) => employee.id === proOpenId);
   // Si hay una promo elegida en el Paso 2, el profesional también tiene que
   // tenerla habilitada — antes se lo dejaba elegir igual y recién en el
   // resumen se avisaba "la promo no aplica a tu selección". Ahora directamente
@@ -1085,7 +1094,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
 
         let employeesQuery = supabase
           .from("public_booking_employees")
-          .select("id,full_name,avatar_url,is_active,role")
+          .select("id,full_name,avatar_url,is_active,accepts_online_booking")
           .eq("business_id", businessId);
         if (effectiveBranchId) employeesQuery = employeesQuery.eq("branch_id", effectiveBranchId);
 
@@ -1107,8 +1116,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           settingsPromise,
         ]);
 
-        // Algunas bases todavía tienen la vista public_booking_employees sin la columna role.
-        // Si pedimos role y Supabase devuelve 400, hacemos fallback sin role para que la reserva no caiga.
+        // Base todavía sin accepts_online_booking en la vista: se lee sin esa columna (ahí solo figura quien recibe reservas).
         let employeesRes: typeof employeesWithRoleRes | { data: unknown[] | null; error: { message: string } | null } = employeesWithRoleRes;
         if (employeesWithRoleRes.error) {
           let fallbackEmployeesQuery = supabase
@@ -1153,17 +1161,16 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             ? ((settingsSchedule as Record<string, unknown>)._employeeRoles as Record<string, string>)
             : {};
         const rawEmployeeRows = (employeesRes.error ? [] : (employeesRes.data ?? [])) as Employee[];
-        // Único switch "Acepta reservas en línea" = employees.is_active (ya
-        // filtrado también por la propia vista public_booking_employees). Se
-        // dejó de leer _publicVisibility.employees acá: era un segundo campo
-        // que podía quedar desincronizado del real y esconder profesionales
-        // activos (ver caso Alan/auro-stylo).
-        const visibleEmployees = rawEmployeeRows
+        // «Reservas online» = employees.accepts_online_booking. La vista también trae a quien las tiene apagadas pero
+        // conserva su perfil a la vista: se muestra aparte y no se puede reservar con esa persona.
+        const todosLosPerfiles = rawEmployeeRows
           .filter((employee) => employee.is_active !== false)
           .map((employee) => ({
             ...employee,
             role: employee.role?.trim() || employeeRoles[employee.id]?.trim() || null,
           }));
+        const visibleEmployees = todosLosPerfiles.filter(recibeReservas);
+        const perfilesSinReservas = todosLosPerfiles.filter((employee) => !recibeReservas(employee));
 
         const serviceImageMap =
           settingsSchedule && typeof settingsSchedule === "object"
@@ -1222,6 +1229,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
           setSucursalYaElegida(yaElegida?.name ?? null);
           setSelectedBranchId(effectiveBranchId);
           setEmployees(visibleEmployees);
+          setSoloPerfil(perfilesSinReservas);
           setServices(visibleServices);
           setAppointments((appointmentsRes.error ? [] : (appointmentsRes.data ?? [])) as Appointment[]);
           // Horario semanal y anticipación máxima: por sucursal
@@ -1326,7 +1334,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
             }
             // ?perfil= (botón WWW de cada profesional): abre su perfil y desde ahí se eligen los servicios.
             const perfilId = inicio?.perfil ?? params.get("perfil");
-            if (perfilId && !serviceId && visibleEmployees.some((employee) => employee.id === perfilId)) {
+            if (perfilId && !serviceId && todosLosPerfiles.some((employee) => employee.id === perfilId)) {
               setProOpenId(perfilId);
               setStep("professional");
             }
@@ -1350,6 +1358,11 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
               setStep(hasPromoStepNow ? "promo" : "datetime");
             } else if (serviceValid) {
               setStep(hasPromoStepNow ? "promo" : "professional");
+            }
+            // Enlace directo a alguien que hoy no recibe reservas online: se abre su perfil.
+            if (professionalId && perfilesSinReservas.some((employee) => employee.id === professionalId)) {
+              setProOpenId(professionalId);
+              setStep("professional");
             }
           }
         }
@@ -2478,7 +2491,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                 </div>
               ) : null}
 
-              {step === "professional" && employeesForSelectedServices.length === 0 ? (
+              {step === "professional" && employeesForSelectedServices.length === 0 && !perfilSinReservasAbierto ? (
                 <div className="mt-5 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-center">
                   {appliedPromotion && employeesOfferingSelectedServices.length > 0 ? (
                     // El servicio sí tiene profesionales, pero ninguno tiene
@@ -2518,7 +2531,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                 </div>
               ) : null}
 
-              {step === "professional" && employeesForSelectedServices.length > 0 ? (
+              {step === "professional" && (employeesForSelectedServices.length > 0 || perfilSinReservasAbierto) ? (
                 (() => {
                   // Precio y duración reales para CADA profesional (mismo
                   // resolver que el resto de la app) — la diferencia ("qué
@@ -2622,7 +2635,7 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                             }
                           : undefined
                       }
-                      items={ordered.map(({ employee, totals, priceChanged, promoPrice, promoPercent }) => ({
+                      items={[...ordered.map(({ employee, totals, priceChanged, promoPrice, promoPercent }) => ({
                         id: employee.id,
                         name: employee.full_name,
                         avatarUrl: employee.avatar_url ?? null,
@@ -2636,7 +2649,24 @@ function PublicBookingPage({ slug, inicio }: { slug: string; inicio?: InicioRese
                         nationality: proProfiles[employee.id]?.nationality ?? null,
                         experienceYears: proProfiles[employee.id]?.experience ?? null,
                         perfil: perfiles[employee.id] ?? null,
-                      }))}
+                      })),
+                      // Al final, quienes se pueden conocer pero hoy no reciben reservas online (en grupo no suman).
+                      ...(groupPick ? [] : perfilesParaMostrar).map((employee) => ({
+                        id: employee.id,
+                        name: employee.full_name,
+                        avatarUrl: employee.avatar_url ?? null,
+                        listPrice: 0,
+                        effectivePrice: null,
+                        promoPrice: null,
+                        promoPercent: null,
+                        priceChanged: false,
+                        duration: 0,
+                        ageYears: proProfiles[employee.id]?.age ?? null,
+                        nationality: proProfiles[employee.id]?.nationality ?? null,
+                        experienceYears: proProfiles[employee.id]?.experience ?? null,
+                        perfil: perfiles[employee.id] ?? null,
+                        sinReservas: true,
+                      }))]}
                       ratings={sinResenas.size ? Object.fromEntries(Object.entries(proRatings).filter(([id]) => !sinResenas.has(id))) : proRatings}
                       reviews={sinResenas.size ? Object.fromEntries(Object.entries(proReviews).filter(([id]) => !sinResenas.has(id))) : proReviews}
                       openId={proOpenId}

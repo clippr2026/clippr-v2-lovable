@@ -28,3 +28,7 @@ export function personaConCorreo<T extends Persona>(personas: T[], correo: strin
   const buscado = correo.trim().toLowerCase();
   return buscado ? (personas.find((p) => p.email.trim().toLowerCase() === buscado) ?? null) : null;
 }
+
+/** ¿Los clientes pueden reservar con este profesional? Tiene que trabajar en el negocio y aceptar reservas online. */
+export const recibeReservas = (ficha: { is_active?: boolean | null; accepts_online_booking?: boolean | null }) =>
+  ficha.is_active !== false && ficha.accepts_online_booking !== false;
