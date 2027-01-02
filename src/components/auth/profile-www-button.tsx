@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const LISTED_EVENT = "clippr:perfil-visible-cambio";
-const PUBLIC_URL = "https://myclippr.com/bolsa-de-trabajo";
+const PUBLIC_URL = "https://myclippr.com/bolsa-de-trabajo?tab=profesionales";
 
 const actionCls =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-4 py-2.5 text-sm font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45";

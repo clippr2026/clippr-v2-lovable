@@ -133,6 +133,9 @@ function LoginPage() {
           setError("Tu cuenta no pertenece a ningún negocio. Pedile una invitación al negocio para sumarte.");
           return;
         }
+        // Un profesional que venía de una publicación de la bolsa vuelve a ella.
+        const vuelta = new URLSearchParams(window.location.search).get("volver");
+        if (estado?.tiene_perfil && vuelta?.startsWith("/bolsa-de-trabajo")) return void window.location.replace(vuelta);
         navigate({ to: rutaSinNegocio(estado), replace: true });
       });
     }

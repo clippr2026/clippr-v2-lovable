@@ -6,7 +6,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { leerSolicitudes, porResponder, type Solicitud } from "@/lib/bolsa";
 
 // Configuración → Bolsa de trabajo: Mis avisos (empleo y alquiler de puestos) y Solicitudes (recibidas y enviadas).
-export function BolsaSection() {
+// `publicar`: abre de entrada un aviso nuevo de ese tipo (desde la página pública).
+export function BolsaSection({ publicar, alAbrirAviso }: { publicar?: "empleo" | "alquiler"; alAbrirAviso?: () => void } = {}) {
   const { businessId, activeBranchId } = useAuth();
   const [tab, setTab] = React.useState<BolsaTab>("avisos");
   // undefined = cargando · null = no se pudieron leer.
@@ -26,7 +27,7 @@ export function BolsaSection() {
     <div className="bolsa-panel space-y-3">
       <BolsaTabs active={tab} onSelect={setTab} pending={porResponder(solicitudes ?? [])} />
       {tab === "avisos" ? (
-        <AvisosBolsa solicitudes={solicitudes ?? null} onVerSolicitudes={() => setTab("solicitudes")} onCambio={() => void cargar()} />
+        <AvisosBolsa publicar={publicar} alAbrirAviso={alAbrirAviso} solicitudes={solicitudes ?? null} onVerSolicitudes={() => setTab("solicitudes")} onCambio={() => void cargar()} />
       ) : (
         <SolicitudesBolsa solicitudes={solicitudes} recargar={cargar} />
       )}

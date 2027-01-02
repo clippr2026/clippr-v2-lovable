@@ -1,26 +1,32 @@
-import { ComentariosProfesional, type ComentarioProfesional } from "@/components/resenas/comentarios-profesional";
-import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import * as React from "react";
-import { fmtRating } from "@/lib/rating";
-import { RefItem } from "@/components/auth/reference-item";
-import { SectionTitle } from "@/components/auth/section-title";
-import { countryFlag } from "@/lib/countries";
-import { createPortal } from "react-dom";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Briefcase, ClipboardList, Clock, Home, Instagram, MapPin, MessageCircle, Scissors, Star } from "lucide-react";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Briefcase, ClipboardList, Home, Scissors } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { StartShell, startCardCls, startCardStyle } from "@/components/auth/start-shell";
-import { Badge, LocalCard, yearsOf, type Local } from "@/components/auth/local-card";
-import { PostingDetails } from "@/components/auth/posting-details";
+import { StartShell } from "@/components/auth/start-shell";
+import { LocalCard, type Local } from "@/components/auth/local-card";
 import { PlacePicker, loadPlace } from "@/components/auth/place-picker";
-import { FilterBar, periodoDePrecio, type PeriodoKey, type SortKey } from "@/components/auth/filter-bar";
 import { AccountButton } from "@/components/auth/account-button";
+import { BuscadorFiltros } from "@/components/bolsa/filtros";
+import { claveProfesional, DetalleAviso, DetalleProfesional, FilaAviso, FilaProfesional, PedirCuenta, type Aviso, type PedidoCuenta, type Profesional } from "@/components/bolsa/publicaciones";
 import { SegmentadoClippr } from "@/components/settings/shared";
-import { distanceKm, formatKm, geocodeCached, type Place } from "@/lib/geo";
+import { confirmarClippr } from "@/components/ui/dialogos-clippr";
+import { coincide, oficiosDe, opcionesDe, pasaAlquiler, pasaEmpleo, pasaProfesional, SIN_FILTROS, type Categoria, type Filtros } from "@/lib/bolsa-publica";
+import { distanceKm, geocodeCached, type Place } from "@/lib/geo";
+
+const CATEGORIAS = [
+  { id: "empleos", label: "Empleos", Icono: ClipboardList, img: "/bolsa/ofertas.webp", titulo: "Ofertas laborales", buscar: "Buscar empleo", publicar: "Publicar una oferta", vacio: "Todavía no hay empleos publicados." },
+  { id: "alquileres", label: "Alquileres", Icono: Home, img: "/bolsa/alquileres.webp", titulo: "Alquiler de puestos", buscar: "Buscar alquiler", publicar: "Publicar un alquiler", vacio: "Todavía no hay puestos para alquilar." },
+  { id: "profesionales", label: "Profesionales", Icono: Briefcase, img: "/bolsa/profesionales.webp", titulo: "Profesionales", buscar: "Buscar profesional", publicar: "Publicar mi perfil", vacio: "Todavía no hay profesionales disponibles." },
+] as const;
 
 export const Route = createFileRoute("/bolsa-de-trabajo")({
+  // ?tab= abre la bolsa en esa categoría (sin él, Servicios) y ?ver= el detalle de una publicación.
+  validateSearch: (search: Record<string, unknown>): { tab?: Categoria; ver?: string } => ({
+    ...(CATEGORIAS.some((c) => c.id === search.tab) ? { tab: search.tab as Categoria } : {}),
+    ...(search.ver != null && search.ver !== "" ? { ver: String(search.ver) } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Bolsa de trabajo — Clippr" },
@@ -30,240 +36,69 @@ export const Route = createFileRoute("/bolsa-de-trabajo")({
   component: BolsaPublicaPage,
 });
 
-type Posting = { id: string; business_name: string; title: string; zone: string | null; job_type: string | null; description: string | null; contact?: string | null; request_status?: string | null; kind?: string; price?: string | null; schedule?: string | null; instagram?: string | null; address?: string | null; logo_url?: string | null; cover_url?: string | null; reviews_avg?: number | null; reviews_count?: number; distKm?: number | null; business_start_date?: string | null };
-type Pro = {
-  user_id?: string; full_name: string; avatar_url: string | null; zone: string | null; experience_since: string | null;
-  specialties: string[] | null; bio: string | null; instagram: string | null; nationality: string | null;
-  photos: string[] | null; reviews_count: number; reviews_avg: number | null; whatsapp?: string | null; distKm?: number | null;
-  refs?: Array<{ n: string; l: string | null; f: string | null; t: string | null; i?: string | null }> | null;
-  reviews?: ComentarioProfesional[] | null;
-};
-
-const TYPES: Record<string, string> = { tiempo_completo: "Tiempo completo", medio_tiempo: "Medio tiempo", por_turnos: "Por turnos" };
-
-function WhatsAppButton({ number }: { number?: string | null }) {
-  const digits = (number ?? "").replace(/\D/g, "");
-  if (digits.length < 8) return null;
-  return (
-    <a
-      href={`https://wa.me/${digits}`}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex h-11 items-center gap-2 rounded-full bg-emerald-500/15 px-4 text-base font-semibold text-emerald-200 ring-1 ring-emerald-400/30"
-    >
-      <WhatsAppIcon className="h-4 w-4" style={{ color: "#25D366" }} />
-      WhatsApp
-    </a>
-  );
-}
-
-// Encabezado de un aviso: portada con la insignia arriba a la derecha, logo, nombre con estrellas y título.
-function PostingHeader({ p }: { p: Posting }) {
-  return (
-    <div>
-      <div className="relative">
-        {p.cover_url && <img src={p.cover_url} alt="" loading="lazy" decoding="async" className="h-28 w-full object-cover" />}
-        {p.cover_url && (
-          <div className="absolute right-3 top-3">
-            <Badge />
-          </div>
-        )}
-      </div>
-      <div className={`flex items-start gap-3 px-4 ${p.cover_url ? "-mt-7" : "pt-4"}`}>
-        <span className="relative z-10 grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#0d0b18] text-xl font-semibold ring-2 ring-[#08070f]">
-          {p.logo_url ? <img src={p.logo_url} alt={p.business_name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : (p.business_name[0] || "?").toUpperCase()}
-        </span>
-        <div className={`min-w-0 flex-1 ${p.cover_url ? "pt-8" : ""}`}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-lg font-normal leading-tight text-white/70">{p.business_name}</span>
-              {!!p.reviews_count && (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-base">
-                  <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
-                  <span className="font-semibold">{fmtRating(p.reviews_avg)}</span>
-                  <span className="text-white/50">({p.reviews_count})</span>
-                </span>
-              )}
-            </div>
-            {!p.cover_url && <Badge />}
-          </div>
-        </div>
-      </div>
-      <div className="truncate px-4 pt-2 text-xl font-semibold leading-tight">{p.title}</div>
-      {p.price && <div className="px-4 pt-0.5 text-lg font-semibold text-emerald-300">{p.price}</div>}
-    </div>
-  );
-}
-
-// Foto de la pestaña: si todavía no está cargada, muestra un icono grande.
-function TabPhoto({ src, Icon }: { src: string; Icon: React.ComponentType<{ className?: string }> }) {
-  const [failed, setFailed] = React.useState(false);
-  if (failed) return <Icon className="h-10 w-10 text-violet-300" />;
-  // En modo claro se usa la ilustración oficial con fondo pastel; en oscuro, la original.
+// Ilustración de la categoría: si no carga, queda el ícono. En modo claro se usa la versión pastel.
+function Ilustracion({ src, Icono }: { src: string; Icono: React.ComponentType<{ className?: string }> }) {
+  const [fallo, setFallo] = React.useState(false);
+  if (fallo) return <Icono className="cj-violeta h-7 w-7" />;
   return (
     <>
-      <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="bolsa-tab-img h-full w-full object-cover" />
-      <img src={src.replace(/\.webp$/, "-claro.webp")} alt="" loading="lazy" className="bolsa-tab-img-claro hidden h-full w-full object-cover" />
+      <img src={src} alt="" onError={() => setFallo(true)} className="bolsa-tab-img h-full w-full object-cover" />
+      <img src={src.replace(/\.webp$/, "-claro.webp")} alt="" className="bolsa-tab-img-claro hidden h-full w-full object-cover" />
     </>
   );
 }
 
-// Pie del aviso: "Ver más" a la izquierda y el botón de acción a la derecha. Con sesión envía la solicitud (o abre
-// WhatsApp en los alquileres); sin sesión pide crear cuenta o iniciar sesión.
-function PostingFooter({
-  text,
-  logged,
-  label,
-  disabled,
-  onSend,
-  whatsapp,
-  showAction = true,
-  yearsText,
-  distText,
-  askText = "para mandar solicitudes",
-  expanded,
-}: {
-  expanded?: React.ReactNode;
-  askText?: string;
-  yearsText?: string | null;
-  distText?: string | null;
-  text?: string | null;
-  logged: boolean;
-  label: string;
-  disabled?: boolean;
-  onSend: () => void;
-  whatsapp?: string | null;
-  showAction?: boolean;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const [ask, setAsk] = React.useState(false);
-  const wa = (whatsapp ?? "").replace(/\D/g, "");
-  const cls = "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] px-5 text-base font-semibold text-white disabled:bg-white/[0.04] disabled:bg-none disabled:text-white/40";
-  const isLink = whatsapp !== undefined;
-  return (
-    <div>
-      {(yearsText || distText) && (
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <span className="text-base font-bold text-white/90">{yearsText ?? ""}</span>
-          {distText && <span className="shrink-0 text-base text-white/60">{distText}</span>}
-        </div>
-      )}
-      {open && expanded && <div className="mb-3 space-y-3">{expanded}</div>}
-      {open && text && (
-        <div className="mb-3 start-card rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
-          <p className="whitespace-pre-line text-base font-semibold text-white/90">{text}</p>
-        </div>
-      )}
-      <div className="flex items-center justify-between gap-3">
-        {text || expanded ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} className="text-base font-semibold text-violet-300">
-            {open ? "Ver menos" : "Ver más"}
-          </button>
-        ) : (
-          <span />
-        )}
-        {showAction &&
-          (logged && isLink ? (
-            wa.length >= 8 ? (
-              <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className={cls}>
-                {label}
-              </a>
-            ) : null
-          ) : (
-            <button type="button" disabled={disabled} onClick={() => (logged ? onSend() : setAsk((v) => !v))} className={cls}>
-              {label}
-            </button>
-          ))}
-      </div>
-      {!logged && ask && typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] grid place-items-center bg-black/75 p-5" onClick={() => setAsk(false)}>
-            <div className="w-full max-w-sm rounded-3xl border border-violet-400/40 bg-[#08070f] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="font-display text-xl font-bold leading-snug">Creá tu cuenta o iniciá sesión {askText}.</h2>
-                <button type="button" onClick={() => setAsk(false)} aria-label="Cerrar" className="-mr-2 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70">✕</button>
-              </div>
-              <div className="mt-5 flex flex-col gap-2">
-                <Link to="/empezar" className="inline-flex h-12 items-center justify-center rounded-full bg-gradient-to-r from-sky-400 to-violet-500 shadow-[0_8px_22px_-8px_rgba(139,92,246,.75)] text-base font-semibold text-white">Crear cuenta</Link>
-                <Link to="/login" search={{ volver: "/bolsa-de-trabajo" } as never} className="inline-flex h-12 items-center justify-center rounded-full bg-white/5 text-base font-semibold text-white/85 ring-1 ring-white/10">Iniciar sesión</Link>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  );
-}
-
-// Visor de fotos: toca una foto para verla grande; flechas para pasar a la siguiente.
-function PhotoViewer({ photos, index, onClose, onIndex }: { photos: string[]; index: number; onClose: () => void; onIndex: (i: number) => void }) {
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-4" onClick={onClose}>
-      <img src={photos[index]} alt="Trabajo" className="max-h-[85vh] max-w-full rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
-      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-4 grid h-12 w-12 place-items-center rounded-full bg-white/10 text-xl text-white">✕</button>
-      {photos.length > 1 && (
-        <>
-          <button type="button" aria-label="Anterior" onClick={(e) => { e.stopPropagation(); onIndex((index + photos.length - 1) % photos.length); }} className="absolute left-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white">‹</button>
-          <button type="button" aria-label="Siguiente" onClick={(e) => { e.stopPropagation(); onIndex((index + 1) % photos.length); }} className="absolute right-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white">›</button>
-          <div className="absolute bottom-6 left-0 right-0 text-center text-base text-white/70">{index + 1} / {photos.length}</div>
-        </>
-      )}
-    </div>,
-    document.body,
-  );
-}
-
-function yearsLabel(date?: string | null): string | null {
-  const y = yearsOf(date);
-  return y != null && y >= 1 ? `${y} ${y === 1 ? "año" : "años"} de experiencia` : null;
-}
-
-function years(date: string | null): number | null {
-  if (!date) return null;
-  const y = (Date.now() - new Date(date).getTime()) / (365.25 * 24 * 3600 * 1000);
-  return y >= 0 ? Math.floor(y) : null;
-}
-
-// Página pública: cualquiera mira; con sesión, el profesional se postula y el negocio solicita.
+// Página pública: cualquiera mira; con sesión, el profesional se postula y el negocio invita o publica.
 function BolsaPublicaPage() {
   const { session, businessId, activeBranchId, user, loading: authLoading } = useAuth();
-  const [tab, setTab] = React.useState<"ofertas" | "alquileres" | "profesionales">("ofertas");
-  const [section, setSection] = React.useState<"locales" | "bolsa">("locales");
-  const [sort, setSort] = React.useState<SortKey>("relevantes");
-  const [maxKm, setMaxKm] = React.useState<number | null>(null);
-  const [periodo, setPeriodo] = React.useState<PeriodoKey | null>(null);
+  const { tab, ver } = Route.useSearch();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const categoria = CATEGORIAS.find((c) => c.id === tab) ?? null;
+  const [busqueda, setBusqueda] = React.useState("");
+  const [filtros, setFiltros] = React.useState<Filtros>(SIN_FILTROS);
   const [pickSignal, setPickSignal] = React.useState(0);
   const [locales, setLocales] = React.useState<Local[] | null>(null);
-  const [postings, setPostings] = React.useState<Posting[] | null>(null);
-  const [pros, setPros] = React.useState<Pro[] | null>(null);
+  const [avisos, setAvisos] = React.useState<Aviso[] | null>(null);
+  const [pros, setPros] = React.useState<Profesional[] | null>(null);
+  const [fallo, setFallo] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   // Estado de las invitaciones que envió este negocio, por persona.
   const [inviteStatus, setInviteStatus] = React.useState<Record<string, string>>({});
-  const [viewer, setViewer] = React.useState<{ photos: string[]; index: number } | null>(null);
+  const [puedePublicar, setPuedePublicar] = React.useState(false);
+  // Mi perfil profesional: undefined = sin leer · null = no tiene.
+  const [miPerfil, setMiPerfil] = React.useState<{ is_listed: boolean } | null | undefined>(undefined);
+  const [pedido, setPedido] = React.useState<PedidoCuenta | null>(null);
   const [place, setPlace] = React.useState<Place | null>(null);
   const [coords, setCoords] = React.useState<Record<string, { lat: number; lng: number } | null>>({});
   React.useEffect(() => {
-    setPlace(loadPlace());
+    const p = loadPlace();
+    setPlace(p);
+    if (p) setFiltros((f) => ({ ...f, orden: "cercanos" }));
   }, []);
 
   const isOwner = Boolean(session && businessId);
   const isPro = Boolean(session && !businessId && (user?.user_metadata as { account_type?: string } | undefined)?.account_type === "profesional");
+  const userId = user?.id ?? null;
 
   const load = React.useCallback(async () => {
     if (authLoading) return;
     const rpc = (supabase as any).rpc.bind(supabase);
     const [a, b, c] = await Promise.all([rpc("public_job_postings"), rpc("public_bolsa_profiles"), rpc("public_businesses")]);
+    setFallo(Boolean(a.error || b.error || c.error));
     setLocales((c.data as Local[] | null) ?? []);
+    setAvisos((a.data as Aviso[] | null) ?? []);
+    setPros((b.data as Profesional[] | null) ?? []);
     if (isOwner && businessId) {
-      const { data: mine } = await rpc("business_join_requests", { p_business: businessId });
-      const map: Record<string, string> = {};
-      for (const r of (mine as Array<{ user_id: string; status: string }> | null) ?? []) map[r.user_id] = r.status;
-      setInviteStatus(map);
+      const [{ data: mine }, { data: admin }] = await Promise.all([rpc("business_join_requests", { p_business: businessId }), rpc("bolsa_is_admin", { p_business: businessId })]);
+      setInviteStatus(Object.fromEntries(((mine as Array<{ user_id: string; status: string }> | null) ?? []).map((r) => [r.user_id, r.status])));
+      setPuedePublicar(admin === true);
     }
-    setPostings((a.data as Posting[] | null) ?? []);
-    setPros((b.data as Pro[] | null) ?? []);
-  }, [authLoading, session, isOwner, businessId]);
+    if (isPro && userId) {
+      const { data, error } = await (supabase as any).from("professional_profiles").select("is_listed").eq("user_id", userId).maybeSingle();
+      if (!error) setMiPerfil((data as { is_listed: boolean } | null) ?? null);
+    }
+  }, [authLoading, session, isOwner, isPro, businessId, userId]);
 
   React.useEffect(() => {
     void load();
@@ -273,7 +108,7 @@ function BolsaPublicaPage() {
   React.useEffect(() => {
     if (!place) return;
     const texts = Array.from(
-      new Set([...(postings ?? []).map((x) => x.address ?? x.zone ?? ""), ...(pros ?? []).map((x) => x.zone ?? ""), ...(locales ?? []).map((x) => x.address ?? "")].map((t) => t.trim()).filter(Boolean)),
+      new Set([...(avisos ?? []).map((x) => x.address ?? x.zone ?? ""), ...(pros ?? []).map((x) => x.zone ?? ""), ...(locales ?? []).map((x) => x.address ?? "")].map((t) => t.trim()).filter(Boolean)),
     ).slice(0, 40);
     let cancelled = false;
     void (async () => {
@@ -290,25 +125,55 @@ function BolsaPublicaPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [place, postings, pros, locales]);
+  }, [place, avisos, pros, locales]);
 
   // Agrega la distancia, filtra por el máximo elegido y ordena según el criterio.
-  const withDist = <T extends { distKm?: number | null; reviews_avg?: number | null; reviews_count?: number }>(rows: T[] | null, textOf: (r: T) => string): T[] | null => {
-    if (!rows) return rows;
-    let out = rows.map((r) => {
-      const c = place ? coords[textOf(r).trim()] : null;
+  const ordenar = <T extends { distKm?: number | null; reviews_avg?: number | null; reviews_count?: number }>(filas: T[], textoDe: (r: T) => string | null | undefined, porResenas = false): T[] => {
+    let out = filas.map((r) => {
+      const c = place ? coords[(textoDe(r) ?? "").trim()] : null;
       return { ...r, distKm: place && c ? distanceKm(place, c) : null };
     });
-    if (place && maxKm) out = out.filter((r) => r.distKm == null || r.distKm <= maxKm);
-    if (sort === "cercanos") out.sort((x, y) => (x.distKm ?? 1e9) - (y.distKm ?? 1e9));
-    else if (sort === "puntuados") out.sort((x, y) => (y.reviews_avg ?? 0) - (x.reviews_avg ?? 0) || (y.reviews_count ?? 0) - (x.reviews_count ?? 0));
-    else if ((rows as unknown) === locales) out.sort((x, y) => (y.reviews_count ?? 0) - (x.reviews_count ?? 0));
+    const { km, orden } = filtros;
+    if (place && km) out = out.filter((r) => r.distKm == null || r.distKm <= km);
+    if (orden === "cercanos") out.sort((x, y) => (x.distKm ?? 1e9) - (y.distKm ?? 1e9));
+    else if (orden === "puntuados") out.sort((x, y) => (y.reviews_avg ?? 0) - (x.reviews_avg ?? 0) || (y.reviews_count ?? 0) - (x.reviews_count ?? 0));
+    else if (porResenas) out.sort((x, y) => (y.reviews_count ?? 0) - (x.reviews_count ?? 0));
     return out;
   };
-  const localesView = withDist(locales, (r) => (r as Local).address ?? "");
-  const postingsView = withDist(postings, (r) => (r as Posting).address ?? (r as Posting).zone ?? "");
-  const alquileresView = postingsView?.filter((p) => p.kind === "alquiler" && (!periodo || periodoDePrecio(p.price) === periodo));
-  const prosView = withDist(pros, (r) => (r as Pro).zone ?? "");
+  const dirAviso = (p: Aviso) => p.address ?? p.zone;
+  const esAlquiler = tab === "alquileres";
+  const deCategoria = (avisos ?? []).filter((p) => (p.kind === "alquiler") === esAlquiler);
+  const localesView = ordenar((locales ?? []).filter((l) => coincide(busqueda, [l.name, l.address])), (l) => l.address, true);
+  const avisosView = ordenar(
+    deCategoria.filter((p) => coincide(busqueda, [p.title, p.business_name, p.sucursal, dirAviso(p), p.description, p.price]) && (esAlquiler ? pasaAlquiler(p, filtros) : pasaEmpleo(p, filtros))),
+    dirAviso,
+  );
+  const prosView = ordenar((pros ?? []).filter((p) => coincide(busqueda, [p.full_name, p.zone, p.bio, ...(p.specialties ?? [])]) && pasaProfesional(p, filtros)), (p) => p.zone);
+  const especialidades = tab === "empleos" ? opcionesDe(deCategoria.map((p) => oficiosDe(p.title, p.description))) : tab === "profesionales" ? opcionesDe((pros ?? []).map((p) => p.specialties)) : [];
+  const cargando = categoria ? (tab === "profesionales" ? pros === null : avisos === null) : locales === null;
+  const visibles = !categoria ? localesView.length : tab === "profesionales" ? prosView.length : avisosView.length;
+  const total = !categoria ? (locales ?? []).length : tab === "profesionales" ? (pros ?? []).length : deCategoria.length;
+
+  const irA = (t: Categoria | null) => {
+    setBusqueda("");
+    setFiltros((f) => ({ ...f, especialidad: null }));
+    void navigate({ to: "/bolsa-de-trabajo", search: t ? { tab: t } : {}, replace: true, resetScroll: false });
+  };
+  // El detalle va en la dirección: «atrás» lo cierra y el enlace se puede compartir.
+  const abiertoAca = React.useRef(false);
+  const abrir = (clave: string) => {
+    abiertoAca.current = true;
+    void navigate({ to: "/bolsa-de-trabajo", search: { tab, ver: clave }, resetScroll: false });
+  };
+  const cerrar = () => {
+    if (abiertoAca.current) {
+      abiertoAca.current = false;
+      router.history.back();
+    } else void navigate({ to: "/bolsa-de-trabajo", search: { tab }, replace: true, resetScroll: false });
+  };
+  const avisoAbierto = ver && tab !== "profesionales" ? ordenar((avisos ?? []).filter((p) => p.id === ver), dirAviso)[0] : undefined;
+  const proAbierto = ver && tab === "profesionales" ? ordenar((pros ?? []).filter((p) => claveProfesional(p) === ver), (p) => p.zone)[0] : undefined;
+  const aca = `/bolsa-de-trabajo?tab=${tab ?? "empleos"}${ver ? `&ver=${encodeURIComponent(ver)}` : ""}`;
 
   // Envía una solicitud: nunca queda "Enviando…" para siempre (15 s de tope) y siempre avisa el resultado.
   async function send(key: string, call: () => PromiseLike<{ error: { message?: string } | null }>, okText: string) {
@@ -332,15 +197,15 @@ function BolsaPublicaPage() {
     }
   }
 
-  async function apply(p: Posting) {
+  async function apply(p: Aviso) {
     await send(p.id, () => (supabase as any).rpc("apply_to_posting", { p_posting: p.id }), `Postulación enviada a ${p.business_name}`);
   }
 
-  async function applyRental(p: Posting) {
+  async function applyRental(p: Aviso) {
     await send(p.id, () => (supabase as any).rpc("apply_to_rental", { p_posting: p.id }), `Solicitud enviada a ${p.business_name}`);
   }
 
-  async function invite(p: Pro) {
+  async function invite(p: Profesional) {
     if (!businessId) return;
     if (!p.user_id) return toast.error("Actualizá la página e iniciá sesión de nuevo para invitar.");
     const uid = p.user_id;
@@ -348,233 +213,151 @@ function BolsaPublicaPage() {
     setInviteStatus((m) => (m[uid] ? m : { ...m, [uid]: "invited" }));
   }
 
+  function enviarAviso(p: Aviso) {
+    const alquiler = p.kind === "alquiler";
+    if (!session) return setPedido({ para: alquiler ? "solicitar este puesto" : "postularte", tipo: "profesional", volver: aca });
+    if (!isPro) return void toast.info(`Para ${alquiler ? "solicitar un puesto" : "postularte"} necesitás una cuenta de profesional.`);
+    void (alquiler ? applyRental(p) : apply(p));
+  }
+  function invitar(p: Profesional) {
+    // El enlace de un perfil cambia al ingresar (se identifica distinto): se vuelve a la lista.
+    if (!session) return setPedido({ para: "invitar a este profesional", tipo: "negocio", volver: "/bolsa-de-trabajo?tab=profesionales" });
+    if (!isOwner) return void toast.info("Para invitar necesitás una cuenta de negocio.");
+    void invite(p);
+  }
+
+  // Publicar según la categoría. Solo se ofrece a quien puede hacerlo: sin sesión, primero la cuenta.
+  const verPublicar = categoria !== null && !authLoading && (!session || (tab === "profesionales" ? isPro && miPerfil !== undefined : puedePublicar));
+  async function publicar() {
+    if (tab !== "profesionales") {
+      const tipo = esAlquiler ? "alquiler" : "empleo";
+      if (!session) return setPedido({ para: esAlquiler ? "publicar un alquiler" : "publicar una oferta", tipo: "negocio", volver: `/settings?section=bolsa&publicar=${tipo}` });
+      return void navigate({ to: "/settings", search: { section: "bolsa", publicar: tipo } });
+    }
+    if (!session || !userId) return setPedido({ para: "publicar tu perfil", tipo: "profesional", volver: "/bolsa-de-trabajo?tab=profesionales" });
+    if (!miPerfil) {
+      toast.info("Completá y guardá tu perfil. Después volvé acá para publicarlo.");
+      return void navigate({ to: "/bienvenida" });
+    }
+    if (miPerfil.is_listed) return void navigate({ to: "/bienvenida" });
+    if (!(await confirmarClippr({ titulo: "¿Publicar tu perfil?", texto: "Cualquiera va a poder ver tu nombre, foto, zona, experiencia, trabajos y reseñas. Tu WhatsApp se comparte solo cuando hay una solicitud aceptada.", confirmar: "Publicar" }))) return;
+    const { data, error } = await (supabase as any).from("professional_profiles").update({ is_listed: true }).eq("user_id", userId).select("user_id");
+    if (error || !data?.length) return void toast.error("No se pudo publicar tu perfil. Probá de nuevo.");
+    toast.success("Tu perfil ya está publicado.");
+    void load();
+  }
+
+  const estadoInvitacion = proAbierto?.user_id ? inviteStatus[proAbierto.user_id] : undefined;
+  const invitado = Boolean(estadoInvitacion && estadoInvitacion !== "rejected");
+  const invitando = busy !== null && busy === proAbierto?.user_id;
+
   return (
     <StartShell
+      solido
+      sinLuces
       header={
-        <div>
+        <div className="bolsa-panel -mt-2">
           <div className="flex items-center justify-between gap-3">
             <Link to="/" aria-label="Inicio" className="flex shrink-0 items-center gap-2">
-              <img src="/clippr-logo-login.webp" alt="" className="h-11 w-11 shrink-0 object-contain" />
-              <span className="font-display text-2xl font-medium">Clippr</span>
+              <img src="/clippr-logo-login.webp" alt="" className="h-8 w-8 shrink-0 object-contain" />
+              <span className="cj-texto font-display text-xl font-medium">Clippr</span>
             </Link>
-            <AccountButton />
+            <AccountButton compacto volver={aca} />
           </div>
-          <div className="mt-3 flex">
-            <PlacePicker place={place} onChange={(p) => { setPlace(p); if (p) setSort("cercanos"); else { setSort("relevantes"); setMaxKm(null); } }} openSignal={pickSignal} />
+          <div className="mt-1 flex">
+            <PlacePicker
+              place={place}
+              onChange={(p) => {
+                setPlace(p);
+                setFiltros((f) => (p ? { ...f, orden: "cercanos" } : { ...f, km: null, orden: f.orden === "cercanos" ? "relevantes" : f.orden }));
+              }}
+              openSignal={pickSignal}
+            />
           </div>
         </div>
       }
     >
-      <SegmentadoClippr
-        size="lg"
-        unaLinea
-        valor={section}
-        onChange={setSection}
-        opciones={[
-          { id: "locales", label: "Servicios", icono: Scissors },
-          { id: "bolsa", label: "Bolsa de trabajo", icono: Briefcase },
-        ]}
-      />
+      <div className="bolsa-panel -mt-3 pb-10">
+        <SegmentadoClippr
+          size="lg"
+          unaLinea
+          valor={categoria ? "bolsa" : "locales"}
+          onChange={(v) => irA(v === "bolsa" ? (tab ?? "empleos") : null)}
+          opciones={[
+            { id: "locales", label: "Servicios", icono: Scissors },
+            { id: "bolsa", label: "Bolsa de trabajo", icono: Briefcase },
+          ]}
+        />
 
-      {section === "bolsa" && (
-      <div className="mt-5 grid grid-cols-3 gap-3">
-        {([["ofertas", "Empleos", ClipboardList, "/bolsa/ofertas.webp"], ["alquileres", "Alquileres", Home, "/bolsa/alquileres.webp"], ["profesionales", "Profesionales", Briefcase, "/bolsa/profesionales.webp"]] as const).map(([id, label, Icon, img]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border bg-[#0a0d1f] transition active:scale-[0.98] ${tab === id ? "border-violet-400/70 shadow-[0_0_34px_-4px_rgba(139,92,246,0.85),0_12px_28px_-8px_rgba(79,125,255,0.6)]" : "border-white/10 shadow-[0_0_22px_-8px_rgba(79,125,255,0.4)]"}`}
-          >
-            <span className="bolsa-tab-foto grid aspect-square w-full place-items-center">
-              <TabPhoto src={img} Icon={Icon} />
-            </span>
-            <span data-activa={tab === id} className="bolsa-tab-rotulo w-full max-w-full whitespace-nowrap px-1 py-2 text-center text-[13px] font-semibold leading-tight tracking-tight">{label}</span>
-          </button>
-        ))}
-      </div>
-      )}
-
-      <FilterBar sort={sort} onSort={setSort} maxKm={maxKm} onMaxKm={setMaxKm} hasPlace={Boolean(place)} onNeedPlace={() => { toast.info("Elegí tu zona para ordenar y filtrar por distancia."); setPickSignal((n) => n + 1); }} {...(section === "bolsa" && tab === "alquileres" ? { periodo, onPeriodo: setPeriodo } : {})} />
-
-      <h1 className="mt-5 font-display text-3xl font-bold">
-        {section === "locales" ? "Reservá tu turno" : tab === "ofertas" ? "Ofertas laborales" : tab === "alquileres" ? "Alquiler de puestos" : "Perfiles profesionales"}
-      </h1>
-      <p className="mt-2 text-lg text-white/65">
-        {section === "locales"
-          ? "Locales que usan Clippr, cerca tuyo."
-          : tab === "ofertas"
-            ? "Encontrá locales que buscan profesionales como vos."
-            : tab === "alquileres"
-              ? "Encontrá un espacio para trabajar cerca tuyo."
-              : "Encontrá profesionales que buscan sumarse a tu equipo."}
-      </p>
-
-      {section === "locales" && (
-        <div className="mt-5 space-y-4 pb-10">
-          {localesView === null && <div className="py-10 text-center text-white/60">Cargando…</div>}
-          {localesView?.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no hay locales.</div>}
-          {localesView?.map((l) => (
-            <LocalCard key={l.slug} l={l} />
-          ))}
-        </div>
-      )}
-
-      {section === "bolsa" && (
-      <>
-
-      <div className="mt-5 space-y-3 pb-10">
-        {tab === "ofertas" && (
-          <>
-            {postings === null && <div className="py-10 text-center text-white/60">Cargando…</div>}
-            {postingsView?.filter((p) => p.kind !== "alquiler").length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no hay empleos publicados.</div>}
-            {postingsView?.filter((p) => p.kind !== "alquiler").map((p) => {
-              const sent = p.request_status === "pending" || p.request_status === "accepted";
-              return (
-                <div key={p.id} className={`${startCardCls} overflow-hidden`} style={startCardStyle}>
-                  <PostingHeader p={p} />
-                  <div className="space-y-2 p-4 pt-3">
-                  <PostingDetails p={{ ...p, price: null }} />
-                  <PostingFooter
-                    yearsText={yearsLabel(p.business_start_date)}
-                    distText={p.distKm != null ? formatKm(p.distKm) : null}
-                    text={p.description}
-                    logged={Boolean(session)}
-                    showAction
-                    disabled={sent || busy === p.id}
-                    askText="para postularte"
-                    label={p.request_status === "accepted" ? "Postulación aceptada" : sent ? "Postulación enviada" : busy === p.id ? "Enviando…" : "Postularme"}
-                    onSend={() => (isPro ? void apply(p) : toast.info("Para postularte necesitás una cuenta de profesional."))}
-                  />
-                  </div>
-                </div>
-              );
-            })}
-          </>
-        )}
-
-        {tab === "alquileres" && (
-          <>
-            {postings === null && <div className="py-10 text-center text-white/60">Cargando…</div>}
-            {alquileresView?.length === 0 && <div className="py-10 text-center text-lg text-white/60">{periodo ? "No hay alquileres con ese período." : "Todavía no hay puestos para alquilar."}</div>}
-            {alquileresView?.map((p) => (
-              <div key={p.id} className={`${startCardCls} overflow-hidden`} style={startCardStyle}>
-                <PostingHeader p={p} />
-                <div className="space-y-2 p-4 pt-3">
-                <PostingDetails p={{ ...p, price: null }} />
-                <PostingFooter yearsText={yearsLabel(p.business_start_date)} distText={p.distKm != null ? formatKm(p.distKm) : null} text={p.description} logged={Boolean(session)} askText="para solicitar este puesto" disabled={p.request_status === "pending" || p.request_status === "accepted" || busy === p.id} label={p.request_status === "accepted" ? "Solicitud aceptada" : p.request_status === "pending" ? "Solicitud enviada" : busy === p.id ? "Enviando…" : "Solicitar"} onSend={() => (isPro ? void applyRental(p) : toast.info("Para solicitar un puesto necesitás una cuenta de profesional."))} />
-                </div>
-              </div>
+        {categoria && (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {CATEGORIAS.map((c) => (
+              <button key={c.id} type="button" aria-pressed={tab === c.id} onClick={() => irA(c.id)} className="bolsa-categoria flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 pb-2 pt-2">
+                <span className="bolsa-tab-foto grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-xl">
+                  <Ilustracion src={c.img} Icono={c.Icono} />
+                </span>
+                <span className="w-full truncate text-center text-[13px] font-semibold leading-tight">{c.label}</span>
+              </button>
             ))}
-          </>
+          </div>
         )}
 
-        {tab === "profesionales" && (
-          <>
-            {pros === null && <div className="py-10 text-center text-white/60">Cargando…</div>}
-            {prosView?.length === 0 && <div className="py-10 text-center text-lg text-white/60">Todavía no hay profesionales disponibles.</div>}
-            {prosView?.map((r, i) => {
-              const y = years(r.experience_since);
-              return (
-                <div key={r.user_id ?? `${r.full_name}-${i}`} className={`${startCardCls} relative space-y-3 p-4`} style={startCardStyle}>
-                  <div className="absolute right-3 top-3">
-                    <Badge />
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/20 text-xl font-semibold ring-2 ring-violet-400/40">
-                      {r.avatar_url ? <img src={r.avatar_url} alt={r.full_name} className="h-full w-full object-cover" /> : (r.full_name[0] || "?").toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="break-words text-lg font-semibold leading-tight">
-                        <span className="float-right h-10 w-32" aria-hidden="true" />
-                        {r.full_name}
-                      </div>
-                    </div>
-                  </div>
-                  <ComentariosProfesional cantidad={r.reviews_count} promedio={r.reviews_avg} comentarios={r.reviews} userId={r.reviews ? null : r.user_id} />
-                  <div className="space-y-1 text-base text-white/75">
-                    {r.zone && (
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 shrink-0 text-violet-300" />
-                        <span>{r.zone}{r.distKm != null ? ` · ${formatKm(r.distKm)}` : ""}</span>
-                      </div>
-                    )}
-                    {y !== null && (
-                      <div className="flex items-center gap-2 font-bold text-white/90">
-                        <Briefcase className="h-4 w-4 shrink-0 text-violet-300" />
-                        {y} años en el rubro
-                      </div>
-                    )}
-                    {r.nationality && (
-                      <div className="flex items-center gap-2 text-white/80">
-                        <span aria-hidden>{countryFlag(r.nationality)}</span>
-                        {r.nationality}
-                      </div>
-                    )}
-                  </div>
-                  {r.photos && r.photos.length > 0 && (
-                    <div className="grid grid-cols-3 gap-2">
-                      {r.photos.map((u, idx) => (
-                        <button key={u} type="button" onClick={() => setViewer({ photos: r.photos ?? [], index: idx })} aria-label="Ver foto" className="block">
-                          <img src={u} alt="Trabajo" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <PostingFooter
-                    logged={Boolean(session)}
-                    showAction
-                    disabled={(busy !== null && busy === r.user_id) || Boolean(r.user_id && inviteStatus[r.user_id] && inviteStatus[r.user_id] !== "rejected")}
-                    askText="para invitar a este profesional"
-                    label={
-                      busy !== null && busy === r.user_id
-                        ? "Enviando…"
-                        : r.user_id && inviteStatus[r.user_id] === "accepted"
-                          ? "Ya es parte"
-                          : r.user_id && inviteStatus[r.user_id] && inviteStatus[r.user_id] !== "rejected"
-                            ? "Invitación enviada"
-                            : "Invitar"
-                    }
-                    onSend={() => (isOwner ? void invite(r) : toast.info("Para invitar necesitás una cuenta de dueño de negocio."))}
-                    expanded={
-                      r.specialties?.length || r.bio || r.refs?.length ? (
-                        <>
-                          {r.specialties && r.specialties.length > 0 && (
-                            <div>
-                              <div className="mb-2"><SectionTitle kind="especialidades" /></div>
-                              <div className="flex flex-wrap gap-1.5">
-                              {r.specialties.map((sp) => <span key={sp} className="rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-100 ring-1 ring-violet-400/30">{sp}</span>)}
-                              </div>
-                            </div>
-                          )}
-                          {r.bio && (
-                            <div>
-                              <div className="mb-2"><SectionTitle kind="sobre" /></div>
-                              <div className="start-card rounded-2xl border border-white/10 bg-black/30 p-4" style={startCardStyle}>
-                                <p className="whitespace-pre-line text-base font-semibold text-white/90">{r.bio}</p>
-                              </div>
-                            </div>
-                          )}
-                          {r.refs && r.refs.length > 0 && (
-                            <div className="space-y-2">
-                              <SectionTitle kind="referencias" />
-                              {r.refs.map((x, i) => (
-                                <RefItem key={`${x.n}-${i}`} x={{ id: String(i), place_name: x.n, locality: x.l, from_date: x.f, to_date: x.t, instagram: x.i ?? null, whatsapp: null }} />
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      ) : null
-                    }
-                  />
-                </div>
-              );
-            })}
-          </>
+        <BuscadorFiltros
+          categoria={categoria?.id ?? null}
+          busqueda={busqueda}
+          onBusqueda={setBusqueda}
+          placeholder={categoria?.buscar ?? "Buscar negocio"}
+          filtros={filtros}
+          onFiltros={setFiltros}
+          especialidades={especialidades}
+          resultados={visibles}
+          hayZona={Boolean(place)}
+          pedirZona={() => {
+            toast.info("Elegí tu zona para ordenar y filtrar por distancia.");
+            setPickSignal((n) => n + 1);
+          }}
+        />
+
+        <div className="mt-4 flex min-h-9 items-center justify-between gap-2">
+          <h1 className="cj-texto min-w-0 font-display text-xl font-bold leading-tight">{categoria?.titulo ?? "Reservá tu turno"}</h1>
+          {verPublicar && categoria && (
+            <button type="button" onClick={() => void publicar()} className="bolsa-publicar inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-bold">
+              {tab === "profesionales" && miPerfil?.is_listed ? "Editar mi perfil" : categoria.publicar}
+            </button>
+          )}
+        </div>
+
+        {cargando || visibles === 0 ? (
+          <div className="cj-suave py-10 text-center text-base">
+            {cargando ? "Cargando…" : fallo && total === 0 ? "No se pudo cargar." : total > 0 ? "No hay resultados con esa búsqueda o esos filtros." : (categoria?.vacio ?? "Todavía no hay locales.")}
+            {!cargando && (total > 0 || fallo) && (
+              <button type="button" onClick={() => { if (total === 0) return void load(); setBusqueda(""); setFiltros({ ...SIN_FILTROS, orden: place ? "cercanos" : "relevantes" }); }} className="cj-violeta mx-auto mt-2 block min-h-10 font-semibold">
+                {total === 0 ? "Reintentar" : "Ver todo"}
+              </button>
+            )}
+          </div>
+        ) : !categoria ? (
+          <div className="bolsa-locales mt-3 space-y-4">{localesView.map((l) => <LocalCard key={l.slug} l={l} />)}</div>
+        ) : (
+          <div className="bolsa-lista mt-2 overflow-hidden rounded-2xl">
+            {tab === "profesionales"
+              ? prosView.map((p) => <FilaProfesional key={claveProfesional(p)} p={p} onClick={() => abrir(claveProfesional(p))} />)
+              : avisosView.map((p) => <FilaAviso key={p.id} p={p} onClick={() => abrir(p.id)} />)}
+          </div>
         )}
       </div>
-      </>
+
+      {avisoAbierto && <DetalleAviso p={avisoAbierto} enviando={busy === avisoAbierto.id} onEnviar={() => enviarAviso(avisoAbierto)} onClose={cerrar} />}
+      {proAbierto && (
+        <DetalleProfesional
+          p={proAbierto}
+          etiqueta={invitando ? "Enviando…" : estadoInvitacion === "accepted" ? "Invitación aceptada" : invitado ? "Invitación enviada" : "Invitar"}
+          deshabilitado={invitando || invitado}
+          onInvitar={() => invitar(proAbierto)}
+          onClose={cerrar}
+        />
       )}
-      {viewer && <PhotoViewer photos={viewer.photos} index={viewer.index} onClose={() => setViewer(null)} onIndex={(n) => setViewer({ ...viewer, index: n })} />}
+      {pedido && <PedirCuenta {...pedido} onClose={() => setPedido(null)} />}
     </StartShell>
   );
 }

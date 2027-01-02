@@ -68,11 +68,11 @@ export function PlacePicker({ place, onChange, openSignal = 0 }: { place: Place 
 
   return (
     <>
-      <button type="button" onPointerDown={() => setOpen(true)} onClick={() => setOpen(true)} className="min-h-14 min-w-0 flex-1 touch-manipulation py-1 text-center">
-        <span className="block text-sm text-white/55">Buscar cerca de</span>
-        <span className="mx-auto flex max-w-full items-center justify-center gap-1 text-lg font-bold">
+      <button type="button" onPointerDown={() => setOpen(true)} onClick={() => setOpen(true)} aria-label={place ? `Cerca de ${place.label}. Cambiar zona` : "Elegí tu zona"} className="min-h-11 min-w-0 flex-1 touch-manipulation text-center">
+        <span className="mx-auto flex max-w-full items-center justify-center gap-1.5 text-base font-bold">
+          <MapPin className="h-4 w-4 shrink-0 text-violet-300" />
           <span className="truncate">{place?.label ?? "Elegí tu zona"}</span>
-          <ChevronDown className="h-5 w-5 shrink-0 text-violet-300" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-white/60" />
         </span>
       </button>
 

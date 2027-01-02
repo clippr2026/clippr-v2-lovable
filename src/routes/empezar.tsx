@@ -61,7 +61,7 @@ function EmpezarPage() {
         ))}
       </div>
 
-      <Link to="/bolsa-de-trabajo" className="mt-5 text-center text-base font-semibold text-violet-200 underline underline-offset-4">
+      <Link to="/bolsa-de-trabajo" search={{ tab: "empleos" }} className="mt-5 text-center text-base font-semibold text-violet-200 underline underline-offset-4">
         Ver la bolsa de trabajo
       </Link>
 

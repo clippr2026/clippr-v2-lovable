@@ -46,7 +46,7 @@ async function nombreDeSucursal(businessId: string, secundaria: string | null): 
 }
 
 // Avisos del negocio (personal o alquiler de puestos): publicar, pausar, editar y borrar.
-export function AvisosBolsa({ solicitudes, onVerSolicitudes, onCambio }: { solicitudes: Solicitud[] | null; onVerSolicitudes: () => void; onCambio: () => void }) {
+export function AvisosBolsa({ solicitudes, onVerSolicitudes, onCambio, publicar, alAbrirAviso }: { publicar?: "empleo" | "alquiler"; alAbrirAviso?: () => void; solicitudes: Solicitud[] | null; onVerSolicitudes: () => void; onCambio: () => void }) {
   const { businessId, activeBranchId, branches } = useAuth();
   const [rows, setRows] = React.useState<Posting[]>([]);
   const [estado, setEstado] = React.useState<"cargando" | "listo" | "error">("cargando");
@@ -92,6 +92,15 @@ export function AvisosBolsa({ solicitudes, onVerSolicitudes, onCambio }: { solic
         : { ...EMPTY, branchId: activeBranchId ?? principal },
     );
   }
+
+  React.useEffect(() => {
+    if (!publicar || !businessId || !principal) return;
+    startEdit(null);
+    setAskKind(false);
+    setForm((f) => ({ ...f, kind: publicar }));
+    alAbrirAviso?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicar, businessId, principal]);
 
   async function save() {
     if (!businessId || !editing || saving) return;
@@ -332,7 +341,7 @@ export function AvisosBolsa({ solicitudes, onVerSolicitudes, onCambio }: { solic
       {huecoAccion ? createPortal(<div className="lg:hidden">{botonPublicar}</div>, huecoAccion) : null}
       <div className="hidden justify-end lg:flex">{botonPublicar}</div>
       <div className="flex justify-end">
-        <a href="/bolsa-de-trabajo" target="_blank" rel="noreferrer" className="cj-violeta inline-flex items-center gap-1 py-1 text-sm font-semibold">
+        <a href="/bolsa-de-trabajo?tab=empleos" target="_blank" rel="noreferrer" className="cj-violeta inline-flex items-center gap-1 py-1 text-sm font-semibold">
           Explorar bolsa de trabajo <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>

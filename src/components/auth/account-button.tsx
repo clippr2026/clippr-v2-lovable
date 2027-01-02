@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, LayoutDashboard, LogOut, Moon, UserRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CircleUserRound, LayoutDashboard, LogOut, Moon, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { readLightMode, setLightMode } from "@/lib/color-mode";
@@ -9,7 +9,8 @@ import { NOMBRE_ROL } from "@/lib/puestos";
 const ROLE_LABEL = NOMBRE_ROL;
 
 // Arriba a la derecha: con sesión muestra el perfil (avatar con menú); sin sesión, "Iniciar sesión" y "Registrarse".
-export function AccountButton() {
+// `compacto`: sin sesión, un solo ícono con las dos opciones adentro. `volver`: a dónde regresa al ingresar.
+export function AccountButton({ compacto = false, volver = "/bolsa-de-trabajo" }: { compacto?: boolean; volver?: string } = {}) {
   const { session, user, profile, businessId, signOut, loading } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [claro, setClaro] = React.useState(true);
@@ -53,10 +54,29 @@ export function AccountButton() {
 
   if (loading) return <span className="h-11 w-11" />;
 
+  if (!session && compacto) {
+    return (
+      <div className="relative">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Ingresar o registrarme" aria-expanded={open} className="grid h-10 w-10 place-items-center rounded-full text-white/85">
+          <CircleUserRound className="h-7 w-7" strokeWidth={1.75} />
+        </button>
+        {open && (
+          <>
+            <button type="button" aria-label="Cerrar" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
+            <div className="absolute right-0 top-11 z-50 w-56 space-y-2 rounded-2xl border border-white/10 bg-[#0d0b18] p-3 shadow-2xl">
+              <Link to="/empezar" className="pr-guardar flex h-11 items-center justify-center rounded-full text-base font-semibold">Registrarse</Link>
+              <Link to="/login" search={{ volver } as never} className="flex h-11 items-center justify-center rounded-full text-base font-semibold text-white/90 ring-1 ring-white/10">Iniciar sesión</Link>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
   if (!session) {
     return (
       <div className="flex items-center gap-3">
-        <Link to="/login" search={{ volver: "/bolsa-de-trabajo" } as never} className="whitespace-nowrap text-[15px] font-medium text-white/65 transition hover:text-white">
+        <Link to="/login" search={{ volver } as never} className="whitespace-nowrap text-[15px] font-medium text-white/65 transition hover:text-white">
           Iniciar sesión
         </Link>
         <Link

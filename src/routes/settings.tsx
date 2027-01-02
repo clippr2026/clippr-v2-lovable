@@ -311,7 +311,7 @@ function SettingsContent() {
         .filter((g) => g.items.length > 0),
     [profile?.role, esPropietario],
   );
-  const { section: seccionPedida } = Route.useSearch();
+  const { section: seccionPedida, publicar } = Route.useSearch();
   // «Cuenta» se unificó en «Mi suscripción»: los enlaces viejos abren la sección nueva.
   const sectionParam = seccionPedida === "cuenta" ? "plan" : seccionPedida;
   useEffect(() => {
@@ -594,7 +594,7 @@ function SettingsContent() {
                 {active === "fidelizacion" && <FidelizacionSection />}
 
                 {active === "equipo" && <EquipoSection />}
-                {active === "bolsa" && <BolsaSection />}
+                {active === "bolsa" && <BolsaSection publicar={publicar} alAbrirAviso={() => void navigate({ to: "/settings", search: { section: "bolsa" }, replace: true })} />}
                 {active === "servicios" && <ServiciosSection />}
 
                 {active === "catalogo" && <CatalogoSection />}
@@ -621,9 +621,11 @@ function SettingsContent() {
 
 export const Route = createFileRoute("/settings")({
   // ?section=bolsa abre esa sección directo (lo usan las tarjetas de Inicio).
-  validateSearch: (search: Record<string, unknown>): { section?: string; resena?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { section?: string; resena?: string; publicar?: "empleo" | "alquiler" } => ({
     ...(typeof search.section === "string" ? { section: search.section } : {}),
     ...(typeof search.resena === "string" ? { resena: search.resena } : {}),
+    // Con section=bolsa, abre directo el aviso nuevo (viene de la página pública).
+    ...(search.publicar === "empleo" || search.publicar === "alquiler" ? { publicar: search.publicar } : {}),
   }),
   component: SettingsPage,
 });

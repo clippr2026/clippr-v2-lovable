@@ -8,6 +8,7 @@ export function StartShell({
   back,
   header,
   solido,
+  sinLuces,
   children,
 }: {
   back?: { to: "/" | "/empezar" | "/login"; label: string };
@@ -15,11 +16,12 @@ export function StartShell({
   header?: React.ReactNode;
   // Fondo liso, sin luces.
   solido?: boolean;
+  sinLuces?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className={`relative min-h-screen w-full overflow-hidden bg-[#05040b] text-white ${solido ? "cj-hoja cj-texto" : ""}`}>
-      <div className="pointer-events-none absolute inset-0 in-[.modo-claro]:hidden">
+      <div className={`pointer-events-none absolute inset-0 in-[.modo-claro]:hidden ${sinLuces ? "hidden" : ""}`}>
         <div
           className="absolute -top-[30%] -left-[18%] h-[780px] w-[780px] rounded-full opacity-35"
           style={{ background: "radial-gradient(circle, oklch(0.52 0.22 260 / 0.58), transparent 70%)" }}

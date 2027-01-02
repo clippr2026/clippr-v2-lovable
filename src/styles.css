@@ -2561,9 +2561,34 @@ html.modo-claro .bolsa-tab-foto { background: #ece9fb; }
 html.modo-claro .bolsa-tab-foto .bolsa-tab-img { display: none; }
 html.modo-claro .bolsa-tab-foto .bolsa-tab-img-claro { display: block; }
 
-/* Bolsa de trabajo (pública): rótulo de cada subtab en franja blanca de ancho completo, igual en claro y oscuro. */
-.bolsa-tab-rotulo { background: #ffffff; color: #4b5563; }
-.bolsa-tab-rotulo[data-activa="true"] { color: #000000; font-weight: 700; }
+/* Bolsa de trabajo (pública): superficies lisas, sin resplandor; el violeta queda para lo elegido y las acciones. */
+.bolsa-hoja { background: #0d0b16; border: 1px solid rgba(255, 255, 255, 0.08); }
+.bolsa-pie { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.bolsa-campo { background: #16141f; border: 1px solid rgba(255, 255, 255, 0.09); color: #ffffff; }
+.bolsa-campo::placeholder { color: rgba(255, 255, 255, 0.5); }
+.bolsa-campo:focus { border-color: rgba(167, 139, 250, 0.6); }
+.bolsa-opcion { background: #16141f; border: 1px solid rgba(255, 255, 255, 0.09); font-size: 0.9rem; }
+.bolsa-opcion[aria-pressed="true"] { border-color: rgba(167, 139, 250, 0.6); }
+.bolsa-categoria { background: #16141f; border: 1px solid rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.72); }
+.bolsa-categoria[aria-pressed="true"] { background: #2b2250; border-color: #8b6fe0; color: #ffffff; }
+.bolsa-lista { background: #16141f; border: 1px solid rgba(255, 255, 255, 0.07); }
+.bolsa-fila + .bolsa-fila { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.bolsa-imagen { background: #2b2250; color: #ddd6fe; }
+.bolsa-publicar { background: rgba(124, 58, 237, 0.24); color: #ddd6fe; }
+.bolsa-etiqueta { background: rgba(124, 58, 237, 0.24); color: #ddd6fe; }
+html .bolsa-panel .cj-chip.bolsa-opcion { box-shadow: none; }
+html:not(.modo-claro) .bolsa-panel .cj-chip.bolsa-opcion[aria-pressed="true"] { background: #2b2250; border-color: #8b6fe0; }
+html .bolsa-locales .start-card { box-shadow: none !important; }
+html.modo-claro .bolsa-hoja { background: #ffffff; border-color: #e6e3f1; }
+html.modo-claro .bolsa-pie { border-top-color: #ecebf3; }
+html.modo-claro .bolsa-campo, html.modo-claro .bolsa-opcion { background: #ffffff; border-color: #dcd8ea; color: #17172b; }
+html.modo-claro .bolsa-campo::placeholder { color: #6b6980; }
+html.modo-claro .bolsa-opcion[aria-pressed="true"] { background: #ede9fe; border-color: #8b6fe0; color: #491a89; }
+html.modo-claro .bolsa-categoria { background: #ffffff; border-color: #e6e3f1; color: #4b4962; }
+html.modo-claro .bolsa-categoria[aria-pressed="true"] { background: #ede9fe; border-color: #8b6fe0; color: #491a89; }
+html.modo-claro .bolsa-lista { background: #ffffff; border-color: #ecebf3; }
+html.modo-claro .bolsa-fila + .bolsa-fila { border-top-color: #ecebf3; }
+html.modo-claro .bolsa-imagen, html.modo-claro .bolsa-publicar, html.modo-claro .bolsa-etiqueta { background: #ede9fe; color: #5b21b6; }
 
 /* Cuenta vencida o suspendida: se navega y se ve todo, pero los controles de las pantallas no responden
    (solo «Renovar suscripción», marcado con data-libre). El servidor igual rechaza cualquier cambio. */
