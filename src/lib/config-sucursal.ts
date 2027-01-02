@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { sucursalSecundariaActiva } from "@/hooks/use-auth";
+import { sucursalPrincipalActiva, sucursalSecundariaActiva } from "@/hooks/use-auth";
 
 // Configuración por sucursal. La sucursal principal usa la configuración del negocio (businesses y
 // business_settings, como siempre); cada sucursal secundaria tiene la suya propia, completa y separada,
@@ -17,6 +17,23 @@ const ORIGEN = "__origen_config";
 const LECTURA_FALLIDA = "__lectura_fallida";
 const marca = (sucursal: string | null) => sucursal ?? "negocio";
 
+// Cambió la sucursal principal desde otro dispositivo mientras esta pestaña seguía abierta: lo que se leyó es de otra
+// sucursal. Se vuelve a cargar la app (una sola vez por minuto) y, mientras tanto, no se usa ni se guarda nada.
+export function principalCambiada(schedule: unknown, principalConocida: string | null): boolean {
+  const marcada = (schedule as Fila | null | undefined)?._sucursalPrincipal;
+  return typeof marcada === "string" && !!principalConocida && marcada !== principalConocida;
+}
+function recargarPorCambioDePrincipal() {
+  try {
+    const clave = "clippr:recarga-principal";
+    if (Date.now() - Number(sessionStorage.getItem(clave) ?? 0) < 60_000) return;
+    sessionStorage.setItem(clave, String(Date.now()));
+    window.location.reload();
+  } catch {
+    // Sin almacenamiento no se recarga sola: igual no se guarda nada.
+  }
+}
+
 /** La sucursal secundaria elegida (null = la principal o el negocio sin sucursales). */
 export function sucursalSecundaria(
   branches: Array<{ id: string; is_principal: boolean }>,
@@ -32,6 +49,11 @@ export async function leerConfig(businessId: string, sucursal: string | null): P
     ? await (supabase.from("branch_settings" as any) as any).select("schedule").eq("business_id", businessId).eq("branch_id", sucursal).maybeSingle()
     : await supabase.from("business_settings").select("schedule").eq("business_id", businessId).maybeSingle();
   const schedule: Fila = { ...(((r.data as { schedule?: Fila } | null)?.schedule ?? {}) as Fila), [ORIGEN]: marca(sucursal) };
+  if (!r.error && principalCambiada(schedule, sucursalPrincipalActiva())) {
+    recargarPorCambioDePrincipal();
+    schedule[LECTURA_FALLIDA] = true;
+    return { schedule, error: { message: "Cambió la sucursal principal. Actualizando Clippr…" } };
+  }
   if (r.error) schedule[LECTURA_FALLIDA] = true;
   return { schedule, error: r.error ? { message: r.error.message } : null };
 }

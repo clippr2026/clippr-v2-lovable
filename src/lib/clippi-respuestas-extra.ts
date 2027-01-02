@@ -206,7 +206,7 @@ export const CLIPPI_TEMAS_EXTRA: ClippiTema[] = [
 
   // ───── Sucursales, cuenta y app ─────
   n("sucursal-principal", "Sucursal principal y archivo", "marcar sucursal principal|no puedo eliminar una sucursal|ocultar una sucursal de la web|cerrar un local",
-    "En Configuración → Sucursales tocá el lápiz de un local para archivarlo: conserva su historial y lo podés recuperar. La principal no se archiva, y por ahora no se puede cambiar.", config("sucursales", "Ir a Sucursales")),
+    "En Configuración → Sucursales tocá el lápiz de un local para archivarlo: conserva su historial y lo podés recuperar. La principal no se archiva. Para cambiarla, tocá el lápiz de la otra sucursal → «Establecer como principal»: cada una conserva su configuración.", config("sucursales", "Ir a Sucursales")),
   n("sucursal-datos", "Los datos cambian según la sucursal", "no veo los datos de la otra sucursal|la caja esta vacia|no aparecen los turnos de un local",
     "Agenda, caja e Inicio muestran la sucursal elegida arriba. Cambiala en el selector.", inicio),
   n("cambiar-clave", "Cambiar mi contraseña", "quiero una contraseña nueva|actualizar mi password",

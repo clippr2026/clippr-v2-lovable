@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fusionarConfigSucursal, sucursalSecundaria } from "./config-sucursal";
+import { fusionarConfigSucursal, principalCambiada, sucursalSecundaria } from "./config-sucursal";
 
 describe("configuración por sucursal", () => {
   it("la principal usa la del negocio", () => {
@@ -68,5 +68,15 @@ describe("identidad comercial", async () => {
   it("con los suyos, usa los propios", () => {
     const b = { name: "Barbería Norte", avatar_url: "norte.png", cover_url: "c.png" };
     expect(identidadSucursal(principal, b, true)).toEqual({ nombre: "Barbería Norte", logo: "norte.png", portada: "c.png" });
+  });
+});
+
+describe("principalCambiada", () => {
+  it("solo avisa si la configuración dice otra principal que la que conoce la app", () => {
+    expect(principalCambiada({ _sucursalPrincipal: "b" }, "a")).toBe(true);
+    expect(principalCambiada({ _sucursalPrincipal: "a" }, "a")).toBe(false);
+    expect(principalCambiada({}, "a")).toBe(false);
+    expect(principalCambiada({ _sucursalPrincipal: "b" }, null)).toBe(false);
+    expect(principalCambiada(null, "a")).toBe(false);
   });
 });

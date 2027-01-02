@@ -1063,8 +1063,14 @@ function PublicProfilePage({ slug, sucursal }: { slug: string; sucursal: string 
         // Aislado en su propio try/catch: si la RPC no existe o falla, la página igual carga.
         let statsResult: { clientsAttended: number; servicesCompleted: number; startDate: string | null } | null = null;
         if (secundaria) {
-          // Las métricas del negocio no son de esta sucursal: arranca en 0 (con su propia fecha de apertura).
-          statsResult = { clientsAttended: 0, servicesCompleted: 0, startDate: (fichaSucursal?.business_start_date as string) || null };
+          // Las métricas del negocio no son de esta sucursal: muestra las suyas (con su propia fecha de apertura).
+          const { data: propias } = await supabase.rpc("get_public_branch_stats_v1" as any, { p_business_id: businessId, p_branch_id: secundaria.id });
+          const fila = (Array.isArray(propias) ? propias[0] : propias) as { clients_attended?: number | string; services_completed?: number | string } | null | undefined;
+          statsResult = {
+            clientsAttended: Number(fila?.clients_attended ?? 0),
+            servicesCompleted: Number(fila?.services_completed ?? 0),
+            startDate: (fichaSucursal?.business_start_date as string) || null,
+          };
         } else try {
           const { data: statsData, error: statsError } = await supabase.rpc("get_public_business_stats", {
             p_business_id: businessId,

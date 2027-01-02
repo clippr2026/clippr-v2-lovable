@@ -335,6 +335,9 @@ export const sucursalActiva = () => sucursalActual;
 // La sucursal elegida si es secundaria (tiene su propia configuración); null = la principal o sin sucursales.
 let secundariaActual: string | null = null;
 export const sucursalSecundariaActiva = () => secundariaActual;
+/** La principal que conoce esta pestaña (para darse cuenta si se cambió desde otro dispositivo). */
+let principalActual: string | null = null;
+export const sucursalPrincipalActiva = () => principalActual;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null);
@@ -348,6 +351,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [branchesLoading, setBranchesLoading] = React.useState(true);
   const [activeBranchId, setActiveBranchIdState] = React.useState<string | null>(null);
   sucursalActual = activeBranchId;
+  principalActual = branches.find((x) => x.is_principal)?.id ?? null;
   secundariaActual = (() => {
     const b = branches.find((x) => x.id === activeBranchId);
     return b && !b.is_principal ? b.id : null;

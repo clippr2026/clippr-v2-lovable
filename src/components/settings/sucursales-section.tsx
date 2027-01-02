@@ -10,7 +10,7 @@ import { SucursalUbicacion, type EstadoUbicacion } from "@/components/settings/s
 import { VentanaClippr } from "@/components/clientes/ventana-clippr";
 import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { SelectorPlanes } from "@/components/suscripcion/selector-planes";
-import { cambiarConfig } from "@/lib/config-sucursal";
+import { cambiarConfig, leerConfig } from "@/lib/config-sucursal";
 import { costoSucursalNueva, nombreAGuardar, nombreCortoSucursal, nombreSucursalRepetido } from "@/lib/sucursales";
 import { miSuscripcion, type Suscripcion } from "@/lib/suscripcion-admin";
 import { cn } from "@/lib/utils";
@@ -310,9 +310,10 @@ function EditarSucursal({
   const [direccion, setDireccion] = React.useState(b.address ?? "");
   const [punto, setPunto] = React.useState<{ lat: number; lng: number } | null>(null);
   const [ubicacion, setUbicacion] = React.useState<EstadoUbicacion>(SIN_ESTADO);
-  const [ocupado, setOcupado] = React.useState<"guardar" | "archivar" | "principal" | "eliminar" | null>(null);
+  const [ocupado, setOcupado] = React.useState<"guardar" | "archivar" | "eliminar" | null>(null);
   const corto = nombreCortoSucursal(b.name);
-  const hayPrincipal = branches.some((x) => x.is_principal);
+  const actual = branches.find((x) => x.is_principal) ?? null;
+  const [cambiarPrincipal, setCambiarPrincipal] = React.useState(false);
 
   async function guardar() {
     const final = nombreAGuardar(nombre, b.name);
@@ -378,19 +379,6 @@ function EditarSucursal({
     await onCambio(true);
   }
 
-  // Solo si el negocio quedó sin principal: cambiarla habiendo una está frenado (ver la migración de reglas de sucursales).
-  async function hacerPrincipal() {
-    setOcupado("principal");
-    const { error } = await supabase.from("branches" as any).update({ is_principal: true } as any).eq("id", b.id);
-    if (error) {
-      setOcupado(null);
-      toast.error(mensaje(error, "No se pudo establecer como principal"));
-      return;
-    }
-    toast.success(`${corto} es la sucursal principal`);
-    await onCambio(false);
-  }
-
   async function eliminar() {
     setOcupado("eliminar");
     const tiene = await findBranchHistorial(b.id);
@@ -427,6 +415,8 @@ function EditarSucursal({
   const girar = (x: typeof ocupado, Icono: typeof Archive, clase?: string) =>
     ocupado === x ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Icono className={cn("h-5 w-5 shrink-0", clase)} />;
 
+  if (cambiarPrincipal) return <VentanaPrincipal b={b} actual={actual} businessId={businessId} onCerrar={() => setCambiarPrincipal(false)} />;
+
   return (
     <VentanaClippr
       titulo="Editar sucursal"
@@ -451,19 +441,9 @@ function EditarSucursal({
       {!b.is_principal || import.meta.env.DEV ? (
         <div className="divide-y divide-white/10 border-t border-white/10">
           {!b.is_principal && b.is_active ? (
-            hayPrincipal ? (
-              <div className="flex items-start gap-3 py-3">
-                <Crown className="mt-0.5 h-5 w-5 shrink-0 text-amber-300/60" />
-                <div>
-                  <div className="text-base font-semibold text-white/60">Establecer como principal</div>
-                  <div className="text-sm text-white/60">Todavía no disponible: hoy también mezclaría los horarios, precios y comisiones de las dos sucursales.</div>
-                </div>
-              </div>
-            ) : (
-              <button type="button" className={fila} disabled={!!ocupado} onClick={() => void hacerPrincipal()}>
-                {girar("principal", Crown, "text-amber-300")} Establecer como principal
-              </button>
-            )
+            <button type="button" className={fila} disabled={!!ocupado} onClick={() => setCambiarPrincipal(true)}>
+              <Crown className="h-5 w-5 shrink-0 text-amber-300" /> Establecer como principal
+            </button>
           ) : null}
           {!b.is_principal && b.is_active ? (
             <button type="button" className={cn(fila, "text-rose-300")} disabled={!!ocupado} onClick={() => void archivar()}>
@@ -482,6 +462,115 @@ function EditarSucursal({
             </Link>
           ) : null}
         </div>
+      ) : null}
+    </VentanaClippr>
+  );
+}
+
+/** Cambiar la sucursal principal: el servidor intercambia las dos configuraciones en una sola operación. */
+function VentanaPrincipal({ b, actual, businessId, onCerrar }: { b: Branch; actual: Branch | null; businessId: string; onCerrar: () => void }) {
+  const [info, setInfo] = React.useState<{ negocio: string; slugActual: string | null; mantenimiento: boolean } | null>(null);
+  const [fallo, setFallo] = React.useState(false);
+  const [intento, setIntento] = React.useState(0);
+  const [cambiando, setCambiando] = React.useState(false);
+  const nueva = nombreCortoSucursal(b.name);
+  const anterior = actual ? nombreCortoSucursal(actual.name) : null;
+
+  React.useEffect(() => {
+    let vigente = true;
+    setFallo(false);
+    void (async () => {
+      const [neg, ramas, cfg] = await Promise.all([
+        supabase.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
+        (supabase.from("branches" as any) as any).select("id,slug").eq("business_id", businessId),
+        leerConfig(businessId, b.id),
+      ]);
+      if (!vigente) return;
+      const negocio = (neg.data as { slug?: string | null } | null)?.slug;
+      if (neg.error || ramas.error || cfg.error || !negocio) return setFallo(true);
+      const slug = (id?: string) => ((ramas.data ?? []) as Array<{ id: string; slug: string | null }>).find((x) => x.id === id)?.slug ?? null;
+      setInfo({ negocio, slugActual: slug(actual?.id), mantenimiento: (cfg.schedule._publicSiteStatus as { maintenance?: boolean } | undefined)?.maintenance === true });
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [businessId, b.id, actual?.id, intento]);
+
+  async function cambiar() {
+    setCambiando(true);
+    const { error } = actual
+      ? await supabase.rpc("cambiar_sucursal_principal_v1" as any, { p_business: businessId, p_branch: b.id })
+      : await supabase.from("branches" as any).update({ is_principal: true } as any).eq("id", b.id);
+    if (error) {
+      setCambiando(false);
+      toast.error(mensaje(error, "No se pudo cambiar la sucursal principal. No se modificó nada."));
+      return;
+    }
+    toast.success(`${nueva} es la sucursal principal`);
+    // Todas las pantallas vuelven a leer su configuración desde el lugar nuevo.
+    window.setTimeout(() => window.location.reload(), 900);
+  }
+
+  const enlace = (x: string | null) => `myclippr.com/${info?.negocio}${x ? `/${x}` : ""}`;
+  return (
+    <VentanaClippr
+      titulo="Cambiar sucursal principal"
+      conCruz
+      onClose={() => !cambiando && onCerrar()}
+      footer={
+        <button
+          type="button"
+          onClick={() => (fallo ? setIntento((n) => n + 1) : void cambiar())}
+          disabled={cambiando || (!info && !fallo)}
+          className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50"
+        >
+          {fallo ? "Reintentar" : cambiando ? "Cambiando…" : "Cambiar principal"}
+        </button>
+      }
+    >
+      <div className="flex items-center gap-3">
+        <Crown className="h-6 w-6 shrink-0 text-amber-300" />
+        <div className="text-base text-white/80">
+          {anterior ? (
+            <>
+              <b className="text-white">{nueva}</b> pasa a ser la principal en lugar de <b className="text-white">{anterior}</b>.
+            </>
+          ) : (
+            <>
+              <b className="text-white">{nueva}</b> pasa a ser la principal.
+            </>
+          )}
+        </div>
+      </div>
+      <div>
+        <div className="text-base font-semibold text-white">Lo que no cambia</div>
+        <p className="mt-1 text-sm text-white/65">Cada sucursal conserva sus horarios, precios, comisiones, señas, promociones, catálogo, caja, equipo y página.</p>
+      </div>
+      {actual ? (
+        <div>
+          <div className="text-base font-semibold text-white">Lo que cambia: los enlaces</div>
+          {info ? (
+            <div className="mt-1 divide-y divide-white/10">
+              {[
+                { link: enlace(null), texto: `Ahora abre ${nueva}` },
+                { link: enlace(info.slugActual), texto: `Abre ${anterior}` },
+              ].map((x) => (
+                <div key={x.texto} className="py-2.5">
+                  <div className="break-all text-base font-semibold text-violet-300">{x.link}</div>
+                  <div className="text-sm text-white/65">{x.texto}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-white/65">{fallo ? "No se pudieron leer los enlaces." : "Consultando los enlaces…"}</p>
+          )}
+          <p className="mt-1 text-sm text-white/65">Si compartiste el enlace corto o imprimiste un QR de {anterior}, conviene reemplazarlo.</p>
+        </div>
+      ) : null}
+      {info?.mantenimiento ? (
+        <p className="rounded-2xl bg-amber-400/10 px-3.5 py-2.5 text-sm font-semibold text-amber-300">
+          La página de {nueva} está en mantenimiento: el enlace principal del negocio va a mostrar ese aviso.
+        </p>
       ) : null}
     </VentanaClippr>
   );
