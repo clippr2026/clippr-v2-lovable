@@ -47,6 +47,7 @@ import { Route as NegocioProfesionalRouteImport } from './routes/$negocio_.$prof
 import { Route as ApiCleanupFichajeSelfiesRouteImport } from './routes/api/cleanup-fichaje-selfies'
 import { Route as ApiCleanupReceiptsRouteImport } from './routes/api/cleanup-receipts'
 import { Route as ApiClimaActualizarRouteImport } from './routes/api/clima-actualizar'
+import { Route as ApiClimaAvisoRouteImport } from './routes/api/clima-aviso'
 import { Route as ApiFinanzasAvisoRouteImport } from './routes/api/finanzas-aviso'
 import { Route as ApiIcsRouteImport } from './routes/api/ics'
 import { Route as ApiPushClienteRouteImport } from './routes/api/push-cliente'
@@ -255,6 +256,11 @@ const ApiClimaActualizarRoute = ApiClimaActualizarRouteImport.update({
   path: '/api/clima-actualizar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiClimaAvisoRoute = ApiClimaAvisoRouteImport.update({
+  id: '/api/clima-aviso',
+  path: '/api/clima-aviso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFinanzasAvisoRoute = ApiFinanzasAvisoRouteImport.update({
   id: '/api/finanzas-aviso',
   path: '/api/finanzas-aviso',
@@ -370,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/clima-actualizar': typeof ApiClimaActualizarRoute
+  '/api/clima-aviso': typeof ApiClimaAvisoRoute
   '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByTo {
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/clima-actualizar': typeof ApiClimaActualizarRoute
+  '/api/clima-aviso': typeof ApiClimaAvisoRoute
   '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
@@ -481,6 +489,7 @@ export interface FileRoutesById {
   '/api/cleanup-fichaje-selfies': typeof ApiCleanupFichajeSelfiesRoute
   '/api/cleanup-receipts': typeof ApiCleanupReceiptsRoute
   '/api/clima-actualizar': typeof ApiClimaActualizarRoute
+  '/api/clima-aviso': typeof ApiClimaAvisoRoute
   '/api/finanzas-aviso': typeof ApiFinanzasAvisoRoute
   '/api/ics': typeof ApiIcsRoute
   '/api/push-cliente': typeof ApiPushClienteRoute
@@ -538,6 +547,7 @@ export interface FileRouteTypes {
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/clima-actualizar'
+    | '/api/clima-aviso'
     | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
@@ -593,6 +603,7 @@ export interface FileRouteTypes {
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/clima-actualizar'
+    | '/api/clima-aviso'
     | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
@@ -648,6 +659,7 @@ export interface FileRouteTypes {
     | '/api/cleanup-fichaje-selfies'
     | '/api/cleanup-receipts'
     | '/api/clima-actualizar'
+    | '/api/clima-aviso'
     | '/api/finanzas-aviso'
     | '/api/ics'
     | '/api/push-cliente'
@@ -704,6 +716,7 @@ export interface RootRouteChildren {
   ApiCleanupFichajeSelfiesRoute: typeof ApiCleanupFichajeSelfiesRoute
   ApiCleanupReceiptsRoute: typeof ApiCleanupReceiptsRoute
   ApiClimaActualizarRoute: typeof ApiClimaActualizarRoute
+  ApiClimaAvisoRoute: typeof ApiClimaAvisoRoute
   ApiFinanzasAvisoRoute: typeof ApiFinanzasAvisoRoute
   ApiIcsRoute: typeof ApiIcsRoute
   ApiPushClienteRoute: typeof ApiPushClienteRoute
@@ -989,6 +1002,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiClimaActualizarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/clima-aviso': {
+      id: '/api/clima-aviso'
+      path: '/api/clima-aviso'
+      fullPath: '/api/clima-aviso'
+      preLoaderRoute: typeof ApiClimaAvisoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/finanzas-aviso': {
       id: '/api/finanzas-aviso'
       path: '/api/finanzas-aviso'
@@ -1137,6 +1157,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCleanupFichajeSelfiesRoute: ApiCleanupFichajeSelfiesRoute,
   ApiCleanupReceiptsRoute: ApiCleanupReceiptsRoute,
   ApiClimaActualizarRoute: ApiClimaActualizarRoute,
+  ApiClimaAvisoRoute: ApiClimaAvisoRoute,
   ApiFinanzasAvisoRoute: ApiFinanzasAvisoRoute,
   ApiIcsRoute: ApiIcsRoute,
   ApiPushClienteRoute: ApiPushClienteRoute,

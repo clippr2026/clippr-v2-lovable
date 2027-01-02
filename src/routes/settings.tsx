@@ -42,7 +42,6 @@ import {
   ChevronLeft,
   User as UserIcon,
   Package,
-  Cloud,
   RefreshCw,
   Headphones,
   Lock,
@@ -76,7 +75,6 @@ import { FidelizacionSection } from "@/components/settings/fidelizacion-section"
 import { EquipoSection } from "@/components/settings/equipo-section";
 import { BolsaSection } from "@/components/settings/bolsa-section";
 import { SucursalesSection } from "@/components/settings/sucursales-section";
-import { ClimaSection } from "@/components/settings/clima-section";
 import { ReglasTardanzaSection } from "@/components/settings/reglas-tardanza-section";
 import { ServiciosSection, CatalogoSection } from "@/components/settings/price-catalog-section";
 import { PromotionsSection } from "@/components/settings/promotions-section";
@@ -119,7 +117,6 @@ type SectionId =
   | "comisiones"
   | "sucursales"
   | "tardanza"
-  | "clima"
   | "plan"
   | "seguridad"
   | "apariencia"
@@ -168,7 +165,6 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "equipo", label: "Equipo", icon: Users, hue: 215 },
       { id: "bolsa", label: "Bolsa de trabajo", icon: Briefcase, hue: 270 },
       { id: "tardanza", label: "Tardanzas", icon: AlarmClock, hue: 32 },
-      { id: "clima", label: "Clima", icon: Cloud, hue: 225 },
       { id: "sucursales", label: "Sucursales", icon: Building2, hue: 245 },
     ],
   },
@@ -603,7 +599,6 @@ function SettingsContent() {
                 {active === "mediospago" && <MediosPagoSection />}
                 {active === "comisiones" && <CalculoComisionesSection />}
                 {active === "sucursales" && <SucursalesSection />}
-                {active === "clima" && <ClimaSection />}
                 {active === "tardanza" && <ReglasTardanzaSection />}
                 {active === "plan" && esPropietario && <MiSuscripcionSection />}
                 {active === "embajador" && <PanelEmbajador />}

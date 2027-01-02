@@ -223,18 +223,18 @@ export async function cargarImportantes(ctx: Contexto): Promise<Aviso[]> {
     })(),
   );
 
-  // Lluvia o tormenta en horario de atención con turnos agendados (la genera la base;
-  // se apaga por sucursal en Configuración → Clima).
+  // Mañana llueve al menos la mitad del horario de atención de la sucursal. Lo
+  // genera la base sola a las 19 h, una vez por sucursal y jornada.
   if (soloDe == null && (esDueno || puede("agenda"))) {
     tareas.push(
       seguro(async () => {
         const { data, error } = await (supabase.rpc as any)("clima_alertas_v1", { p_business: businessId, p_branch: branchId });
         if (error) throw error;
         return ((data ?? []) as any[]).map((a) => ({
-          id: `clima-${a.id}-${a.ini}-${a.fin}`,
+          id: `clima-${a.id}`,
           tipo: "clima" as const,
-          titulo: a.tipo === "tormenta" ? "Alerta de tormenta" : "Alerta de lluvia",
-          detalle: a.texto,
+          titulo: a.manana ? "Se esperan lluvias mañana" : "Se esperan lluvias hoy",
+          detalle: a.sucursal ? `${a.sucursal}. ${a.texto}` : a.texto,
           fecha: a.creado,
           to: "/agenda",
           search: { date: a.fecha },
