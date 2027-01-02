@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   allocateProportional,
   computeLatenessPenalty,
+  descuentoRegla,
   hasCatalogItems,
   latenessMinutes,
   pickLatenessRule,
+  rangoRegla,
   serviceCommissionOf,
   servicePenalty,
   type LatenessRuleLike,
@@ -157,5 +159,19 @@ describe("el catálogo no lleva descuento por puntualidad", () => {
     expect(hasCatalogItems([{ name: "Corte", is_catalog: false }])).toBe(false);
     expect(hasCatalogItems(null)).toBe(false);
     expect(hasCatalogItems([])).toBe(false);
+  });
+});
+
+describe("textos de las reglas", () => {
+  it("cada tramo termina donde empieza el siguiente, sin importar el orden", () => {
+    expect(rangoRegla(RULES[0], RULES)).toBe("De 1 a 14 minutos");
+    expect(rangoRegla(RULES[1], [...RULES].reverse())).toBe("15 minutos o más");
+    expect(rangoRegla({ ...RULES[0], min_minutes: 0 }, [])).toBe("1 minuto o más");
+    expect(rangoRegla(RULES[0], [RULES[0], { ...RULES[1], min_minutes: 2 }])).toBe("1 minuto");
+  });
+  it("dice puntos o pesos", () => {
+    expect(descuentoRegla(RULES[0])).toBe("−5 puntos de comisión");
+    expect(descuentoRegla({ min_minutes: 1, discount_type: "percent", discount_value: 1 })).toBe("−1 punto de comisión");
+    expect(descuentoRegla({ min_minutes: 1, discount_type: "fixed", discount_value: 3000 })).toBe("−$3.000 por día");
   });
 });

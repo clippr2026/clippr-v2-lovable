@@ -29,6 +29,21 @@ export type LatenessRuleLike = {
   discount_value: number;
 };
 
+// Textos de una regla. Llegar a horario (0 minutos) nunca es tardanza: el primer tramo empieza en 1.
+export const inicioRegla = (r: LatenessRuleLike) => Math.max(1, Number(r.min_minutes));
+/** «De 1 a 14 minutos» · «15 minutos o más» (el último tramo). */
+export function rangoRegla(r: LatenessRuleLike, todas: LatenessRuleLike[]): string {
+  const siguientes = todas.map(inicioRegla).filter((m) => m > inicioRegla(r));
+  const desde = inicioRegla(r);
+  if (siguientes.length === 0) return `${desde} ${desde === 1 ? "minuto" : "minutos"} o más`;
+  const hasta = Math.min(...siguientes) - 1;
+  return hasta === desde ? `${desde} ${desde === 1 ? "minuto" : "minutos"}` : `De ${desde} a ${hasta} minutos`;
+}
+export function descuentoRegla(r: LatenessRuleLike): string {
+  const v = Number(r.discount_value);
+  return r.discount_type === "percent" ? `−${v.toLocaleString("es-AR")} ${v === 1 ? "punto" : "puntos"} de comisión` : `−$${v.toLocaleString("es-AR")} por día`;
+}
+
 // Un servicio del día: su comisión de servicios (amount_services, o amount en
 // filas viejas) y la tasa con la que se calculó. pct null = comisión especial
 // o de importe fijo: no se le aplica penalización (su base no se puede

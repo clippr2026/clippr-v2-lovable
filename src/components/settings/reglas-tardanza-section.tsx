@@ -2,7 +2,7 @@ import * as React from "react";
 import { Eye } from "lucide-react";
 import { ocultarTarjetaFichaje, useTarjetaFichajeOculta } from "@/lib/fichaje-tarjeta";
 import { puntualidadMessage } from "@/lib/puntualidad-text";
-import { Calculator, ChevronRight, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
+import { Calculator, ChevronDown, Clock3, Pencil, Plus, Trash2, Loader2, History, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
@@ -11,7 +11,9 @@ import { SelectClippr } from "@/components/ui/select-clippr";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { reportSaveStatus } from "@/components/settings/shared";
+import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import type { LatenessRule } from "@/lib/fichaje";
+import { descuentoRegla as descuento, inicioRegla as inicio, rangoRegla as rango } from "@/lib/lateness-penalty";
 import { getAttendanceAdjustments, type AttendanceAdjustment, type AttendanceAction, type AttendanceStatus } from "@/lib/presentismo";
 import { toast } from "sonner";
 
@@ -27,17 +29,6 @@ const COMISION_EJEMPLO = 45;
 // Reglas de descuento por tardanza — por sucursal. Cada regla es un umbral ("desde N minutos"): ante una tardanza
 // se aplica SOLO la de minuto de inicio más alto ya alcanzado (findMatchingRule / _compute_attendance), nunca se
 // acumulan. Llegar a horario (0 minutos) nunca es tardanza: el cálculo empieza en 1 minuto.
-const inicio = (r: LatenessRule) => Math.max(1, r.min_minutes);
-function rango(r: LatenessRule, ordenadas: LatenessRule[]) {
-  const siguiente = ordenadas.find((x) => inicio(x) > inicio(r));
-  return siguiente ? `De ${inicio(r)} a ${inicio(siguiente) - 1} minutos` : `Desde ${inicio(r)} minutos`;
-}
-function descuento(r: LatenessRule) {
-  return r.discount_type === "percent"
-    ? `−${r.discount_value} ${Number(r.discount_value) === 1 ? "punto" : "puntos"} de comisión`
-    : `−$${Number(r.discount_value).toLocaleString("es-AR")} de la comisión`;
-}
-
 function VentanaClippr({ titulo, onClose, children, pie }: { titulo: string; onClose: () => void; children: React.ReactNode; pie?: React.ReactNode }) {
   useBodyScrollLock(true);
   return createPortal(
@@ -74,6 +65,7 @@ export function ReglasTardanzaSection() {
   const [comisionSim, setComisionSim] = React.useState(COMISION_EJEMPLO);
   // Ventana de regla: "new" o el id de la que se edita.
   const [editando, setEditando] = React.useState<string | "new" | null>(null);
+  const [verComo, setVerComo] = React.useState(false);
   const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
   React.useEffect(() => setHuecoAccion(document.getElementById("ajuste-accion")), []);
 
@@ -110,7 +102,7 @@ export function ReglasTardanzaSection() {
     if (!businessId || !activeBranchId || !editando) return;
     const min = Number(form.minMinutes);
     const value = Number(form.discountValue);
-    if (!Number.isFinite(min) || min < 1) return toast.error("Los minutos de tardanza tienen que ser mayores a cero.");
+    if (!Number.isInteger(min) || min < 1) return toast.error("Escribí los minutos de tardanza: un número entero, desde 1.");
     if (!Number.isFinite(value) || value <= 0) return toast.error("Ingresá un valor de descuento válido");
     if (form.discountType === "percent" && value > 100) return toast.error("El descuento no puede dejar la comisión en negativo (máximo 100 puntos).");
     // Un solo tramo por minuto de inicio: así las reglas no se superponen ni se acumulan.
@@ -124,16 +116,22 @@ export function ReglasTardanzaSection() {
         ? await supabase.from("lateness_rules" as any).insert({ business_id: businessId, branch_id: activeBranchId, ...datos })
         : await supabase.from("lateness_rules" as any).update(datos).eq("id", editando);
     setSaving(false);
-    if (error) return toast.error("No se pudo guardar la regla: " + error.message);
+    if (error) return toast.error(error.code === "23505" ? `Ya hay una regla que empieza en ${min} ${min === 1 ? "minuto" : "minutos"}.` : "No se pudo guardar la regla. Probá de nuevo.");
     setEditando(null);
     reportSaveStatus("saved");
     await load();
   }
 
   async function handleDelete(r: LatenessRule) {
-    if (!window.confirm(`¿Eliminar la regla «${rango(r, ordenadas)}»? Las tardanzas ya registradas no cambian.`)) return;
-    const { error } = await supabase.from("lateness_rules" as any).delete().eq("id", r.id);
-    if (error) return toast.error("No se pudo eliminar la regla");
+    const ok = await confirmarClippr({
+      titulo: "¿Eliminar esta regla?",
+      texto: `«${rango(r, ordenadas)}». Las tardanzas ya confirmadas y las liquidaciones no cambian.`,
+      confirmar: "Eliminar",
+      destructivo: true,
+    });
+    if (!ok) return;
+    const { data, error } = await supabase.from("lateness_rules" as any).delete().eq("id", r.id).select("id");
+    if (error || !data?.length) return toast.error("No se pudo eliminar la regla. Probá de nuevo.");
     await load();
   }
 
@@ -175,7 +173,7 @@ export function ReglasTardanzaSection() {
 
 
       <section>
-        <div className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-white/55">Reglas configuradas</div>
+        <div className="mb-1.5 px-1 text-sm font-semibold text-white/60">Reglas de descuento</div>
         <div className="cj-tarjeta rounded-2xl px-3.5">
           {!activeBranchId ? (
             <div className="py-3 text-sm text-white/55">Elegí una sucursal para configurar sus reglas.</div>
@@ -204,7 +202,21 @@ export function ReglasTardanzaSection() {
           )}
         </div>
         {ordenadas.length > 0 ? (
-          <p className="mt-1.5 px-1 text-xs text-white/50">Los descuentos no son acumulativos.</p>
+          <div className="mt-2 px-1 text-sm text-white/60">
+            <p>Se aplica una sola regla según los minutos de tardanza.</p>
+            <button type="button" onClick={() => setVerComo((v) => !v)} aria-expanded={verComo} className="inline-flex min-h-10 items-center gap-1 font-semibold text-violet-300">
+              Cómo se aplica <ChevronDown className={cn("h-4 w-4 transition-transform", verComo && "rotate-180")} />
+            </button>
+            {verComo ? (
+              <ul className="list-disc space-y-1.5 pb-1 pl-4">
+                <li>Descuenta de la comisión por servicios de todo ese día. No toca productos ni propinas.</li>
+                <li>El monto fijo se descuenta una sola vez por día, no por cada servicio.</li>
+                <li>Los puntos no bajan la comisión de los servicios que pagan un importe fijo en pesos.</li>
+                <li>Nunca se descuenta más que la comisión por servicios del día.</li>
+                <li>Cambiar o eliminar una regla no modifica tardanzas ya confirmadas ni liquidaciones.</li>
+              </ul>
+            ) : null}
+          </div>
         ) : null}
       </section>
 
@@ -241,7 +253,7 @@ export function ReglasTardanzaSection() {
               </div>
             ))}
           </div>
-          <p className="text-xs text-white/50">Esta simulación no modifica las comisiones configuradas.</p>
+          <p className="text-xs text-white/50">La simulación no modifica las comisiones reales.</p>
         </section>
       ) : null}
 
@@ -255,14 +267,14 @@ export function ReglasTardanzaSection() {
               type="button"
               onClick={() => void guardar()}
               disabled={saving}
-              className="h-12 w-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 text-base font-bold text-white disabled:opacity-50"
+              className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50"
             >
               {saving ? "Guardando…" : editando === "new" ? "Agregar regla" : "Guardar cambios"}
             </button>
           }
         >
           <div>
-            <div className="mb-1.5 text-sm font-semibold text-white/85">Minutos de tardanza</div>
+            <div className="mb-1.5 text-sm font-semibold text-white/85">Aplicar descuento desde</div>
             <div className="flex items-center gap-3">
               <input
                 type="number"
@@ -271,15 +283,15 @@ export function ReglasTardanzaSection() {
                 value={form.minMinutes}
                 onChange={(e) => setForm((f) => ({ ...f, minMinutes: e.target.value }))}
                 placeholder="Ej. 15"
-                aria-label="Minutos de tardanza"
-                className="h-11 w-full min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
+                aria-label="Aplicar descuento desde, en minutos de tardanza"
+                className="h-11 w-28 shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-4 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
               />
-              <span className="shrink-0 text-base text-white/55">minutos o más</span>
+              <span className="text-base text-white/75">{form.minMinutes === "1" ? "minuto" : "minutos"} de tardanza</span>
             </div>
           </div>
           <div>
             <div className="mb-1 text-sm font-semibold text-white/85">Tipo de descuento</div>
-            {([["percent", "Reducir la comisión"], ["fixed", "Descontar un monto fijo"]] as const).map(([id, l]) => (
+            {([["percent", "Reducir la comisión"], ["fixed", "Descontar un monto fijo ($)"]] as const).map(([id, l]) => (
               <label key={id} className="flex cursor-pointer items-center gap-3 py-1.5 text-base">
                 <input
                   type="radio"
@@ -293,7 +305,7 @@ export function ReglasTardanzaSection() {
             ))}
           </div>
           <div>
-            <div className="mb-1.5 text-sm font-semibold text-white/85">{form.discountType === "percent" ? "Puntos a descontar de la comisión" : "Monto a descontar ($)"}</div>
+            <div className="mb-1.5 text-sm font-semibold text-white/85">{form.discountType === "percent" ? "Puntos a descontar" : "Monto a descontar ($)"}</div>
             <input
               type="number"
               min={0}
@@ -301,14 +313,14 @@ export function ReglasTardanzaSection() {
               value={form.discountValue}
               onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
               placeholder={form.discountType === "percent" ? "Ej. 10" : "Ej. 3000"}
-              aria-label={form.discountType === "percent" ? "Puntos a descontar de la comisión" : "Monto a descontar"}
+              aria-label={form.discountType === "percent" ? "Puntos a descontar" : "Monto a descontar"}
               className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] px-4 text-base font-semibold text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none"
             />
           </div>
           {previa ? (
             // Ejemplo que cambia con los valores.
             <div className="rounded-2xl bg-white/[0.05] px-4 py-3 text-center">
-              <div className="text-sm text-white/60">Ejemplo con una comisión del {comisionSim}%</div>
+              <div className="text-sm text-white/60">{previa.discount_type === "percent" ? `Ejemplo con una comisión del ${comisionSim}%` : "De la comisión del día, una sola vez"}</div>
               {previa.discount_type === "percent" ? (
                 <div className="my-1 flex items-center justify-center gap-3 font-display text-3xl font-bold">
                   <span className="text-emerald-300">{comisionSim}%</span>
@@ -319,8 +331,7 @@ export function ReglasTardanzaSection() {
                 <div className="my-1 font-display text-2xl font-bold text-rose-300">−${Number(previa.discount_value).toLocaleString("es-AR")}</div>
               )}
               <div className="text-sm text-white/70">
-                {previa.discount_type === "percent" ? "" : "De la comisión del día, "}
-                {previa.discount_type === "percent" ? "Si" : "si"} llega {inicio(previa)} {inicio(previa) === 1 ? "minuto" : "minutos"} tarde o más.
+                Desde {inicio(previa)} min de tardanza{rules.some((r) => r.id !== editando && inicio(r) > inicio(previa)) ? ", salvo que corresponda otra regla superior" : ""}.
               </div>
             </div>
           ) : null}
