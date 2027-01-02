@@ -1,36 +1,23 @@
 import * as React from "react";
-import {
-  Building2,
-  Plus,
-  Loader2,
-  ScanLine,
-  Crown,
-  Archive,
-  ArchiveRestore,
-  Trash2,
-  Pencil,
-  X,
-  Check,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { Archive, ArchiveRestore, Building2, Crown, Loader2, Pencil, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type Branch } from "@/hooks/use-auth";
-import { SectionCard, Field, inputCls, reportSaveStatus, ConfirmDialog, Toggle } from "@/components/settings/shared";
-import { getHiddenPublicBranchIds, setBranchPublicVisible } from "@/lib/public-branches";
-import { toast } from "sonner";
-import { SucursalUbicacion, geocodeAddress } from "@/components/settings/sucursal-ubicacion-card";
-import { cn } from "@/lib/utils";
-import { cambiarConfig } from "@/lib/config-sucursal";
+import { reportSaveStatus } from "@/components/settings/shared";
+import { SucursalUbicacion, type EstadoUbicacion } from "@/components/settings/sucursal-ubicacion-card";
+import { VentanaClippr } from "@/components/clientes/ventana-clippr";
+import { confirmarClippr } from "@/components/ui/dialogos-clippr";
 import { SelectorPlanes } from "@/components/suscripcion/selector-planes";
+import { cambiarConfig } from "@/lib/config-sucursal";
+import { costoSucursalNueva, nombreAGuardar, nombreCortoSucursal, nombreSucursalRepetido } from "@/lib/sucursales";
 import { miSuscripcion, type Suscripcion } from "@/lib/suscripcion-admin";
+import { cn } from "@/lib/utils";
 
-// Tablas con datos operativos reales de una sucursal — si cualquiera tiene
-// filas con este branch_id, "Eliminar definitivamente" queda bloqueado y
-// se sugiere Archivar. Esto es solo para dar un mensaje claro ANTES de
-// intentar el borrado — la base igual lo protege de fondo (branch_id en
-// todas estas tablas, y alguna más, referencia branches(id) sin ON DELETE
-// CASCADE/SET NULL), así que aunque algo se escape acá el borrado real
-// falla igual y se atrapa en confirmDelete.
+// Tablas con datos operativos reales de una sucursal — si cualquiera tiene filas con este branch_id, no se ofrece
+// eliminar definitivamente. Es solo para dar un mensaje claro ANTES de intentar: la base igual lo protege de fondo
+// (branch_id referencia branches(id) sin borrado en cascada).
 const HISTORIAL_TABLES = [
   { table: "appointments", label: "turnos" },
   { table: "payments", label: "pagos" },
@@ -39,70 +26,183 @@ const HISTORIAL_TABLES = [
   { table: "work_sessions", label: "fichajes" },
   { table: "cash_sessions", label: "sesiones de caja" },
   { table: "employees", label: "profesionales" },
-  { table: "price_catalog", label: "servicios/productos" },
+  { table: "price_catalog", label: "servicios o productos" },
 ] as const;
 
 async function findBranchHistorial(branchId: string): Promise<string | null> {
   for (const { table, label } of HISTORIAL_TABLES) {
-    const { count, error } = await supabase
-      .from(table as any)
-      .select("id", { count: "exact", head: true })
-      .eq("branch_id", branchId);
+    const { count, error } = await supabase.from(table as any).select("id", { count: "exact", head: true }).eq("branch_id", branchId);
     if (!error && (count ?? 0) > 0) return label;
   }
   return null;
 }
 
-// "Sucursal 1", "Sucursal 2"... — el primer número que todavía no esté en
-// uso (comparación sin mayúsculas/espacios), para nunca sugerir un nombre
-// duplicado. Siempre editable libremente antes de guardar.
-function suggestBranchName(branches: Branch[]): string {
-  const existing = new Set(branches.map((b) => b.name.trim().toLowerCase()));
-  let n = 1;
-  while (existing.has(`sucursal ${n}`)) n++;
-  return `Sucursal ${n}`;
+const CAMPO =
+  "h-12 w-full rounded-full border border-white/10 bg-white/[0.04] px-4 text-base text-white placeholder:text-white/35 focus:border-violet-400/50 focus:outline-none";
+const SIN_ESTADO: EstadoUbicacion = { buscando: false, hayPunto: false, confirmada: false };
+/** Las reglas de la base (y el bloqueo por suscripción vencida) ya vienen escritas para leer. */
+const mensaje = (e: { code?: string; message?: string } | null, otro: string) => (e?.code === "P0001" && e.message ? e.message : otro);
+
+function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-semibold text-white/75">{rotulo}</span>
+      {children}
+    </label>
+  );
 }
 
 export function SucursalesSection() {
-  const { businessId, branches, branchesLoading, reloadBranches, profile } = useAuth();
-  // Al crear una sucursal, el dueño elige su plan (el servidor ya le dio uno: un lugar reservado libre o el que corresponde).
+  const { businessId, branches, branchesLoading, reloadBranches, profile, activeBranchId, setActiveBranchId } = useAuth();
   const esPropietario = !profile?.role || profile.role === "owner" || profile.role === "admin_general";
+  const [ventana, setVentana] = React.useState<"nueva" | Branch | null>(null);
+  // Al crear una sucursal, el dueño elige su plan (el servidor ya le dio uno: un lugar reservado libre o el que corresponde).
   const [planNueva, setPlanNueva] = React.useState<{ id: string; sus: Suscripcion } | null>(null);
+  const [huecoAccion, setHuecoAccion] = React.useState<HTMLElement | null>(null);
+  React.useEffect(() => setHuecoAccion(document.getElementById("ajuste-accion")), []);
 
-  const [addOpen, setAddOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [address, setAddress] = React.useState("");
-  const [creating, setCreating] = React.useState(false);
-  const [locNueva, setLocNueva] = React.useState<{ lat: number; lng: number } | null>(null);
+  const activas = branches.filter((b) => b.is_active);
+  const archivadas = branches.filter((b) => !b.is_active);
 
-  // Sucursales ocultas en la página pública (siguen activas en la app).
-  const [hiddenPublic, setHiddenPublic] = React.useState<string[]>([]);
-  React.useEffect(() => {
-    if (!businessId) return;
-    getHiddenPublicBranchIds(businessId).then(setHiddenPublic).catch(() => {});
-  }, [businessId]);
-  async function togglePublicVisible(branchId: string, visible: boolean) {
-    if (!businessId) return;
-    const previous = hiddenPublic;
-    setHiddenPublic(visible ? previous.filter((id) => id !== branchId) : [...previous, branchId]);
-    try {
-      await setBranchPublicVisible(businessId, branchId, visible);
-      toast.success(visible ? "Se muestra en la página pública" : "Se oculta de la página pública");
-    } catch {
-      setHiddenPublic(previous);
-      toast.error("No se pudo guardar. Probá de nuevo.");
+  async function recuperar(b: Branch) {
+    const ok = await confirmarClippr({
+      titulo: `¿Recuperar ${nombreCortoSucursal(b.name)}?`,
+      texto: "Vuelve con su historial, su equipo y su configuración. También vuelve a contar en tu suscripción.",
+      confirmar: "Recuperar",
+    });
+    if (!ok) return;
+    const { error } = await supabase.from("branches" as any).update({ is_active: true } as any).eq("id", b.id);
+    if (error) {
+      toast.error(mensaje(error, "No se pudo recuperar la sucursal"));
+      return;
     }
+    toast.success("Sucursal recuperada");
+    await reloadBranches();
   }
 
-  const [editingId, setEditingId] = React.useState<string | null>(null);
-  const [editName, setEditName] = React.useState("");
-  const [editAddress, setEditAddress] = React.useState("");
-  // Punto encontrado por la dirección (o pegado), se guarda junto con Guardar.
-  const [pendingLoc, setPendingLoc] = React.useState<{ lat: number; lng: number } | null>(null);
-  const [savingEdit, setSavingEdit] = React.useState(false);
+  const tarjeta = (b: Branch) => (
+    <div key={b.id} className="cj-tarjeta flex min-h-[76px] items-center gap-3 rounded-2xl px-3.5 py-3">
+      <span className="su-icono grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-violet-300">
+        <Building2 className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className={cn("truncate text-base font-semibold leading-tight", !b.is_active && "text-white/60")}>{nombreCortoSucursal(b.name)}</span>
+          {b.is_principal ? <span className="shrink-0 rounded-full bg-amber-400/10 px-2.5 py-0.5 text-xs font-semibold text-amber-300">Principal</span> : null}
+        </div>
+        <div className="truncate text-sm text-white/60">{b.address?.trim() || "Sin dirección"}</div>
+      </div>
+      {!b.is_active ? (
+        <button type="button" onClick={() => void recuperar(b)} className="pr-opcion inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold">
+          <ArchiveRestore className="h-4 w-4" /> Recuperar
+        </button>
+      ) : null}
+      <button type="button" onClick={() => setVentana(b)} aria-label={`Editar ${nombreCortoSucursal(b.name)}`} className="pr-opcion grid h-9 w-9 shrink-0 place-items-center rounded-full">
+        <Pencil className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
+  const botonAgregar = (
+    <button type="button" onClick={() => setVentana("nueva")} className="pr-guardar inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-base font-semibold">
+      <Plus className="h-4 w-4" /> Agregar
+    </button>
+  );
+
+  return (
+    <div className="space-y-5">
+      {huecoAccion ? createPortal(<div className="lg:hidden">{botonAgregar}</div>, huecoAccion) : null}
+      <div className="hidden items-center justify-between gap-3 lg:flex">
+        <h2 className="font-display text-xl font-semibold">Sucursales</h2>
+        {botonAgregar}
+      </div>
+
+      {branchesLoading && branches.length === 0 ? (
+        <div className="flex items-center gap-2 text-sm text-white/55">
+          <Loader2 className="size-4 animate-spin" /> Cargando…
+        </div>
+      ) : activas.length === 0 ? (
+        <div className="text-sm text-white/55">Todavía no hay sucursales.</div>
+      ) : (
+        <div className="space-y-2.5">{activas.map(tarjeta)}</div>
+      )}
+
+      {archivadas.length > 0 ? (
+        <section>
+          <div className="mb-1.5 px-1 text-sm font-semibold text-white/60">Archivadas</div>
+          <div className="space-y-2.5">{archivadas.map(tarjeta)}</div>
+        </section>
+      ) : null}
+
+      {ventana === "nueva" && businessId ? (
+        <NuevaSucursal
+          businessId={businessId}
+          branches={branches}
+          esPropietario={esPropietario}
+          onCerrar={() => setVentana(null)}
+          onCreada={async (id) => {
+            setVentana(null);
+            reportSaveStatus("saved");
+            await reloadBranches();
+            if (!esPropietario) return;
+            const s = await miSuscripcion(businessId).catch(() => null);
+            if (s) setPlanNueva({ id, sus: s });
+          }}
+        />
+      ) : null}
+      {ventana && ventana !== "nueva" && businessId ? (
+        <EditarSucursal
+          key={ventana.id}
+          b={ventana}
+          businessId={businessId}
+          branches={branches}
+          onCerrar={() => setVentana(null)}
+          onCambio={async (archivada) => {
+            setVentana(null);
+            await reloadBranches();
+            // Si se archivó la sucursal en la que se estaba trabajando, se sigue en la principal.
+            if (archivada && activeBranchId === ventana.id) {
+              const sigue = activas.find((x) => x.is_principal) ?? activas.find((x) => x.id !== ventana.id);
+              if (sigue) setActiveBranchId(sigue.id);
+            }
+          }}
+        />
+      ) : null}
+      {planNueva && businessId ? (
+        <SelectorPlanes negocio={businessId} sus={planNueva.sus} nuevaSucursal={planNueva.id} onCerrar={() => setPlanNueva(null)} onGuardado={() => setPlanNueva(null)} />
+      ) : null}
+    </div>
+  );
+}
+
+function NuevaSucursal({
+  businessId,
+  branches,
+  esPropietario,
+  onCerrar,
+  onCreada,
+}: {
+  businessId: string;
+  branches: Branch[];
+  esPropietario: boolean;
+  onCerrar: () => void;
+  onCreada: (id: string) => Promise<void>;
+}) {
+  const [nombre, setNombre] = React.useState("");
+  const [direccion, setDireccion] = React.useState("");
+  const [punto, setPunto] = React.useState<{ lat: number; lng: number } | null>(null);
+  const [ubicacion, setUbicacion] = React.useState<EstadoUbicacion>(SIN_ESTADO);
+  const [creando, setCreando] = React.useState(false);
+  const [sus, setSus] = React.useState<Suscripcion | "error" | null>(null);
   const [principal, setPrincipal] = React.useState<{ name: string; logo: string | null } | null>(null);
+
   React.useEffect(() => {
-    if (!businessId) return;
+    let vigente = true;
+    if (esPropietario) {
+      miSuscripcion(businessId)
+        .then((s) => vigente && setSus(s ?? "error"))
+        .catch(() => vigente && setSus("error"));
+    }
     void supabase
       .from("businesses")
       .select("name,avatar_url,logo_url")
@@ -110,454 +210,279 @@ export function SucursalesSection() {
       .maybeSingle()
       .then(({ data }) => {
         const d = data as { name?: string | null; avatar_url?: string | null; logo_url?: string | null } | null;
-        setPrincipal({ name: d?.name?.trim() || "Mi negocio", logo: d?.avatar_url || d?.logo_url || null });
+        if (vigente && d) setPrincipal({ name: d.name?.trim() || "Mi negocio", logo: d.avatar_url || d.logo_url || null });
       });
-  }, [businessId]);
+    return () => {
+      vigente = false;
+    };
+  }, [businessId, esPropietario]);
 
-  // Loading por-fila de Hacer principal/Archivar/Eliminar — nunca más de
-  // una acción a la vez por sucursal.
-  const [actionId, setActionId] = React.useState<string | null>(null);
-  const [checkingDeleteId, setCheckingDeleteId] = React.useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = React.useState<Branch | null>(null);
+  const costo = sus && sus !== "error" ? costoSucursalNueva(sus) : null;
+  const faltaConfirmar = ubicacion.hayPunto && !ubicacion.confirmada;
+  const listo = nombre.trim() !== "" && direccion.trim() !== "" && !ubicacion.buscando && !faltaConfirmar && (!esPropietario || sus !== null);
 
-  const activeCount = branches.filter((b) => b.is_active).length;
-  const activeBranches = branches.filter((b) => b.is_active);
-  const archivedBranches = branches.filter((b) => !b.is_active);
-
-  function openAdd() {
-    setName(suggestBranchName(branches));
-    setAddress("");
-    setAddOpen(true);
-  }
-
-  async function handleCreate() {
-    const trimmed = name.trim();
-    if (!trimmed || !businessId) return;
-    setCreating(true);
+  async function crear() {
+    if (!listo || creando) return;
+    if (nombreSucursalRepetido(nombre, branches)) {
+      toast.error("Ya tenés una sucursal con ese nombre (puede estar archivada).");
+      return;
+    }
+    setCreando(true);
     // El identificador se arma acá y no se relee la fila recién creada: quien no es propietario (socio o
     // administración con Configuración) recibe el acceso a la sucursal nueva recién al terminar el alta, y pedirla
     // de vuelta en el mismo paso hacía fallar la creación.
-    const nueva = { id: crypto.randomUUID() };
-    const { error } = await supabase
-      .from("branches" as any)
-      .insert({
-        id: nueva.id,
-        business_id: businessId,
-        name: trimmed,
-        address: address.trim() || null,
-      } as any);
+    const id = crypto.randomUUID();
+    const { error } = await supabase.from("branches" as any).insert({
+      id,
+      business_id: businessId,
+      name: nombre.trim(),
+      address: direccion.trim(),
+      ...(punto ? { latitude: punto.lat, longitude: punto.lng } : {}),
+    } as any);
     if (error) {
-      setCreating(false);
-      toast.error("No se pudo crear la sucursal");
+      setCreando(false);
+      toast.error(mensaje(error, "No se pudo crear la sucursal"));
       return;
     }
-    // Ubicación: la que ya mostró el mapa (o el link pegado); si no, se busca por la dirección.
-    if (address.trim().length >= 5 || locNueva) {
-      const punto = locNueva ?? (await geocodeAddress(address.trim()).catch(() => null));
-      if (punto) {
-        await supabase
-          .from("branches" as any)
-          .update({ latitude: punto.lat, longitude: punto.lng } as any)
-          .eq("id", (nueva as unknown as { id: string }).id);
-      }
-    }
-    // Arranca en mantenimiento: se abre al público cuando se la pasa a «Online» (botón del globo).
-    await cambiarConfig(businessId, (nueva as unknown as { id: string }).id, (sch) => ({ ...sch, _publicSiteStatus: { ...((sch._publicSiteStatus ?? {}) as Record<string, unknown>), maintenance: true } })).catch(() => {});
-    // Arranca con una copia del nombre comercial y el logo del negocio principal (después se editan aparte).
-    if (principal) {
-      await cambiarConfig(businessId, (nueva as unknown as { id: string }).id, (sch) => ({
-        ...sch,
-        _branding: { ...((sch._branding ?? {}) as Record<string, unknown>), name: principal.name, avatar_url: principal.logo ?? "" },
-      }));
-    }
-    setCreating(false);
-    setName("");
-    setAddress("");
-    setLocNueva(null);
-    setAddOpen(false);
-    reportSaveStatus("saved");
-    await reloadBranches();
-    if (esPropietario) {
-      const s = await miSuscripcion(businessId).catch(() => null);
-      if (s) setPlanNueva({ id: nueva.id, sus: s });
-    }
-  }
-
-  function startEdit(b: Branch) {
-    setPendingLoc(null);
-    setEditingId(b.id);
-    setEditName(b.name);
-    setEditAddress(b.address ?? "");
-  }
-
-  async function saveEdit(id: string) {
-    const trimmed = editName.trim();
-    if (!trimmed) {
-      toast.error("El nombre no puede quedar vacío");
-      return;
-    }
-    setSavingEdit(true);
-    const { error } = await supabase
-      .from("branches" as any)
-      .update({
-        name: trimmed,
-        address: editAddress.trim() || null,
-        ...(pendingLoc ? { latitude: pendingLoc.lat, longitude: pendingLoc.lng } : {}),
-      } as any)
-      .eq("id", id);
-    if (error) {
-      setSavingEdit(false);
-      toast.error("No se pudo guardar los cambios");
-      return;
-    }
-    // En la principal, la dirección del negocio (la que usan correos y avisos) queda igual a la de la sucursal.
-    const editada = branches.find((x) => x.id === id);
-    if (editada?.is_principal && businessId) {
-      await supabase.from("businesses").update({ address: editAddress.trim() || null } as never).eq("id", businessId);
-    }
-    setSavingEdit(false);
-    setEditingId(null);
-    setPendingLoc(null);
-    reportSaveStatus("saved");
-    await reloadBranches();
-  }
-
-  // Dos updates secuenciales (no una transacción), pero cada uno es válido
-  // por sí solo contra el índice único parcial (nunca hay un instante con
-  // dos is_principal=true) — si el segundo paso fallara, como mucho queda
-  // momentáneamente sin principal, nunca con dos.
-  async function handleMakePrincipal(b: Branch) {
-    const current = branches.find((x) => x.is_principal);
-    setActionId(b.id);
-    try {
-      if (current && current.id !== b.id) {
-        const { error: unsetError } = await supabase
-          .from("branches" as any)
-          .update({ is_principal: false } as any)
-          .eq("id", current.id);
-        if (unsetError) throw unsetError;
-      }
-      const { error: setError } = await supabase
-        .from("branches" as any)
-        .update({ is_principal: true } as any)
-        .eq("id", b.id);
-      if (setError) throw setError;
-      toast.success(`${b.name} ahora es la sucursal principal`);
-      await reloadBranches();
-    } catch {
-      toast.error("No se pudo cambiar la sucursal principal");
-    } finally {
-      setActionId(null);
-    }
-  }
-
-  async function handleArchive(b: Branch) {
-    if (b.is_principal) {
-      toast.error("Es la sucursal principal — marcá otra como principal antes de archivarla.");
-      return;
-    }
-    if (b.is_active && activeCount <= 1) {
-      toast.error("Debe quedar al menos una sucursal activa.");
-      return;
-    }
-    setActionId(b.id);
-    const { error } = await supabase
-      .from("branches" as any)
-      .update({ is_active: !b.is_active } as any)
-      .eq("id", b.id);
-    setActionId(null);
-    if (error) {
-      toast.error("No se pudo actualizar la sucursal");
-      return;
-    }
-    reportSaveStatus("saved");
-    await reloadBranches();
-  }
-
-  async function openDeleteCheck(b: Branch) {
-    setCheckingDeleteId(b.id);
-    const found = await findBranchHistorial(b.id);
-    setCheckingDeleteId(null);
-    if (found) {
-      toast.error(`Esta sucursal tiene ${found} asociados — no se puede eliminar. Usá Archivar.`);
-      return;
-    }
-    setDeleteTarget(b);
-  }
-
-  async function confirmDelete() {
-    if (!deleteTarget) return;
-    setActionId(deleteTarget.id);
-    // Sin historial (ya revisado), lo único que queda es su configuración y sus códigos QR de fichaje:
-    // se borran con la sucursal (si no, la base no deja eliminarla).
-    await (supabase.from("branch_checkin_codes" as any) as any).delete().eq("branch_id", deleteTarget.id);
-    await (supabase.from("branch_settings" as any) as any).delete().eq("branch_id", deleteTarget.id);
-    const { error } = await supabase.from("branches" as any).delete().eq("id", deleteTarget.id);
-    setActionId(null);
-    setDeleteTarget(null);
-    if (error) {
-      toast.error("Esta sucursal todavía tiene datos asociados — no se puede eliminar. Usá Archivar.");
-      return;
-    }
-    toast.success("Sucursal eliminada");
-    await reloadBranches();
-  }
-
-  const actionBtn =
-    "inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground hover:bg-white/10 disabled:opacity-50";
-
-  function renderBranch(b: Branch) {
-    return (
-      <div key={b.id} className="rounded-xl bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/5">
-        {editingId === b.id ? (
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-muted-foreground">Nombre de la sucursal</div>
-              <input
-                className={inputCls}
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                placeholder="Ej.: Sucursal Recoleta"
-                aria-label="Nombre de la sucursal"
-                autoFocus
-              />
-            </div>
-            {/* Misma dirección que Página pública → Información (una sola por sucursal): se edita de los dos lados. */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-muted-foreground">Dirección</div>
-              <input
-                className={inputCls}
-                value={editAddress}
-                onChange={(e) => setEditAddress(e.target.value)}
-                placeholder="Ej.: Av. Santa Fe 1234"
-                aria-label="Dirección"
-              />
-            </div>
-            {b.is_active && (
-              <SucursalUbicacion
-                branchId={b.id}
-                branchName={b.name}
-                address={editAddress}
-                savedAddress={b.address}
-                onPendingChange={setPendingLoc}
-              />
-            )}
-
-
-
-
-            {/* La principal no tiene acciones (no se archiva ni se elimina). */}
-            {!b.is_principal && (
-            <div className="space-y-2 border-t border-white/[0.07] pt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {!b.is_principal && b.is_active && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleMakePrincipal(b);
-                      setEditingId(null);
-                    }}
-                    disabled={actionId === b.id}
-                    className={actionBtn}
-                  >
-                    {actionId === b.id ? <Loader2 className="size-3.5 animate-spin" /> : <Crown className="size-3.5" />}
-                    Hacer principal
-                  </button>
-                )}
-                {!b.is_principal && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleArchive(b);
-                      setEditingId(null);
-                    }}
-                    disabled={actionId === b.id}
-                    className={actionBtn}
-                  >
-                    {actionId === b.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : b.is_active ? (
-                      <Archive className="size-3.5" />
-                    ) : (
-                      <ArchiveRestore className="size-3.5" />
-                    )}
-                    {b.is_active ? "Archivar" : "Reactivar"}
-                  </button>
-                )}
-                {/* Eliminar definitivamente solo se ofrece ya archivada — Archivar
-                    es siempre el primer paso para una sucursal con historial;
-                    ver findBranchHistorial. */}
-                {!b.is_principal && !b.is_active && (
-                  <button
-                    type="button"
-                    onClick={() => openDeleteCheck(b)}
-                    disabled={checkingDeleteId === b.id || actionId === b.id}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 ring-1 ring-rose-500/25 transition hover:bg-rose-500/20 disabled:opacity-50"
-                  >
-                    {checkingDeleteId === b.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="size-3.5" />
-                    )}
-                    Eliminar
-                  </button>
-                )}
-
-              </div>
-            </div>
-            )}
-            <div className="flex items-center gap-2 border-t border-white/[0.07] pt-3">
-              <button
-                type="button"
-                onClick={() => saveEdit(b.id)}
-                disabled={savingEdit}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-400 to-violet-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-              >
-                {savingEdit ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
-                Guardar
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingId(null)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-white/10"
-              >
-                <X className="size-3.5" /> Cancelar
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Building2 className="size-4 shrink-0 text-muted-foreground/70" />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-medium text-foreground truncate">{b.name}</span>
-                  {b.is_principal && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-400/25">
-                      <Crown className="size-3" /> Principal
-                    </span>
-                  )}
-                </div>
-                {b.address && <div className="text-xs text-muted-foreground truncate">{b.address}</div>}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-              {/* El kiosco de fichaje todavía no se ofrece en producción: solo en desarrollo. */}
-              {import.meta.env.DEV && (
-                <Link
-                  to="/fichaje-kiosco/$branchId"
-                  params={{ branchId: b.id }}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground hover:bg-white/10"
-                >
-                  <ScanLine className="size-3.5" />
-                  Kiosco
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => startEdit(b)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-white/10 transition hover:text-foreground hover:bg-white/10"
-              >
-                <Pencil className="size-3.5" /> Editar
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
+    // Arranca en mantenimiento (se abre al público cuando se la pasa a «Online», botón del globo) y con una copia del
+    // nombre comercial y el logo del negocio principal (después se editan aparte).
+    await cambiarConfig(businessId, id, (sch) => ({
+      ...sch,
+      _publicSiteStatus: { ...((sch._publicSiteStatus ?? {}) as Record<string, unknown>), maintenance: true },
+      ...(principal ? { _branding: { ...((sch._branding ?? {}) as Record<string, unknown>), name: principal.name, avatar_url: principal.logo ?? "" } } : {}),
+    })).catch(() => {});
+    await onCreada(id);
   }
 
   return (
-    <div className="space-y-4">
-      <SectionCard label="Sucursales">
-        {branchesLoading && branches.length === 0 ? (
-          <div className="text-sm text-muted-foreground">Cargando…</div>
-        ) : branches.length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            Todavía no hay sucursales cargadas.
-          </div>
-        ) : (
-          <div className="space-y-2">{activeBranches.map(renderBranch)}</div>
-        )}
-      </SectionCard>
-
-      {archivedBranches.length > 0 && (
-        <SectionCard label="Archivadas">
-          <div className="space-y-2">{archivedBranches.map(renderBranch)}</div>
-        </SectionCard>
-      )}
-
-      {addOpen ? (
-        <SectionCard label="Agregar sucursal">
-          <div className="space-y-3">
-            <Field label="Nombre de la sucursal">
-              <input
-                className={inputCls}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej. Sucursal Palermo"
-                autoFocus
-              />
-            </Field>
-            <Field label="Dirección">
-              <input
-                className={inputCls}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Ej.: Av. Santa Fe 1234"
-              />
-            </Field>
-            {/* El mapa se ve mientras se escribe la dirección, antes de crearla. */}
-            <SucursalUbicacion branchId={null} branchName={name || "la sucursal"} address={address} onPendingChange={setLocNueva} />
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCreate}
-                disabled={!name.trim() || creating}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-violet-500 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-40"
-              >
-                {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-                Agregar sucursal
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddOpen(false)}
-                className="rounded-xl bg-white/5 px-4 py-2.5 text-sm text-muted-foreground ring-1 ring-white/10"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </SectionCard>
-      ) : (
-        <button
-          type="button"
-          onClick={openAdd}
-          className="flex items-center gap-2 rounded-xl bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground ring-1 ring-white/10 transition hover:bg-white/10"
-        >
-          <Plus className="size-4" /> Agregar sucursal
+    <VentanaClippr
+      titulo="Agregar sucursal"
+      conCruz
+      onClose={() => !creando && onCerrar()}
+      footer={
+        <button type="button" onClick={() => void crear()} disabled={!listo || creando} className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50">
+          {creando ? "Agregando…" : "Agregar sucursal"}
         </button>
-      )}
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        title={`¿Eliminar "${deleteTarget?.name ?? ""}" definitivamente?`}
-        message="Esta acción no se puede deshacer. La sucursal no tiene turnos, pagos, clientes ni otros datos asociados."
-        confirmLabel="Eliminar definitivamente"
-        danger
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
-      {planNueva && businessId ? (
-        <SelectorPlanes
-          negocio={businessId}
-          sus={planNueva.sus}
-          nuevaSucursal={planNueva.id}
-          onCerrar={() => setPlanNueva(null)}
-          onGuardado={() => setPlanNueva(null)}
-        />
+      }
+    >
+      <Campo rotulo="Nombre de la sucursal">
+        <input className={CAMPO} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Palermo" maxLength={60} />
+      </Campo>
+      <Campo rotulo="Dirección">
+        <input className={CAMPO} value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej.: Av. Santa Fe 1234, CABA" maxLength={160} />
+      </Campo>
+      <SucursalUbicacion branchId={null} branchName={nombre || "la sucursal"} address={direccion} onPendingChange={setPunto} confirmar onEstado={setUbicacion} />
+      {esPropietario ? (
+        <div className="border-t border-white/10 pt-3.5">
+          {sus === null ? (
+            <div className="flex items-center gap-2 text-sm text-white/60">
+              <Loader2 className="size-4 animate-spin" /> Consultando el costo…
+            </div>
+          ) : costo ? (
+            <>
+              <div className={cn("text-base font-semibold", costo.importe === 0 && "text-emerald-300")}>{costo.titulo}</div>
+              <div className="text-sm text-white/60">{costo.detalle}</div>
+            </>
+          ) : (
+            <div className="text-sm text-amber-300">No pude consultar el costo. Cada sucursal suma un plan a tu suscripción: lo ves en Mi suscripción.</div>
+          )}
+        </div>
       ) : null}
-    </div>
+    </VentanaClippr>
+  );
+}
+
+function EditarSucursal({
+  b,
+  businessId,
+  branches,
+  onCerrar,
+  onCambio,
+}: {
+  b: Branch;
+  businessId: string;
+  branches: Branch[];
+  onCerrar: () => void;
+  onCambio: (archivada: boolean) => Promise<void>;
+}) {
+  const [nombre, setNombre] = React.useState(nombreCortoSucursal(b.name));
+  // Misma dirección que Página pública → Información (una sola por sucursal): se edita de los dos lados.
+  const [direccion, setDireccion] = React.useState(b.address ?? "");
+  const [punto, setPunto] = React.useState<{ lat: number; lng: number } | null>(null);
+  const [ubicacion, setUbicacion] = React.useState<EstadoUbicacion>(SIN_ESTADO);
+  const [ocupado, setOcupado] = React.useState<"guardar" | "archivar" | "principal" | "eliminar" | null>(null);
+  const corto = nombreCortoSucursal(b.name);
+  const hayPrincipal = branches.some((x) => x.is_principal);
+
+  async function guardar() {
+    const final = nombreAGuardar(nombre, b.name);
+    if (!final) {
+      toast.error("El nombre no puede quedar vacío");
+      return;
+    }
+    if (final !== b.name && nombreSucursalRepetido(final, branches, b.id)) {
+      toast.error("Ya tenés otra sucursal con ese nombre (puede estar archivada).");
+      return;
+    }
+    setOcupado("guardar");
+    const { error } = await supabase
+      .from("branches" as any)
+      .update({ name: final, address: direccion.trim() || null, ...(punto ? { latitude: punto.lat, longitude: punto.lng } : {}) } as any)
+      .eq("id", b.id);
+    if (error) {
+      setOcupado(null);
+      toast.error(mensaje(error, "No se pudieron guardar los cambios"));
+      return;
+    }
+    // En la principal, la dirección del negocio (la que usan correos y avisos) queda igual a la de la sucursal.
+    if (b.is_principal) {
+      await supabase.from("businesses").update({ address: direccion.trim() || null } as never).eq("id", businessId);
+    }
+    reportSaveStatus("saved");
+    await onCambio(false);
+  }
+
+  async function archivar() {
+    setOcupado("archivar");
+    // Si no se puede saber cuántos turnos tiene, no se archiva: el aviso es justamente para eso.
+    const { count, error: errorTurnos } = await supabase
+      .from("appointments")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .eq("branch_id" as never, b.id as never)
+      .in("status", ["pending", "confirmed"])
+      .gte("starts_at", new Date().toISOString());
+    if (errorTurnos) {
+      setOcupado(null);
+      toast.error("No pude revisar los turnos futuros. Probá de nuevo.");
+      return;
+    }
+    const n = count ?? 0;
+    const ok = await confirmarClippr({
+      titulo: n > 0 ? `${corto} tiene ${n} ${n === 1 ? "turno futuro" : "turnos futuros"}` : `¿Archivar ${corto}?`,
+      texto: `${n > 0 ? "Archivarla no los cancela ni los mueve: conviene avisarles a esos clientes o reubicarlos antes. " : ""}Deja de aparecer en la app y en la página de reservas. Se conservan su historial, ingresos y estadísticas, y la podés recuperar cuando quieras.`,
+      confirmar: n > 0 ? "Archivar igual" : "Archivar",
+      destructivo: true,
+    });
+    if (!ok) {
+      setOcupado(null);
+      return;
+    }
+    const { error } = await supabase.from("branches" as any).update({ is_active: false } as any).eq("id", b.id);
+    if (error) {
+      setOcupado(null);
+      toast.error(mensaje(error, "No se pudo archivar la sucursal"));
+      return;
+    }
+    toast.success("Sucursal archivada");
+    await onCambio(true);
+  }
+
+  // Solo si el negocio quedó sin principal: cambiarla habiendo una está frenado (ver la migración de reglas de sucursales).
+  async function hacerPrincipal() {
+    setOcupado("principal");
+    const { error } = await supabase.from("branches" as any).update({ is_principal: true } as any).eq("id", b.id);
+    if (error) {
+      setOcupado(null);
+      toast.error(mensaje(error, "No se pudo establecer como principal"));
+      return;
+    }
+    toast.success(`${corto} es la sucursal principal`);
+    await onCambio(false);
+  }
+
+  async function eliminar() {
+    setOcupado("eliminar");
+    const tiene = await findBranchHistorial(b.id);
+    if (tiene) {
+      setOcupado(null);
+      toast.error(`No se puede eliminar: tiene ${tiene}. Queda archivada con su historial.`);
+      return;
+    }
+    const ok = await confirmarClippr({
+      titulo: `¿Eliminar ${corto} para siempre?`,
+      texto: "No se puede deshacer. No tiene turnos, pagos, clientes ni otros datos.",
+      confirmar: "Eliminar",
+      destructivo: true,
+    });
+    if (!ok) {
+      setOcupado(null);
+      return;
+    }
+    // Sin historial (ya revisado), lo único que queda es su configuración y sus códigos QR de fichaje:
+    // se borran con la sucursal (si no, la base no deja eliminarla).
+    await (supabase.from("branch_checkin_codes" as any) as any).delete().eq("branch_id", b.id);
+    await (supabase.from("branch_settings" as any) as any).delete().eq("branch_id", b.id);
+    const { error } = await supabase.from("branches" as any).delete().eq("id", b.id);
+    if (error) {
+      setOcupado(null);
+      toast.error("Todavía tiene datos asociados: no se puede eliminar. Queda archivada.");
+      return;
+    }
+    toast.success("Sucursal eliminada");
+    await onCambio(false);
+  }
+
+  const fila = "flex min-h-12 w-full items-center gap-3 text-left text-base font-semibold disabled:opacity-50";
+  const girar = (x: typeof ocupado, Icono: typeof Archive, clase?: string) =>
+    ocupado === x ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Icono className={cn("h-5 w-5 shrink-0", clase)} />;
+
+  return (
+    <VentanaClippr
+      titulo="Editar sucursal"
+      conCruz
+      onClose={() => !ocupado && onCerrar()}
+      footer={
+        <button type="button" onClick={() => void guardar()} disabled={!!ocupado || ubicacion.buscando} className="pr-guardar h-12 w-full rounded-full text-base font-bold disabled:opacity-50">
+          {ocupado === "guardar" ? "Guardando…" : "Guardar cambios"}
+        </button>
+      }
+    >
+      <Campo rotulo="Nombre">
+        <input className={CAMPO} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Palermo" maxLength={60} />
+      </Campo>
+      <Campo rotulo="Dirección">
+        <input className={CAMPO} value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej.: Av. Santa Fe 1234, CABA" maxLength={160} />
+      </Campo>
+      {b.is_active ? (
+        <SucursalUbicacion branchId={b.id} branchName={corto} address={direccion} savedAddress={b.address} onPendingChange={setPunto} onEstado={setUbicacion} />
+      ) : null}
+
+      {!b.is_principal || import.meta.env.DEV ? (
+        <div className="divide-y divide-white/10 border-t border-white/10">
+          {!b.is_principal && b.is_active ? (
+            hayPrincipal ? (
+              <div className="flex items-start gap-3 py-3">
+                <Crown className="mt-0.5 h-5 w-5 shrink-0 text-amber-300/60" />
+                <div>
+                  <div className="text-base font-semibold text-white/60">Establecer como principal</div>
+                  <div className="text-sm text-white/60">Todavía no disponible: hoy también mezclaría los horarios, precios y comisiones de las dos sucursales.</div>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className={fila} disabled={!!ocupado} onClick={() => void hacerPrincipal()}>
+                {girar("principal", Crown, "text-amber-300")} Establecer como principal
+              </button>
+            )
+          ) : null}
+          {!b.is_principal && b.is_active ? (
+            <button type="button" className={cn(fila, "text-rose-300")} disabled={!!ocupado} onClick={() => void archivar()}>
+              {girar("archivar", Archive)} Archivar sucursal
+            </button>
+          ) : null}
+          {!b.is_principal && !b.is_active ? (
+            <button type="button" className={cn(fila, "text-rose-300")} disabled={!!ocupado} onClick={() => void eliminar()}>
+              {girar("eliminar", Trash2)} Eliminar definitivamente
+            </button>
+          ) : null}
+          {/* El kiosco de fichaje todavía no se ofrece en producción: solo en desarrollo. */}
+          {import.meta.env.DEV ? (
+            <Link to="/fichaje-kiosco/$branchId" params={{ branchId: b.id }} target="_blank" className={fila}>
+              <ScanLine className="h-5 w-5 shrink-0" /> Kiosco
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </VentanaClippr>
   );
 }

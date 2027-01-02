@@ -2754,3 +2754,7 @@ html.modo-claro .cj-cuidar-consejo { background: #e9f6ef; }
   animation: info-halo 6.6s ease-out var(--espera, 0ms) infinite;
 }
 @media (prefers-reduced-motion: reduce) { .info-pulso > svg, .info-pulso::before { animation: none; } }
+
+/* Configuración → Sucursales */
+.su-icono, .su-ubicacion { background: rgba(139, 92, 246, 0.14); }
+html.modo-claro .su-icono, html.modo-claro .su-ubicacion { background: #edeaf8; }

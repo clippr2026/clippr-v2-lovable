@@ -418,14 +418,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const rows = (data ?? []) as Branch[];
     setBranches(rows);
     const saved = localStorage.getItem(activeBranchStorageKey(bizId));
-    const stillValid = saved && rows.some((b) => b.id === saved);
+    // Una sucursal archivada no queda elegida al entrar (si no hay otra activa, se cae a la primera).
+    const stillValid = saved && rows.some((b) => b.id === saved && b.is_active !== false);
     const principal = rows.find((b) => b.is_principal);
     // La sucursal elegida en esta pestaña se mantiene al recargar en silencio: lo guardado en el navegador
     // puede haberlo cambiado otra pestaña, y una pestaña nunca debe pasar sola a otra sucursal.
     setActiveBranchIdState((actual) =>
       recarga && actual && rows.some((b) => b.id === actual)
         ? actual
-        : stillValid ? saved : (principal?.id ?? rows[0]?.id ?? null),
+        : stillValid ? saved : (principal?.id ?? rows.find((b) => b.is_active !== false)?.id ?? rows[0]?.id ?? null),
     );
     sucursalesCargadasRef.current = true;
     sucursalesDeRef.current = bizId;
